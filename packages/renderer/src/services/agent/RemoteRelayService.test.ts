@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
     addDoc: vi.fn(),
     runTransaction: vi.fn(),
     updateDoc: vi.fn(),
+    deleteDoc: vi.fn(),
+    getDocs: vi.fn(),
 }));
 
 vi.mock('@/utils/e2eMode', () => ({
@@ -24,11 +26,15 @@ vi.mock('firebase/firestore', async (importOriginal) => {
     const actual = await importOriginal<typeof import('firebase/firestore')>();
     return {
         ...actual,
-        collection: vi.fn(() => ({ __collection: true })),
+        collection: vi.fn((_db: unknown, ...path: string[]) => ({ __collection: true, path: path.join('/') })),
         doc: vi.fn(() => ({ __doc: true })),
         addDoc: mocks.addDoc,
         runTransaction: mocks.runTransaction,
         updateDoc: mocks.updateDoc,
+        deleteDoc: mocks.deleteDoc,
+        getDocs: mocks.getDocs,
+        query: vi.fn((ref: unknown) => ref),
+        where: vi.fn(() => ({})),
         serverTimestamp: vi.fn(() => 'server-timestamp'),
     };
 });
@@ -497,5 +503,35 @@ describe('RemoteRelayService - updateDispatchTaskStatus (dispatch receipt contra
         mocks.currentUser = null;
         await remoteRelayService.updateDispatchTaskStatus('task-4', 'completed');
         expect(mocks.updateDoc).not.toHaveBeenCalled();
+    });
+});
+
+describe('RemoteRelayService - cleanupOld (ISSUE-1730)', () => {
+    const record = (id: string, data: Record<string, unknown>) => ({ ref: id, data: () => data });
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.isFirebaseE2EMockEnabled.mockReturnValue(false);
+        mocks.currentUser = { uid: 'artist-1' };
+        mocks.deleteDoc.mockReset().mockResolvedValue(undefined);
+        mocks.getDocs.mockReset().mockImplementation(async (ref: { path: string }) => ({
+            docs: ref.path.includes('responses')
+                ? [record('response', {})]
+                : [record('studio', { executionTarget: 'studio' }), record('cloud', { executionTarget: 'cloud' }), record('legacy', {})],
+        }));
+    });
+
+    it('deletes only the commands firestore.rules lets a client delete', async () => {
+        await expect(remoteRelayService.cleanupOld(24)).resolves.toBe(2);
+
+        expect(mocks.deleteDoc.mock.calls.map(([ref]) => ref)).toEqual(['cloud', 'legacy']);
+    });
+
+    it('stops at the first refused delete instead of sending the rest', async () => {
+        mocks.deleteDoc.mockRejectedValue(new Error('permission-denied'));
+
+        await expect(remoteRelayService.cleanupOld(24)).resolves.toBe(0);
+
+        expect(mocks.deleteDoc).toHaveBeenCalledTimes(1);
     });
 });

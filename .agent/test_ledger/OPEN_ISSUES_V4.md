@@ -4466,8 +4466,12 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1730: Idle desktop app keeps opening Firestore write-channel requests
 
-- **Status:** 🔴 OPEN
-- **Severity:** 🟡 MEDIUM
-- **Module:** renderer Firestore writes (source not identified)
-- **Evidence:** 2026-11-28, installed 2.0.4, 69 minutes of log: 2,767 POST and 1,844 GET `Firestore/Write/channel` requests, about 40 POSTs a minute; 700 distinct write sessions in the 65 minutes ending 17:47, so the channel is being reopened rather than held. Nobody was confirmed to be using the app. Related to the write-channel 503 cycling noted under ISSUE-1708; not shown to be the same cause.
-- **Acceptance:** the writer is identified and an idle app makes no repeating writes.
+- **Status:** 🟡 PARTIAL — client cause addressed on branch `claude/scrollbar-and-log-urls`; not yet seen in an installed build
+- **Severity:** 🟠 HIGH
+- **Module:** `RemoteRelayService.cleanupOld`, `StudioExecutorCore` (30-minute cadence)
+- **Evidence:** 2026-11-28, installed 2.0.4. Log 17:35–18:22: 434 then 433 write sessions, about 0.33 s each, rounds of up to 18 and 8 minutes. Cloud Monitoring, two hours, project-wide: 7,799 DELETEs denied by rules. Owner's records: 145 relay commands older than 24 h (all `executionTarget: studio`) plus 288 responses older than 24 h = 433; `firestore.rules` refuses both kinds.
+- **Cause:** cleanup tries to delete records no client may delete. `02d4ec6e0` (2026-11-15) changed it from stopping at the first refusal to `Promise.allSettled` over all of them; each refusal closes the write stream.
+- **Possible effect, not proven:** client writes share that stream in order, so an artist's write may wait behind a round (ISSUE-1707 submit stall, ISSUE-1708 slow save). Those were web sessions; whether web runs this cleanup was not checked.
+- **Change (branch):** `relayCleanup.ts` deletes only non-Studio commands, one at a time, stopping at the first refusal; responses untouched. Two new tests fail on the old code. Rules unchanged.
+- **Open:** nothing on the server removes old Studio commands or responses; removing them permanently deletes stored remote conversations and needs the owner's decision.
+- **Acceptance:** an installed build with this change idles 35 minutes with no repeating write sessions, and denied DELETEs fall to near zero.
