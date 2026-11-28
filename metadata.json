@@ -3,7 +3,7 @@
   "checkpoint_id": "01M8J72YK67ZBNHE17GKG9BKW6",
   "strategy": "manual-commit",
   "branch": "claude/drop-over-dialog",
-  "checkpoints_count": 1,
+  "checkpoints_count": 2,
   "files_touched": [
     ".agent/test_ledger/OPEN_ISSUES_V4.md",
     "packages/renderer/src/components/shared/GlobalDropZone.test.tsx",
@@ -16,25 +16,32 @@
       "compact_transcript": "/0/transcript.jsonl",
       "content_hash": "/0/content_hash.txt",
       "prompt": "/0/prompt.txt"
+    },
+    {
+      "metadata": "/1/metadata.json",
+      "transcript": "/1/full.jsonl",
+      "compact_transcript": "/1/transcript.jsonl",
+      "content_hash": "/1/content_hash.txt",
+      "prompt": "/1/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 12,
-    "cache_creation_tokens": 6169,
-    "cache_read_tokens": 3866361,
-    "output_tokens": 4173,
-    "api_call_count": 6
+    "input_tokens": 110,
+    "cache_creation_tokens": 493861,
+    "cache_read_tokens": 21124591,
+    "output_tokens": 81420,
+    "api_call_count": 55
   },
   "redaction": {
-    "replacements": 48,
+    "replacements": 78,
     "layers": {
-      "betterleaks": 0,
+      "betterleaks": 2,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 0,
       "credentialed_uri": 0,
-      "entropy": 27,
-      "key_context": 21,
+      "entropy": 56,
+      "key_context": 22,
       "provider_token": 0,
       "shell_stdin": 0
     }

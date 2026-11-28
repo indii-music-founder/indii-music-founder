@@ -1,0 +1,39 @@
+<pasted_content id="3e7b">
+Here is a self-contained prompt you can paste directly into Claude Code to finish the live QA pass (and fix anything it uncovers):
+
+```text
+Continue QA and verification for the merged Meeting Rooms feature in `/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder` on `main` (`72825d874`, PR #1056 merged as `265f3a37d`, follow-up stabilization PR #1057 merged as `144b05cda`).
+
+### Already Verified on `main`
+- `13/13` targeted Vitest suites (`134/134` tests) passed: `meetingRoomSlice.test.ts`, `MeetingRoomsModule.test.tsx`, `departments.meeting-rooms.test.ts`, `AgentCommunicationPolicy.meeting-rooms.test.ts`, `MeetingRoomMemoryIsolation.test.ts`, `BoardroomActionPlan.meeting-rooms.test.ts`, `MeetingRoomOrchestrator.test.ts`, `Sidebar.test.tsx`, `SessionService.test.ts`, `AgentService.boardroom-capability-intent.test.ts`, `BoardroomSoloRoutingAndLoopRecovery.test.ts`, `ContextResolver.test.ts`, and `HistoryManager.test.ts`.
+- `npm run check:file-size`, `npm run security:frontend-api-boundary`, `npm run security:vertex-only`, `npm run security:vertex-routing`, `npm run check:test-quality`, and ESLint on the Meeting Rooms files all passed with 0 errors.
+
+### What You Need to Finish
+1. Ensure the mock app server is running on port 4242 (`npm run dev:e2e-mock`).
+2. Run a live browser QA pass (Playwright or Chrome DevTools) at `1280x800` on `http://localhost:4242` covering every check below:
+   - Navigate to **Meeting Rooms** (`[data-testid="nav-item-meeting-rooms"]`) from the left sidebar.
+   - Click **New Meeting Room** and verify the modal renders cleanly on top of all chrome with unclipped footer buttons.
+   - Create a room titled `"Sync Licensing QA Room"` with a mission brief, seating at least one department head (e.g., `Creative`) AND at least one scoped specialist worker (e.g., `finance.tax` or `legal.contracts`), then submit.
+   - Verify the active room header shows the room title, collaboration mode controls, project assignment selector, roster button, and workspace toggle without text overlap or truncation bugs.
+   - Open the **Stationary Roster Drawer**, confirm both the seated head and scoped worker appear as locked/stationary (no add/remove controls), and verify `Escape` closes it.
+   - Open the **Workspace / Memory & Workbench** panel, switch between **Memory** and **Workbench/Assets** tabs, toggle **Room** vs **Project** asset scope, and verify zero tab wrapping or overlap.
+   - Test **Project Assignment** and sidebar filtering (verify the room appears under its assigned project/scope filter).
+   - Submit a test message (e.g., `"Summarize key sync licensing risks for this EP"`) in the Meeting Room composer and verify it appends cleanly to the conversation stream.
+   - Switch to **Boardroom HQ** in the sidebar and confirm Boardroom HQ loads cleanly with zero leak of `"Sync Licensing QA Room"`, its messages, or its stationary worker seats.
+   - Check browser console logs and uncaught page errors across the entire flow.
+3. If any functional, visual/stacking, console, or state-isolation bugs are found:
+   - Fix them cleanly (preserving `@/` imports, zero placeholders, and leaving `BoardroomModule.tsx`, `boardroomSlice.ts`, `agentUISlice.ts`, and `firestore.rules` untouched unless strictly required).
+   - Re-run affected Vitest suites, ESLint, `npm run check:file-size`, `npm run security:frontend-api-boundary`, and re-verify the live browser flow.
+4. Stop any background dev server you started when done and report exact pass/fail results for every check.
+```
+</pasted_content id="3e7b">
+
+---
+
+<task-notification>
+<task-id>bttskhnjs</task-id>
+<tool-use-id>toolu_015avGPfLg5gtQFKbXtsEU1c</tool-use-id>
+<output-file>/private/tmp/claude-502/-Volumes-X-SSD-2025-Users-narrowchannel-Desktop-indii-music-founder/51893747-7523-4566-9e77-237ad3253506/tasks/bttskhnjs.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the full CI typecheck" completed (exit code 0)</summary>
+</task-notification>
