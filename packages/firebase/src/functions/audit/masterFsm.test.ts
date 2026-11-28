@@ -26,15 +26,21 @@ const txSet = vi.fn(async (_ref: unknown, data: Record<string, unknown>) => {
     setData = data;
     docState = { exists: true, data };
 });
+// Domain events recorded in the same transaction (canonical event store).
+let createdEvents: Array<{ id: string; data: Record<string, unknown> }> = [];
+const txCreate = vi.fn((ref: { id?: string }, data: Record<string, unknown>) => {
+    createdEvents.push({ id: String(ref.id), data });
+});
 
-const docFactory = vi.fn(() => docRef);
-const collectionFactory = vi.fn(() => ({ doc: docFactory }));
+const docFactory = vi.fn((id?: string) => ({ ...docRef, id }));
+const collectionFactory = vi.fn((_path: string) => ({ doc: docFactory }));
 
 const runTransaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
     const tx = {
         get: docRef.get,
         update: txUpdate,
         set: txSet,
+        create: txCreate,
     };
     return await fn(tx);
 });
@@ -80,6 +86,47 @@ describe('masterFsm (transactional lifecycle guard)', () => {
         docRef.set.mockClear();
         txUpdate.mockClear();
         txSet.mockClear();
+        txCreate.mockClear();
+        collectionFactory.mockClear();
+        createdEvents = [];
+    });
+
+    it('records exactly one master.lifecycle_changed event in the same transaction as the transition', async () => {
+        await transitionMasterLifecycle('user-1', 'a'.repeat(40), 'METADATA_AUDITED', 'runbook', 'metadata audit clean');
+
+        expect(runTransaction).toHaveBeenCalled();
+        expect(txCreate).toHaveBeenCalledTimes(1);
+        expect(collectionFactory).toHaveBeenCalledWith('users/user-1/musicCatalogEvents');
+        // Legacy state (no counter) has one prior transition, so this is version 2.
+        expect(updatedData?.['lifecycleVersion']).toBe(2);
+        const [{ id, data }] = createdEvents;
+        expect(id).toBe(`master.lifecycle_changed:${'a'.repeat(40)}:2`);
+        expect(data).toMatchObject({
+            eventType: 'master.lifecycle_changed',
+            subject: { entityId: `master:${'a'.repeat(40)}`, entityType: 'sound_recording' },
+            details: { from: 'INGESTED', to: 'METADATA_AUDITED', actor: 'runbook', lifecycleVersion: 2, reason: 'metadata audit clean' },
+            provenance: { state: 'DOCUMENTED', sourceType: 'SYSTEM', sourceId: 'masterFsm' },
+        });
+    });
+
+    it('versions events from the monotonic counter, not the capped history length', async () => {
+        docState = { exists: true, data: { ...structuredClone(ingestedState), lifecycleVersion: 417 } };
+        await transitionMasterLifecycle('user-1', 'a'.repeat(40), 'METADATA_AUDITED', 'runbook');
+        expect(updatedData?.['lifecycleVersion']).toBe(418);
+        expect(createdEvents[0].id).toBe(`master.lifecycle_changed:${'a'.repeat(40)}:418`);
+    });
+
+    it('records no event for an idempotent no-op or an illegal edge', async () => {
+        await transitionMasterLifecycle('user-1', 'a'.repeat(40), 'INGESTED', 'runbook');
+        await expect(transitionMasterLifecycle('user-1', 'a'.repeat(40), 'DISTRIBUTION_READY', 'runbook'))
+            .rejects.toBeInstanceOf(MasterLifecycleTransitionError);
+        expect(txCreate).not.toHaveBeenCalled();
+    });
+
+    it('fails the transition when its event cannot be recorded, so no change commits without an event', async () => {
+        txCreate.mockImplementationOnce(() => { throw new Error('ALREADY_EXISTS'); });
+        await expect(transitionMasterLifecycle('user-1', 'a'.repeat(40), 'METADATA_AUDITED', 'runbook'))
+            .rejects.toThrow('ALREADY_EXISTS');
     });
 
     it('applies a legal edge and appends bounded history', async () => {
@@ -143,6 +190,7 @@ describe('masterFsm (transactional lifecycle guard)', () => {
         expect(setData?.['catalogVisibility']).toBe('private');
         expect(setData?.['id']).toBe('b'.repeat(40));
         expect(Array.isArray(setData?.['history'])).toBe(true);
+        expect(setData?.['lifecycleVersion']).toBe(0);
 
         // Second call against the now-existing doc: ensure must be a no-op.
         txSet.mockClear();
