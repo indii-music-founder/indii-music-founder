@@ -4440,3 +4440,13 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** Squash commit `f59afdb8` (#1008) added the shared `McpToolDeclarations.ts` constants but kept the older inline blocks. All 9 remote MCP tools were declared twice; for example, `stage_stripe_payouts` also appeared as `{ releaseId }`, while the server requires `artistId` and `payoutPeriod`. The ISSUE-1709 test only checked `toContain`, so the duplicates passed.
 - **Fix:** Removed the 9 stale inline blocks. The declarations test now also asserts that each MCP tool name is declared exactly once per agent.
 - **Verification:** Without the fix, the uniqueness assertion failed for all 9 tools; with it, 9/9 pass. Renderer agent service suites passed 2,456 tests; `npm run typecheck` and scoped ESLint at `--max-warnings=0` pass.
+
+### ISSUE-1728: Production deploy rebuilds unchanged print workers and fails on Cloud Run CPU quota
+
+- **Status:** 🟡 PARTIAL (2026-11-28, repaired on `claude/deploy-worker-skip-check`; needs a main deploy that shows both workers skipped.)
+- **Severity:** 🟠 HIGH (main deploys go red; hosting, rules and Functions are already live by then)
+- **Module:** `.github/workflows/deploy.yml` (Deploy authenticated print preparation worker), `scripts/check-production-deploy-guards.mjs`
+- **Evidence:** Run 46187447460 attempt 1 failed only at that step. Revision `engine-dsp-00746-pq5` was refused: `Quota exceeded for total allowable CPU per project per region`. Run 46086267682 attempt 1 failed the same way (`engine-dsp-00742-8vw`). The skip check's gcloud filter returns empty against the live services, so both workers rebuilt on every push although their source last changed 2026-10-05. Both refusals followed a Functions rollout of about 265 revisions within 5 minutes.
+- **Fix:** Read the source hash from the latest ready revision with a working gcloud projection, and print both hashes. A guard rejects JMESPath filters in deploy.yml `--format`.
+- **Remaining risk:** When engine-dsp source really changes in the same push as a large Functions rollout, the quota can still refuse it; rerun the failed job. Flag-only changes (CPU, memory) to either worker need a `workflow_dispatch` run, which forces both deploys.
+- **Acceptance:** A push deploy on main shows both "matches live Cloud Run service — skipping rebuild" notices and a green run URL is recorded here.
