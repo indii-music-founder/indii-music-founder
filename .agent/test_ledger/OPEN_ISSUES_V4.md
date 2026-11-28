@@ -4395,3 +4395,22 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Severity:** 🟢 LOW
 - **Module:** `packages/renderer/src/modules/boardroom`, `packages/renderer/src/core/store/slices/boardroomSlice.ts`
 - **Acceptance:** Confirm green CI and full renderer build after merge.
+
+
+### ISSUE-1725: Remove unused renderer helpers and duplicate modules (dead-code batch 1)
+
+- **Status:** 🟡 PARTIAL (2026-11-28 — deleted 20 renderer files (~1.6k lines) that nothing imports — not the app, tests, storybook, other packages, or build config. Covers unused hooks (`useKeyboardNav`, `useLazyLoad`, `useVirtualList`, `useReducedMotion`, `useSessionTimeout`), `lib/formatters.ts`, `utils/geocode.ts`, `utils/test-harness.ts`, plus duplicates of live modules: `lib/promptSanitizer.ts` (live: `services/security/PromptSanitizer.ts`) and `services/intelligence/observability/TraceService.ts` (live: `services/agent/observability/TraceService.ts`). TypeSafe Jev classified each as obsolete or unused utility. `npm run typecheck:renderer` shows no new errors.)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/renderer/src` (hooks, lib, utils, services)
+- **Note:** Local `vite build` and typecheck both stop on `@react-three/fiber` / `@react-three/drei` being absent from the local `node_modules` (declared in `packages/renderer/package.json`, files untouched by this change) — a stale local install, not caused by this batch.
+- **Acceptance:** Green CI build and test run on the branch after merge.
+
+
+### ISSUE-1726: Decide wire-or-delete for 109 never-imported renderer files (dead-code batch 2)
+
+- **Status:** 🔴 OPEN (2026-11-28 — awaiting William's pick per file)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/renderer/src` — list in `docs/plans/dead-code-candidates-2026-11-28.md` (~13.6k lines; largest: `services/agent/memory/MemorySearch.ts`, `IntelligenceEnhancePostModal.tsx`, `SchedulerStatusPanel.tsx`, `AgentContextBridge.ts`, `TerritoryRightsPanel.tsx`)
+- **Context:** Jev labelled these as finished-looking features never wired in, so per the YAGNI/find-use-cases rule they are not deleted automatically. The same doc lists the follow-on batches: test-only-reachable files (~17.6k lines + ~10k lines of their tests), 36 uncalled judgments in `config/typesafeJudgments.ts` (~4.7k lines), `packages/shared` copies (~3.5k lines), and ~152 MB of tracked non-code.
+- **Depends on:** ISSUE-1725 (merge batch 1 first so the scan baseline is current).
+- **Acceptance:** Every row in the doc is either wired in (with a reachable import from `src/main.tsx`) or deleted; re-run the reachability scan and confirm zero files imported by nothing outside the documented keep list.
