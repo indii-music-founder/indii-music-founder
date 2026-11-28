@@ -2,6 +2,7 @@ import { delegatedAgentText } from '@/services/agent/executionFailure';
 import { inheritExecutionTokenBudget } from '@/services/agent/governance/ExecutionTokenBudget';
 import { runWithAgentDeadline } from '@/services/agent/governance/AgentRunDeadline';
 import { logger } from '@/utils/logger';
+import { boundedBoardroomIntent, boundedBoardroomPlan } from '@/services/agent/orchestration/boardroomRoutingDeadline';
 import { boardroomConversationIsReadOnly } from '@/config/boardroomIntentPolicy';
 import { v4 as uuidv4 } from 'uuid';
 import type { AgentMessage, AgentThought } from '@/core/store';
@@ -1320,7 +1321,7 @@ export class AgentService {
         const allAttachments = attachments ?? [];
         const attachedImageCount = allAttachments.filter(attachment => attachment.mimeType.startsWith('image/')).length;
         const intent = isBoardroomCapabilityOnly(task.rawUserUtterance) ? 'capability'
-            : await this.orchestrator.determineBoardroomIntent(context, task.rawUserUtterance, attachedImageCount);
+            : await boundedBoardroomIntent(() => this.orchestrator.determineBoardroomIntent(context, task.rawUserUtterance, attachedImageCount), signal);
         signal?.throwIfAborted();
         if (boardroomConversationIsReadOnly(intent)) {
             // An unavailable/uncertain classifier cannot authorize tools, but must
@@ -1362,7 +1363,7 @@ export class AgentService {
         if (!soloSpecialist) {
             const planningContext = { ...context, boardroomSourceManifest: assetContext };
             inheritExecutionTokenBudget(context, planningContext);
-            const route = await this.orchestrator.determineOrchestrationPath(planningContext, task.rawUserUtterance);
+            const route = await boundedBoardroomPlan(() => this.orchestrator.determineOrchestrationPath(planningContext, task.rawUserUtterance), signal);
             const routedSteps: BoardroomActionStep[] = route.type === 'graph' && route.graph
                 ? stepsFromBoardroomGraph(route.graph)
                 : route.type === 'parallel' && route.subtasks
