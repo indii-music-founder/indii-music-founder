@@ -545,7 +545,7 @@ export const RightsRegistrationWalkthroughModal: React.FC<RightsRegistrationWalk
                 </div>
 
                 {/* Tab Selector */}
-                <div className="flex items-center gap-2 px-6 py-3 border-b border-white/5 bg-[#14100C]/70 overflow-x-auto scrollbar-none">
+                <div className="flex items-center gap-2 px-6 py-3 border-b border-white/5 bg-[#14100C]/70 overflow-x-auto no-scrollbar">
                     {(Object.keys(RIGHTS_GUIDES) as FounderPrerequisiteId[]).map(prereqId => {
                         const guide = RIGHTS_GUIDES[prereqId];
                         const isActive = activePrereq === prereqId;

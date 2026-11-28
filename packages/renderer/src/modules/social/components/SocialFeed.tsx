@@ -236,7 +236,7 @@ const SocialFeed = React.memo(function SocialFeed({ userId }: SocialFeedProps) {
                                     
                                     <div className="h-6 w-[1px] bg-gray-800 mx-2" />
                                     
-                                    <div className="flex gap-1 overflow-x-auto scrollbar-hide max-w-[300px]">
+                                    <div className="flex gap-1 overflow-x-auto no-scrollbar max-w-[300px]">
                                         {SHORTCUTS.map(s => (
                                                 <button
                                                 key={s.label}

@@ -63,7 +63,7 @@ export default function MarketingDashboard() {
         <div className="h-full flex flex-col">
             {/* Specialist tab strip — one 48px department header, no separate destinations */}
             <div className="flex items-center justify-between gap-2 px-4 h-12 flex-shrink-0 bg-[#0c0c12]/80 backdrop-blur-xl border-b border-white/5 relative z-20" role="tablist" aria-label="Marketing department sections">
-                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     {TABS.map(tab => (
                         <button
                             key={tab.id}

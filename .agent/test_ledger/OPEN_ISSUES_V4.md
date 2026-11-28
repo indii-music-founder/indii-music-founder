@@ -4303,6 +4303,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 - **Main deploy follow-up (2026-11-23):** #1013 added the `updater:download` IPC handler and preload call but not the channel in `KNOWN_IPC_CHANNELS` (`packages/main/src/main.ts`), so the two IPC parity tests failed and main deploy run actions/runs/45214184926 went red (unit shards 6 and 10). The allowlist is logged, not enforced, so the download call itself was not blocked. Fixed on branch `claude/ipc-updater-download`; `packages/main` suites 87 files passed; ESLint 0 errors.
 - **Release (2026-11-23):** v2.0.0 tagged on `f4dc8b904` (#1024); Release run https://github.com/indii-music-founder/indii-music-founder/actions/runs/45252898158 green, assets `indii.music-2.0.0-arm64.dmg` (681,878,559 bytes), blockmap, `latest-mac.yml`. Packaged 2.0.0 checked locally: `getConfig` → Founders Version Two / 2 / installMode browser; `check` ignores 1.83.0 as older. #1013 missed the `updater:download` IPC allowlist entry (main.ipc.test failed in deploy run 45214184926); fixed by `c9bcf6f8a`, which is in v2.0.0. An earlier v2.0.0 tag landed on another session's unmerged commit (`48aa72877`); that run was cancelled before publishing and the tag was moved.
+- **Installed check (2026-11-28):** `/Applications/indii.music.app` is 2.0.4 and `releases/latest` serves 2.0.5. Whether 2.0.4 showed the prompt is not known: its log rolls over in about 30 minutes (ISSUE-1728) and no updater line survives. Correction: the missing `updater:download` allowlist entry never blocked the button (allowlist is logged, not enforced).
 
 ### ISSUE-1717: Every packaged desktop build since 2026-11-08 crashes at launch (no window)
 
@@ -4314,16 +4315,19 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** the packaged 2.0.0 app opens its window on macOS.
 - **Closure evidence:** commit ca1b80f34 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/45252898158
 - **Verified:** packaged 2.0.0 built from `ca1b80f34` opened its window and loaded the studio locally on 2026-11-23 (main log "App Ready (Primary Instance)"); the v2.0.0 Release run above published DMG, blockmap and latest-mac.yml.
+- **Correction (2026-11-28):** "every packaged build since 2026-11-08" was inferred from the code; no packaged build released between 2026-11-08 and 2.0.0 was tested. The observed failure is the local 2.0.0 build's main process.
 
 ### ISSUE-1715: Distribution center column is cut off at the bottom
 
-- **Status:** 🟡 PARTIAL — deployed on main in #1012 (`a667445c9`, CI run 45258173658); short-window production scroll check pending
+- **Status:** ✅ FIXED — production scroll reaches the end of the release card (2026-11-28)
 - **Severity:** 🟡 MEDIUM
 - **Module:** Distribution (also Finance and Legal tab shells)
 - **Evidence:** production 2026-11-23, owner's screenshot of /distribution: the release card under "Submit Release" ends at the window edge with no way to scroll. Live measurement: the column `flex-1 flex flex-col min-w-0` was 1128px tall inside a 907px `main` with `overflow-hidden`, so 221px was clipped; the inner `overflow-y-auto` never got a bounded height (no `min-h-0` in the flex chain).
 - **Change (branch):** `min-h-0` on the Distribution column, its Tabs, and the scroll area (scroll area now shows the standard thin scrollbar instead of hiding it); `min-h-0` on the Finance and Legal Tabs shells, which use the same pattern. DistributionDashboard tests 14/14.
 - **Deploy sync (2026-11-24):** #1012 (`a667445c9`) is live via green production deploy run `https://github.com/indii-music-founder/indii-music-founder/actions/runs/45258173658`; short-window screenshot check remains open before setting terminal status.
 - **Acceptance:** on production at a short window height the Distribution center column scrolls to the end of the release card.
+- **Production check (2026-11-28, build `index-CSiyJ004.js`, owner's existing Chrome session, viewport 1200×863):** real mouse-wheel scroll moved the Distribution column to its end (137/137 px); the whole Assembly Line Halo card, including its last row, ends at 839 px inside the 863 px viewport. Finance and Legal were not measured.
+- **Closure evidence:** commit a667445c9 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/45258173658
 
 ### ISSUE-1718: Desktop builds ship without MCP servers, execution scripts or agent catalog; v2.0.0 release upload failed
 
@@ -4335,6 +4339,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Not covered:** `packages/raw-converter/target/release/indii-raw` is not built anywhere in CI (electron-builder logs "file source doesn't exist" and skips it); RAW conversion is unavailable in packaged builds.
 - **Acceptance:** re-tagged v2.0.0 Release run is green with DMG, blockmap and `latest-mac.yml` attached; the installed app connects to the local MCP server.
 - **Release (2026-11-23):** merged as `f4dc8b904` (#1024); v2.0.0 Release run https://github.com/indii-music-founder/indii-music-founder/actions/runs/45252898158 green with all three assets (DMG grew from ~295 MB to ~682 MB with the bundled servers, scripts and catalog).
+- **Installed check (2026-11-28, 2.0.4):** both bundled servers run as children of the app process (pid 51319, up 2 d 7 h). A live child process is not proof of a tool call; no tool was called.
 
 ### ISSUE-1719: v2.0.0 desktop release can't sign in ("Missing VITE_FIREBASE_API_KEY in .env"); unsigned DMG shows "damaged"
 
@@ -4346,7 +4351,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Open:** "damaged" on first open — an ad-hoc signature (`mac.identity: "-"`) should turn it into the right-click-Open "unidentified developer" warning; not tested.
 - **Ad-hoc signing & v2.0.2 prep (2026-11-24, branch `antigravity/desktop-adhoc-signing-202`):** set `"mac": { "identity": "-" }` in `electron-builder.json` (keeping `hardenedRuntime: false`, `gatekeeperAssess: false`, `notarize: false`), added `codesign --verify --deep --strict --verbose=2 "dist-electron/mac-arm64/indii.music.app"` after packaging in `.github/workflows/release.yml`, and bumped the workspace version to `2.0.2` so `v2.0.2` can be tagged cleanly after merge. Local `npm run build:studio` + `CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --arm64 --publish never` sealed all 727 bundle files with `Signature=adhoc` and passed `codesign --verify --deep --strict` (`valid on disk`, `satisfies its Designated Requirement`). Quarantine Gatekeeper prompt and v2.0.2 DMG sign-in remain pending tag release on macOS. Jev: not needed, build configuration and version bump only.
 - **Acceptance:** a new v2.0.x DMG signs in with no manual steps beyond the first-open warning.
-
+- **Installed check (2026-11-28, 2.0.4):** `codesign -dv` reports `Signature=adhoc`; no quarantine attribute is present. How the owner's first open and sign-in went was not observed.
 
 ### ISSUE-1720: Boardroom follow-ups — autorater fast model, unused CommandBar removal, and ISSUE-757 memory-recall e2e flake
 
@@ -4440,3 +4445,29 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** Squash commit `f59afdb8` (#1008) added the shared `McpToolDeclarations.ts` constants but kept the older inline blocks. All 9 remote MCP tools were declared twice; for example, `stage_stripe_payouts` also appeared as `{ releaseId }`, while the server requires `artistId` and `payoutPeriod`. The ISSUE-1709 test only checked `toContain`, so the duplicates passed.
 - **Fix:** Removed the 9 stale inline blocks. The declarations test now also asserts that each MCP tool name is declared exactly once per agent.
 - **Verification:** Without the fix, the uniqueness assertion failed for all 9 tools; with it, 9/9 pass. Renderer agent service suites passed 2,456 tests; `npm run typecheck` and scoped ESLint at `--max-warnings=0` pass.
+
+### ISSUE-1728: Desktop log records full request URLs (session ids, API key) and rolls over in about 30 minutes
+
+- **Status:** 🟡 PARTIAL — query strings dropped on branch `claude/scrollbar-and-log-urls`; volume already addressed in 2.0.5
+- **Severity:** 🟠 HIGH
+- **Module:** `packages/main/src/security/index.ts`, `packages/main/src/security/csp.ts`
+- **Evidence:** 2026-11-28, installed 2.0.4: the two 1 MB log files covered 16:09–17:18. Counted without reading values: 4,502 `SID=`, 4,502 `gsessionid=` and 4 `?key=` query parameters. About 5,400 lines were "[CORS Applied]"; startup, MCP and updater lines were already gone. `e72bfc601` (2.0.5) limits that line to dev, but request errors, token refreshes and successful token calls still log the whole URL in production.
+- **Change (branch):** `logSafeUrl` keeps origin and path only, used at all three call sites. Test: `logSafeUrl.test.ts`, including a source check that fails on a raw `details.url` in a log call.
+- **Acceptance:** an installed build with this change writes no query string from a request URL.
+
+### ISSUE-1729: Bright white scrollbar under the Distribution tabs
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/scrollbar-and-log-urls`; not yet seen on production
+- **Severity:** 🟢 LOW
+- **Module:** 11 renderer components (Distribution, Marketing, Merch, Onboarding, Showroom, Social, others)
+- **Evidence:** production 2026-11-28, 1200 px window: a 16 px default scrollbar below the tabs. `scrollbar-hide`, `hide-scrollbar` and `scrollbar-none` are used but defined nowhere.
+- **Change (branch):** horizontal strips use `no-scrollbar`; vertical scrollers use `custom-scrollbar`. `scrollbarClasses.test.ts` fails on any undefined name.
+- **Acceptance:** no white scrollbar under the Distribution tabs at 1200 px on production.
+
+### ISSUE-1730: Idle desktop app keeps opening Firestore write-channel requests
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM
+- **Module:** renderer Firestore writes (source not identified)
+- **Evidence:** 2026-11-28, installed 2.0.4, 69 minutes of log: 2,767 POST and 1,844 GET `Firestore/Write/channel` requests, about 40 POSTs a minute; 700 distinct write sessions in the 65 minutes ending 17:47, so the channel is being reopened rather than held. Nobody was confirmed to be using the app. Related to the write-channel 503 cycling noted under ISSUE-1708; not shown to be the same cause.
+- **Acceptance:** the writer is identified and an idle app makes no repeating writes.

@@ -504,7 +504,7 @@ export const PlatformWalkthroughModal: React.FC<PlatformWalkthroughModalProps> =
                 </div>
 
                 {/* Platform Selector Tabs */}
-                <div className="flex items-center gap-2 px-6 py-3 border-b border-white/5 bg-[#14100C]/70 overflow-x-auto scrollbar-none">
+                <div className="flex items-center gap-2 px-6 py-3 border-b border-white/5 bg-[#14100C]/70 overflow-x-auto no-scrollbar">
                     {(Object.keys(PLATFORM_GUIDES) as WalkthroughPlatformId[]).map(platformId => {
                         const guide = PLATFORM_GUIDES[platformId];
                         const isActive = activePlatform === platformId;
