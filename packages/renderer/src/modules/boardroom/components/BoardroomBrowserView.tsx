@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { isBoardroomWebSearchQuery, parseBoardroomBrowserAddress } from '@indii/shared';
 import { useStore } from '@/core/store';
+import type { ReferencedAsset } from '@/core/store/slices/boardroomSlice';
 import { secureUUIDv4 } from '@/utils/crypto-random';
 import { useToast } from '@/core/context/ToastContext';
 import {
@@ -25,6 +26,9 @@ import { BoardroomBrowserReader } from '@/modules/boardroom/components/Boardroom
 
 interface BoardroomBrowserViewProps {
     isVisible?: boolean;
+    /** Pins pages to the hosting surface instead of the Boardroom references. */
+    onPinAsset?: (asset: ReferencedAsset) => void;
+    pinLabel?: string;
 }
 
 const BoardroomHostedBrowser = lazy(() => import('@/modules/boardroom/components/BoardroomHostedBrowser'));
@@ -105,7 +109,7 @@ function isKnownFrameBlockedUrl(rawInput: string): boolean {
     }
 }
 
-export function BoardroomBrowserView({ isVisible = true }: BoardroomBrowserViewProps) {
+export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 'Pin to Boardroom' }: BoardroomBrowserViewProps) {
     const toast = useToast();
     const containerRef = useRef<HTMLDivElement>(null);
     const pageRevision = useRef(0);
@@ -115,7 +119,8 @@ export function BoardroomBrowserView({ isVisible = true }: BoardroomBrowserViewP
 
     const boardroomBrowserUrl = useStore(state => state.boardroomBrowserUrl);
     const setBoardroomBrowserUrl = useStore(state => state.setBoardroomBrowserUrl);
-    const addReferencedAsset = useStore(state => state.addReferencedAsset);
+    const pinToBoardroom = useStore(state => state.addReferencedAsset);
+    const addReferencedAsset = onPinAsset ?? pinToBoardroom;
     const activeAgents = useStore(state => state.activeAgents) || [];
     const toggleAgent = useStore(state => state.toggleAgent);
 
@@ -489,6 +494,8 @@ export function BoardroomBrowserView({ isVisible = true }: BoardroomBrowserViewP
                 <BoardroomHostedBrowser
                     endpoint={hostedEndpoint}
                     targetUrl={hostedPage.href}
+                    onPinAsset={onPinAsset}
+                    pinLabel={pinLabel}
                     onSearch={(query, pageUrl) => {
                         setBoardroomBrowserUrl(pageUrl);
                         setSearchQuery(query);
@@ -520,6 +527,7 @@ export function BoardroomBrowserView({ isVisible = true }: BoardroomBrowserViewP
                 onPinToContext={handlePinToContext}
                 isPinning={isPinning}
                 isPinned={isPinned}
+                pinLabel={pinLabel}
                 pageLoadFailed={pageLoadFailed}
                 isNativeElectron={isNativeElectron}
                 canReadPage={canReadPage}
@@ -626,6 +634,7 @@ export function BoardroomBrowserView({ isVisible = true }: BoardroomBrowserViewP
                         canReadPage={canReadPage}
                         isExtractingReader={isExtractingReader}
                         isPinning={isPinning}
+                        pinLabel={pinLabel}
                         onOpenHosted={openHosted}
                         onOpenExternal={handleOpenExternal}
                         onExtractReader={handleExtractReader}

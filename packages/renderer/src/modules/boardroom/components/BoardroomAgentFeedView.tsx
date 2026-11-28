@@ -17,7 +17,12 @@ import { cn } from '@/lib/utils';
 import { stopBoardroomMission } from '@/services/agent/boardroomMission';
 import { BOARDROOM_PORTAL_URLS } from '@/modules/boardroom/utils/boardroomUrls';
 
-export function BoardroomAgentFeedView() {
+interface BoardroomAgentFeedViewProps {
+    /** Opens portals in the hosting surface instead of the Boardroom browser. */
+    onOpenBrowser?: (url: string) => void;
+}
+
+export function BoardroomAgentFeedView({ onOpenBrowser }: BoardroomAgentFeedViewProps = {}) {
     const toast = useToast();
     const {
         activeGraphExecution,
@@ -120,7 +125,12 @@ export function BoardroomAgentFeedView() {
             }
         }
 
-        openBoardroomBrowser(BOARDROOM_PORTAL_URLS[portal] || BOARDROOM_PORTAL_URLS.ascap);
+        const portalUrl = BOARDROOM_PORTAL_URLS[portal] || BOARDROOM_PORTAL_URLS.ascap;
+        if (onOpenBrowser) {
+            onOpenBrowser(portalUrl);
+            return;
+        }
+        openBoardroomBrowser(portalUrl);
         toast.info(`Opening ${portal.toUpperCase()} in Boardroom Live Browser.`);
     };
 
@@ -129,9 +139,9 @@ export function BoardroomAgentFeedView() {
     const missionSteps = agentHistory?.filter(message => message.metadata?.boardroomStepId).slice(-12).reverse() ?? [];
 
     return (
-        <div data-testid="boardroom-agent-feed-view" className="h-full w-full flex flex-col bg-bg-dark text-white min-h-0 min-w-0 overflow-y-auto custom-scrollbar p-6 space-y-6">
+        <div data-testid="boardroom-agent-feed-view" className="@container h-full w-full flex flex-col bg-bg-dark text-white min-h-0 min-w-0 overflow-y-auto custom-scrollbar p-6 space-y-6">
             {/* Agent feed header */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-white/5 border border-white/10">
+            <div className="flex flex-col @[480px]:flex-row items-start @[480px]:items-center justify-between gap-4 p-4 rounded-2xl bg-white/5 border border-white/10">
                 <div className="flex items-center gap-3">
                     <div className="p-2 rounded-xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
                         <Activity size={20} aria-hidden="true" className={isAgentProcessing ? "motion-safe:animate-pulse" : undefined} />
@@ -183,7 +193,7 @@ export function BoardroomAgentFeedView() {
                     </span>
                     <span className="text-[10px] text-white/40">Assisted autofill with credential isolation</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 @[480px]:grid-cols-3 @[720px]:grid-cols-5 gap-2">
                     {[
                         { id: 'ascap' as const, name: 'ASCAP' },
                         { id: 'bmi' as const, name: 'BMI' },
@@ -208,8 +218,8 @@ export function BoardroomAgentFeedView() {
                 </div>
             </div>
 
-            <section aria-label="Boardroom mission steps" className="space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-white/80">Boardroom mission steps</h3>
+            <section aria-label={onOpenBrowser ? 'Room mission steps' : 'Boardroom mission steps'} className="space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-white/80">{onOpenBrowser ? 'Room mission steps' : 'Boardroom mission steps'}</h3>
                 {missionSteps.length === 0 && <p className="text-xs text-white/60">No mission steps yet.</p>}
                 {missionSteps.map(step => (
                     <article key={step.id} className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs">

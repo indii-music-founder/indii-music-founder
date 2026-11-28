@@ -28,6 +28,7 @@ export interface BoardroomBrowserToolbarProps {
     onPinToContext: () => void;
     isPinning: boolean;
     isPinned: boolean;
+    pinLabel: string;
     pageLoadFailed: boolean;
     isNativeElectron: boolean;
     canReadPage: boolean;
@@ -56,6 +57,7 @@ export function BoardroomBrowserToolbar({
     onPinToContext,
     isPinning,
     isPinned,
+    pinLabel,
     pageLoadFailed,
     isNativeElectron,
     canReadPage,
@@ -149,7 +151,7 @@ export function BoardroomBrowserToolbar({
                 data-testid="boardroom-browser-pin-btn"
             >
                 {isPinned ? <Check size={12} /> : <Pin size={12} />}
-                <span className="hidden @[500px]:inline">{isPinning ? 'Pinning…' : isPinned ? 'Pinned' : 'Pin to Boardroom'}</span>
+                <span className="hidden @[500px]:inline">{isPinning ? 'Pinning…' : isPinned ? 'Pinned' : pinLabel}</span>
             </button>
 
             {!isNativeElectron && canReadPage && (

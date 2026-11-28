@@ -144,19 +144,19 @@ function BoardroomModulePreviewContent() {
             <div className="flex items-center justify-between px-3 py-2 bg-black/60 border-b border-white/10 shrink-0 gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                     {/* Module Dropdown Trigger */}
-                    <div className="relative" ref={menuContainerRef}>
+                    <div className="relative min-w-0" ref={menuContainerRef}>
                         <button
                             ref={pickerButtonRef}
                             type="button"
                             onClick={() => setIsMenuOpen(prev => !prev)}
                             aria-expanded={isMenuOpen}
                             aria-haspopup="menu"
-                            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70"
+                            className="flex max-w-full items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70"
                             data-testid="boardroom-module-picker-btn"
                         >
                             <ActiveIcon size={14} className="text-indigo-400 shrink-0" />
                             <span className="truncate">{activeOption.title}</span>
-                            <ChevronDown size={12} className={cn("text-white/40 transition-transform", isMenuOpen && "rotate-180")} />
+                            <ChevronDown size={12} className={cn("shrink-0 text-white/40 transition-transform", isMenuOpen && "rotate-180")} />
                         </button>
 
                         {isMenuOpen && (
@@ -237,10 +237,11 @@ function BoardroomModulePreviewContent() {
                     onClick={handleExitToStudio}
                     className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/10 text-xs font-semibold transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70"
                     title="Open this module full-screen in Studio"
+                    aria-label="Open in Full Studio"
                     data-testid="boardroom-module-exit-btn"
                 >
                     <ExternalLink size={12} />
-                    <span className="hidden md:inline">Open in Full Studio</span>
+                    <span className="hidden @[480px]:inline">Open in Full Studio</span>
                 </button>
             </div>
 

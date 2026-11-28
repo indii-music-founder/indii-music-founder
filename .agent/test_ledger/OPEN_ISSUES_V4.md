@@ -4440,3 +4440,19 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** Squash commit `f59afdb8` (#1008) added the shared `McpToolDeclarations.ts` constants but kept the older inline blocks. All 9 remote MCP tools were declared twice; for example, `stage_stripe_payouts` also appeared as `{ releaseId }`, while the server requires `artistId` and `payoutPeriod`. The ISSUE-1709 test only checked `toContain`, so the duplicates passed.
 - **Fix:** Removed the 9 stale inline blocks. The declarations test now also asserts that each MCP tool name is declared exactly once per agent.
 - **Verification:** Without the fix, the uniqueness assertion failed for all 9 tools; with it, 9/9 pass. Renderer agent service suites passed 2,456 tests; `npm run typecheck` and scoped ESLint at `--max-warnings=0` pass.
+
+
+### ISSUE-1728: Messages sent in Boardroom HQ were delivered to the Meeting Room underneath, plus Meeting Rooms layout and state defects at 1280x800
+
+- **Status:** 🟡 PARTIAL (2026-11-28 — repaired and verified structurally on `claude/meeting-rooms-qa-fixes`, not pushed; remote CI and a real signed-in account not observed.)
+- **Severity:** 🔴 CRITICAL (artist message and agent run routed to the wrong conversation)
+- **Module:** `meetingRoomContext.ts` (new), `PromptArea.tsx`, `AgentService.ts`, `ContextResolver.ts`, `creativeHistorySlice.ts`, `agent/index.ts`, `appSlice.ts`, `meetingRoomSlice.ts`, `modules/meeting-rooms/*`, shared Boardroom workspace views.
+- **Evidence:** Mock-backed Playwright pass at 1280x800 on `72825d874`. Opening Boardroom over an active room and sending "Boardroom only probe message" left Boardroom empty and appended the message and all four agent replies to "Sync Licensing QA Room". Boardroom is an overlay and leaves `currentModule` at `meeting-rooms`; four call sites treated that alone as "the artist is in the room".
+  1. Entering Boardroom could save the room as `lastDirectSessionId`, so a later module could restore the room's conversation. Closing Boardroom, or switching projects, moved the active session away from the room still on screen. `createNewProject` and archiving the last room never released it.
+  2. The workspace pane was 278px wide without a container context: Workbench tabs wrapped to three rows with a 55px inspector, Feed portals overlapped and Emergency Abort clipped, Studio header controls overlapped, the browser address field was unusable.
+  3. Message links, Feed portals and Workbench "Open Studio" acted on the hidden Boardroom workspace; browser pins went to Boardroom references; "Open in Workbench" ignored the chosen asset.
+  4. A new room inherited the previous room's locked roster. Delete had no confirmation. Archived rooms could not be restored. The default project showed "General" in the header and `default-project` in the sidebar. The empty state gave Boardroom seating instructions.
+- **Fix:** One `resolveActiveMeetingRoomId` gate (null while Boardroom is open) replaces the four checks; session restore ignores namespaced sessions and returns to the open room. The pane is a `@container` at half width, the room list folds below 1100px with a toggle, and shared views use container queries. Shared views accept host callbacks for browser, Studio, pin and target. Roster reset, delete confirmation, restore, and default-project labels added.
+- **Verification (structural, mock-backed):** Browser flow rerun on the branch passes; new regression tests fail on the pre-fix sources. Not real-user evidence.
+- **Remaining:** The browser address and Studio preview module are still one shared value between Boardroom and rooms. Workbench Artifacts are account-scoped, not room-scoped. Message persistence cannot be judged in the mock harness (`mock-project` key mismatch).
+- **Acceptance:** Green CI, then a signed-in account sends in a room and in Boardroom, reloads, and sees each message only in its own conversation.

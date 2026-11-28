@@ -19,6 +19,7 @@ vi.mock('@/services/agent/registry', () => ({
       { id: 'manager', name: 'Manager', category: 'manager' },
       { id: 'creative', name: 'Creative', category: 'department' }
     ],
+    get: () => undefined,
   },
 }));
 
@@ -146,6 +147,37 @@ describe('PromptArea State Feedback', () => {
     // After completion: stop face gone, input cleared via store
     expect(screen.queryByTestId('command-bar-stop-btn')).not.toBeInTheDocument();
     expect(storeState.setCommandBarInput).toHaveBeenCalledWith(''); // Input cleared via store
+  });
+
+  // Regression: ISSUE-1728 — Boardroom overlays the Meeting Rooms page, and its
+  // composer delivered messages to the hidden room instead of Boardroom HQ.
+  it.each([
+    ['boardroom', undefined],
+    ['direct', { meetingRoomSessionId: 'room-1' }],
+  ])('in %s mode over the Meeting Rooms page targets the visible conversation', async (conversationMode, options) => {
+    mockSendMessage.mockResolvedValue(undefined);
+    Object.assign(storeState, {
+      currentModule: 'meeting-rooms',
+      conversationMode,
+      activeAgents: ['generalist'],
+      activeMeetingRoomId: 'room-1',
+      sessions: { 'room-1': { id: 'room-1', title: 'Sync Licensing QA Room', namespace: 'meeting-room' } },
+    });
+
+    try {
+      render(<PromptArea />);
+      await act(async () => {
+        fireEvent.keyDown(screen.getByTestId('main-prompt-input'), { key: 'Enter', shiftKey: false });
+        await new Promise(r => setTimeout(r, 0));
+      });
+
+      expect(mockSendMessage).toHaveBeenCalledTimes(1);
+      expect(mockSendMessage.mock.calls[0]?.[3]).toEqual(options);
+    } finally {
+      for (const key of ['conversationMode', 'activeAgents', 'activeMeetingRoomId', 'sessions']) {
+        delete (storeState as Record<string, unknown>)[key];
+      }
+    }
   });
 
   it('talkback release auto-sends the dictated take without touching the mouse twice', async () => {

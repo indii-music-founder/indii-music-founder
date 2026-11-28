@@ -1,3 +1,9 @@
+## 2026-11-28 Boardroom message delivered to the Meeting Room underneath (OVERLAY_OWNS_CONVERSATION)
+
+- **Bug:** Boardroom HQ is a full-screen overlay and leaves `currentModule` on the page below. Composer, agent routing, context and asset tagging each read `currentModule === 'meeting-rooms'` as "in the room", so Boardroom sends ran in the room and vanished from Boardroom (ISSUE-1728).
+- **Fix:** All four use `resolveActiveMeetingRoomId`, which returns null while `conversationMode === 'boardroom'`. `lastDirectSessionId` accepts only sessions without a namespace.
+- **Prevention:** A leak check that only looks for room text in Boardroom passes with this bug present. Send a message from each surface and assert which session received it. Reused views must take host callbacks rather than writing the original surface's store state.
+
 ## 2026-11-28 Payout staging trusted a client-writable split source; an exact identifier query would have failed open (PAYOUT_RECIPIENT_TRUST_SOURCE)
 
 - **Bug:** `stageStripePayouts` read recipients and Stripe account ids from `users/{uid}/splits`, which the rules let the owner client write and no product code writes (ISSUE-1725).
