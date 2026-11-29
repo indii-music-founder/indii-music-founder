@@ -1,0 +1,106 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8JDSYBQ1QB1H828VAY8QBSZ",
+  "session_id": "51893747-7523-4566-9e77-237ad3253506",
+  "strategy": "manual-commit",
+  "created_at": "2026-11-29T01:13:12.81896Z",
+  "branch": "claude/meeting-rooms-qa-fixes",
+  "checkpoints_count": 4,
+  "save_step_count": 1,
+  "files_touched": [
+    "docs/plans/boardroom-modernization-plan-2026-11-19.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "1d93acdcd884",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 0,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 0,
+    "output_tokens": 0,
+    "api_call_count": 0
+  },
+  "redaction": {
+    "replacements": 38,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 34,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_011bs7ANCLohCf2aYqvLux4p",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "qa"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd829b4af61f",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 55,
+        "end": 56,
+        "entry_ids": [
+          "1a120b4a-44b0-41d1-9586-465d7bd88f09"
+        ],
+        "tool_use_id": "toolu_011bs7ANCLohCf2aYqvLux4p"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_011bs7ANCLohCf2aYqvLux4p"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: qa",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01H7zVbn6njKkBkPRnkqqjih",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "plat"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "1d93acdcd884",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1052,
+        "end": 1053,
+        "entry_ids": [
+          "a4a46ce2-65c9-41b4-a211-97357b498722"
+        ],
+        "tool_use_id": "toolu_01H7zVbn6njKkBkPRnkqqjih"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01H7zVbn6njKkBkPRnkqqjih"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: plat",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 5
+  }
+}
