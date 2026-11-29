@@ -69,14 +69,13 @@ export function useSafeMediaUrl(url: string | null | undefined): SafeMediaUrlSta
                 objectUrl = URL.createObjectURL(blob);
                 setState({ status: 'ready', url: objectUrl, error: null });
             } catch (error) {
+                if (cancelled) return;
                 logger.warn('[useSafeImageUrl] Failed to resolve image URL', error);
-                if (!cancelled) {
-                    setState({
-                        status: 'failed',
-                        url: null,
-                        error: error instanceof Error ? error : new Error(String(error)),
-                    });
-                }
+                setState({
+                    status: 'failed',
+                    url: null,
+                    error: error instanceof Error ? error : new Error(String(error)),
+                });
             }
         })();
 

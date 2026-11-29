@@ -13,6 +13,13 @@ vi.mock('@/core/store', () => {
     return { useStore: mockUseStore };
 });
 
+// Thumbnails would otherwise be fetched from the real network, and a late reply
+// logs after the worker closes (ISSUE-1737).
+vi.mock('@/hooks/useSafeImageUrl', () => ({
+    useSafeImageUrl: (url: string | null | undefined) => url ?? null,
+    useSafeMediaUrl: (url: string | null | undefined) => ({ status: url ? 'ready' : 'idle', url: url ?? null, error: null }),
+}));
+
 // Structural-only rendering checks. Use the actual animation components;
 // the remaining store doubles do not verify persisted customer behavior.
 describe('AssetsPanel', () => {
