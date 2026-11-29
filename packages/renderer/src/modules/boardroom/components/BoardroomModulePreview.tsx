@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
 import { ExternalLink, ChevronDown } from 'lucide-react';
+import type { ModuleId } from '@/core/constants';
 import { PREVIEW_MODULES } from '@/modules/boardroom/components/boardroomPreviewModules';
 import { cn } from '@/lib/utils';
 import { LoadingFallback } from '@/core/components/LoadingFallbacks';
@@ -22,10 +23,16 @@ const SocialDashboard = lazy(() => import('@/modules/social/SocialDashboard'));
 const BrandManager = lazy(() => import('@/modules/marketing/components/BrandManager'));
 const NotesModule = lazy(() => import('@/modules/notes/NotesModule'));
 
-function BoardroomModulePreviewContent() {
+interface BoardroomModulePreviewProps {
+    /** Module owned by the hosting surface; defaults to the Boardroom selection. */
+    moduleId?: ModuleId;
+    onModuleChange?: (moduleId: ModuleId) => void;
+}
+
+function BoardroomModulePreviewContent({ moduleId, onModuleChange }: BoardroomModulePreviewProps) {
     const {
-        boardroomPreviewModuleId,
-        setBoardroomPreviewModuleId,
+        sharedModuleId,
+        setSharedModuleId,
         activeAgents,
         setModule,
         setConversationMode,
@@ -33,8 +40,8 @@ function BoardroomModulePreviewContent() {
         takeBoardroomControl,
     } = useStore(
         useShallow(state => ({
-            boardroomPreviewModuleId: state.boardroomPreviewModuleId || 'creative',
-            setBoardroomPreviewModuleId: state.setBoardroomPreviewModuleId,
+            sharedModuleId: state.boardroomPreviewModuleId || 'creative',
+            setSharedModuleId: state.setBoardroomPreviewModuleId,
             activeAgents: state.activeAgents || [],
             setModule: state.setModule,
             setConversationMode: state.setConversationMode,
@@ -42,6 +49,9 @@ function BoardroomModulePreviewContent() {
             takeBoardroomControl: state.takeBoardroomControl,
         }))
     );
+
+    const boardroomPreviewModuleId = onModuleChange ? (moduleId ?? 'creative') : sharedModuleId;
+    const setBoardroomPreviewModuleId = onModuleChange ?? setSharedModuleId;
 
     const [isMenuOpen, setIsMenuOpen] = React.useState(false);
     const menuContainerRef = React.useRef<HTMLDivElement>(null);

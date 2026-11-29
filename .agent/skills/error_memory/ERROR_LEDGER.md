@@ -1,3 +1,9 @@
+## 2026-11-28 A leaving view detached the native page its replacement had just attached (NATIVE_VIEW_OWNER)
+
+- **Bug:** Electron has one native browser page. Boardroom's exit animation keeps its view mounted after the Meeting Room view attaches, so its cleanup would detach the room's page and its state listener would store the room's URL as Boardroom's (ISSUE-1733). Found by reading the code; not observed in Electron.
+- **Fix:** Each view takes an ownership token on attach; bounds, state and detach run only for the current owner.
+- **Prevention:** A renderer component that drives a main-process singleton must check it still owns it before acting, including in cleanup.
+
 ## 2026-11-29 Editing an Arcjet-protected function failed lint on a stale generated inventory (ARCJET_INVENTORY_LINE_SHIFT)
 
 - **Evidence:** `npm run lint` exited 1 with "Arcjet source inventory is stale" after code was added above the `onCall` export in `functions/finance/ingestEarningsReport.ts`. `docs/ARCJET_PROTECTION_MATRIX.md` pins each protected export by `file:line`, so the inventory changed by one line (406 → 440).
