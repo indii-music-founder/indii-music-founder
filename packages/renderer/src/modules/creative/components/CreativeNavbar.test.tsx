@@ -201,6 +201,9 @@ describe('CreativeNavbar', () => {
         for (const name of ['Builder', 'Brand', 'History', 'Roster', 'Open Projector']) {
             expect(screen.getByRole('button', { name })).toBeInTheDocument();
         }
+        // The side panel already owns `title="History"`; two of them send people
+        // (and the print e2e) to the wrong one.
+        expect(screen.queryByTitle('History')).not.toBeInTheDocument();
     });
 
     it('shows OFFLINE indicator when store reports isOffline=true', () => {

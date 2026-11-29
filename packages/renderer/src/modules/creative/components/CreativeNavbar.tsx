@@ -171,7 +171,7 @@ export default function CreativeNavbar({ embedded = false, ...props }: CreativeN
                             onClick={() => togglePanel('history')}
                             data-testid="history-btn"
                             aria-label="History"
-                            title="History"
+                            title="Design history"
                             className={`flex items-center gap-1.5 px-1.5 @3xl:px-2.5 py-1 rounded-md transition-all text-[10px] font-bold uppercase tracking-wider
                                 ${showHistory
                                     ? 'bg-green-500/15 text-green-300 shadow-[0_0_12px_rgba(168,85,247,0.1)]'
