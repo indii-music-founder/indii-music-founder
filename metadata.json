@@ -1,0 +1,47 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8JJ76B6QYGY7CH0W6ZWANQK",
+  "strategy": "manual-commit",
+  "branch": "claude/desktop-release-2.0.6",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "ANTIGRAVITY.md",
+    "CLAUDE.md",
+    "CODEX.md",
+    "GEMINI.md",
+    "package-lock.json",
+    "package.json",
+    "packages/main/package.json",
+    "packages/renderer/package.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 23861,
+    "cache_read_tokens": 10349545,
+    "output_tokens": 9052,
+    "api_call_count": 15
+  },
+  "redaction": {
+    "replacements": 488,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 3,
+      "entropy": 446,
+      "key_context": 136,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
