@@ -132,6 +132,27 @@ state machine. No new event collection. Public webhooks out of scope this phase.
   durable `DEAD_LETTER`, never swallowed.
 - First consumers: (a) notification fan-out, (b) `administrative_tasks` auto-resolve when the
   blocking condition's event arrives, (c) release timeline projection.
+- **Delivered 2026-11-29 (infrastructure; consumer registry empty):**
+  `functions/events/domainEventRelay.ts`:
+  - `relayDomainEvent` trigger. It returns before any I/O while no consumer is registered.
+    Otherwise it fans out to deterministic `PENDING` deliveries; a re-run converges on the
+    same ids.
+  - `deliverDomainEventFn` Inngest worker. It runs claim under a 5-minute lease, then the
+    consumer, then ack or fail. Exponential backoff (30 s doubling, 1 h cap) via
+    `step.sleepUntil` in the same run. Inngest retries are off because the ledger owns
+    them. Permanent errors and unregistered consumers dead-letter.
+  - `sweepDomainEventDeliveries`, every 15 minutes, re-dispatches deliveries orphaned
+    5 minutes past due (send failed, or worker died with its lease).
+  - `musicEventDeliveries` is server-only in rules, with a `status` collection-group
+    index override.
+  - Only `users/` scope is relayed; organization-scoped events are not yet.
+- **Owner decision pending — first consumer.** Pushes reach real phones and stay paused
+  until chosen. Findings that shape the choice:
+  - `users/{uid}/notifications` has no reader in the app (ISSUE-1738).
+  - Payout approval has no UI yet, so a "payout ready to approve" push would point at
+    nothing.
+  - The existing FCM sender (`functions/remote/mobilePushNotifications.ts`) makes master
+    milestones (distribution-ready / blocked) a natural first push.
 
 ### 2.4 Exit gate
 - Unit: deterministic event/delivery ids; state change + event roll back together; relay
@@ -402,6 +423,18 @@ math as the payout path (Jev p=0.88).
   - Arcjet matrix regenerated (line shift only).
 
   Next: §2.3 relay (`domainEventRelay` → `musicEventDeliveries` → Inngest).
+- **2026-11-29 (`/go` unit 5):** §2.3 relay infrastructure delivered with an empty consumer
+  registry (see §2.3). Evidence:
+  - Relay unit tests 13/13. Mutations caught: dropping `ALREADY_EXISTS` tolerance fails 1;
+    treating permanent errors as transient fails 1.
+  - Firestore rules emulator 388/388, with 2 new cases for `musicEventDeliveries`.
+  - Firebase project 2,582 passed.
+  - Local-real Firestore emulator with the real Admin SDK passed 5/5. Two racing workers
+    produce exactly one delivery and one consumer call; a transient failure persists
+    `RETRY_WAIT`.
+  - Arcjet matrix regenerated (28 `index.ts` rows, line numbers only).
+
+  Next: the owner picks the first consumer; then §2.4 exit gate.
 
 ---
 

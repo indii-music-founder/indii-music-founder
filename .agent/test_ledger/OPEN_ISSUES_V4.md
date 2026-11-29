@@ -4566,6 +4566,16 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** 2026-11-28 full run: 13,833 passed, exit 1, "EnvironmentTeardownError: Closing rpc while onUserConsoleLog was pending" from this file. Its log shows 22 real requests to `example.com` answering 404. Two earlier full runs that evening were clean, so it is timing-dependent.
 - **Change (branch):** the test stubs image loading, which it does not examine; `useSafeImageUrl` no longer logs a failure for a component that has unmounted.
 - **Acceptance:** no network request from this file; full suite exits 0.
+
+
+### ISSUE-1738: Agent notification tool reports a "notification center" that no screen reads
+
+- **Status:** 🔴 OPEN (2026-11-29 — found while choosing the first consumer for the BOS domain event relay; no code changed.)
+- **Severity:** 🟡 MEDIUM (the agent tells the artist a notification will be visible when nothing shows it)
+- **Module:** `packages/renderer/src/services/agent/tools/NotificationTools.ts`, `users/{uid}/notifications`
+- **Evidence:** `NotificationTools` writes `users/{uid}/notifications` and, when desktop display is unavailable, returns "Notification persisted but desktop display was unavailable … The user will see it in their notification center." A search of `packages/renderer/src` found no reader of that collection (only the writer and `DataExportService`), and no notification-center screen exists. Server-side mobile push exists separately (`functions/remote/mobilePushNotifications.ts`, `users/{uid}/fcm_tokens`).
+- **Fix options:** Either build a notification view that reads `users/{uid}/notifications`, or change the tool's message to say only what happened (stored, not shown). The choice is tied to the owner's pick of the first relay consumer (plan §2.3).
+- **Acceptance:** The tool's user-facing claim matches a real, reachable surface, verified in the signed-in app.
 - **Verified:** full local suite 13,833 passed, 0 errors, exit 0; unit tests green on the merge commit's deploy run.
 - **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46220892993
 

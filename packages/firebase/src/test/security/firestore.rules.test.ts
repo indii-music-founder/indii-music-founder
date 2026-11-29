@@ -4076,6 +4076,29 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('users/{userId}/musicEventDeliveries (server-only delivery ledger)', () => {
+        const deliveryPath = ['users', ALICE_UID, 'musicEventDeliveries', 'music-delivery:0123456789abcdef0123456789abcdef'] as const;
+        const delivery = { status: 'PENDING', consumerId: 'mobile-push', attemptCount: 0 };
+
+        it('denies the owner reading, creating, changing, or deleting deliveries', async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), ...deliveryPath), delivery);
+            });
+            const reference = doc(verifiedCtx(ALICE_UID).firestore(), ...deliveryPath);
+            await assertFails(getDoc(reference));
+            await assertFails(setDoc(doc(verifiedCtx(ALICE_UID).firestore(), 'users', ALICE_UID, 'musicEventDeliveries', 'forged'), delivery));
+            await assertFails(updateDoc(reference, { status: 'DELIVERED' }));
+            await assertFails(deleteDoc(reference));
+        });
+        it('denies other accounts and unauthenticated access', async () => {
+            if (requireEmulator()) return;
+            for (const context of [verifiedCtx(BOB_UID), unauthCtx()]) {
+                await assertFails(getDoc(doc(context.firestore(), ...deliveryPath)));
+            }
+        });
+    });
+
     describe('users/{userId}/master_admin/{docId} (P1 server-owned lifecycle)', () => {
         const masterAdminPath = ['users', ALICE_UID, 'master_admin', 'a'.repeat(40)] as const;
 
