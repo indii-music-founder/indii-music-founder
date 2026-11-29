@@ -10,12 +10,14 @@ import {
     MusicEventDeliverySchema,
     MusicEventDeliveryTransitionError,
     transitionMusicEventDelivery,
+    type MusicDomainEvent,
     type MusicDomainEventType,
     type MusicEventDelivery,
     type MusicEventDeliveryCommand,
 } from '@indii/shared';
 import { inngestEventKey } from '../../config/secrets';
 import { getInngestClient } from '../../lib/inngestClient.js';
+import { createMasterMilestonePushConsumer } from './masterMilestonePush';
 
 /**
  * Domain event relay (docs/plans/deel-patterns-bos-plan-2026-11-28.md §2.3).
@@ -28,9 +30,9 @@ import { getInngestClient } from '../../lib/inngestClient.js';
  * Delivery is at-least-once; consumers must be idempotent on
  * `delivery.idempotencyKey`.
  *
- * The registry is empty on purpose: which consumer runs first (for example a
- * phone push for master milestones) is an owner decision. With no consumers the
- * trigger returns before any read or write.
+ * Consumers run only after owner approval. The first, approved 2026-11-29, is
+ * `master-milestone-push` (phone push when a master is distribution-ready or
+ * blocked). With no consumers the trigger returns before any read or write.
  */
 
 export const DOMAIN_EVENT_DELIVER_EVENT = 'indii/domain-event.deliver';
@@ -46,8 +48,10 @@ export interface DomainEventConsumer {
     readonly id: string;
     readonly eventTypes: readonly MusicDomainEventType[];
     readonly maxAttempts?: number;
+    /** Optional finer filter; events it rejects get no delivery record at all. */
+    accepts?(event: MusicDomainEvent): boolean;
     /** Performs the effect. Must be idempotent on `delivery.idempotencyKey`. */
-    handle(delivery: MusicEventDelivery): Promise<void>;
+    handle(delivery: MusicEventDelivery, context: { uid: string }): Promise<void>;
 }
 
 /** Throw from a consumer when retrying cannot help (bad payload, unsupported event). */
@@ -58,8 +62,8 @@ export class PermanentDeliveryError extends Error {
     }
 }
 
-/** Approved consumers only. Empty until the owner chooses the first one. */
-export const DOMAIN_EVENT_CONSUMERS: readonly DomainEventConsumer[] = [];
+/** Approved consumers only. */
+export const DOMAIN_EVENT_CONSUMERS: readonly DomainEventConsumer[] = [createMasterMilestonePushConsumer()];
 
 export interface DeliveryDispatch {
     uid: string;
@@ -116,6 +120,7 @@ export async function fanOutDomainEvent(
     const dispatches: DeliveryDispatch[] = [];
     for (const consumer of consumers) {
         if (!consumer.eventTypes.includes(event.eventType)) continue;
+        if (consumer.accepts && !consumer.accepts(event)) continue;
         const delivery = createMusicEventDelivery({
             event,
             consumerId: consumer.id,
@@ -197,7 +202,7 @@ export async function deliverDomainEvent(
         failure = { classification: 'PERMANENT', code: 'UNSUPPORTED_EVENT' };
     } else {
         try {
-            await consumer.handle(claimed);
+            await consumer.handle(claimed, { uid: dispatch.uid });
         } catch (error) {
             failure = error instanceof PermanentDeliveryError
                 ? { classification: 'PERMANENT', code: error.code }

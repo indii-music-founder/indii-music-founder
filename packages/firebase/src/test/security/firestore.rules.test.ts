@@ -4099,6 +4099,23 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('users/{userId}/push_receipts (server-only push idempotency receipts)', () => {
+        const receiptPath = ['users', ALICE_UID, 'push_receipts', 'music-delivery:0123456789abcdef0123456789abcdef'] as const;
+
+        it('denies the owner and others any client access (default deny)', async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), ...receiptPath), { consumerId: 'master-milestone-push' });
+            });
+            for (const context of [verifiedCtx(ALICE_UID), verifiedCtx(BOB_UID), unauthCtx()]) {
+                const reference = doc(context.firestore(), ...receiptPath);
+                await assertFails(getDoc(reference));
+                await assertFails(deleteDoc(reference));
+            }
+            await assertFails(setDoc(doc(verifiedCtx(ALICE_UID).firestore(), 'users', ALICE_UID, 'push_receipts', 'forged'), { consumerId: 'x' }));
+        });
+    });
+
     describe('users/{userId}/master_admin/{docId} (P1 server-owned lifecycle)', () => {
         const masterAdminPath = ['users', ALICE_UID, 'master_admin', 'a'.repeat(40)] as const;
 

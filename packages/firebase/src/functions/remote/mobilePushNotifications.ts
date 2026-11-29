@@ -15,14 +15,28 @@ export function visualResultNotification(data: Record<string, unknown>): { title
   return null;
 }
 
-async function sendMobilePush(uid: string, notice: { title: string; body: string; url: string }, tag: string): Promise<void> {
+export interface MobilePushResult {
+  /** Registered iOS/Android devices the push was addressed to. */
+  attempted: number;
+  delivered: number;
+  /** Failures other than a stale or invalid registration; retrying may succeed. */
+  retryableFailures: number;
+}
+
+const NON_RETRYABLE_PUSH_ERRORS = new Set([
+  'messaging/registration-token-not-registered',
+  'messaging/invalid-registration-token',
+  'messaging/invalid-argument',
+]);
+
+export async function sendMobilePush(uid: string, notice: { title: string; body: string; url: string }, tag: string): Promise<MobilePushResult> {
   const tokenDocs = await admin.firestore().collection(`users/${uid}/fcm_tokens`)
     .where('platform', 'in', ['iOS', 'Android']).limit(500).get();
   const registrations = tokenDocs.docs.filter(doc => {
     const data = doc.data();
     return (data.platform === 'iOS' || data.platform === 'Android') && typeof data.token === 'string' && data.token === doc.id;
   });
-  if (registrations.length === 0) return;
+  if (registrations.length === 0) return { attempted: 0, delivered: 0, retryableFailures: 0 };
   const result = await admin.messaging().sendEachForMulticast({
     tokens: registrations.map(doc => doc.id),
     data: { title: notice.title, body: notice.body, url: notice.url, tag },
@@ -34,6 +48,9 @@ async function sendMobilePush(uid: string, notice: { title: string; body: string
     }
   }));
   if (result.failureCount > 0) logger.warn('Some mobile push registrations failed', { uid, failures: result.failureCount });
+  const retryableFailures = result.responses.filter(response =>
+    response.error && !NON_RETRYABLE_PUSH_ERRORS.has(response.error.code)).length;
+  return { attempted: registrations.length, delivered: result.successCount, retryableFailures };
 }
 
 export const notifyMobileVisualResult = onDocumentCreated(

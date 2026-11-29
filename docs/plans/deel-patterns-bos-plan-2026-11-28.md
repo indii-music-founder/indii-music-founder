@@ -146,7 +146,18 @@ state machine. No new event collection. Public webhooks out of scope this phase.
   - `musicEventDeliveries` is server-only in rules, with a `status` collection-group
     index override.
   - Only `users/` scope is relayed; organization-scoped events are not yet.
-- **Owner decision pending — first consumer.** Pushes reach real phones and stay paused
+- **First consumer approved and delivered (2026-11-29): `master-milestone-push`**
+  (`functions/events/masterMilestonePush.ts`).
+  - Sends a phone push via the existing FCM sender when a master becomes
+    `DISTRIBUTION_READY` ("Release ready to distribute") or `ADMIN_BLOCKED` ("Your release
+    needs attention").
+  - Other lifecycle steps are filtered by `accepts(event)` and get no delivery record.
+  - A server-only `users/{uid}/push_receipts/{idempotencyKey}` claim (default-deny rules)
+    prevents duplicate pushes on redelivery. A failed send releases the claim and throws,
+    so the relay retries.
+  - Pushes carry no internal reasons or hashes.
+  - Relay contract change: `handle(delivery, { uid })` and optional `accepts`.
+- **(Superseded) Owner decision pending — first consumer.** Pushes reach real phones and stay paused
   until chosen. Findings that shape the choice:
   - `users/{uid}/notifications` has no reader in the app (ISSUE-1738).
   - Payout approval has no UI yet, so a "payout ready to approve" push would point at
@@ -435,6 +446,18 @@ math as the payout path (Jev p=0.88).
   - Arcjet matrix regenerated (28 `index.ts` rows, line numbers only).
 
   Next: the owner picks the first consumer; then §2.4 exit gate.
+- **2026-11-29 (`/go` unit 6):** owner approved the phone push; `master-milestone-push` delivered
+  (see §2.3). Evidence:
+  - Consumer tests 9/9. Mutations caught: removing the duplicate-push receipt fails 1, not
+    releasing it on send failure fails 1, removing the milestone filter fails 1.
+  - Firestore rules emulator 389/389, including a new `push_receipts` default-deny case.
+  - Firebase project 2,591 passed.
+  - Local-real Firestore emulator run (real relay, delivery ledger and receipts; push sender
+    stubbed because FCM cannot run in the emulator) passed 5/5.
+  - Not verified: a real push reaching a real phone. That needs the deploy plus a signed-in
+    phone with the app registered.
+
+  Next: §2.4 exit gate.
 
 ---
 
