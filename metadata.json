@@ -1,0 +1,68 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8JFY1H5A75CXCBDQYY27QD9",
+  "strategy": "manual-commit",
+  "branch": "claude/merge-all-20261128",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".agent/skills/error_memory/ERROR_LEDGER.md",
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/PLATINUM_QUALITY_STANDARDS.md",
+    "docs/plans/boardroom-modernization-plan-2026-11-19.md",
+    "packages/renderer/src/core/components/command-bar/PromptArea.test.tsx",
+    "packages/renderer/src/core/components/command-bar/PromptArea.tsx",
+    "packages/renderer/src/core/store/slices/agent/index.ts",
+    "packages/renderer/src/core/store/slices/appSlice.ts",
+    "packages/renderer/src/core/store/slices/creative/creativeHistorySlice.ts",
+    "packages/renderer/src/core/store/slices/meetingRoomContext.test.ts",
+    "packages/renderer/src/core/store/slices/meetingRoomContext.ts",
+    "packages/renderer/src/core/store/slices/meetingRoomSlice.ts",
+    "packages/renderer/src/modules/boardroom/components/BoardroomAgentFeedView.tsx",
+    "packages/renderer/src/modules/boardroom/components/BoardroomBrowserFrameBlockedCard.tsx",
+    "packages/renderer/src/modules/boardroom/components/BoardroomBrowserToolbar.tsx",
+    "packages/renderer/src/modules/boardroom/components/BoardroomBrowserView.tsx",
+    "packages/renderer/src/modules/boardroom/components/BoardroomConversationPanel.tsx",
+    "packages/renderer/src/modules/boardroom/components/BoardroomHostedBrowser.tsx",
+    "packages/renderer/src/modules/boardroom/components/BoardroomModulePreview.tsx",
+    "packages/renderer/src/modules/boardroom/components/BoardroomWorkbenchView.tsx",
+    "packages/renderer/src/modules/meeting-rooms/MeetingRoomsModule.test.tsx",
+    "packages/renderer/src/modules/meeting-rooms/MeetingRoomsModule.tsx",
+    "packages/renderer/src/modules/meeting-rooms/components/CreateMeetingRoomModal.tsx",
+    "packages/renderer/src/modules/meeting-rooms/components/MeetingRoomRosterDrawer.tsx",
+    "packages/renderer/src/modules/meeting-rooms/components/MeetingRoomSidebar.tsx",
+    "packages/renderer/src/services/agent/AgentService.ts",
+    "packages/renderer/src/services/agent/components/ContextResolver.ts",
+    "packages/renderer/src/services/share/milestones.test.ts",
+    "packages/renderer/src/test/setup.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 2,
+    "cache_creation_tokens": 5271,
+    "cache_read_tokens": 671594,
+    "output_tokens": 1999,
+    "api_call_count": 1
+  },
+  "redaction": {
+    "replacements": 483,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 3,
+      "entropy": 443,
+      "key_context": 134,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
