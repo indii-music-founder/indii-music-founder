@@ -4334,7 +4334,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1718: Desktop builds ship without MCP servers, execution scripts or agent catalog; v2.0.0 release upload failed
 
-- **Status:** 🟡 PARTIAL — v2.0.0 published with MCP servers; not yet seen connecting in an installed app
+- **Status:** ✅ FIXED — installed 2.0.6 connects to both MCP servers (2026-11-29)
 - **Severity:** 🟠 HIGH
 - **Module:** Desktop packaging (`electron-builder.json`, `package.json`), `scripts/verify-packed-mcp.cjs`, `.github/workflows/release.yml`
 - **Evidence:** 2026-11-23, packaged 2.0.0 app logged "[MCP] Local MCP server is not built; skipping local MCP connection"; its `Resources/` held no `mcp-server-local`, `mcp-server-harness`, `execution` or `agents`. `package.json` carried its own `build` block, which electron-builder uses instead of `electron-builder.json`, so `beforePack` (MCP bundling), `afterPack` (pack verification) and every `extraResources` entry were silently skipped. With the JSON config active: `win.signingHashAlgorithms` fails the electron-builder 26 schema, and electron-builder drops `node_modules` from `extraResources` even with an explicit filter, so the bundled local MCP server crashed on start (`Cannot find module 'ffprobe-static'`; afterPack: "MCP error -32000: Connection closed"). Release run actions/runs/45247439287 built the DMG, then the publish step failed with "no matches found for `dist-electron/latest.yml`": `nullglob` only drops unmatched globs, and the manifest names were literals. The v2.0.0 release page exists with no files.
@@ -4343,6 +4343,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** re-tagged v2.0.0 Release run is green with DMG, blockmap and `latest-mac.yml` attached; the installed app connects to the local MCP server.
 - **Release (2026-11-23):** merged as `f4dc8b904` (#1024); v2.0.0 Release run https://github.com/indii-music-founder/indii-music-founder/actions/runs/45252898158 green with all three assets (DMG grew from ~295 MB to ~682 MB with the bundled servers, scripts and catalog).
 - **Installed check (2026-11-28, 2.0.4):** both bundled servers run as children of the app process (pid 51319, up 2 d 7 h). A live child process is not proof of a tool call; no tool was called.
+- **Installed check (2026-11-29, 2.0.6):** the app logged "[MCP] Successfully connected to local server" and "Connected to harness MCP Server over Stdio". Started directly from the installed bundle, both servers list 8 tools and answer a real call (`blender_get_status` found Blender 5.2.2; `list_harness_catalog` returned the catalog). RAW conversion is still not built in CI (see "Not covered").
+- **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46255837699
 
 ### ISSUE-1719: v2.0.0 desktop release can't sign in ("Missing VITE_FIREBASE_API_KEY in .env"); unsigned DMG shows "damaged"
 
@@ -4355,6 +4357,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Ad-hoc signing & v2.0.2 prep (2026-11-24, branch `antigravity/desktop-adhoc-signing-202`):** set `"mac": { "identity": "-" }` in `electron-builder.json` (keeping `hardenedRuntime: false`, `gatekeeperAssess: false`, `notarize: false`), added `codesign --verify --deep --strict --verbose=2 "dist-electron/mac-arm64/indii.music.app"` after packaging in `.github/workflows/release.yml`, and bumped the workspace version to `2.0.2` so `v2.0.2` can be tagged cleanly after merge. Local `npm run build:studio` + `CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --arm64 --publish never` sealed all 727 bundle files with `Signature=adhoc` and passed `codesign --verify --deep --strict` (`valid on disk`, `satisfies its Designated Requirement`). Quarantine Gatekeeper prompt and v2.0.2 DMG sign-in remain pending tag release on macOS. Jev: not needed, build configuration and version bump only.
 - **Acceptance:** a new v2.0.x DMG signs in with no manual steps beyond the first-open warning.
 - **Installed check (2026-11-28, 2.0.4):** `codesign -dv` reports `Signature=adhoc`; no quarantine attribute is present. How the owner's first open and sign-in went was not observed.
+- **Installed check (2026-11-29, 2.0.6):** the saved session was restored after the keychain prompt; a fresh sign-in was not done. The DMG was fetched with curl, which sets no quarantine mark, so the first-open Gatekeeper check was not exercised. Until the prompt was answered (32 minutes) the whole app was blocked; its first App Check token request was then aborted and the next succeeded.
 
 ### ISSUE-1720: Boardroom follow-ups — autorater fast model, unused CommandBar removal, and ISSUE-757 memory-recall e2e flake
 
@@ -4461,7 +4464,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1731: Desktop log records full request URLs (session ids, API key) and rolls over in about 30 minutes
 
-- **Status:** 🟡 PARTIAL — query strings dropped on branch `claude/scrollbar-and-log-urls`; volume already addressed in 2.0.5
+- **Status:** ✅ FIXED — no query strings in the installed 2.0.6 log (2026-11-29)
 - **Merge reconciliation (2026-11-28):** Renumbered from ISSUE-1728 because the deployment fix independently used that ID; both findings are retained.
 - **Severity:** 🟠 HIGH
 - **Module:** `packages/main/src/security/index.ts`, `packages/main/src/security/csp.ts`
@@ -4469,6 +4472,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Change (branch):** `logSafeUrl` keeps origin and path only, used at all three call sites. Test: `logSafeUrl.test.ts`, including a source check that fails on a raw `details.url` in a log call.
 - **Acceptance:** an installed build with this change writes no query string from a request URL.
 - **Release (2026-11-29):** v2.0.6 (run https://github.com/indii-music-founder/indii-music-founder/actions/runs/46255837699) is built from `837edc370`, which contains this change. A local package of the same version had no raw `details.url` in its main process. An installed 2.0.6 log has not been read.
+- **Installed check (2026-11-29, 2.0.6):** from 08:43 to 11:01 no request line in the log carries a query string, including failed Firestore requests and the App Check token call. The log now keeps its startup lines for hours (239 lines in 36 idle minutes). Older log files on disk still contain the old values until they roll over.
+- **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46255837699
 
 ### ISSUE-1729: Bright white scrollbar under the Distribution tabs
 
@@ -4484,7 +4489,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1730: Idle desktop app keeps opening Firestore write-channel requests
 
-- **Status:** 🟡 PARTIAL — server cleanup ran and refused deletes fell to zero (2026-11-29); installed 2.0.6 idle check remains
+- **Status:** ✅ FIXED — server cleanup live; installed 2.0.6 is quiet when idle (2026-11-29)
 - **Severity:** 🟠 HIGH
 - **Module:** `RemoteRelayService.cleanupOld`, `StudioExecutorCore` (30-minute cadence)
 - **Evidence:** 2026-11-28, installed 2.0.4. Log 17:35–18:22: 434 then 433 write sessions, about 0.33 s each, rounds of up to 18 and 8 minutes. Cloud Monitoring, two hours, project-wide: 7,799 DELETEs denied by rules. Owner's records: 145 relay commands older than 24 h (all `executionTarget: studio`) plus 288 responses older than 24 h = 433; `firestore.rules` refuses both kinds.
@@ -4498,6 +4503,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** one scheduled run logs `[RelayPurge]` with `failed: 0`; a build with this change idles 35 minutes with no repeating write sessions; denied client DELETEs fall to near zero in Cloud Monitoring.
 - **First scheduled run (2026-11-29 04:20 Detroit):** `[RelayPurge] { deleted: 485, kept: 0, failed: 0, truncated: false }` across all artists; the owner's 433 records are gone. Cloud Monitoring, client DELETEs denied by rules per hour: about 3,465 steadily overnight, 2,167 in the hour of the run, then 0 and 0. The installed app was still 2.0.4, so the drop comes from the records being gone.
 - **Still open:** a build with the client change idling 35 minutes (the owner has 2.0.4; v2.0.6 was published 2026-11-29 from `837edc370` and contains it). Whether the loop caused the slow saves in ISSUE-1707/1708 remains unproven.
+- **Installed check (2026-11-29, 2.0.6 from the release DMG, hashes verified):** 09:17–09:53 idle, signed in: no write-channel line in the log, and refused DELETEs stayed at 0 in every hour from 10:53 to 14:53 UTC. 2.0.6 logs only failed requests, so traffic was measured too: the app's network process sent 15 KB and received 11 KB in 120 s of idle (about 404 KB sent in total since 08:43). Whether the loop caused ISSUE-1707/1708 remains unproven.
+- **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46255837699
 
 ### ISSUE-1732: Two milestone storage tests fail on Node 25
 
@@ -4579,3 +4586,12 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Verified:** full local suite 13,833 passed, 0 errors, exit 0; unit tests green on the merge commit's deploy run.
 - **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46220892993
 
+### ISSUE-1739: The local MCP server prints a dotenv banner into its protocol channel
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/mcp-stdout-clean`; not yet in a release
+- **Severity:** 🟢 LOW
+- **Module:** `packages/mcp-server-local/src/index.ts`, `scripts/verify-bundled-mcp.mjs`
+- **Evidence:** 2026-11-29, installed 2.0.6: the server's first stdout line is "◇ injected env (0) from …". stdout carries MCP messages; the client skips the line and continues, but reports a parse error. The same line was visible on 2026-11-23 and was not logged then.
+- **Cause:** dotenv 17 prints a banner to stdout unless `quiet` is set.
+- **Change (branch):** `quiet: true`. The pack check, which runs on every desktop build, now fails on any non-protocol stdout; it fails on the old server with that exact line and passes on the new one.
+- **Acceptance:** the server in a released build writes only protocol messages to stdout.
