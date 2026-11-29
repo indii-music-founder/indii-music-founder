@@ -11,7 +11,7 @@
  *
  * Lifecycle semantics (explicit, framework-free):
  *   start()   idempotent while running; re-arms heartbeat, listeners,
- *             diagnostics, cleanup cadence, and runs a fresh backlog sweep.
+ *             diagnostics, and runs a fresh backlog sweep.
  *   stop()    tears everything down deterministically — timers cleared,
  *             listeners removed, presence released once if ever published.
  *
@@ -26,7 +26,6 @@ import {
     HEARTBEAT_INTERVAL_MS,
     PROCESSING_RECHECK_MS,
     PROCESSING_TIMEOUT_MS,
-    RELAY_CLEANUP_INTERVAL_MS,
     type ExecutorCoreDeps,
     type ParsedRemoteCommand,
 } from '@/services/remote/studioExecutorContracts';
@@ -43,7 +42,6 @@ export class StudioExecutorCore {
     private readonly presenceGate = new PresencePublishGate();
 
     private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
-    private cleanupTimer: ReturnType<typeof setInterval> | null = null;
     private unsubscribers: Array<() => void> = [];
     private watchdogTimers = new Set<ReturnType<typeof setTimeout>>();
 
@@ -125,20 +123,6 @@ export class StudioExecutorCore {
         this.unsubscribers.push(() => {
             if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
             this.heartbeatTimer = null;
-        });
-    }
-
-    private armCleanupCadence(): void {
-        const cleanup = () => {
-            this.deps.relay.cleanupOld(24).catch((err: unknown) => {
-                logger.warn('[ExecutorCore] Periodic old command cleanup failed:', err);
-            });
-        };
-        cleanup();
-        this.cleanupTimer = setInterval(cleanup, RELAY_CLEANUP_INTERVAL_MS);
-        this.unsubscribers.push(() => {
-            if (this.cleanupTimer) clearInterval(this.cleanupTimer);
-            this.cleanupTimer = null;
         });
     }
 
@@ -399,7 +383,6 @@ export class StudioExecutorCore {
         void this.writeDiagnostic('listener_registering', { enabled: true });
 
         this.armHeartbeat();
-        this.armCleanupCadence();
         this.wireCommandListener();
 
         // Scan once at startup to catch any backlogged commands immediately.

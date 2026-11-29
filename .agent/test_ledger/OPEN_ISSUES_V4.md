@@ -4485,6 +4485,18 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** 2026-11-28, installed 2.0.4. Log 17:35–18:22: 434 then 433 write sessions, about 0.33 s each, rounds of up to 18 and 8 minutes. Cloud Monitoring, two hours, project-wide: 7,799 DELETEs denied by rules. Owner's records: 145 relay commands older than 24 h (all `executionTarget: studio`) plus 288 responses older than 24 h = 433; `firestore.rules` refuses both kinds.
 - **Cause:** cleanup tries to delete records no client may delete. `02d4ec6e0` (2026-11-15) changed it from stopping at the first refusal to `Promise.allSettled` over all of them; each refusal closes the write stream.
 - **Possible effect, not proven:** client writes share that stream in order, so an artist's write may wait behind a round (ISSUE-1707 submit stall, ISSUE-1708 slow save). Those were web sessions; whether web runs this cleanup was not checked.
-- **Change (branch):** `relayCleanup.ts` deletes only non-Studio commands, one at a time, stopping at the first refusal; responses untouched. Two new tests fail on the old code. Rules unchanged.
-- **Open:** nothing on the server removes old Studio commands or responses; removing them permanently deletes stored remote conversations and needs the owner's decision.
-- **Acceptance:** an installed build with this change idles 35 minutes with no repeating write sessions, and denied DELETEs fall to near zero.
+- **Web too (2026-11-28):** `isStudioExecutorSurface` is true for every signed-in Studio page outside the mobile remote, so each open web tab runs the same cleanup. That makes the effect above possible on web; it is still not proven.
+- **Change (branch):** owner approved server-side removal 2026-11-28. New scheduled function `purgeRelayRecords` (daily 04:20 Detroit, 512 MiB) removes `completed`/`failed`/`cancelled`/`processing` commands and all responses older than 7 days, for every artist (owner accepts losing old messages during the build phase, 2026-11-28). It never removes a `pending` command (a request Studio has not run) or an unknown status, pages past kept records, and skips a record that changed after it was read. Client cleanup is removed entirely, with a source guard. Collection-group indexes added for `createdAt` and `timestamp`, ordinary indexes kept; the deploy workflow runs the index step before functions. Rules unchanged.
+- **Tests:** 6 unit; 3 against the real Firestore emulator (two artists, 230 pending records ahead of a removable one, repeat run). The emulator file is skipped where no emulator runs, which includes the ordinary CI unit job.
+- **First-run preview (read-only, owner's account, 2026-11-28):** 145 of 145 commands and 288 of 288 responses would be removed. Other accounts were not counted.
+- **Not covered:** the emulator does not enforce indexes; a run before the new indexes finish building fails and the next day's run retries. An already-installed app (2.0.5 or older) keeps its own cleanup, so refused deletes continue until it is updated, and fall as the server empties old records.
+- **Acceptance:** one scheduled run logs `[RelayPurge]` with `failed: 0`; a build with this change idles 35 minutes with no repeating write sessions; denied client DELETEs fall to near zero in Cloud Monitoring.
+
+### ISSUE-1731: Two milestone storage tests fail on Node 25
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/scrollbar-and-log-urls`; not yet run in CI
+- **Severity:** 🟢 LOW
+- **Module:** `packages/renderer/src/services/share/milestones.test.ts`
+- **Evidence:** 2026-11-28, Node 25.9.0: "storage is unavailable" and "claim cannot be persisted" fail on untouched `f78a48fa4`; 4/4 pass on Node 22.18.0. On Node 25 `setup.ts` installs a plain-object `localStorage`, so `Storage.prototype` spies intercept nothing. CI uses Node 24 or 22.
+- **Change (branch):** the tests replace the whole `localStorage` object and still assert it was called.
+- **Acceptance:** the file passes on Node 22, 24 and 25.

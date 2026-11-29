@@ -29,7 +29,6 @@ function makeRelay() {
     const dispatchClaims: string[] = [];
     const dispatchStatuses: Array<{ id: string; status: string; error?: unknown }> = [];
     const released: string[] = [];
-    const cleaned: number[] = [];
 
     let commandHandler: CommandHandler | null = null;
     let dispatchHandler: DispatchHandler | null = null;
@@ -41,7 +40,6 @@ function makeRelay() {
         dispatchClaims,
         dispatchStatuses,
         released,
-        cleaned,
         emitCommand: (cmd: RemoteCommand & { id: string }) => commandHandler?.(cmd),
         emitDispatch: (task: any) => dispatchHandler?.(task),
         relay: {
@@ -75,10 +73,6 @@ function makeRelay() {
             }),
             releaseStudioPresence: vi.fn(async (instanceId: string) => {
                 released.push(instanceId);
-            }),
-            cleanupOld: vi.fn(async (hours: number) => {
-                cleaned.push(hours);
-                return 0;
             }),
         },
     };
@@ -203,7 +197,6 @@ describe('StudioExecutorCore lifecycle (G1 sweep)', () => {
         core.start();
         await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS);
         const pushesAtStop = relay.relay.pushDesktopState.mock.calls.length;
-        expect(relay.cleaned).toContain(24); // cleanup cadence ran at start
 
         await core.stop();
 

@@ -107,7 +107,6 @@ export interface RelayTransport {
     updateDispatchTaskStatus(taskId: string, status: AgentDispatchTask['status'], error?: AgentDispatchTask['error'], result?: AgentDispatchTask['result']): Promise<void>;
     pushDesktopState(state: Record<string, unknown> & { online: boolean }): Promise<void>;
     releaseStudioPresence(studioInstanceId: string): Promise<void>;
-    cleanupOld(maxAgeHours?: number): Promise<number>;
 }
 
 export interface LeaseClaimer {
@@ -142,4 +141,3 @@ export const PROCESSING_TIMEOUT_MS = 120_000;
 export const PROCESSING_RECHECK_MS = 30_000;
 // Stay below the 120s freshness window without spending 720 protected calls/hour.
 export const HEARTBEAT_INTERVAL_MS = 60_000;
-export const RELAY_CLEANUP_INTERVAL_MS = 30 * 60 * 1000;

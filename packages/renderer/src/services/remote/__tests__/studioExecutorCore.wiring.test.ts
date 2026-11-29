@@ -6,7 +6,6 @@ const wiringMocks = vi.hoisted(() => ({
     commandHandler: null as ((cmd: Record<string, unknown>) => Promise<void> | void) | null,
     pushDesktopState: vi.fn(async () => undefined),
     releaseStudioPresence: vi.fn(async () => undefined),
-    cleanupOld: vi.fn(async () => 0),
     claimCommand: vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => false),
     setDoc: vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined),
     getDocs: vi.fn<(...args: unknown[]) => Promise<{ docs: unknown[] }>>(async () => ({ docs: [] })),
@@ -59,7 +58,6 @@ vi.mock('@/services/agent/RemoteRelayService', async (importOriginal) => {
             updateDispatchTaskStatus: vi.fn(async () => undefined),
             pushDesktopState: wiringMocks.pushDesktopState,
             releaseStudioPresence: wiringMocks.releaseStudioPresence,
-            cleanupOld: wiringMocks.cleanupOld,
         },
     };
 });

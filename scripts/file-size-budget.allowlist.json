@@ -26,7 +26,6 @@
   "packages/renderer/src/services/MembershipService.ts": 1257,
   "packages/renderer/src/services/agent/AgentService.ts": 2532,
   "packages/renderer/src/services/agent/BaseAgent.ts": 2104,
-  "packages/renderer/src/services/agent/RemoteRelayService.ts": 1026,
   "packages/renderer/src/services/agent/tools/DirectorTools.ts": 1177,
   "packages/renderer/src/services/intelligence/FirebaseIntelligenceService.ts": 1515,
   "packages/renderer/src/services/timeline/TimelinePhaseTemplates.ts": 1153,
