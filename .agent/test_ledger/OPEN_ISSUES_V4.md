@@ -4626,3 +4626,14 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Module:** `modules/screenwriter/ScreenwriterDashboard.tsx` (`DEFAULT_SCENES`, `createDefaultDraft`)
 - **Evidence:** production 2026-11-29: three hard-coded scenes and a song concept fill a new draft and can be exported or sent to Creative Studio as if they were the artist's. Breaks the no-mock-data rule.
 - **Acceptance:** a new draft starts empty with an honest empty state; saved drafts are unchanged.
+
+### ISSUE-1743: Every page load is treated as a sign-out, so Instagram cannot connect and local work is wiped
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/deep-links-and-release-card`; not yet seen on production
+- **Severity:** 🔴 CRITICAL
+- **Module:** `packages/renderer/src/providers/AppInitializationProvider.tsx` (`AuthInitializationProvider`)
+- **Evidence:** production 2026-11-29, web, owner's real account: two Instagram reconnects, both accepted by Facebook with the same four scopes, ended at "OAuth state mismatch". Health stayed RECONNECT_REQUIRED and the exchange function logged no call. A diagnostic marker under an OAuth key was gone after an ordinary same-site reload while a plain key beside it survived.
+- **Cause:** the page starts with no user until Firebase answers. The provider read that as signed out and ran the account-boundary cleanup with no account, while the last-account marker still named the artist, so everything account-owned was cleared.
+- **Reach (from code):** Spotify, Instagram, TikTok, Gmail and Outlook connections that return by page load; local Screenwriter and workflow drafts, community webhook, visa checklist, tool approvals, offline audio and media caches. Each reload cleared them for the same artist. Only the OAuth keys were observed on production.
+- **Change (branch):** the signed-out cleanup waits for a real answer from sign-in; a timed-out check is not an answer. A sign-out and a change of account clear as before, and the OAuth state check is unchanged.
+- **Acceptance:** on production an Instagram reconnect finishes and the health status leaves RECONNECT_REQUIRED.
