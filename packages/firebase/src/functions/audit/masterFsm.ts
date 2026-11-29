@@ -6,6 +6,7 @@ import {
     type LifecycleActor,
     type MasterLifecycleStatus,
 } from '@indii/shared';
+import { recordDomainEventInTransaction } from '../music/canonicalMusicCatalogStore';
 
 /**
  * masterFsm — the ONLY writer of `users/{uid}/master_admin/{masterHash}`
@@ -13,7 +14,9 @@ import {
  *
  * Every transition is a Firestore transaction that: reads current state,
  * validates the edge against the shared legal-edge table, appends the history
- * chain, and stamps timestamps. Illegal transitions throw; re-confirming the
+ * chain, stamps timestamps, and records a `master.lifecycle_changed` domain
+ * event in the same transaction (no change without its event, no event
+ * without its change). Illegal transitions throw; re-confirming the
  * current status is an idempotent no-op. Clients can never write this
  * collection (firestore.rules: read-only for the owner).
  */
@@ -94,6 +97,7 @@ export async function ensureMasterAdminState(
             catalogVisibility: 'private',
             enteredAt: nowIso,
             history: [],
+            lifecycleVersion: 0,
             openTaskIds: [],
             createdAt: nowIso,
             updatedAt: nowIso,
@@ -140,6 +144,12 @@ export async function transitionMasterLifecycle(
         const now = Timestamp.now();
         const nowIso = now.toDate().toISOString();
         const history = Array.isArray(data['history']) ? [...(data['history'] as unknown[])] : [];
+        // Legacy documents predate the counter; their uncapped history length is
+        // the number of transitions so far, and none of them recorded an event.
+        const priorVersion = typeof data['lifecycleVersion'] === 'number' && Number.isSafeInteger(data['lifecycleVersion'])
+            ? data['lifecycleVersion']
+            : history.length;
+        const lifecycleVersion = priorVersion + 1;
         history.push({ from, to, at: nowIso, actor, ...(reason ? { reason } : {}) });
         // Bounded history: keep the most recent MAX_HISTORY transitions.
         const trimmedHistory = history.slice(-MAX_HISTORY);
@@ -148,10 +158,35 @@ export async function transitionMasterLifecycle(
             lifecycle: to,
             enteredAt: now,
             'history': trimmedHistory,
+            lifecycleVersion,
             updatedAt: now,
             serverUpdatedAt: now,
             ...(to === 'ADMIN_LOCKED' && metadata.ledgerReceiptId ? { ledgerReceiptId: metadata.ledgerReceiptId } : {}),
             ...(to === 'DISTRIBUTION_READY' && metadata.distributionReadyRef ? { distributionReadyRef: metadata.distributionReadyRef } : {}),
+        });
+        recordDomainEventInTransaction(tx, getDb(), { kind: 'user', id: userId }, {
+            schemaVersion: 'music-domain-event.v1',
+            eventId: `master.lifecycle_changed:${masterHash}:${lifecycleVersion}`,
+            eventType: 'master.lifecycle_changed',
+            subject: { entityId: `master:${masterHash}`, entityType: 'sound_recording' },
+            relatedEntities: [],
+            occurredAt: nowIso,
+            recordedAt: nowIso,
+            details: {
+                from,
+                to,
+                actor,
+                lifecycleVersion,
+                ...(reason ? { reason: reason.slice(0, 2048) } : {}),
+                ...(to === 'ADMIN_LOCKED' && metadata.ledgerReceiptId ? { ledgerReceiptId: metadata.ledgerReceiptId } : {}),
+            },
+            provenance: {
+                state: 'DOCUMENTED',
+                sourceType: 'SYSTEM',
+                sourceId: 'masterFsm',
+                evidence: [],
+                observedAt: nowIso,
+            },
         });
         result = { from, to, changed: true };
     });

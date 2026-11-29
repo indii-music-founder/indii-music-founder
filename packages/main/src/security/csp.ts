@@ -14,6 +14,7 @@ import log from 'electron-log';
 import { session } from 'electron';
 import crypto from 'node:crypto';
 import { applyGoogleFirebaseCorsHeaders } from './cors';
+import { logSafeUrl } from './logSafeUrl';
 
 // ============================================================================
 // Configuration
@@ -214,7 +215,7 @@ export function applyCSP(): void {
             responseHeaders,
         );
         if (isDev && corsResult.applied) {
-            log.info(`[CORS Applied] ${details.method} ${details.url || ''} origin=${corsResult.allowedOrigin} initiator=${(details as { initiator?: string }).initiator}`);
+            log.info(`[CORS Applied] ${details.method} ${logSafeUrl(details.url)} origin=${corsResult.allowedOrigin} initiator=${(details as { initiator?: string }).initiator}`);
         }
 
         callback({ responseHeaders });

@@ -402,7 +402,7 @@ export default function CommandPad({
           </div>
         </div>
         
-        <div className="flex overflow-x-auto gap-3.5 pb-2 -mx-2 px-2 snap-x snap-mandatory hide-scrollbar">
+        <div className="flex overflow-x-auto gap-3.5 pb-2 -mx-2 px-2 snap-x snap-mandatory no-scrollbar">
           {quickActions.map((action, idx) => (
             <motion.button
               key={action.id}

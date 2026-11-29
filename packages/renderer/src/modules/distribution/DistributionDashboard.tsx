@@ -105,7 +105,7 @@ export default function DistributionDashboard() {
 
                     {/* Tabs */}
                     <Tabs value={currentTab} onValueChange={handleTabChange} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                        <div className="px-4 md:px-6 border-b border-white/5 flex-shrink-0 overflow-x-auto scrollbar-hide bg-black/5">
+                        <div className="px-4 md:px-6 border-b border-white/5 flex-shrink-0 overflow-x-auto no-scrollbar bg-black/5">
                             <TabsList className="bg-transparent gap-6 p-0 h-14 inline-flex">
                                 <TabsTrigger
                                     value="releases"

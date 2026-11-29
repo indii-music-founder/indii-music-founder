@@ -224,7 +224,7 @@ function MerchWorkspaceCenter({
             <div className="pointer-events-none absolute left-[-10%] top-[-20%] h-[500px] w-[500px] rounded-full bg-[#FFE135]/5 blur-[120px]" />
             <div className="pointer-events-none absolute bottom-[-20%] right-[-10%] h-[500px] w-[500px] rounded-full bg-lime-400/5 blur-[120px]" />
 
-            <div className="relative z-10 flex h-12 min-w-0 items-center gap-1 overflow-x-auto border-b border-white/[0.06] bg-[#0c0c12]/80 backdrop-blur-xl px-4 scrollbar-hide">
+            <div className="relative z-10 flex h-12 min-w-0 items-center gap-1 overflow-x-auto border-b border-white/[0.06] bg-[#0c0c12]/80 backdrop-blur-xl px-4 no-scrollbar">
                 {([
                     { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
                     { id: 'inventory', label: 'Catalog', icon: Package },

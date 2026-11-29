@@ -33,4 +33,10 @@ if (/\b(?:firebase\s+functions:delete|gcloud\s+functions\s+delete)\b/.test(produ
   throw new Error('Ordinary production deployment must not delete Cloud Functions; use a separately reviewed migration.');
 }
 
+// ISSUE-1728: gcloud projections are not JMESPath. `[?name=='X']` silently yields an empty value.
+const jmesPathProjections = productionWorkflow.split('\n').filter((line) => /--format=.*\[\?/.test(line));
+if (jmesPathProjections.length) {
+  throw new Error(`gcloud --format does not support JMESPath filters; use filter()/extract(): ${jmesPathProjections.map((line) => line.trim()).join(' | ')}`);
+}
+
 console.log(`Verified canonical-repository guards on ${deployScripts.length} production deploy scripts across ${manifests.length} manifests.`);

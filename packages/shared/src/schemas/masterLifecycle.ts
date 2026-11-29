@@ -115,6 +115,12 @@ export const MasterAdminStateSchema = z
         catalogVisibility: MasterCatalogVisibilitySchema.default('private'),
         enteredAt: z.string().datetime(),
         history: z.array(LifecycleTransitionSchema).max(200),
+        /**
+         * Monotonic transition counter (history is capped, so its length is not
+         * a version). Each change records `master.lifecycle_changed` with id
+         * `master.lifecycle_changed:{masterHash}:{lifecycleVersion}`.
+         */
+        lifecycleVersion: z.number().int().nonnegative().optional(),
         openTaskIds: z.array(z.string().min(1).max(160)).max(500),
         /** Set when lifecycle reaches ADMIN_LOCKED (content-addressed receipt id). */
         ledgerReceiptId: z.string().regex(/^[0-9a-zA-Z_.-]{1,128}$/).optional(),

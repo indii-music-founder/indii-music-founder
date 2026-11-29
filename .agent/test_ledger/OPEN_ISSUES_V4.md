@@ -4025,6 +4025,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 - **Change (2026-11-23):** the CSP cause was addressed in #1002 (`mediaUrlToBlob` decodes `data:` URLs locally instead of `fetch`). Branch `claude/dropzone-real-progress` removes the simulated progress (random delay and random increments) from `GlobalDropZone`: the item is marked uploading at once and progress is the `FileReader` read progress. Test `GlobalDropZone.test.tsx` (drop a file → progress ends at 100, then success); it would also pass on the old code, so it guards the flow rather than proving the change. ESLint 0 errors. Still open: the base64 round trip holds a 33 MB WAV as a ~45 MB string, and a drop over an open dialog goes to the global queue.
 - **Large-file change (2026-11-23, branch `claude/dropzone-no-base64`):** dropped audio is now handed over as a `blob:` URL for the `File` (CSP `connect-src` already allows `blob:`) instead of being read into a base64 `data:` string, so a 33 MB WAV no longer becomes a ~45 MB string in memory; `StorageService.saveItem` uploads `blob:` audio with its real MIME and extension (`mediaExtension`, shared with the `data:` branch, now also maps `audio/wave` and `audio/x-flac`). The library file node now takes its extension from the saved storage path, so a WAV upload is no longer named `.mp3`. Images and documents keep the read-progress path. Tests: audio drop passes a `blob:` URL; `mediaExtension` cases; full renderer run 1,238 files passed, only the 2 known `milestones.test.ts` failures; typecheck 0 errors; ESLint 0 errors. Still open: a drop over an open dialog goes to the global queue.
+- **Dialog drops (2026-11-28, branch `claude/drop-over-dialog`):** a drop whose target is inside an open `dialog`/`alertdialog` no longer goes to the global library queue; if the dialog's own drop zone did not take it, a notice says "To add files here, use the upload buttons in this window." (Jev: 1 call, 432/67 tokens, clean 0.98). Test: drop inside a dialog adds nothing to the queue; shared component suites 5 files passed; renderer tsc 0 errors; ESLint 0 errors. Not seen live.
 ### ISSUE-1694: A master ingested on the web never reaches the track library, so Submit Release cannot list it
 
 - **Status:** 🟡 PARTIAL — change on branch `claude/qc-master-to-library`; not yet seen on production
@@ -4243,6 +4244,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Production check after #1008 (2026-11-23 14:07 UTC, build `925d01f53`, deploy run actions/runs/45186524129, owner's existing session, no mocks):** the send still failed, now with the plain text "Getting this reply ready took too long. Please send your message again." The new stage log names the cause: `{"context store":207,"working context":208,"conversation history":6260,"memory recall":17339,"active plans":17339,"product skill":17339,"elapsedMs":30059}` — the directive read started at 0.2 s and was still pending at 30 s. Every Firestore read in the turn hit its limit (saved memories 1 s, older summary 5 s, plans 3 s, memory recall 8 s, fallback 3 s); the REST aggregation calls on load finished in under 250 ms. IndexedDB showed 5 app tabs sharing the Firestore cache (`persistentMultipleTabManager`, `experimentalForceLongPolling`), with the network owner a background tab (`inForeground: false`); reads from other tabs go through it. Likely cause: the owner tab is throttled by Chrome. Not proven (no single-tab run yet).
 - **Third fix (branch `claude/firestore-read-stall`):** `ArtistDirectiveService.getDirective` waits 5 s for the server, then uses the copy saved on this device if there is one (not kept in memory, so the next turn asks the server again); with no saved copy it keeps waiting for the server as before. Tests: 3 new cases (device copy after 5 s then server next time; no device copy waits for server; fast server never reads the device copy); renderer services 641 files passed, only the 2 known `milestones.test.ts` failures; typecheck exit 0; ESLint 0 errors. Not verified: whether this device's cache holds the directive, and the multi-tab cause itself (next: a run with only one app tab open, and a decision on the tab manager).
 - **Fourth fix (branch `claude/firestore-tab-cache`, owner approved changing tab behaviour 2026-11-23):** Firestore now uses `persistentSingleTabManager({ forceOwnership: false })` instead of the shared multi-tab cache. The first app tab keeps the offline cache; any other tab falls back to an in-memory cache with its own connection (the SDK does this on `failed-precondition`), so a throttled background tab can no longer hold up reads in the visible one. Trade-off: extra tabs lose offline persistence across reloads and no longer share cached data. Production repeat on build `057eba5c2` (with #1010, 2026-11-23 17:07 UTC): same timeout; stage log `{"conversation history":5236,"memory recall":16314,…,"elapsedMs":30030}` with the directive still pending at 30 s, so the device-copy fallback did not help in shared-cache mode. IndexedDB at that moment: the visible, focused tab was client `c54228` (`inForeground: true`), but the network owner was background client `c70722`; 5 clients registered. Test: `firebase.appcheck.test.ts` asserts the single-tab manager without forced ownership (5/5); firestore mocks updated in 7 test files; full renderer run 1,233 files passed, only the 2 known `milestones.test.ts` failures; typecheck exit 0; ESLint 0 errors. Not verified on production.
+- **Routing time limits (2026-11-28, branch `claude/boardroom-routing-deadline`):** the 2026-11-23 turn that sat on "Understanding your request…" for 5 minutes was in the routing steps, which had no time limit. `determineBoardroomIntent` now has 45 s and falls back to read-only discussion (no actions) if it stalls; `determineOrchestrationPath` has 90 s and then ends with the plain "took too long" message; Stop still cancels at once; each timeout logs its stage. Which of the two stalled on 2026-11-23 was not proven. Tests: `boardroomRoutingDeadline.test.ts` (4); orchestration + AgentService suites 11 files passed; renderer tsc 0 errors; ESLint 0 errors; file-size budget OK. Not seen live.
 ### ISSUE-1714: Boardroom shows internal names and hype words to artists
 
 - **Status:** 🟡 PARTIAL — fixed on branch `claude/boardroom-copy`; not yet seen on production
@@ -4303,6 +4305,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 - **Main deploy follow-up (2026-11-23):** #1013 added the `updater:download` IPC handler and preload call but not the channel in `KNOWN_IPC_CHANNELS` (`packages/main/src/main.ts`), so the two IPC parity tests failed and main deploy run actions/runs/45214184926 went red (unit shards 6 and 10). The allowlist is logged, not enforced, so the download call itself was not blocked. Fixed on branch `claude/ipc-updater-download`; `packages/main` suites 87 files passed; ESLint 0 errors.
 - **Release (2026-11-23):** v2.0.0 tagged on `f4dc8b904` (#1024); Release run https://github.com/indii-music-founder/indii-music-founder/actions/runs/45252898158 green, assets `indii.music-2.0.0-arm64.dmg` (681,878,559 bytes), blockmap, `latest-mac.yml`. Packaged 2.0.0 checked locally: `getConfig` → Founders Version Two / 2 / installMode browser; `check` ignores 1.83.0 as older. #1013 missed the `updater:download` IPC allowlist entry (main.ipc.test failed in deploy run 45214184926); fixed by `c9bcf6f8a`, which is in v2.0.0. An earlier v2.0.0 tag landed on another session's unmerged commit (`48aa72877`); that run was cancelled before publishing and the tag was moved.
+- **Installed check (2026-11-28):** `/Applications/indii.music.app` is 2.0.4 and `releases/latest` serves 2.0.5. Whether 2.0.4 showed the prompt is not known: its log rolls over in about 30 minutes (ISSUE-1728) and no updater line survives. Correction: the missing `updater:download` allowlist entry never blocked the button (allowlist is logged, not enforced).
 
 ### ISSUE-1717: Every packaged desktop build since 2026-11-08 crashes at launch (no window)
 
@@ -4314,16 +4317,19 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** the packaged 2.0.0 app opens its window on macOS.
 - **Closure evidence:** commit ca1b80f34 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/45252898158
 - **Verified:** packaged 2.0.0 built from `ca1b80f34` opened its window and loaded the studio locally on 2026-11-23 (main log "App Ready (Primary Instance)"); the v2.0.0 Release run above published DMG, blockmap and latest-mac.yml.
+- **Correction (2026-11-28):** "every packaged build since 2026-11-08" was inferred from the code; no packaged build released between 2026-11-08 and 2.0.0 was tested. The observed failure is the local 2.0.0 build's main process.
 
 ### ISSUE-1715: Distribution center column is cut off at the bottom
 
-- **Status:** 🟡 PARTIAL — deployed on main in #1012 (`a667445c9`, CI run 45258173658); short-window production scroll check pending
+- **Status:** ✅ FIXED — production scroll reaches the end of the release card (2026-11-28)
 - **Severity:** 🟡 MEDIUM
 - **Module:** Distribution (also Finance and Legal tab shells)
 - **Evidence:** production 2026-11-23, owner's screenshot of /distribution: the release card under "Submit Release" ends at the window edge with no way to scroll. Live measurement: the column `flex-1 flex flex-col min-w-0` was 1128px tall inside a 907px `main` with `overflow-hidden`, so 221px was clipped; the inner `overflow-y-auto` never got a bounded height (no `min-h-0` in the flex chain).
 - **Change (branch):** `min-h-0` on the Distribution column, its Tabs, and the scroll area (scroll area now shows the standard thin scrollbar instead of hiding it); `min-h-0` on the Finance and Legal Tabs shells, which use the same pattern. DistributionDashboard tests 14/14.
 - **Deploy sync (2026-11-24):** #1012 (`a667445c9`) is live via green production deploy run `https://github.com/indii-music-founder/indii-music-founder/actions/runs/45258173658`; short-window screenshot check remains open before setting terminal status.
 - **Acceptance:** on production at a short window height the Distribution center column scrolls to the end of the release card.
+- **Production check (2026-11-28, build `index-CSiyJ004.js`, owner's existing Chrome session, viewport 1200×863):** real mouse-wheel scroll moved the Distribution column to its end (137/137 px); the whole Assembly Line Halo card, including its last row, ends at 839 px inside the 863 px viewport. Finance and Legal were not measured.
+- **Closure evidence:** commit a667445c9 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/45258173658
 
 ### ISSUE-1718: Desktop builds ship without MCP servers, execution scripts or agent catalog; v2.0.0 release upload failed
 
@@ -4335,6 +4341,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Not covered:** `packages/raw-converter/target/release/indii-raw` is not built anywhere in CI (electron-builder logs "file source doesn't exist" and skips it); RAW conversion is unavailable in packaged builds.
 - **Acceptance:** re-tagged v2.0.0 Release run is green with DMG, blockmap and `latest-mac.yml` attached; the installed app connects to the local MCP server.
 - **Release (2026-11-23):** merged as `f4dc8b904` (#1024); v2.0.0 Release run https://github.com/indii-music-founder/indii-music-founder/actions/runs/45252898158 green with all three assets (DMG grew from ~295 MB to ~682 MB with the bundled servers, scripts and catalog).
+- **Installed check (2026-11-28, 2.0.4):** both bundled servers run as children of the app process (pid 51319, up 2 d 7 h). A live child process is not proof of a tool call; no tool was called.
 
 ### ISSUE-1719: v2.0.0 desktop release can't sign in ("Missing VITE_FIREBASE_API_KEY in .env"); unsigned DMG shows "damaged"
 
@@ -4346,7 +4353,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Open:** "damaged" on first open — an ad-hoc signature (`mac.identity: "-"`) should turn it into the right-click-Open "unidentified developer" warning; not tested.
 - **Ad-hoc signing & v2.0.2 prep (2026-11-24, branch `antigravity/desktop-adhoc-signing-202`):** set `"mac": { "identity": "-" }` in `electron-builder.json` (keeping `hardenedRuntime: false`, `gatekeeperAssess: false`, `notarize: false`), added `codesign --verify --deep --strict --verbose=2 "dist-electron/mac-arm64/indii.music.app"` after packaging in `.github/workflows/release.yml`, and bumped the workspace version to `2.0.2` so `v2.0.2` can be tagged cleanly after merge. Local `npm run build:studio` + `CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --arm64 --publish never` sealed all 727 bundle files with `Signature=adhoc` and passed `codesign --verify --deep --strict` (`valid on disk`, `satisfies its Designated Requirement`). Quarantine Gatekeeper prompt and v2.0.2 DMG sign-in remain pending tag release on macOS. Jev: not needed, build configuration and version bump only.
 - **Acceptance:** a new v2.0.x DMG signs in with no manual steps beyond the first-open warning.
-
+- **Installed check (2026-11-28, 2.0.4):** `codesign -dv` reports `Signature=adhoc`; no quarantine attribute is present. How the owner's first open and sign-in went was not observed.
 
 ### ISSUE-1720: Boardroom follow-ups — autorater fast model, unused CommandBar removal, and ISSUE-757 memory-recall e2e flake
 
@@ -4440,3 +4447,44 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** Squash commit `f59afdb8` (#1008) added the shared `McpToolDeclarations.ts` constants but kept the older inline blocks. All 9 remote MCP tools were declared twice; for example, `stage_stripe_payouts` also appeared as `{ releaseId }`, while the server requires `artistId` and `payoutPeriod`. The ISSUE-1709 test only checked `toContain`, so the duplicates passed.
 - **Fix:** Removed the 9 stale inline blocks. The declarations test now also asserts that each MCP tool name is declared exactly once per agent.
 - **Verification:** Without the fix, the uniqueness assertion failed for all 9 tools; with it, 9/9 pass. Renderer agent service suites passed 2,456 tests; `npm run typecheck` and scoped ESLint at `--max-warnings=0` pass.
+
+### ISSUE-1728: Production deploy rebuilds unchanged print workers and fails on Cloud Run CPU quota
+
+- **Status:** 🟡 PARTIAL (2026-11-28, repaired on `claude/deploy-worker-skip-check`; needs a main deploy that shows both workers skipped.)
+- **Severity:** 🟠 HIGH (main deploys go red; hosting, rules and Functions are already live by then)
+- **Module:** `.github/workflows/deploy.yml` (Deploy authenticated print preparation worker), `scripts/check-production-deploy-guards.mjs`
+- **Evidence:** Run 46187447460 attempt 1 failed only at that step. Revision `engine-dsp-00746-pq5` was refused: `Quota exceeded for total allowable CPU per project per region`. Run 46086267682 attempt 1 failed the same way (`engine-dsp-00742-8vw`). The skip check's gcloud filter returns empty against the live services, so both workers rebuilt on every push although their source last changed 2026-10-05. Both refusals followed a Functions rollout of about 265 revisions within 5 minutes.
+- **Fix:** Read the source hash from the latest ready revision with a working gcloud projection, and print both hashes. A guard rejects JMESPath filters in deploy.yml `--format`.
+- **Remaining risk:** When engine-dsp source really changes in the same push as a large Functions rollout, the quota can still refuse it; rerun the failed job. Flag-only changes (CPU, memory) to either worker need a `workflow_dispatch` run, which forces both deploys.
+- **Acceptance:** A push deploy on main shows both "matches live Cloud Run service — skipping rebuild" notices and a green run URL is recorded here.
+
+### ISSUE-1731: Desktop log records full request URLs (session ids, API key) and rolls over in about 30 minutes
+
+- **Status:** 🟡 PARTIAL — query strings dropped on branch `claude/scrollbar-and-log-urls`; volume already addressed in 2.0.5
+- **Merge reconciliation (2026-11-28):** Renumbered from ISSUE-1728 because the deployment fix independently used that ID; both findings are retained.
+- **Severity:** 🟠 HIGH
+- **Module:** `packages/main/src/security/index.ts`, `packages/main/src/security/csp.ts`
+- **Evidence:** 2026-11-28, installed 2.0.4: the two 1 MB log files covered 16:09–17:18. Counted without reading values: 4,502 `SID=`, 4,502 `gsessionid=` and 4 `?key=` query parameters. About 5,400 lines were "[CORS Applied]"; startup, MCP and updater lines were already gone. `e72bfc601` (2.0.5) limits that line to dev, but request errors, token refreshes and successful token calls still log the whole URL in production.
+- **Change (branch):** `logSafeUrl` keeps origin and path only, used at all three call sites. Test: `logSafeUrl.test.ts`, including a source check that fails on a raw `details.url` in a log call.
+- **Acceptance:** an installed build with this change writes no query string from a request URL.
+
+### ISSUE-1729: Bright white scrollbar under the Distribution tabs
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/scrollbar-and-log-urls`; not yet seen on production
+- **Severity:** 🟢 LOW
+- **Module:** 11 renderer components (Distribution, Marketing, Merch, Onboarding, Showroom, Social, others)
+- **Evidence:** production 2026-11-28, 1200 px window: a 16 px default scrollbar below the tabs. `scrollbar-hide`, `hide-scrollbar` and `scrollbar-none` are used but defined nowhere.
+- **Change (branch):** horizontal strips use `no-scrollbar`; vertical scrollers use `custom-scrollbar`. `scrollbarClasses.test.ts` fails on any undefined name.
+- **Acceptance:** no white scrollbar under the Distribution tabs at 1200 px on production.
+
+### ISSUE-1730: Idle desktop app keeps opening Firestore write-channel requests
+
+- **Status:** 🟡 PARTIAL — client cause addressed on branch `claude/scrollbar-and-log-urls`; not yet seen in an installed build
+- **Severity:** 🟠 HIGH
+- **Module:** `RemoteRelayService.cleanupOld`, `StudioExecutorCore` (30-minute cadence)
+- **Evidence:** 2026-11-28, installed 2.0.4. Log 17:35–18:22: 434 then 433 write sessions, about 0.33 s each, rounds of up to 18 and 8 minutes. Cloud Monitoring, two hours, project-wide: 7,799 DELETEs denied by rules. Owner's records: 145 relay commands older than 24 h (all `executionTarget: studio`) plus 288 responses older than 24 h = 433; `firestore.rules` refuses both kinds.
+- **Cause:** cleanup tries to delete records no client may delete. `02d4ec6e0` (2026-11-15) changed it from stopping at the first refusal to `Promise.allSettled` over all of them; each refusal closes the write stream.
+- **Possible effect, not proven:** client writes share that stream in order, so an artist's write may wait behind a round (ISSUE-1707 submit stall, ISSUE-1708 slow save). Those were web sessions; whether web runs this cleanup was not checked.
+- **Change (branch):** `relayCleanup.ts` deletes only non-Studio commands, one at a time, stopping at the first refusal; responses untouched. Two new tests fail on the old code. Rules unchanged.
+- **Open:** nothing on the server removes old Studio commands or responses; removing them permanently deletes stored remote conversations and needs the owner's decision.
+- **Acceptance:** an installed build with this change idles 35 minutes with no repeating write sessions, and denied DELETEs fall to near zero.

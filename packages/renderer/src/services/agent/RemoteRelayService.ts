@@ -32,14 +32,13 @@ import {
     orderBy,
     limit,
     serverTimestamp,
-    deleteDoc,
-    getDocs,
     runTransaction,
     Timestamp,
     type Unsubscribe,
     type WithFieldValue,
 } from 'firebase/firestore';
 import { db, auth } from '@/services/firebase';
+import { deleteClientOwnedCommands } from '@/services/agent/relayCleanup';
 import { logger } from '@/utils/logger';
 import { isFirebaseE2EMockEnabled } from '@/utils/e2eMode';
 import { getRealAuthenticatedUserId } from '@/utils/authGuards';
@@ -936,8 +935,8 @@ class RemoteRelayService {
     // -----------------------------------------------------------------------
 
     /**
-     * Delete all commands and responses older than the given age (in hours).
-     * Call periodically to prevent unbounded Firestore growth.
+     * Delete the old commands a client may delete. Studio commands and all
+     * responses are server-owned; only the server can remove them.
      */
     async cleanupOld(maxAgeHours = 24): Promise<number> {
         if (!Number.isFinite(maxAgeHours) || maxAgeHours <= 0) {
@@ -947,19 +946,9 @@ class RemoteRelayService {
         if (!uid) return 0;
 
         const cutoff = Timestamp.fromMillis(Date.now() - maxAgeHours * 60 * 60 * 1000);
-        let deleted = 0;
-
-        const purgeQuery = async (colRef: ReturnType<typeof getCommandsRef>, field: 'createdAt' | 'timestamp') => {
-            if (!colRef) return;
-            const snap = await getDocs(query(colRef, where(field, '<', cutoff)));
-            const results = await Promise.allSettled(snap.docs.map((d) => deleteDoc(d.ref)));
-            for (const res of results) {
-                if (res.status === 'fulfilled') deleted++;
-            }
-        };
-
-        await purgeQuery(getCommandsRef(), 'createdAt');
-        await purgeQuery(getResponsesRef(), 'timestamp');
+        const colRef = getCommandsRef();
+        if (!colRef) return 0;
+        const deleted = await deleteClientOwnedCommands(colRef, cutoff);
 
         if (deleted > 0) {
             logger.info(`[RemoteRelay] Cleaned up ${deleted} old relay documents`);

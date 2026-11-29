@@ -1,5 +1,7 @@
 # Boardroom Modernization Plan (living, agent-neutral) — 2026-11-19
 
+> **2026-11-28 integration:** `codex/merge-all-to-main-20261128` integrates the ISSUE-1710 routing deadlines: 45 seconds for intent with read-only fallback, 90 seconds for planning with a visible timeout, and immediate Stop propagation. Local validation passed: full typecheck, lint (0 errors / 254 warnings), 1,724 Vitest files / 13,804 tests, 386 Firestore rules tests, and the production build. Signed-in acceptance remains unverified.
+
 > For Claude, Gemini, Codex, Droid, Jules, Antigravity. Read `CLAUDE.md` / `AGENTS.md` first.
 > **Ledger:** findings below become `ISSUE-1624+` in `.agent/test_ledger/OPEN_ISSUES_V4.md` (V4 is active; V3 is sealed).
 > **Claimed by:** Codex — Phase 3 (Faster), 2026-11-20

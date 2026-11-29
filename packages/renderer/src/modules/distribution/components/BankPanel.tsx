@@ -194,7 +194,7 @@ export const BankPanel: React.FC = () => {
                                 </button>
                             </div>
 
-                            <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 scrollbar-hide">
+                            <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
                                 {splits.map((split, idx) => (
                                     <div key={idx} className="flex items-center gap-3">
                                         <input

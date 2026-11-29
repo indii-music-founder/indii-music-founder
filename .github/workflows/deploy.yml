@@ -1144,12 +1144,23 @@ jobs:
           PRINT_PREP_HASH=$(git rev-parse HEAD:execution/print_prep)
           ENGINE_DSP_HASH=$(git rev-parse HEAD:packages/engine-dsp)
 
-          LIVE_PRINT_PREP_HASH=$(gcloud run services describe print-prep \
-            --project indii-music-founder --region us-central1 \
-            --format="value(spec.template.spec.containers[0].env[?name=='SOURCE_TREE_HASH'].value)" 2>/dev/null || true)
-          LIVE_ENGINE_DSP_HASH=$(gcloud run services describe engine-dsp \
-            --project indii-music-founder --region us-central1 \
-            --format="value(spec.template.spec.containers[0].env[?name=='SOURCE_TREE_HASH'].value)" 2>/dev/null || true)
+          # Hash of the revision that is actually serving. A refused revision still
+          # leaves its hash on the service template, so never read it from there.
+          # gcloud --format has no JMESPath ([?...]); use filter()/extract().
+          ready_source_hash() {
+            local revision
+            revision=$(gcloud run services describe "$1" \
+              --project indii-music-founder --region us-central1 \
+              --format="value(status.latestReadyRevisionName)") || return 0
+            [ -n "$revision" ] || return 0
+            gcloud run revisions describe "$revision" \
+              --project indii-music-founder --region us-central1 \
+              --format="value(spec.containers[0].env.filter('name:SOURCE_TREE_HASH').extract('value').flatten())" || return 0
+          }
+          LIVE_PRINT_PREP_HASH=$(ready_source_hash print-prep)
+          LIVE_ENGINE_DSP_HASH=$(ready_source_hash engine-dsp)
+          echo "print-prep: source $PRINT_PREP_HASH, serving ${LIVE_PRINT_PREP_HASH:-none}"
+          echo "engine-dsp: source $ENGINE_DSP_HASH, serving ${LIVE_ENGINE_DSP_HASH:-none}"
 
           DEPLOY_PRINT_PREP=false
           DEPLOY_ENGINE_DSP=false

@@ -5,6 +5,7 @@ import {
     recordPreflightRequestHeaders,
     clearPreflightRequestHeaders,
 } from './cors';
+import { logSafeUrl } from './logSafeUrl';
 
 const FIREBASE_DESKTOP_REFERRER = 'https://indii.music/';
 const FIREBASE_DESKTOP_ORIGIN = 'https://indii.music';
@@ -160,7 +161,7 @@ export function configureSecurity(session: Session) {
         clearPreflightRequestHeaders((details as { id?: number }).id);
         const url = details?.url || '';
         if (url.includes('googleapis.com') || url.includes('cloudfunctions.net') || url.includes('firebaseapp.com') || url.includes('run.app')) {
-            log.error(`[WebRequest ERROR] ${details.method} ${details.url} -> ${details.error} (initiator: ${(details as { initiator?: string }).initiator})`);
+            log.error(`[WebRequest ERROR] ${details.method} ${logSafeUrl(url)} -> ${details.error} (initiator: ${(details as { initiator?: string }).initiator})`);
         }
     });
 
@@ -168,7 +169,7 @@ export function configureSecurity(session: Session) {
         clearPreflightRequestHeaders((details as { id?: number }).id);
         const url = details?.url || '';
         if (url.includes('securetoken.googleapis.com') || url.includes('mintElectronAppCheckToken') || url.includes('generateContentStream')) {
-            log.info(`[WebRequest OK] ${details.statusCode} ${details.method} ${details.url}`);
+            log.info(`[WebRequest OK] ${details.statusCode} ${details.method} ${logSafeUrl(url)}`);
         }
     });
 }
