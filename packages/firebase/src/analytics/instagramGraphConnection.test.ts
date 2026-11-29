@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { MetaInstagramConnectionError, exchangeFacebookInstagramConnection, resolveFacebookInstagramConnection } from './instagramGraphConnection.js';
+import { MetaInstagramConnectionError, assertSameMetaApp, exchangeFacebookInstagramConnection, resolveFacebookInstagramConnection } from './instagramGraphConnection.js';
 
 const input = {
     code: 'authorization-code',
@@ -102,3 +102,27 @@ describe('exchangeFacebookInstagramConnection', () => {
     });
 });
 
+describe('assertSameMetaApp (ISSUE-1746)', () => {
+    it('stops before the exchange when the Studio and the server use different Meta apps', () => {
+        expect(() => assertSameMetaApp('111', '222')).toThrow(expect.objectContaining({ code: 'META_APP_MISMATCH' }));
+    });
+
+    it('allows the same app, and older clients that do not send one', () => {
+        expect(() => assertSameMetaApp('111', '111')).not.toThrow();
+        expect(() => assertSameMetaApp(undefined, '222')).not.toThrow();
+    });
+});
+
+describe('Meta exchange failure (ISSUE-1746)', () => {
+    it("keeps only Meta's error numbers", async () => {
+        const fetcher = vi.fn().mockResolvedValueOnce({
+            ok: false, status: 400, text: vi.fn(),
+            json: vi.fn().mockResolvedValue({ error: { code: 100, error_subcode: 36008, message: 'contains authorization-code' } }),
+        } as never);
+
+        const failure = await resolveFacebookInstagramConnection(input, fetcher).catch((error: unknown) => error);
+
+        expect(failure).toMatchObject({ code: 'META_TOKEN_EXCHANGE_FAILED', provider: { status: 400, code: 100, subcode: 36008 } });
+        expect(JSON.stringify(failure)).not.toContain(input.code);
+    });
+});
