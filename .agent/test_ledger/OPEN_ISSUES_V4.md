@@ -4621,10 +4621,11 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1742: Screenwriter opens on invented scenes
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
 - **Severity:** 🟡 MEDIUM
 - **Module:** `modules/screenwriter/ScreenwriterDashboard.tsx` (`DEFAULT_SCENES`, `createDefaultDraft`)
 - **Evidence:** production 2026-11-29: three hard-coded scenes and a song concept fill a new draft and can be exported or sent to Creative Studio as if they were the artist's. Breaks the no-mock-data rule.
+- **Change (branch):** a new draft has no concept and no scenes, with one empty state on every tab. Export and Creative Studio need a scene. An empty draft saves, so removing the last scene no longer brings old scenes back; merely opening the page creates no cloud draft. The made-up screenplay title is now the project's name. Drafts already saved with the samples keep them.
 - **Acceptance:** a new draft starts empty with an honest empty state; saved drafts are unchanged.
 
 ### ISSUE-1743: Every page load is treated as a sign-out, so Instagram cannot connect and local work is wiped

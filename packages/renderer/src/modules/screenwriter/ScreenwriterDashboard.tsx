@@ -45,43 +45,13 @@ export function screenwriterDraftStorageKey(userId: string, projectId: string): 
     return `indii-screenwriter-draft-v2:${userId}:${projectId}`;
 }
 
-const DEFAULT_SCENES: StoryboardScene[] = [
-    {
-        id: '1',
-        sceneNumber: 1,
-        heading: 'EXT. CITY ALLEY - NIGHT',
-        description: 'Storefront lights glow through the rain. Puddles on the sidewalk reflect passing traffic as the artist walks toward the venue.',
-        cameraAngle: 'Extreme Wide Shot - Slow tracking lateral pan',
-        duration: 5,
-        veoPrompt: 'Documentary wide tracking shot of an artist walking through a rainy city alley at night, reflections in puddles, natural light.'
-    },
-    {
-        id: '2',
-        sceneNumber: 2,
-        heading: 'INT. UNDERGROUND METRO STATION - NIGHT',
-        description: 'The artist descends the concrete steps. Fluorescent lights flicker overhead. The hum of a distant train echoes through the tiled vault.',
-        cameraAngle: 'Medium Close Up - Low angle looking up',
-        duration: 8,
-        veoPrompt: 'Low-angle medium close-up of a musician walking down retro underground metro subway steps, dim flickering lighting, moody aesthetic.'
-    },
-    {
-        id: '3',
-        sceneNumber: 3,
-        heading: 'EXT. ROOFTOP OVERLOOK - DAWN',
-        description: 'The sky breaks into gold and violet gradients. The artist stands at the ledge, overlooking the waking city. Wind blows through their jacket.',
-        cameraAngle: 'High Angle Crane Shot - Orbit rotation',
-        duration: 7,
-        veoPrompt: 'Slow crane orbit of a singer on a rooftop at sunrise, warm light over the waking city, wind moving their jacket, analog film texture.'
-    }
-];
-
 function createDefaultDraft(): ScreenwriterDraft {
     return {
         activeTab: 'scriptwriter',
-        songConcept: 'An independent artist walks through a rainy city toward a show, then watches sunrise from a rooftop after the performance.',
+        songConcept: '',
         selectedTone: 'cinematic',
-        scenes: DEFAULT_SCENES,
-        selectedSceneId: DEFAULT_SCENES[0]?.id ?? '1',
+        scenes: [],
+        selectedSceneId: '',
     };
 }
 
@@ -120,9 +90,9 @@ function normalizeDraft(value: unknown): DraftLoadResult {
 
     return { draft: {
         activeTab: draft.activeTab === 'storyboard' || draft.activeTab === 'veoprompts' ? draft.activeTab : 'scriptwriter',
-        songConcept: typeof draft.songConcept === 'string' && draft.songConcept.trim() ? draft.songConcept : fallback.songConcept,
+        songConcept: typeof draft.songConcept === 'string' ? draft.songConcept : fallback.songConcept,
         selectedTone: draft.selectedTone === 'abstract' || draft.selectedTone === 'hype' ? draft.selectedTone : 'cinematic',
-        scenes: scenes.length > 0 ? scenes : fallback.scenes,
+        scenes,
         selectedSceneId: typeof draft.selectedSceneId === 'string' && scenes.some(scene => scene.id === draft.selectedSceneId)
             ? draft.selectedSceneId
             : (scenes[0]?.id ?? fallback.selectedSceneId),
@@ -142,6 +112,12 @@ function loadDraft(storageKey: string | null): DraftLoadResult {
     }
 }
 
+/** An empty draft is a valid thing to save; only export and handoff need scenes. */
+function hasUnsavableTiming(scenes: StoryboardScene[], timingRepairs: Record<string, string>): boolean {
+    return Object.keys(timingRepairs).length > 0
+        || (scenes.length > 0 && getStoryboardTimingError(scenes.map(scene => scene.duration)) !== null);
+}
+
 function saveDraft(storageKey: string | null, draft: ScreenwriterDraft): void {
     if (typeof window === 'undefined') return;
     if (!storageKey) return;
@@ -159,6 +135,7 @@ export default function ScreenwriterDashboard() {
         const projectId = state.currentProjectId;
         return userId && projectId ? { userId, projectId, storageKey: screenwriterDraftStorageKey(userId, projectId) } : null;
     }));
+    const projectName = useStore(state => state.projects?.find(project => project.id === state.currentProjectId)?.name);
     const storageKey = draftScope?.storageKey ?? null;
     const [initialLoad] = useState<DraftLoadResult>(() => loadDraft(storageKey));
     const initialDraft = initialLoad.draft;
@@ -226,7 +203,7 @@ export default function ScreenwriterDashboard() {
 
     useEffect(() => {
         if (hydratedKey !== storageKey) return;
-        if (Object.keys(timingRepairs).length > 0 || getStoryboardTimingError(scenes.map((scene) => scene.duration))) return;
+        if (hasUnsavableTiming(scenes, timingRepairs)) return;
         saveDraft(storageKey, {
             activeTab,
             songConcept,
@@ -238,7 +215,9 @@ export default function ScreenwriterDashboard() {
 
     useEffect(() => {
         if (!draftScope || hydratedKey !== storageKey || cloudHydratedKey !== storageKey) return;
-        if (Object.keys(timingRepairs).length > 0 || getStoryboardTimingError(scenes.map(scene => scene.duration))) return;
+        if (hasUnsavableTiming(scenes, timingRepairs)) return;
+        // Opening Screenwriter must not create a cloud draft nobody wrote.
+        if (cloudRevision === null && scenes.length === 0 && !songConcept.trim()) return;
         const payload: ScreenwriterDraftPayload = { activeTab, songConcept, selectedTone, scenes, selectedSceneId };
         const payloadSignature = JSON.stringify(payload);
         if (lastSyncedPayload.current === payloadSignature) return;
@@ -404,14 +383,15 @@ export default function ScreenwriterDashboard() {
     };
 
     const deleteScene = (id: string) => {
-        setScenes(prev => prev.filter(s => s.id !== id).map((s, idx) => ({ ...s, sceneNumber: idx + 1 })));
+        const remaining = scenes.filter(s => s.id !== id).map((s, idx) => ({ ...s, sceneNumber: idx + 1 }));
+        setScenes(remaining);
         setTimingRepairs(prev => {
             const next = { ...prev };
             delete next[id];
             return next;
         });
         if (selectedSceneId === id) {
-            setSelectedSceneId(scenes[0]?.id || '');
+            setSelectedSceneId(remaining[0]?.id ?? '');
         }
     };
 
@@ -422,6 +402,19 @@ export default function ScreenwriterDashboard() {
     const activeScene = scenes.find(s => s.id === selectedSceneId) || scenes[0];
 
     const totalDuration = scenes.reduce((acc, curr) => acc + curr.duration, 0);
+
+    const emptyState = (
+        <div className="flex flex-col items-center gap-3 py-8 text-center text-xs text-gray-400">
+            <p>No scenes yet. Add one to start your storyboard.</p>
+            <button
+                onClick={addBlankScene}
+                className="inline-flex items-center gap-1.5 rounded border border-dashed border-green-500/30 px-3 py-1.5 font-bold text-green-400 transition-colors hover:border-green-500/60 hover:text-green-300"
+            >
+                <Plus size={12} />
+                Add your first scene
+            </button>
+        </div>
+    );
 
     return (
         <ThreePanelDashboard
@@ -481,7 +474,7 @@ export default function ScreenwriterDashboard() {
                             <div className="flex justify-between py-1">
                                 <span className="text-gray-400">Word Count</span>
                                 <span className="font-mono font-bold text-white">
-                                    {scenes.reduce((acc, curr) => acc + curr.description.split(' ').length, 0)} words
+                                    {scenes.reduce((acc, curr) => acc + curr.description.split(/\s+/).filter(Boolean).length, 0)} words
                                 </span>
                             </div>
                         </div>
@@ -528,14 +521,14 @@ export default function ScreenwriterDashboard() {
                         <div className="space-y-2">
                             <button 
                                 onClick={handleExportScript}
-                                disabled={isExporting}
+                                disabled={isExporting || scenes.length === 0}
                                 className="w-full flex items-center justify-between px-3 py-2 text-xs font-bold bg-white text-black hover:bg-gray-200 rounded-lg transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
                             >
                                 <span className="flex items-center gap-1.5"><Download size={12} /> {isExporting ? 'Exporting...' : 'Export Script'}</span>
                             </button>
                             <button 
                                 onClick={handleOpenCreativeStudio}
-                                disabled={isHandoffLoading}
+                                disabled={isHandoffLoading || scenes.length === 0}
                                 className="w-full flex items-center justify-between px-3 py-2 text-xs font-bold border border-white/10 text-white hover:bg-white/5 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                             >
                                 <span className="flex items-center gap-1.5"><Send size={12} /> {isHandoffLoading ? 'Loading...' : 'Open Creative Studio'}</span>
@@ -585,6 +578,7 @@ export default function ScreenwriterDashboard() {
                         A saved scene contains an invalid duration. Its original value is preserved below; correct it before this draft can be saved, exported, or sent to Creative Studio.
                     </div>
                 )}
+                {activeTab !== 'scriptwriter' && !activeScene && emptyState}
                 <AnimatePresence mode="wait">
                     {activeTab === 'scriptwriter' && (
                         <motion.div
@@ -620,11 +614,12 @@ export default function ScreenwriterDashboard() {
                             {/* Screenplay preview */}
                             <div className="p-6 rounded-xl border border-white/5 bg-white/2 max-w-3xl mx-auto shadow-inner text-gray-100 select-text">
                                 <div className="text-center border-b border-white/5 pb-4 mb-6">
-                                    <h2 className="text-xl font-bold uppercase tracking-widest font-mono">NEON STREETREFLECTIONS</h2>
+                                    <h2 className="text-xl font-bold uppercase tracking-widest font-mono">{projectName || 'Untitled screenplay'}</h2>
                                     <p className="text-[10px] text-gray-500 font-mono mt-1">A Screenplay storyboard draft for music video release</p>
                                 </div>
 
                                 <div className="space-y-6 font-mono text-xs leading-relaxed max-w-2xl mx-auto">
+                                    {scenes.length === 0 && emptyState}
                                     {scenes.map((scene) => (
                                         <div 
                                             key={scene.id} 
@@ -663,7 +658,6 @@ export default function ScreenwriterDashboard() {
                                 <div className="p-5 rounded-xl border border-white/5 bg-white/1 flex flex-col justify-between h-80 relative overflow-hidden">
                                     <div className="absolute inset-0 bg-linear-to-b from-green-900/10 to-black pointer-events-none" />
                                     
-                                    {/* Mock Visual representation */}
                                     <div className="relative z-10 flex-1 flex flex-col justify-center items-center text-center p-4">
                                         <Film size={24} className="text-green-400/50 mb-3 animate-pulse" />
                                         <span className="text-[10px] font-black uppercase text-green-400 tracking-widest font-mono">SCENE {activeScene.sceneNumber} SHOT MATRIX</span>
