@@ -35,6 +35,8 @@ interface BoardroomBrowserViewProps {
     onBrowserUrlChange?: (url: string) => void;
 }
 
+const DEFAULT_BROWSER_URL = 'https://artists.spotify.com';
+
 /** Electron has one native page. Only the last view to attach may move, read or detach it. */
 let nativeViewOwner: symbol | null = null;
 
@@ -126,15 +128,15 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
 
     const sharedBrowserUrl = useStore(state => state.boardroomBrowserUrl);
     const setSharedBrowserUrl = useStore(state => state.setBoardroomBrowserUrl);
-    const boardroomBrowserUrl = onBrowserUrlChange ? browserUrl : sharedBrowserUrl;
+    const boardroomBrowserUrl = onBrowserUrlChange ? (browserUrl || DEFAULT_BROWSER_URL) : sharedBrowserUrl;
     const setBoardroomBrowserUrl = onBrowserUrlChange ?? setSharedBrowserUrl;
     const pinToBoardroom = useStore(state => state.addReferencedAsset);
     const addReferencedAsset = onPinAsset ?? pinToBoardroom;
     const activeAgents = useStore(state => state.activeAgents) || [];
     const toggleAgent = useStore(state => state.toggleAgent);
 
-    const initialBrowserUrl = useRef(boardroomBrowserUrl || 'https://artists.spotify.com');
-    const [inputUrl, setInputUrl] = useState(boardroomBrowserUrl || 'https://artists.spotify.com');
+    const initialBrowserUrl = useRef(boardroomBrowserUrl || DEFAULT_BROWSER_URL);
+    const [inputUrl, setInputUrl] = useState(boardroomBrowserUrl || DEFAULT_BROWSER_URL);
     const [webHistory, setWebHistory] = useState(() => ({
         entries: [initialBrowserUrl.current],
         index: 0,
@@ -352,7 +354,7 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
     };
 
     const handleOpenExternal = async () => {
-        const target = normalizeExternalHttpUrl(boardroomBrowserUrl || 'https://artists.spotify.com');
+        const target = normalizeExternalHttpUrl(boardroomBrowserUrl || DEFAULT_BROWSER_URL);
         if (!target) {
             toast.error('Cannot open invalid or non-HTTP(S) URL externally.');
             return;
@@ -462,8 +464,8 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
     };
 
     const committedUrl =
-        normalizeExternalHttpUrl(boardroomBrowserUrl || 'https://artists.spotify.com') ||
-        'https://artists.spotify.com';
+        normalizeExternalHttpUrl(boardroomBrowserUrl || DEFAULT_BROWSER_URL) ||
+        DEFAULT_BROWSER_URL;
     const canNavigateBack = isNativeElectron ? canGoBack : webHistory.index > 0;
     const canNavigateForward = isNativeElectron ? canGoForward : webHistory.index < webHistory.entries.length - 1;
     const isSecureUrl = isHttpsUrl(committedUrl);
@@ -510,7 +512,7 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
                     targetUrl={hostedPage.href}
                     onPinAsset={onPinAsset}
                     pinLabel={pinLabel}
-                    browserUrl={browserUrl}
+                    browserUrl={boardroomBrowserUrl}
                     onBrowserUrlChange={onBrowserUrlChange}
                     onSearch={(query, pageUrl) => {
                         setBoardroomBrowserUrl(pageUrl);

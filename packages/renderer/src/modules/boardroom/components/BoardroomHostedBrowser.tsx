@@ -243,6 +243,7 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
                                 );
                                 if (currentTarget?.href === lastTarget.current) {
                                     lastTarget.current = address;
+                                    surfaceUrl.current = address;
                                     setBoardroomBrowserUrl(address);
                                 }
                             }
