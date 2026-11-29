@@ -38,7 +38,6 @@ import {
     type WithFieldValue,
 } from 'firebase/firestore';
 import { db, auth } from '@/services/firebase';
-import { deleteClientOwnedCommands } from '@/services/agent/relayCleanup';
 import { logger } from '@/utils/logger';
 import { isFirebaseE2EMockEnabled } from '@/utils/e2eMode';
 import { getRealAuthenticatedUserId } from '@/utils/authGuards';
@@ -928,33 +927,6 @@ class RemoteRelayService {
         if (isFirebaseE2EMockEnabled()) return;
         const { studioExecutorLeaseService } = await import('@/services/agent/StudioExecutorLeaseService');
         await studioExecutorLeaseService.releasePresence(studioInstanceId);
-    }
-
-    // -----------------------------------------------------------------------
-    // CLEANUP
-    // -----------------------------------------------------------------------
-
-    /**
-     * Delete the old commands a client may delete. Studio commands and all
-     * responses are server-owned; only the server can remove them.
-     */
-    async cleanupOld(maxAgeHours = 24): Promise<number> {
-        if (!Number.isFinite(maxAgeHours) || maxAgeHours <= 0) {
-            return 0;
-        }
-        const uid = getUserId();
-        if (!uid) return 0;
-
-        const cutoff = Timestamp.fromMillis(Date.now() - maxAgeHours * 60 * 60 * 1000);
-        const colRef = getCommandsRef();
-        if (!colRef) return 0;
-        const deleted = await deleteClientOwnedCommands(colRef, cutoff);
-
-        if (deleted > 0) {
-            logger.info(`[RemoteRelay] Cleaned up ${deleted} old relay documents`);
-        }
-
-        return deleted;
     }
 
     /**

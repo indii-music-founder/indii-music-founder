@@ -14,28 +14,29 @@ describe('claimMilestone', () => {
         expect(window.localStorage.getItem('indii:milestone:first-track-analyzed:u1')).toBeTruthy();
     });
 
+    // Replace the whole object: on Node 25+ the test setup installs a plain
+    // object, which a Storage.prototype spy never reaches (ISSUE-1731).
     it('never celebrates when storage is unavailable', () => {
-        // Spy on the prototype: jsdom's Storage is a named-property object, so an
-        // instance-level spy can be stored as an item instead of intercepting calls.
-        const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
-        const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+        const getItem = vi.fn(() => { throw new Error('blocked'); });
+        const setItem = vi.fn(() => { throw new Error('blocked'); });
+        vi.stubGlobal('localStorage', { getItem, setItem });
         try {
             expect(claimMilestone('first-track-analyzed', 'u1')).toBe(false);
-            // Guard against a no-op spy: the blocked path must actually be exercised.
+            // Guard against a no-op stub: the blocked path must actually be exercised.
             expect(getItem).toHaveBeenCalled();
         } finally {
-            getItem.mockRestore();
-            setItem.mockRestore();
+            vi.unstubAllGlobals();
         }
     });
 
     it('never celebrates when the claim cannot be persisted', () => {
-        const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+        const setItem = vi.fn(() => { throw new Error('QuotaExceededError'); });
+        vi.stubGlobal('localStorage', { getItem: () => null, setItem });
         try {
             expect(claimMilestone('first-track-analyzed', 'u1')).toBe(false);
-            expect(spy).toHaveBeenCalled();
+            expect(setItem).toHaveBeenCalled();
         } finally {
-            spy.mockRestore();
+            vi.unstubAllGlobals();
         }
         expect(window.localStorage.getItem('indii:milestone:first-track-analyzed:u1')).toBeNull();
     });
