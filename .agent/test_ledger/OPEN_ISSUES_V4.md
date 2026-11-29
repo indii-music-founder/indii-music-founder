@@ -4070,6 +4070,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Fix:** render modal dialogs above the agent panel (or dock the panel while a modal is open); close or route past the Boardroom overlay when the URL names a module.
 - **Change (branch `antigravity/studio-publishing-fixes-1697-1698`, 2026-11-24):** (1) `ReleaseWizard` backdrop overlay raised from `z-[100]` to `z-[700]` (above floating `ChatOverlay` at `z-[600]`, below Boardroom/modals/toasts) while preserving `lg:pr-[calc(var(--right-panel-width,0px)+1rem)]` clearance for `RightPanel`; (2) `useURLSync` now calls `setConversationMode('department')` when resolving an explicit `/<module>` route on initial load or module navigation so deep links like `/publishing` reveal the target module instead of staying under the Boardroom overlay (root `/` preserves Boardroom). Structural tests: `ReleaseWizard.test.tsx` (10/10) and `useURLSync.test.ts` (22/22). Jev: not needed, z-index and URL sync only.
 - **Acceptance:** with the chat panel open, every Create Release field is visible and receives input; a direct /publishing link opens Publishing.
+- **Regression found (2026-11-29, production):** direct links to /licensing and /social opened Boardroom on the first load. Separate cause: ISSUE-1740.
 
 ### ISSUE-1698: Publishing analytics and payouts fail with permission errors for the owner account
 
@@ -4218,6 +4219,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 - **Workspace prompt change (2026-11-23, branch `claude/workspace-prompt`):** the prompt protects work on this device, but on a page load there usually is none, yet it asked whenever another device (desktop app, another browser) had saved last. `useWorkspaceSync` now loads the newer cloud copy without asking when this device has no notes, referenced assets, selected plan or typed prompt that the cloud copy lacks (`hasLocalWorkToLose`); otherwise it asks as before. This applies the cloud copy instead of keeping an empty local one, so it does not reopen the overwrite risk Codex raised on #1002. Tests: `useWorkspaceSync.workToLose.test.ts` (3); hooks suites 21 files passed; renderer tsc 0 errors; ESLint 0 errors. Not verified live; the slow canvas save part is covered by the 2026-11-23 production check (~19-22 s).
 - **Canvas save performance & dirty-baseline repair (2026-11-26, branch `fix/v4-batch2-royalty-nle-canvas`):** Added direct async `CanvasOperationsService.saveCanvasBlob()` (`toCanvasElement` + `HTMLCanvasElement.toBlob`) to eliminate synchronous 3000x3000 base64 data-URL encode/decode on the main thread, parallelized post-upload layer/session cloud persistence in `useCreativeCanvas.saveCanvas()`, and synced `baselineJsonRef`/`dirtyRef` upon full cloud persistence. Structural tests pass (`CanvasOperationsService.saveBlob.test.ts`, `CreativeCanvas.test.tsx`); live production save timing check remains pending.
+- **Canvas save (2026-11-29, production, owner's session, after the relay write loop stopped):** Save Canvas on the 3000×3000 original: button busy 0.3–17.2 s, "Saved to gallery & cloud!" at 17.2 s, tile at 21.2 s; the copy is 3000×3000 (17,186,051 bytes). Closing the canvas raised no unsaved-changes prompt. The write loop is therefore not what makes this save slow today. Per-phase timings were not captured (no console line, no resource entries).
+
 ### ISSUE-1709: Nine remote MCP tools are wired to agents without function declarations
 
 - **Status:** 🟡 PARTIAL — declarations added on branch `claude/mcp-tool-declarations`; no live call made yet
@@ -4553,6 +4556,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** on production at 557 px height, a mouse wheel reaches the end of Finance and Legal, and no panel button overlaps a header control.
 - **Production check (2026-11-29, build `index-CKGFQpYM.js`, owner's session, 1440×557, real mouse wheel):** Finance reaches its end (338/338 px) and Legal reaches its end (158/158 px); Social, which hid about 6,100 px, scrolls through its full content (6,131 px). `main` no longer overflows on any of the three, and no header button overlaps the panel button on Finance or Legal. Licensing, Publishing, DevOps and Screenwriter were not re-measured after the change.
 - **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46220892993
+- **Remaining pages (2026-11-29, production, 1440×557, mouse wheel):** Licensing 423/423 px, DevOps 72/72 px, Screenwriter 334/334 px; Publishing fits its window. No header button overlaps the panel button on Licensing, DevOps or Screenwriter (Publishing shows none).
 
 ### ISSUE-1736: Any scroll area without a scrollbar class shows the browser's white bar
 
@@ -4595,3 +4599,41 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Cause:** dotenv 17 prints a banner to stdout unless `quiet` is set.
 - **Change (branch):** `quiet: true`. The pack check, which runs on every desktop build, now fails on any non-protocol stdout; it fails on the old server with that exact line and passes on the new one.
 - **Acceptance:** the server in a released build writes only protocol messages to stdout.
+
+### ISSUE-1740: Direct links open Boardroom when another device was last in Boardroom
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/deep-links-and-release-card`; not yet seen on production
+- **Severity:** 🟠 HIGH
+- **Module:** `useWorkspaceSync`
+- **Evidence:** production 2026-11-29: opening /licensing landed on /creative with Boardroom over it, and opening /social landed on / in Boardroom; both worked when repeated. The owner's desktop app was in Boardroom at the time.
+- **Cause (from code):** the workspace snapshot contains `currentModule` and `conversationMode`. Since #1026 (ISSUE-1708) a newer snapshot from another device is applied without asking, after the URL has already chosen the page. #1026 was reviewed for lost work only; navigation was missed.
+- **Change (branch):** on any page address the snapshot restores work but not the module or Boardroom overlay; on the home page both are restored as before. A source guard covers both apply sites.
+- **Acceptance:** with another device last in Boardroom, a direct link to /social opens Social on production.
+
+### ISSUE-1741: Publishing release card badges spill outside the card
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/deep-links-and-release-card`; not yet seen on production
+- **Severity:** 🟢 LOW
+- **Module:** `modules/publishing/components/ReleaseStatusCard.tsx`
+- **Evidence:** production 2026-11-29, 1440 px: the genre and status badges and the delete button of "Assembly Line Halo" sit to the right of its card. The badges' `@lg` measured the page rather than the card, and the text column could not shrink.
+- **Change (branch):** the card is its own container; text truncates; a narrow card shows its status in the text line. The two icon-only buttons have names.
+- **Acceptance:** nothing leaves the card at 1440 px on production.
+
+### ISSUE-1742: Screenwriter opens on invented scenes
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM
+- **Module:** `modules/screenwriter/ScreenwriterDashboard.tsx` (`DEFAULT_SCENES`, `createDefaultDraft`)
+- **Evidence:** production 2026-11-29: three hard-coded scenes and a song concept fill a new draft and can be exported or sent to Creative Studio as if they were the artist's. Breaks the no-mock-data rule.
+- **Acceptance:** a new draft starts empty with an honest empty state; saved drafts are unchanged.
+
+### ISSUE-1743: Every page load is treated as a sign-out, so Instagram cannot connect and local work is wiped
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/deep-links-and-release-card`; not yet seen on production
+- **Severity:** 🔴 CRITICAL
+- **Module:** `packages/renderer/src/providers/AppInitializationProvider.tsx` (`AuthInitializationProvider`)
+- **Evidence:** production 2026-11-29, web, owner's real account: two Instagram reconnects, both accepted by Facebook with the same four scopes, ended at "OAuth state mismatch". Health stayed RECONNECT_REQUIRED and the exchange function logged no call. A diagnostic marker under an OAuth key was gone after an ordinary same-site reload while a plain key beside it survived.
+- **Cause:** the page starts with no user until Firebase answers. The provider read that as signed out and ran the account-boundary cleanup with no account, while the last-account marker still named the artist, so everything account-owned was cleared.
+- **Reach (from code):** Spotify, Instagram, TikTok, Gmail and Outlook connections that return by page load; local Screenwriter and workflow drafts, community webhook, visa checklist, tool approvals, offline audio and media caches. Each reload cleared them for the same artist. Only the OAuth keys were observed on production.
+- **Change (branch):** the signed-out cleanup waits for a real answer from sign-in; a timed-out check is not an answer. A sign-out and a change of account clear as before, and the OAuth state check is unchanged.
+- **Acceptance:** on production an Instagram reconnect finishes and the health status leaves RECONNECT_REQUIRED.

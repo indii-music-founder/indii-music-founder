@@ -166,6 +166,10 @@ function getAuthErrorMessage(error: FirebaseAuthError): string | null {
     }
 }
 
+/** Shown when Firebase has not answered yet. It does not mean the artist is signed out. */
+export const AUTH_LISTENER_TIMEOUT_MESSAGE =
+    'Authentication timed out. The service may be temporarily unavailable. Please try again.';
+
 /** INDII DESIGN SYSTEM - Single Source of Truth state */
 // Define the shape of our Auth state
 export interface AuthSlice {
@@ -400,7 +404,7 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
                 logger.error('[Auth] Auth listener timed out after 10s — falling through to login.');
                 set({
                     authLoading: false,
-                    authError: 'Authentication timed out. The service may be temporarily unavailable. Please try again.',
+                    authError: AUTH_LISTENER_TIMEOUT_MESSAGE,
                 });
             }
         }, 10_000);

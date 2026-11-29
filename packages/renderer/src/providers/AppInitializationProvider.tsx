@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { resetStoreForAccountBoundary, useStore } from '@/core/store';
+import { AUTH_LISTENER_TIMEOUT_MESSAGE } from '@/core/store/slices/authSlice';
 import { useAuthHealth } from '@/hooks/useAuthHealth';
 import { logger } from '@/utils/logger';
 
@@ -10,13 +11,16 @@ import { logger } from '@/utils/logger';
  * initialization or its account-owned background services.
  */
 export const AuthInitializationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const { initializeAuthListener, user } = useStore(
+    const { initializeAuthListener, user, authLoading, authError } = useStore(
         useShallow(state => ({
             initializeAuthListener: state.initializeAuthListener,
             user: state.user,
+            authLoading: state.authLoading,
+            authError: state.authError,
         }))
     );
     const previousAccountIdRef = useRef<string | null | undefined>(undefined);
+    const accountSeenRef = useRef(false);
 
     // The auth shell owns the synchronous in-memory identity boundary so it
     // remains active while the signed-in Studio initializer mounts/unmounts.
@@ -28,21 +32,31 @@ export const AuthInitializationProvider: React.FC<{ children: React.ReactNode }>
         previousAccountIdRef.current = accountId;
         resetStoreForAccountBoundary(user ?? null);
 
+        if (accountId) accountSeenRef.current = true;
+
         if (hadEstablishedAccount) {
             void import('@/services/email/EmailService')
                 .then(({ EmailService }) => EmailService.clearSession())
                 .catch(err => logger.error('[AuthInit] Failed to clear email session cache:', err));
         }
+    }, [user]);
+
+    // Every page load starts with no user until Firebase answers. Reading that
+    // as a sign-out wiped the returning artist's drafts, caches and in-flight
+    // OAuth state on each reload (ISSUE-1743). Without an account in this page,
+    // wait for a real answer; a timed-out check is not one. Once an account has
+    // been seen here, losing it is always a sign-out.
+    const isUndecided = authLoading || authError === AUTH_LISTENER_TIMEOUT_MESSAGE;
+    useLayoutEffect(() => {
+        if (user?.uid || (isUndecided && !accountSeenRef.current)) return;
 
         // Signed-out users must be able to reach authentication even if a
         // browser cache refuses cleanup. A subsequent authenticated Studio
         // mount still enforces the same boundary fail-closed before rendering.
-        if (!accountId) {
-            void import('@/services/auth/AccountBoundaryCleanup')
-                .then(({ enforceAccountBoundaryCleanup }) => enforceAccountBoundaryCleanup(null))
-                .catch(err => logger.error('[AuthInit] Signed-out cache cleanup failed:', err));
-        }
-    }, [user]);
+        void import('@/services/auth/AccountBoundaryCleanup')
+            .then(({ enforceAccountBoundaryCleanup }) => enforceAccountBoundaryCleanup(null))
+            .catch(err => logger.error('[AuthInit] Signed-out cache cleanup failed:', err));
+    }, [user, isUndecided]);
 
     useEffect(() => {
         const unsubscribe = initializeAuthListener();
