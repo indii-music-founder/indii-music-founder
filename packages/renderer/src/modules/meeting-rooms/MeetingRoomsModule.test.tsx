@@ -74,7 +74,9 @@ vi.mock('@/modules/boardroom/components/BoardroomWorkbenchView', () => ({
     BoardroomWorkbenchView: () => <div data-testid="mock-workbench-view" />,
 }));
 vi.mock('@/modules/boardroom/components/BoardroomBrowserView', () => ({
-    BoardroomBrowserView: () => <div data-testid="mock-browser-view" />,
+    BoardroomBrowserView: ({ browserUrl, onBrowserUrlChange }: { browserUrl?: string; onBrowserUrlChange?: (url: string) => void }) => (
+        <button type="button" data-testid="mock-browser-view" onClick={() => onBrowserUrlChange?.('https://www.themlc.com/')}>{browserUrl ?? 'none'}</button>
+    ),
 }));
 vi.mock('@/modules/boardroom/components/BoardroomModulePreview', () => ({
     BoardroomModulePreview: () => <div data-testid="mock-module-preview" />,
@@ -259,5 +261,29 @@ describe('MeetingRoomsModule', () => {
 
         expect(screen.getByTestId(`room-project-badge-${roomId}`).textContent).toBe('General');
         expect((screen.getByTestId('active-room-project-select') as HTMLSelectElement).value).toBe('');
+    });
+
+    // Regression: ISSUE-1733 — the room browser shared Boardroom's address and its one live page.
+    it('gives each room its own browser address and yields the live page to Boardroom', () => {
+        const store = testStore.instance!;
+        const roomA = store.getState().createMeetingRoom({ title: 'Room A' });
+        const roomB = store.getState().createMeetingRoom({ title: 'Room B' });
+        const boardroomUrl = store.getState().boardroomBrowserUrl;
+        store.getState().setMeetingRoomWorkspaceTab('browser');
+        const { rerender } = render(<MeetingRoomsModule />);
+
+        fireEvent.click(screen.getByTestId('mock-browser-view'));
+        rerender(<MeetingRoomsModule />);
+        expect(screen.getByTestId('mock-browser-view').textContent).toBe('https://www.themlc.com/');
+        expect(store.getState().meetingRoomViews[roomB]?.browserUrl).toBe('https://www.themlc.com/');
+
+        store.getState().selectMeetingRoom(roomA);
+        rerender(<MeetingRoomsModule />);
+        expect(screen.getByTestId('mock-browser-view').textContent).toBe('none');
+        expect(store.getState().boardroomBrowserUrl).toBe(boardroomUrl);
+
+        store.setState({ conversationMode: 'boardroom' });
+        rerender(<MeetingRoomsModule />);
+        expect(screen.queryByTestId('mock-browser-view')).toBeNull();
     });
 });

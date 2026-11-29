@@ -85,4 +85,18 @@ describe('BoardroomModulePreview render isolation', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Take control' }));
         expect(mocks.takeBoardroomControl).toHaveBeenCalledWith('studio');
     });
+
+    // Regression: ISSUE-1733 — choosing a module in a Meeting Room changed Boardroom's Studio.
+    it('shows and changes the hosting surface module without touching the Boardroom selection', async () => {
+        mocks.moduleId = 'legal';
+        const onModuleChange = vi.fn();
+        render(<BoardroomModulePreview moduleId="finance" onModuleChange={onModuleChange} />);
+        await screen.findByText('Finance preview loaded');
+
+        fireEvent.click(screen.getByTestId('boardroom-module-picker-btn'));
+        fireEvent.click(screen.getAllByRole('menuitem').find(item => /creative/i.test(item.textContent ?? ''))!);
+
+        expect(onModuleChange).toHaveBeenCalledWith('creative');
+        expect(mocks.moduleId).toBe('legal');
+    });
 });

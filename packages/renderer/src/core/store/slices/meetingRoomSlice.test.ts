@@ -182,4 +182,24 @@ describe('meetingRoomSlice', () => {
         expect(store.getState().activeSessionId).toBeNull();
         expect(store.getState().agentHistory).toEqual([]);
     });
+
+    // Regression: ISSUE-1733 — workspace selections leaked between rooms and Boardroom.
+    it('keeps each room view separate and drops the workbench target when the room changes', () => {
+        const store = createTestStore();
+        const roomA = store.getState().createMeetingRoom({ title: 'Room A' });
+        const roomB = store.getState().createMeetingRoom({ title: 'Room B' });
+        const boardroomUrl = store.getState().boardroomBrowserUrl;
+
+        store.getState().setMeetingRoomView(roomA, { browserUrl: 'https://www.themlc.com/' });
+        store.getState().setMeetingRoomView(roomA, { previewModuleId: 'finance' });
+        store.getState().openMeetingRoomWorkbench({ kind: 'asset', itemId: 'asset-1' });
+
+        expect(store.getState().meetingRoomViews).toEqual({
+            [roomA]: { browserUrl: 'https://www.themlc.com/', previewModuleId: 'finance' },
+        });
+        expect(store.getState().boardroomBrowserUrl).toBe(boardroomUrl);
+
+        store.getState().selectMeetingRoom(roomB);
+        expect(store.getState().meetingRoomWorkbenchTarget).toBeNull();
+    });
 });

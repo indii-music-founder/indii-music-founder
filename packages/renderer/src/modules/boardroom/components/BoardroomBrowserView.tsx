@@ -29,7 +29,16 @@ interface BoardroomBrowserViewProps {
     /** Pins pages to the hosting surface instead of the Boardroom references. */
     onPinAsset?: (asset: ReferencedAsset) => void;
     pinLabel?: string;
+    /** Address owned by the hosting surface; defaults to the Boardroom address. */
+    browserUrl?: string;
+    /** Must be referentially stable: it participates in the native attach effect. */
+    onBrowserUrlChange?: (url: string) => void;
 }
+
+const DEFAULT_BROWSER_URL = 'https://artists.spotify.com';
+
+/** Electron has one native page. Only the last view to attach may move, read or detach it. */
+let nativeViewOwner: symbol | null = null;
 
 const BoardroomHostedBrowser = lazy(() => import('@/modules/boardroom/components/BoardroomHostedBrowser'));
 const BoardroomWebSearch = lazy(() => import('@/modules/boardroom/components/BoardroomWebSearch'));
@@ -109,7 +118,7 @@ function isKnownFrameBlockedUrl(rawInput: string): boolean {
     }
 }
 
-export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 'Pin to Boardroom' }: BoardroomBrowserViewProps) {
+export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 'Pin to Boardroom', browserUrl, onBrowserUrlChange }: BoardroomBrowserViewProps) {
     const toast = useToast();
     const containerRef = useRef<HTMLDivElement>(null);
     const pageRevision = useRef(0);
@@ -117,15 +126,17 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
     const isVisibleRef = useRef(isVisible);
     const syncBoundsRef = useRef<(() => void) | null>(null);
 
-    const boardroomBrowserUrl = useStore(state => state.boardroomBrowserUrl);
-    const setBoardroomBrowserUrl = useStore(state => state.setBoardroomBrowserUrl);
+    const sharedBrowserUrl = useStore(state => state.boardroomBrowserUrl);
+    const setSharedBrowserUrl = useStore(state => state.setBoardroomBrowserUrl);
+    const boardroomBrowserUrl = onBrowserUrlChange ? (browserUrl || DEFAULT_BROWSER_URL) : sharedBrowserUrl;
+    const setBoardroomBrowserUrl = onBrowserUrlChange ?? setSharedBrowserUrl;
     const pinToBoardroom = useStore(state => state.addReferencedAsset);
     const addReferencedAsset = onPinAsset ?? pinToBoardroom;
     const activeAgents = useStore(state => state.activeAgents) || [];
     const toggleAgent = useStore(state => state.toggleAgent);
 
-    const initialBrowserUrl = useRef(boardroomBrowserUrl || 'https://artists.spotify.com');
-    const [inputUrl, setInputUrl] = useState(boardroomBrowserUrl || 'https://artists.spotify.com');
+    const initialBrowserUrl = useRef(boardroomBrowserUrl || DEFAULT_BROWSER_URL);
+    const [inputUrl, setInputUrl] = useState(boardroomBrowserUrl || DEFAULT_BROWSER_URL);
     const [webHistory, setWebHistory] = useState(() => ({
         entries: [initialBrowserUrl.current],
         index: 0,
@@ -180,6 +191,8 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
         if (!isNativeElectron || !window.electronAPI?.boardroomBrowser) return;
 
         const api = window.electronAPI.boardroomBrowser;
+        const owner = Symbol('boardroom-browser-view');
+        nativeViewOwner = owner;
 
         // Attach native WebContentsView
         void api.attach({ initialUrl: initialBrowserUrl.current }).then(result => {
@@ -187,6 +200,7 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
         }).catch(() => setPageLoadFailed(true));
 
         const unsubscribeState = api.onStateChange((state) => {
+            if (nativeViewOwner !== owner) return;
             if (state.url) {
                 invalidatePage(state.url);
                 setBoardroomBrowserUrl(state.url);
@@ -203,7 +217,7 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
             if (boundsFrame !== null) return;
             boundsFrame = window.requestAnimationFrame(() => {
                 boundsFrame = null;
-                if (!containerRef.current) return;
+                if (!containerRef.current || nativeViewOwner !== owner) return;
                 const rect = containerRef.current.getBoundingClientRect();
                 const bounds = {
                     x: Math.round(rect.left),
@@ -239,6 +253,8 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
             window.removeEventListener('resize', syncBounds);
             window.removeEventListener('scroll', syncBounds, true);
             if (unsubscribeState) unsubscribeState();
+            if (nativeViewOwner !== owner) return;
+            nativeViewOwner = null;
             // ISSUE-1680: Hide and detach the native WebContentsView on unmount
             // so it never lingers above non-Boardroom screens.
             void api.setBounds({ x: 0, y: 0, width: 0, height: 0, visible: false }).catch(() => {});
@@ -338,7 +354,7 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
     };
 
     const handleOpenExternal = async () => {
-        const target = normalizeExternalHttpUrl(boardroomBrowserUrl || 'https://artists.spotify.com');
+        const target = normalizeExternalHttpUrl(boardroomBrowserUrl || DEFAULT_BROWSER_URL);
         if (!target) {
             toast.error('Cannot open invalid or non-HTTP(S) URL externally.');
             return;
@@ -448,8 +464,8 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
     };
 
     const committedUrl =
-        normalizeExternalHttpUrl(boardroomBrowserUrl || 'https://artists.spotify.com') ||
-        'https://artists.spotify.com';
+        normalizeExternalHttpUrl(boardroomBrowserUrl || DEFAULT_BROWSER_URL) ||
+        DEFAULT_BROWSER_URL;
     const canNavigateBack = isNativeElectron ? canGoBack : webHistory.index > 0;
     const canNavigateForward = isNativeElectron ? canGoForward : webHistory.index < webHistory.entries.length - 1;
     const isSecureUrl = isHttpsUrl(committedUrl);
@@ -496,6 +512,8 @@ export function BoardroomBrowserView({ isVisible = true, onPinAsset, pinLabel = 
                     targetUrl={hostedPage.href}
                     onPinAsset={onPinAsset}
                     pinLabel={pinLabel}
+                    browserUrl={boardroomBrowserUrl}
+                    onBrowserUrlChange={onBrowserUrlChange}
                     onSearch={(query, pageUrl) => {
                         setBoardroomBrowserUrl(pageUrl);
                         setSearchQuery(query);

@@ -32,7 +32,7 @@ import { CreateMeetingRoomModal } from '@/modules/meeting-rooms/components/Creat
 import { MeetingRoomRosterDrawer } from '@/modules/meeting-rooms/components/MeetingRoomRosterDrawer';
 import { MeetingRoomMemoryPanel } from '@/modules/meeting-rooms/components/MeetingRoomMemoryPanel';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { isDefaultProject } from '@/core/constants';
+import { isDefaultProject, type ModuleId } from '@/core/constants';
 import type { ReferencedAsset } from '@/core/store/slices/boardroomSlice';
 import type { MeetingRoomWorkspaceTab } from '@/core/store/slices/meetingRoomSlice';
 import { resolveAgentVisualIdentity } from '@/services/agent/AgentVisualIdentity';
@@ -59,7 +59,9 @@ export function MeetingRoomsModule() {
         archiveMeetingRoom,
         unarchiveSession,
         deleteMeetingRoom,
-        setBoardroomBrowserUrl,
+        conversationMode,
+        meetingRoomViews,
+        setMeetingRoomView,
         setMeetingRoomWorkspaceLayout,
         setMeetingRoomWorkspaceTab,
         setMeetingRoomAssetScope,
@@ -86,7 +88,9 @@ export function MeetingRoomsModule() {
             archiveMeetingRoom: state.archiveMeetingRoom,
             unarchiveSession: state.unarchiveSession,
             deleteMeetingRoom: state.deleteMeetingRoom,
-            setBoardroomBrowserUrl: state.setBoardroomBrowserUrl,
+            conversationMode: state.conversationMode,
+            meetingRoomViews: state.meetingRoomViews,
+            setMeetingRoomView: state.setMeetingRoomView,
             setMeetingRoomWorkspaceLayout: state.setMeetingRoomWorkspaceLayout,
             setMeetingRoomWorkspaceTab: state.setMeetingRoomWorkspaceTab,
             setMeetingRoomAssetScope: state.setMeetingRoomAssetScope,
@@ -129,10 +133,20 @@ export function MeetingRoomsModule() {
     const isWorkspaceOpen = Boolean(activeRoom) && meetingRoomWorkspaceLayout !== 'closed';
     const activeRoomKey = activeRoom?.id ?? null;
 
+    const roomView = activeRoomKey ? meetingRoomViews?.[activeRoomKey] : undefined;
+
+    const setRoomBrowserUrl = useCallback((url: string) => {
+        if (activeRoomKey && url.trim()) setMeetingRoomView(activeRoomKey, { browserUrl: url.trim() });
+    }, [activeRoomKey, setMeetingRoomView]);
+
+    const setRoomPreviewModule = useCallback((previewModuleId: ModuleId) => {
+        if (activeRoomKey) setMeetingRoomView(activeRoomKey, { previewModuleId });
+    }, [activeRoomKey, setMeetingRoomView]);
+
     const openRoomBrowser = useCallback((url: string) => {
-        setBoardroomBrowserUrl(url);
+        setRoomBrowserUrl(url);
         setMeetingRoomWorkspaceTab('browser');
-    }, [setBoardroomBrowserUrl, setMeetingRoomWorkspaceTab]);
+    }, [setRoomBrowserUrl, setMeetingRoomWorkspaceTab]);
 
     const pinToActiveRoom = useCallback((asset: ReferencedAsset) => {
         if (activeRoomKey) void pinAssetToMeetingRoom(activeRoomKey, asset);
@@ -489,18 +503,25 @@ export function MeetingRoomsModule() {
                                                 onAssetScopeChange={setMeetingRoomAssetScope}
                                                 onPinAsset={pinToActiveRoom}
                                                 workbenchTarget={meetingRoomWorkbenchTarget}
-                                                onOpenStudio={() => setMeetingRoomWorkspaceTab('module')}
+                                                onOpenStudio={() => {
+                                                    setRoomPreviewModule('creative');
+                                                    setMeetingRoomWorkspaceTab('module');
+                                                }}
                                             />
                                         )}
-                                        {meetingRoomWorkspaceTab === 'browser' && (
+                                        {/* Boardroom covers this page and owns the one live browser while it is open. */}
+                                        {meetingRoomWorkspaceTab === 'browser' && conversationMode !== 'boardroom' && (
                                             <BoardroomBrowserView
+                                                key={activeRoom.id}
+                                                browserUrl={roomView?.browserUrl}
+                                                onBrowserUrlChange={setRoomBrowserUrl}
                                                 isVisible={!isCreateOpen && !isRosterOpen && !isCommandMenuOpen && !isConfirmingDelete}
                                                 onPinAsset={pinToActiveRoom}
                                                 pinLabel="Pin to Room"
                                             />
                                         )}
                                         {meetingRoomWorkspaceTab === 'module' && (
-                                            <BoardroomModulePreview />
+                                            <BoardroomModulePreview moduleId={roomView?.previewModuleId} onModuleChange={setRoomPreviewModule} />
                                         )}
                                         {meetingRoomWorkspaceTab === 'agent-feed' && (
                                             <BoardroomAgentFeedView onOpenBrowser={openRoomBrowser} />

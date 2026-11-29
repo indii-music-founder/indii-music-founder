@@ -25,7 +25,7 @@ interface BrowserState {
 
 interface FontReceipt { filename: string; size: number }
 
-export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, onSearch, onPinAsset, pinLabel = 'Pin to Boardroom' }: {
+export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, onSearch, onPinAsset, pinLabel = 'Pin to Boardroom', browserUrl, onBrowserUrlChange }: {
     endpoint: string;
     targetUrl: string;
     onClose: (pageUrl: string) => void;
@@ -33,6 +33,9 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
     /** Must be referentially stable: it participates in the connection effect. */
     onPinAsset?: (asset: ReferencedAsset) => void;
     pinLabel?: string;
+    browserUrl?: string;
+    /** Must be referentially stable: it participates in the connection effect. */
+    onBrowserUrlChange?: (url: string) => void;
 }) {
     const socketRef = useRef<WebSocket>();
     const frameRef = useRef('');
@@ -73,7 +76,10 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
     const captureIntent = useRef<'reader' | 'pin'>('reader');
     const pinToBoardroom = useStore(state => state.addReferencedAsset);
     const addReference = onPinAsset ?? pinToBoardroom;
-    const setBoardroomBrowserUrl = useStore(state => state.setBoardroomBrowserUrl);
+    const setSharedBrowserUrl = useStore(state => state.setBoardroomBrowserUrl);
+    const setBoardroomBrowserUrl = onBrowserUrlChange ?? setSharedBrowserUrl;
+    const surfaceUrl = useRef(browserUrl);
+    useEffect(() => { surfaceUrl.current = browserUrl; }, [browserUrl]);
 
     useEffect(() => {
         let mounted = true;
@@ -232,9 +238,12 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
                                 setUrl(address);
                                 setPageUrl(address);
                                 setReader(undefined);
-                                const currentTarget = parseBoardroomBrowserAddress(useStore.getState().boardroomBrowserUrl);
+                                const currentTarget = parseBoardroomBrowserAddress(
+                                    (onBrowserUrlChange ? surfaceUrl.current : useStore.getState().boardroomBrowserUrl) ?? '',
+                                );
                                 if (currentTarget?.href === lastTarget.current) {
                                     lastTarget.current = address;
+                                    surfaceUrl.current = address;
                                     setBoardroomBrowserUrl(address);
                                 }
                             }
@@ -317,7 +326,7 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
             frameRef.current = '';
             stateRef.current = undefined;
         };
-    }, [addReference, endpoint, retry, setBoardroomBrowserUrl]);
+    }, [addReference, endpoint, onBrowserUrlChange, retry, setBoardroomBrowserUrl]);
 
     useEffect(() => () => { if (fontUrl.current) URL.revokeObjectURL(fontUrl.current); }, []);
 
