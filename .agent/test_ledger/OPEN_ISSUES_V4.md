@@ -4305,7 +4305,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 - **Main deploy follow-up (2026-11-23):** #1013 added the `updater:download` IPC handler and preload call but not the channel in `KNOWN_IPC_CHANNELS` (`packages/main/src/main.ts`), so the two IPC parity tests failed and main deploy run actions/runs/45214184926 went red (unit shards 6 and 10). The allowlist is logged, not enforced, so the download call itself was not blocked. Fixed on branch `claude/ipc-updater-download`; `packages/main` suites 87 files passed; ESLint 0 errors.
 - **Release (2026-11-23):** v2.0.0 tagged on `f4dc8b904` (#1024); Release run https://github.com/indii-music-founder/indii-music-founder/actions/runs/45252898158 green, assets `indii.music-2.0.0-arm64.dmg` (681,878,559 bytes), blockmap, `latest-mac.yml`. Packaged 2.0.0 checked locally: `getConfig` → Founders Version Two / 2 / installMode browser; `check` ignores 1.83.0 as older. #1013 missed the `updater:download` IPC allowlist entry (main.ipc.test failed in deploy run 45214184926); fixed by `c9bcf6f8a`, which is in v2.0.0. An earlier v2.0.0 tag landed on another session's unmerged commit (`48aa72877`); that run was cancelled before publishing and the tag was moved.
-- **Installed check (2026-11-28):** `/Applications/indii.music.app` is 2.0.4 and `releases/latest` serves 2.0.5. Whether 2.0.4 showed the prompt is not known: its log rolls over in about 30 minutes (ISSUE-1728) and no updater line survives. Correction: the missing `updater:download` allowlist entry never blocked the button (allowlist is logged, not enforced).
+- **Installed check (2026-11-28):** `/Applications/indii.music.app` is 2.0.4 and `releases/latest` serves 2.0.5. Whether 2.0.4 showed the prompt is not known: its log rolls over in about 30 minutes (ISSUE-1731) and no updater line survives. Correction: the missing `updater:download` allowlist entry never blocked the button (allowlist is logged, not enforced).
 
 ### ISSUE-1717: Every packaged desktop build since 2026-11-08 crashes at launch (no window)
 
@@ -4492,7 +4492,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Not covered:** the emulator does not enforce indexes; a run before the new indexes finish building fails and the next day's run retries. An already-installed app (2.0.5 or older) keeps its own cleanup, so refused deletes continue until it is updated, and fall as the server empties old records.
 - **Acceptance:** one scheduled run logs `[RelayPurge]` with `failed: 0`; a build with this change idles 35 minutes with no repeating write sessions; denied client DELETEs fall to near zero in Cloud Monitoring.
 
-### ISSUE-1731: Two milestone storage tests fail on Node 25
+### ISSUE-1732: Two milestone storage tests fail on Node 25
 
 - **Status:** 🟡 PARTIAL — addressed on branch `claude/scrollbar-and-log-urls`; not yet run in CI
 - **Severity:** 🟢 LOW

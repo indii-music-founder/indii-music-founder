@@ -15,7 +15,7 @@ describe('claimMilestone', () => {
     });
 
     // Replace the whole object: on Node 25+ the test setup installs a plain
-    // object, which a Storage.prototype spy never reaches (ISSUE-1731).
+    // object, which a Storage.prototype spy never reaches (ISSUE-1732).
     it('never celebrates when storage is unavailable', () => {
         const getItem = vi.fn(() => { throw new Error('blocked'); });
         const setItem = vi.fn(() => { throw new Error('blocked'); });
