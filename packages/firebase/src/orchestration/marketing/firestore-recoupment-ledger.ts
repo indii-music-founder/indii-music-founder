@@ -12,6 +12,7 @@
 
 import * as admin from 'firebase-admin';
 import { HttpsError } from 'firebase-functions/v2/https';
+import { recordDomainEventInTransaction } from '../../functions/music/canonicalMusicCatalogStore';
 import {
     type PlatformCampaignReceipt,
 } from '../../types/ad-execution.types';
@@ -34,6 +35,8 @@ export interface TransactionalDocRef {
 export interface TransactionalContext {
     get(ref: TransactionalDocRef): Promise<TransactionalDocSnapshot>;
     set(ref: TransactionalDocRef, data: Record<string, unknown>, options?: { merge?: boolean }): void;
+    /** Create-only write (fails if the document exists); used for domain events. */
+    create(ref: TransactionalDocRef, data: Record<string, unknown>): void;
 }
 
 export interface TransactionalFirestoreDb {
@@ -228,6 +231,35 @@ export class FirestoreFinanceRecoupmentLedger implements IFinanceRecoupmentLedge
                 },
                 { merge: true },
             );
+
+            // Spend actually committed is the fact; a zero commit is a release.
+            if (updated.status === 'COMMITTED') {
+                recordDomainEventInTransaction(tx, db, { kind: 'user', id: entry.artistId }, {
+                    schemaVersion: 'music-domain-event.v1',
+                    eventId: `ad_spend.committed:${this.sanitizeId(reservationId)}:1`,
+                    eventType: 'ad_spend.committed',
+                    subject: { entityId: `campaign_directive:${this.sanitizeId(entry.directiveId)}`, entityType: 'campaign' },
+                    relatedEntities: [],
+                    occurredAt: nowIso,
+                    recordedAt: nowIso,
+                    details: {
+                        reservationId: this.sanitizeId(reservationId),
+                        releaseId: entry.releaseId,
+                        currency: entry.currency,
+                        reservedCents: entry.reservedCents,
+                        committedCents,
+                        refundCents,
+                        platforms: [...new Set(receipts.map(r => r.platform))],
+                    },
+                    provenance: {
+                        state: 'DOCUMENTED',
+                        sourceType: 'SYSTEM',
+                        sourceId: 'financeRecoupmentLedger',
+                        evidence: [],
+                        observedAt: nowIso,
+                    },
+                });
+            }
 
             return updated;
         });

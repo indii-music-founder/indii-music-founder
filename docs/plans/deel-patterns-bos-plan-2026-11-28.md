@@ -106,10 +106,19 @@ state machine. No new event collection. Public webhooks out of scope this phase.
   monotonic counter on `MasterAdminState`, because history is capped at 200 and its length
   is not a version; legacy documents start from their history length. No-ops and illegal
   edges record nothing.
-- Emitters (existing transition points only; no new state machines):
-  `masterFsm.transitionMasterLifecycle`, `ingestEarningsReport.ts` (after the
-  `dsr_processed_reports` receipt), `firestore-recoupment-ledger.ts` commit,
-  `stageStripePayouts.ts`; P2/P1/P3 add theirs as they land.
+- Emitters (existing transition points only; no new state machines). The helper accepts a
+  Firestore `Transaction` or `WriteBatch`. Delivered 2026-11-28/29:
+  - `masterFsm.transitionMasterLifecycle` → `master.lifecycle_changed` (transaction).
+  - `ingestEarningsReport.ts` → `royalty_ledger.updated:{batchId}:1`, in the receipt batch,
+    which commits last; already-processed statements record nothing. Provenance is
+    `USER_DECLARED`/`DOCUMENT` because statements are artist-uploaded and unverified.
+  - `firestore-recoupment-ledger.ts` `commitCampaignBudget` → `ad_spend.committed:{reservationId}:1`
+    (transaction), only when spend is actually committed. Zero commits (releases) and
+    re-commits record nothing. `TransactionalContext` gained `create`.
+  - `stageStripePayouts.ts` → `payout.batch_staged:{batchId}:1`. The job, the batch, and
+    the event now commit in one `WriteBatch` instead of two `.add()` calls, so a staged
+    batch can no longer exist without its job or event.
+  - P2/P1/P3 add theirs as they land.
 
 ### 2.3 Relay
 - `functions/events/domainEventRelay.ts` — `onDocumentCreated('users/{uid}/musicCatalogEvents/{eventId}')`
@@ -380,6 +389,17 @@ math as the payout path (Jev p=0.88).
 
   Remaining §2.2 emitters: `ingestEarningsReport.ts`, `firestore-recoupment-ledger.ts`,
   `stageStripePayouts.ts`. Then §2.3 relay.
+- **2026-11-29 (`/go` unit 4):** remaining §2.2 emitters delivered (see §2.2). Evidence:
+  - Mutation checks: disabling each emitter turns its suite red (earnings 2, ledger 1,
+    staging 1).
+  - Two new staging tests: one commit carries job + batch + event, and a failed commit
+    writes nothing.
+  - Firebase project 2,563 passed.
+  - Local-real Firestore emulator run (real Admin SDK `Transaction.create` and
+    `WriteBatch.create`) passed 7/7.
+  - Arcjet matrix regenerated (line shift only).
+
+  Next: §2.3 relay (`domainEventRelay` → `musicEventDeliveries` → Inngest).
 
 ---
 

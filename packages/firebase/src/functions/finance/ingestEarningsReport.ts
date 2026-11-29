@@ -6,6 +6,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { arcjetKey } from '../../config/secrets';
 import { validateAppCheckV2 } from '../../middleware/appCheck';
 import { protectAuthenticatedApiRequest } from '../security/arcjet';
+import { recordDomainEventInTransaction } from '../music/canonicalMusicCatalogStore';
 
 const MAX_TRANSACTIONS = 5_000;
 const MAX_BATCH_WRITES = 450;
@@ -73,6 +74,7 @@ interface EarningsFirestore {
     collection(name: string): CollectionLike;
     batch(): {
         set(target: { path: string }, data: Record<string, unknown>, options?: { merge: boolean }): void;
+        create(target: never, data: Record<string, unknown>): void;
         commit(): Promise<void>;
     };
 }
@@ -389,6 +391,38 @@ export async function processEarningsReport(
         processedAt: timestamp,
         createdAt: timestamp,
         updatedAt: timestamp,
+    });
+    // The receipt marks the statement as ingested, so its ledger event commits
+    // with it: a retry before this commit re-records both, after it neither.
+    const recordedAtIso = new Date().toISOString();
+    recordDomainEventInTransaction(receiptBatch, firestore, { kind: 'user', id: userId }, {
+        schemaVersion: 'music-domain-event.v1',
+        eventId: `royalty_ledger.updated:${batchId}:1`,
+        eventType: 'royalty_ledger.updated',
+        subject: { entityId: `royalty_report:${batchId}`, entityType: 'usage' },
+        relatedEntities: [],
+        occurredAt: recordedAtIso,
+        recordedAt: recordedAtIso,
+        details: {
+            reportId: report.reportId.slice(0, 2048),
+            distributorId: distId,
+            periodStart: report.reportingPeriod.startDate,
+            periodEnd: report.reportingPeriod.endDate,
+            currencyCode: report.currencyCode,
+            transactionCount: report.transactions.length,
+            matchedIsrcCount: aggregates.size,
+            unmatchedIsrcCount: unmatchedISRCs.length,
+            totalRevenueMicros: report.summary.totalRevenueMicros,
+            sourceTrust: 'user_uploaded_unverified',
+        },
+        provenance: {
+            state: 'USER_DECLARED',
+            sourceType: 'DOCUMENT',
+            sourceId: batchId,
+            evidence: [],
+            observedAt: recordedAtIso,
+            note: 'Artist-uploaded DSR statement; not verified with the distributor.',
+        },
     });
 
     await receiptBatch.commit();

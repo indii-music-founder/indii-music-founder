@@ -73,7 +73,7 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `functions/distribution/distributionRecords.ts:435` | `createSftpIngestionRecord` | `onCall` | Present | Present |
 | `functions/distribution/distributionRecords.ts:457` | `updateSftpIngestionRecord` | `onCall` | Present | Present |
 | `functions/finance/calculateRoyaltyAllocations.ts:350` | `calculateRoyaltyAllocations` | `onCall` | Present | Present |
-| `functions/finance/ingestEarningsReport.ts:406` | `ingestEarningsReport` | `onCall` | Present | Present |
+| `functions/finance/ingestEarningsReport.ts:440` | `ingestEarningsReport` | `onCall` | Present | Present |
 | `functions/finance/parseAndIngestReport.ts:26` | `parseAndIngestRoyaltyReport` | `onCall` | Present | Present |
 | `functions/finance/requestTaxFormUpload.ts:60` | `requestTaxFormUpload` | `onCall` | Present | Present |
 | `functions/finance/setRecoupmentBalance.ts:125` | `setRecoupmentBalance` | `onCall` | Present | Present |

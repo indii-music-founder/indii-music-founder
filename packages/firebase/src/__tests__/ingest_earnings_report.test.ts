@@ -60,6 +60,9 @@ describe('sanitizeEarningsReport', () => {
 describe('processEarningsReport', () => {
     it('matches the authenticated owner catalog and commits deterministic server-owned records', async () => {
         const writes: Array<{ path: string; data: Record<string, unknown> }> = [];
+        const creates: Array<{ path: string; data: Record<string, unknown>; batch: number }> = [];
+        const setBatches: Array<{ path: string; batch: number }> = [];
+        let batchCount = 0;
         const receipt = { path: 'dsr_processed_reports/receipt', get: vi.fn(async () => ({ exists: false })) };
         const tracksQuery = {
             get: vi.fn(async () => ({
@@ -82,6 +85,9 @@ describe('processEarningsReport', () => {
                 if (name === 'earnings') {
                     return { doc: vi.fn((id: string) => ({ path: `earnings/${id}` })) };
                 }
+                if (name === 'users/owner-1/musicCatalogEvents') {
+                    return { doc: vi.fn((id: string) => ({ path: `users/owner-1/musicCatalogEvents/${id}` })) };
+                }
                 if (name === 'users') {
                     return {
                         doc: vi.fn((uid: string) => ({
@@ -94,10 +100,17 @@ describe('processEarningsReport', () => {
                 }
                 throw new Error(`Unexpected collection ${name}`);
             }),
-            batch: vi.fn(() => ({
-                set: vi.fn((target: { path: string }, data: Record<string, unknown>) => writes.push({ path: target.path, data })),
-                commit: vi.fn(async () => undefined),
-            })),
+            batch: vi.fn(() => {
+                const batch = ++batchCount;
+                return {
+                    set: vi.fn((target: { path: string }, data: Record<string, unknown>) => {
+                        writes.push({ path: target.path, data });
+                        setBatches.push({ path: target.path, batch });
+                    }),
+                    create: vi.fn((target: { path: string }, data: Record<string, unknown>) => creates.push({ path: target.path, data, batch })),
+                    commit: vi.fn(async () => undefined),
+                };
+            }),
         };
 
         const report = makeReport();
@@ -133,6 +146,37 @@ describe('processEarningsReport', () => {
             matchedISRCs: ['USABC2600001'],
             unmatchedISRCs: [],
         }));
+
+        // The ledger event joins the receipt's batch, so they commit together.
+        expect(creates).toHaveLength(1);
+        expect(creates[0].path).toBe(`users/owner-1/musicCatalogEvents/royalty_ledger.updated:${result.batchId}:1`);
+        expect(creates[0].batch).toBe(setBatches.find(entry => entry.path === receipt.path)?.batch);
+        expect(creates[0].data).toMatchObject({
+            eventType: 'royalty_ledger.updated',
+            subject: { entityId: `royalty_report:${result.batchId}`, entityType: 'usage' },
+            details: { transactionCount: 1, matchedIsrcCount: 1, unmatchedIsrcCount: 0, sourceTrust: 'user_uploaded_unverified' },
+            provenance: { state: 'USER_DECLARED', sourceType: 'DOCUMENT', sourceId: result.batchId },
+        });
+    });
+
+    it('records no new ledger event when the statement was already processed', async () => {
+        const receipt = {
+            path: 'dsr_processed_reports/receipt',
+            get: vi.fn(async () => ({ exists: true, data: () => ({ totalRevenue: 12.5, transactionCount: 1 }) })),
+        };
+        const batch = vi.fn();
+        const firestore = {
+            collection: vi.fn((name: string) => {
+                if (name === 'dsr_processed_reports') return { doc: vi.fn(() => receipt) };
+                throw new Error(`Unexpected collection ${name}`);
+            }),
+            batch,
+        };
+
+        const result = await processEarningsReport('owner-1', makeReport(), firestore as never);
+
+        expect(result.alreadyProcessed).toBe(true);
+        expect(batch).not.toHaveBeenCalled();
     });
 
     it('chunks large matched catalogs below the Firestore 500-write batch limit and commits the receipt last', async () => {
@@ -153,6 +197,7 @@ describe('processEarningsReport', () => {
             collection: vi.fn((name: string) => {
                 if (name === 'dsr_processed_reports') return { doc: vi.fn(() => receipt) };
                 if (name === 'earnings') return { doc: vi.fn((id: string) => ({ path: `earnings/${id}` })) };
+                if (name === 'users/owner-1/musicCatalogEvents') return { doc: vi.fn((id: string) => ({ path: id })) };
                 if (name === 'users') {
                     return {
                         doc: vi.fn(() => ({
@@ -178,6 +223,10 @@ describe('processEarningsReport', () => {
                         writes++;
                         if (writes > 500) { console.log('EXCEEDED:', writes); throw new Error('Firestore batch exceeded 500 writes'); }
                     }),
+                    create: vi.fn(() => {
+                        writes++;
+                        if (writes > 500) throw new Error('Firestore batch exceeded 500 writes');
+                    }),
                     commit: vi.fn(async () => {
                         batchSizes.push(writes);
                     }),
@@ -188,8 +237,9 @@ describe('processEarningsReport', () => {
         const result = await processEarningsReport('owner-1', report, firestore as never);
 
         expect(result.matchedReleases).toBe(501);
-        expect(batchSizes.at(-1)).toBe(1);
+        // Last batch: the receipt plus its royalty_ledger.updated event.
+        expect(batchSizes.at(-1)).toBe(2);
         expect(batchSizes.slice(0, -1).every(size => size <= 500)).toBe(true);
-        expect(batchSizes.reduce((total, size) => total + size, 0)).toBe(502);
+        expect(batchSizes.reduce((total, size) => total + size, 0)).toBe(503);
     });
 });
