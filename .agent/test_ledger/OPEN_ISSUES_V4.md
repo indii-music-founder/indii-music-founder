@@ -4468,20 +4468,23 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** 2026-11-28, installed 2.0.4: the two 1 MB log files covered 16:09–17:18. Counted without reading values: 4,502 `SID=`, 4,502 `gsessionid=` and 4 `?key=` query parameters. About 5,400 lines were "[CORS Applied]"; startup, MCP and updater lines were already gone. `e72bfc601` (2.0.5) limits that line to dev, but request errors, token refreshes and successful token calls still log the whole URL in production.
 - **Change (branch):** `logSafeUrl` keeps origin and path only, used at all three call sites. Test: `logSafeUrl.test.ts`, including a source check that fails on a raw `details.url` in a log call.
 - **Acceptance:** an installed build with this change writes no query string from a request URL.
+- **Release (2026-11-29):** v2.0.6 (run https://github.com/indii-music-founder/indii-music-founder/actions/runs/46255837699) is built from `837edc370`, which contains this change. A local package of the same version had no raw `details.url` in its main process. An installed 2.0.6 log has not been read.
 
 ### ISSUE-1729: Bright white scrollbar under the Distribution tabs
 
-- **Status:** 🟡 PARTIAL — addressed on branch `claude/scrollbar-and-log-urls`; not yet seen on production
+- **Status:** ✅ FIXED — no scrollbar under the Distribution tabs on production (2026-11-28)
 - **Severity:** 🟢 LOW
 - **Module:** 11 renderer components (Distribution, Marketing, Merch, Onboarding, Showroom, Social, others)
 - **Evidence:** production 2026-11-28, 1200 px window: a 16 px default scrollbar below the tabs. `scrollbar-hide`, `hide-scrollbar` and `scrollbar-none` are used but defined nowhere.
 - **Change (branch):** horizontal strips use `no-scrollbar`; vertical scrollers use `custom-scrollbar`. `scrollbarClasses.test.ts` fails on any undefined name.
 - **Production check (2026-11-28, build `index-B2P6NGYJ.js`, owner's session, 1440×557):** the Distribution tabs overflow and reserve no scrollbar (1 px, the border). Other unstyled scrollers still show the white bar: ISSUE-1736.
 - **Acceptance:** no white scrollbar under the Distribution tabs at 1200 px on production.
+- **Verified:** production 2026-11-28 (above); deployed by the first run below.
+- **Closure evidence:** commit feb87bd89 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46215484773
 
 ### ISSUE-1730: Idle desktop app keeps opening Firestore write-channel requests
 
-- **Status:** 🟡 PARTIAL — client cause addressed on branch `claude/scrollbar-and-log-urls`; not yet seen in an installed build
+- **Status:** 🟡 PARTIAL — server cleanup ran and refused deletes fell to zero (2026-11-29); installed 2.0.6 idle check remains
 - **Severity:** 🟠 HIGH
 - **Module:** `RemoteRelayService.cleanupOld`, `StudioExecutorCore` (30-minute cadence)
 - **Evidence:** 2026-11-28, installed 2.0.4. Log 17:35–18:22: 434 then 433 write sessions, about 0.33 s each, rounds of up to 18 and 8 minutes. Cloud Monitoring, two hours, project-wide: 7,799 DELETEs denied by rules. Owner's records: 145 relay commands older than 24 h (all `executionTarget: studio`) plus 288 responses older than 24 h = 433; `firestore.rules` refuses both kinds.
@@ -4493,6 +4496,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **First-run preview (read-only, owner's account, 2026-11-28):** 145 of 145 commands and 288 of 288 responses would be removed. Other accounts were not counted.
 - **Not covered:** the emulator does not enforce indexes; a run before the new indexes finish building fails and the next day's run retries. An already-installed app (2.0.5 or older) keeps its own cleanup, so refused deletes continue until it is updated, and fall as the server empties old records.
 - **Acceptance:** one scheduled run logs `[RelayPurge]` with `failed: 0`; a build with this change idles 35 minutes with no repeating write sessions; denied client DELETEs fall to near zero in Cloud Monitoring.
+- **First scheduled run (2026-11-29 04:20 Detroit):** `[RelayPurge] { deleted: 485, kept: 0, failed: 0, truncated: false }` across all artists; the owner's 433 records are gone. Cloud Monitoring, client DELETEs denied by rules per hour: about 3,465 steadily overnight, 2,167 in the hour of the run, then 0 and 0. The installed app was still 2.0.4, so the drop comes from the records being gone.
+- **Still open:** a build with the client change idling 35 minutes (the owner has 2.0.4; v2.0.6 was published 2026-11-29 from `837edc370` and contains it). Whether the loop caused the slow saves in ISSUE-1707/1708 remains unproven.
 
 ### ISSUE-1732: Two milestone storage tests fail on Node 25
 
@@ -4532,28 +4537,35 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1735: Finance and Legal cannot scroll, and panel buttons cover the header
 
-- **Status:** 🟡 PARTIAL — addressed on branch `claude/department-shell-scroll`; not yet seen on production
+- **Status:** ✅ FIXED — Finance, Legal and Social scroll on production (2026-11-29)
 - **Severity:** 🟠 HIGH
 - **Module:** `ThreePanelDashboard` (Finance, Legal, Licensing, Publishing, Social, DevOps, Screenwriter), `AdaptiveWorkspace`, Distribution header
 - **Evidence:** production 2026-11-28, build `index-B2P6NGYJ.js`, 1440×557. Finance: a 895 px column inside a 557 px `main` with `overflow-hidden`; a real mouse wheel moves nothing and Revenue History is cut off. Legal: 715 px in 557 px. Social: 6,664 px in 557 px. The floating rail button covers the Journeys button. Licensing, Publishing, Marketing and Registration were not clipped at that size.
 - **Cause:** `ThreePanelDashboard`'s centre and content columns have no `min-h-0`, so the page's own scroll area never gets a bounded height.
 - **Change (branch):** `min-h-0` on both. `AdaptiveWorkspace` publishes `--rail-trigger-left/right` while a rail button is showing, and the shared and Distribution headers pad by it. Five new checks fail on the old code. Adding the two classes to the live page as a probe made Finance scroll to its end (that is a diagnosis, not acceptance).
 - **Acceptance:** on production at 557 px height, a mouse wheel reaches the end of Finance and Legal, and no panel button overlaps a header control.
+- **Production check (2026-11-29, build `index-CKGFQpYM.js`, owner's session, 1440×557, real mouse wheel):** Finance reaches its end (338/338 px) and Legal reaches its end (158/158 px); Social, which hid about 6,100 px, scrolls through its full content (6,131 px). `main` no longer overflows on any of the three, and no header button overlaps the panel button on Finance or Legal. Licensing, Publishing, DevOps and Screenwriter were not re-measured after the change.
+- **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46220892993
 
 ### ISSUE-1736: Any scroll area without a scrollbar class shows the browser's white bar
 
-- **Status:** 🟡 PARTIAL — addressed on branch `claude/department-shell-scroll`; not yet seen on production
+- **Status:** ✅ FIXED — dark default seen on production in Legal, Finance and Social (2026-11-29)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `styles/scrollbar.css`, `AdaptiveWorkspace` rails
 - **Evidence:** production 2026-11-28: Legal's left rail shows a 16 px white bar. In source, 175 of 376 scrolling lines in renderer components carry neither `custom-scrollbar` nor `no-scrollbar`.
 - **Change (branch):** a dark 8 px default in `@layer base`, which the two utility classes override. The Firefox rules apply only where `::-webkit-scrollbar` is unsupported, because `scrollbar-color` would otherwise override both classes in Chromium. The department rails use `custom-scrollbar`.
 - **Acceptance:** no white scrollbar on the department pages on production.
+- **Production check (2026-11-29, same session):** Legal's left rail still overflows and shows the thin dark bar (7 px) instead of the white one (16 px); Legal's contract list, which has no scrollbar class, shows the dark 8 px default. Finance and Social show no white bar. Other departments were not re-measured.
+- **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46220892993
 
 ### ISSUE-1737: AssetsPanel unit test calls the real network and can fail the run after every test passes
 
-- **Status:** 🟡 PARTIAL — addressed on branch `claude/department-shell-scroll`; not yet run in CI
+- **Status:** ✅ FIXED — full suite exits cleanly; green in CI
 - **Severity:** 🟡 MEDIUM
 - **Module:** `AssetsPanel.test.tsx`, `useSafeImageUrl`
 - **Evidence:** 2026-11-28 full run: 13,833 passed, exit 1, "EnvironmentTeardownError: Closing rpc while onUserConsoleLog was pending" from this file. Its log shows 22 real requests to `example.com` answering 404. Two earlier full runs that evening were clean, so it is timing-dependent.
 - **Change (branch):** the test stubs image loading, which it does not examine; `useSafeImageUrl` no longer logs a failure for a component that has unmounted.
 - **Acceptance:** no network request from this file; full suite exits 0.
+- **Verified:** full local suite 13,833 passed, 0 errors, exit 0; unit tests green on the merge commit's deploy run.
+- **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46220892993
+
