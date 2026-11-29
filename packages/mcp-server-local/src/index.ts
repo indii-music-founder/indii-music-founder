@@ -26,8 +26,9 @@ import type {
     BlenderVisualTokens,
 } from './blender/types.js';
 
-// Load env variables from the root .env file
-dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
+// Load env variables from the root .env file. `quiet`: dotenv 17 prints a banner
+// to stdout, which carries the MCP protocol (ISSUE-1739).
+dotenv.config({ path: path.resolve(__dirname, '../../../../.env'), quiet: true });
 
 // Configure fluent-ffmpeg to use static ffprobe
 ffmpeg.setFfprobePath(ffprobeStatic.path);
