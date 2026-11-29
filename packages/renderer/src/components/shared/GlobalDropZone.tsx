@@ -82,11 +82,20 @@ export const GlobalDropZone: React.FC<{ children: React.ReactNode }> = ({ childr
         };
 
         const handleDrop = async (e: DragEvent) => {
+            // A drop zone inside the page may already have taken these files.
+            const alreadyHandled = e.defaultPrevented;
             e.preventDefault();
             dragCounter = 0;
             setIsDragging(false);
 
             if (!e.dataTransfer?.files || e.dataTransfer.files.length === 0) return;
+
+            // ISSUE-1693: files dropped on an open dialog belong to that dialog,
+            // not to the library queue behind it.
+            if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"]')) {
+                if (!alreadyHandled) toast.info('To add files here, use the upload buttons in this window.');
+                return;
+            }
 
             const files = Array.from(e.dataTransfer.files);
             const {

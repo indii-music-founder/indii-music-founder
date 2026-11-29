@@ -22,15 +22,20 @@ const splitsGetMock = vi.fn();
 const ledgerGetMock = vi.fn();
 const ledgerLimitMock = vi.fn(() => ({ get: ledgerGetMock }));
 const userGetMock = vi.fn();
+// Writes reach these only when the staging WriteBatch commits (atomicity).
 const payoutJobsAddMock = vi.fn();
 const payoutBatchesAddMock = vi.fn();
+let eventCreates: Array<{ id: string; data: Record<string, unknown> }> = [];
+const batchCommitMock = vi.fn(async () => undefined);
+type StagedRef = { id: string; __col: string };
 
 const firestoreFn = vi.fn(() => ({
     collection: (name: string) => {
         if (name === 'earnings') return { where: () => ({ get: earningsGetMock }) };
         if (name === 'recoupment_balances') return { where: () => ({ get: balancesGetMock }) };
-        if (name === 'payoutJobs') return { add: payoutJobsAddMock };
-        if (name === 'payoutBatches') return { add: payoutBatchesAddMock };
+        if (name === 'payoutJobs') return { doc: () => ({ id: 'job-1', __col: 'payoutJobs' }) };
+        if (name === 'payoutBatches') return { doc: () => ({ id: 'batch-1', __col: 'payoutBatches' }) };
+        if (name === 'users/user-1/musicCatalogEvents') return { doc: (id: string) => ({ id, __col: 'events' }) };
         if (name === 'users') {
             return {
                 doc: () => ({
@@ -44,6 +49,22 @@ const firestoreFn = vi.fn(() => ({
             };
         }
         throw new Error(`unexpected collection ${name}`);
+    },
+    batch: () => {
+        const pending: Array<['set' | 'create', StagedRef, Record<string, unknown>]> = [];
+        return {
+            set: (ref: StagedRef, data: Record<string, unknown>) => { pending.push(['set', ref, data]); },
+            create: (ref: StagedRef, data: Record<string, unknown>) => { pending.push(['create', ref, data]); },
+            commit: async () => {
+                await batchCommitMock();
+                for (const [kind, ref, data] of pending) {
+                    if (kind === 'set' && ref.__col === 'payoutJobs') payoutJobsAddMock(data);
+                    else if (kind === 'set' && ref.__col === 'payoutBatches') payoutBatchesAddMock(data);
+                    else if (kind === 'create' && ref.__col === 'events') eventCreates.push({ id: ref.id, data });
+                    else throw new Error(`unexpected ${kind} on ${ref.__col}`);
+                }
+            },
+        };
     },
 })) as any;
 
@@ -108,6 +129,44 @@ describe('stageStripePayouts MCP tool', () => {
         splitsGetMock.mockResolvedValue({ empty: true, docs: [] });
         ledgerGetMock.mockReset().mockResolvedValue({ docs: [] });
         ledgerLimitMock.mockClear();
+        batchCommitMock.mockReset().mockResolvedValue(undefined);
+        eventCreates = [];
+    });
+
+    it('commits the payout job, the batch, and its payout.batch_staged event in one write batch', async () => {
+        earningsGetMock.mockResolvedValue({ docs: [marchEarning('e1', 10_000_000, 'USABC2600001')] });
+        userGetMock.mockResolvedValue({ exists: true, data: () => ({ stripeAccountId: 'acct_artist' }) });
+        accountsRetrieveMock.mockResolvedValue(verifiedAccount);
+
+        await stageStripePayouts.handler({ artistId: 'user-1', payoutPeriod: '2026-03' }, context('user-1'));
+
+        expect(batchCommitMock).toHaveBeenCalledTimes(1);
+        expect(payoutJobsAddMock).toHaveBeenCalledTimes(1);
+        expect(payoutBatchesAddMock).toHaveBeenCalledTimes(1);
+        expect(eventCreates).toHaveLength(1);
+        expect(eventCreates[0].id).toBe('payout.batch_staged:batch-1:1');
+        expect(eventCreates[0].data).toMatchObject({
+            eventType: 'payout.batch_staged',
+            subject: { entityId: 'payout_batch:batch-1', entityType: 'payout_batch' },
+            details: { payoutJobId: 'job-1', payoutPeriod: '2026-03', status: 'staged_pending_approval', stagedNetMicros: 10_000_000, moneyMoved: false },
+            provenance: { state: 'DOCUMENTED', sourceType: 'SYSTEM', sourceId: 'stage_stripe_payouts' },
+        });
+    });
+
+    it('writes nothing when the staging commit fails', async () => {
+        earningsGetMock.mockResolvedValue({ docs: [marchEarning('e1', 10_000_000, 'USABC2600001')] });
+        userGetMock.mockResolvedValue({ exists: true, data: () => ({ stripeAccountId: 'acct_artist' }) });
+        accountsRetrieveMock.mockResolvedValue(verifiedAccount);
+        batchCommitMock.mockRejectedValueOnce(new Error('ABORTED'));
+
+        const result = await stageStripePayouts.handler({ artistId: 'user-1', payoutPeriod: '2026-03' }, context('user-1'));
+        const payload = JSON.parse(textContent(result));
+
+        expect(result.isError).toBe(true);
+        expect(payload.error.code).toBe('LEDGER_READ_FAILED');
+        expect(payoutJobsAddMock).not.toHaveBeenCalled();
+        expect(payoutBatchesAddMock).not.toHaveBeenCalled();
+        expect(eventCreates).toHaveLength(0);
     });
 
     it('stages a verified single-recipient payout batch when caller has no splits subcollection', async () => {

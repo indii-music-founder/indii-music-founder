@@ -21,6 +21,10 @@ interface BoardroomConversationPanelProps {
     onAssetScopeChange?: (scope: 'room' | 'project') => void;
     onInspectInWorkbench?: (itemId: string) => void;
     emptyStateSlot?: React.ReactNode;
+    /** Overrides the Boardroom empty-state hint for other conversation surfaces. */
+    emptyStateHint?: string;
+    /** Opens message links in the hosting surface instead of the Boardroom browser. */
+    onOpenBrowser?: (url: string) => void;
 }
 
 // Rich Boardroom messages can each mount Markdown controls, thought-chain
@@ -46,6 +50,8 @@ export function BoardroomConversationPanel({
     onAssetScopeChange,
     onInspectInWorkbench,
     emptyStateSlot,
+    emptyStateHint,
+    onOpenBrowser,
 }: BoardroomConversationPanelProps) {
     const storeMessages = useStore(state => (messagesProp !== undefined ? undefined : state.agentHistory));
     const messages = messagesProp ?? storeMessages ?? [];
@@ -75,9 +81,10 @@ export function BoardroomConversationPanel({
                 href={href}
                 onClick={(event) => {
                     if (href && (href.startsWith('http://') || href.startsWith('https://')) &&
-                        !event.metaKey && !event.ctrlKey && openBoardroomBrowser) {
+                        !event.metaKey && !event.ctrlKey && (onOpenBrowser || openBoardroomBrowser)) {
                         event.preventDefault();
-                        openBoardroomBrowser(href, 'split');
+                        if (onOpenBrowser) onOpenBrowser(href);
+                        else openBoardroomBrowser(href, 'split');
                     }
                 }}
                 target="_blank"
@@ -106,7 +113,7 @@ export function BoardroomConversationPanel({
                 <table {...props} className="min-w-full text-xs" />
             </div>
         ),
-    }), [openBoardroomBrowser]);
+    }), [onOpenBrowser, openBoardroomBrowser]);
 
     // Start at the newest message and follow streaming updates while the user
     // remains near the bottom. Instant positioning avoids smooth-scroll jitter
@@ -150,7 +157,11 @@ export function BoardroomConversationPanel({
                             <MessageSquare size={20} className="text-indigo-400/60" />
                         </div>
                         <TextEffect preset="fade" className="text-sm font-medium text-white/50">Awaiting discussion...</TextEffect>
-                        {isAnyPhone ? (
+                        {emptyStateHint ? (
+                            <TextEffect preset="fade" delay={0.5} className="text-xs text-white/30 mt-1 max-w-[280px]">
+                                {emptyStateHint}
+                            </TextEffect>
+                        ) : isAnyPhone ? (
                             activeAgents.length > 0 ? (
                                 <TextEffect preset="fade" delay={0.5} className="text-xs text-white/30 mt-1 max-w-[240px]">
                                     {`Talk to ${activeAgents.map(id => resolveAgentVisualIdentity(id).displayName).join(', ')}.`}

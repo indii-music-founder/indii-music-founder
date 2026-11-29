@@ -1,3 +1,21 @@
+## 2026-11-29 Editing an Arcjet-protected function failed lint on a stale generated inventory (ARCJET_INVENTORY_LINE_SHIFT)
+
+- **Evidence:** `npm run lint` exited 1 with "Arcjet source inventory is stale" after code was added above the `onCall` export in `functions/finance/ingestEarningsReport.ts`. `docs/ARCJET_PROTECTION_MATRIX.md` pins each protected export by `file:line`, so the inventory changed by one line (406 → 440).
+- **Fix:** Run `npm run inventory:arcjet`. Review the diff: only the line number may change, and the App Check and Arcjet columns must still read Present. Commit the regenerated matrix with the code change.
+- **Prevention:** Any edit that moves a protected export's line requires regenerating the matrix in the same commit. A diff that changes a protection column is a regression, not a refresh.
+
+## 2026-11-28 Node 25 native Web Storage broke jsdom storage spies (NODE25_NATIVE_WEBSTORAGE)
+
+- **Bug:** On Node 25 `milestones.test.ts` failed 2 tests that pass on CI's Node 24. Node's native `localStorage` global keeps Vitest from exposing jsdom's, so `test/setup.ts` installed a plain-object stand-in that `Storage.prototype` spies never reach. `NODE_OPTIONS=--no-experimental-webstorage` made the same tests pass.
+- **Fix:** `test/setup.ts` restores jsdom's own `localStorage` and `sessionStorage` before the stand-in check.
+- **Prevention:** `engines` allows Node 25 while `.nvmrc` and CI pin 24; compare the runtime before treating a local-only failure as a code regression.
+
+## 2026-11-28 Boardroom message delivered to the Meeting Room underneath (OVERLAY_OWNS_CONVERSATION)
+
+- **Bug:** Boardroom HQ is a full-screen overlay and leaves `currentModule` on the page below. Composer, agent routing, context and asset tagging each read `currentModule === 'meeting-rooms'` as "in the room", so Boardroom sends ran in the room and vanished from Boardroom (ISSUE-1733).
+- **Fix:** All four use `resolveActiveMeetingRoomId`, which returns null while `conversationMode === 'boardroom'`. `lastDirectSessionId` accepts only sessions without a namespace.
+- **Prevention:** A leak check that only looks for room text in Boardroom passes with this bug present. Send a message from each surface and assert which session received it. Reused views must take host callbacks rather than writing the original surface's store state.
+
 ## 2026-11-28 Payout staging trusted a client-writable split source; an exact identifier query would have failed open (PAYOUT_RECIPIENT_TRUST_SOURCE)
 
 - **Bug:** `stageStripePayouts` read recipients and Stripe account ids from `users/{uid}/splits`, which the rules let the owner client write and no product code writes (ISSUE-1725).
@@ -2873,6 +2891,7 @@ committing.
 - FIX: Rerun the failed job (`gh run rerun <id> --failed`) once the other rollout has finished; earlier revisions keep serving.
 - DIAGNOSIS THAT WORKED: `gcloud run revisions list --service <svc> --limit 4 --format='value(name,status.conditions[0].status,status.conditions[0].message)'` gives the real reason when the deploy log only says the container failed to start.
 - PREVENTION: Before calling a Cloud Run deploy failure a code problem, read the revision's condition message. If quota keeps recurring, deploy `print-prep` and `engine-dsp` one after the other in the workflow, or request more regional CPU quota.
+- CORRECTION (2026-11-28, ISSUE-1728): the two worker rollouts do not collide. In runs 46086267682 and 46187447460, engine-dsp was refused 8 to 9 minutes before print-prep created its revision. Both refusals came within 5 minutes of a Cloud Functions rollout that created about 265 revisions; deploys where Functions were skipped succeeded. Deploying the workers in sequence is not the fix. The workers should not have been redeployed at all (see GCLOUD_FORMAT_JMESPATH_EMPTY).
 
 ## 2026-11-28 — Persistent `mockRejectedValue` fails a test even though the component catches the rejection (VITEST_PERSISTENT_REJECTED_MOCK)
 
@@ -2880,3 +2899,10 @@ committing.
 - BUG: In `CircuitBreakerPanel.test.tsx`, `checkBudget.mockRejectedValue(new Error('offline'))` failed the test with `Error: offline` pointing at the mock line, although the component awaits the call inside `try/catch` and the UI rendered the expected fallback. A sync throw from `mockImplementation` and `mockRejectedValue('string')` failed the same way; other suites using `mockRejectedValueOnce` pass.
 - FIX: Use `mockRejectedValueOnce(...)` for single-call failure paths.
 - PREVENTION: Prefer the `...Once` variants for rejection paths in renderer tests; if a rejection-path test fails at the mock line while the UI assertion passes, switch to `mockRejectedValueOnce` before debugging the component.
+
+## 2026-11-28 — gcloud `--format` JMESPath filter silently returns empty (GCLOUD_FORMAT_JMESPATH_EMPTY)
+
+**SEVERITY:** Medium (every main deploy rebuilt two unchanged workers, adding 10 to 15 minutes and exposing the run to the regional CPU quota)
+- BUG: The worker skip check in `deploy.yml` used `--format="value(...env[?name=='SOURCE_TREE_HASH'].value)"`. gcloud projections are not JMESPath, so it printed nothing and exited 0; `2>/dev/null || true` hid any hint. The live hash was always empty, so the skip never ran.
+- FIX: `env.filter('name:SOURCE_TREE_HASH').extract('value').flatten()`, read from the latest READY revision. The service template carries the new hash even when its revision was refused, so reading it there would skip a worker that never went live.
+- PREVENTION: `npm run check:deploy-guards` rejects `[?` in a deploy.yml `--format`. Run any gcloud projection against the live resource before relying on it, and print both sides of a skip decision.

@@ -1,4 +1,5 @@
 import { StateCreator } from 'zustand';
+import { resolveActiveMeetingRoomId } from '@/core/store/slices/meetingRoomContext';
 import { HistoryItem } from '@/core/types/history';
 import { logger } from '@/utils/logger';
 import { isAnonymousOrDemoUser } from '@/utils/authGuards';
@@ -189,21 +190,14 @@ export function buildCreativeHistoryState(
                 const {
                     currentOrganizationId,
                     currentProjectId,
-                    currentModule,
-                    activeMeetingRoomId,
                     activeSessionId,
                     sessions,
                     createFileNode,
                     user,
                 } = useStore.getState();
-                const inferredSessionId =
-                    currentModule === 'meeting-rooms'
-                        ? (activeMeetingRoomId ?? activeSessionId ?? undefined)
-                        : (activeSessionId ?? undefined);
-                const activeRoomProjectId =
-                    currentModule === 'meeting-rooms' && activeMeetingRoomId
-                        ? sessions?.[activeMeetingRoomId]?.projectId
-                        : undefined;
+                const activeRoomId = resolveActiveMeetingRoomId(useStore.getState());
+                const inferredSessionId = activeRoomId ?? activeSessionId ?? undefined;
+                const activeRoomProjectId = activeRoomId ? sessions?.[activeRoomId]?.projectId : undefined;
                 const resolvedProjectId = item.projectId || activeRoomProjectId || currentProjectId;
                 const enrichedItem: HistoryItem = {
                     ...item,

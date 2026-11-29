@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Firestore } from 'firebase-admin/firestore';
 
-import { createCanonicalMusicCatalogStore } from './canonicalMusicCatalogStore';
+import { createCanonicalMusicCatalogStore, recordDomainEventInTransaction } from './canonicalMusicCatalogStore';
 
 const provenance = {
     state: 'DETECTED',
@@ -463,5 +463,71 @@ describe('CanonicalMusicCatalogStore', () => {
         })).rejects.toMatchObject({ code: 'invalid-argument' });
 
         expect(writes).toHaveLength(0);
+    });
+});
+
+describe('recordDomainEventInTransaction (transactional outbox)', () => {
+    const domainEvent = (overrides: Record<string, unknown> = {}) => ({
+        schemaVersion: 'music-domain-event.v1',
+        eventId: 'payout.batch_staged:payout_batch:batch-1:1',
+        eventType: 'payout.batch_staged',
+        subject: { entityId: 'payout_batch:batch-1', entityType: 'payout_batch' },
+        occurredAt: '2026-11-28T12:00:00.000Z',
+        recordedAt: '2026-11-28T12:00:00.000Z',
+        provenance,
+        ...overrides,
+    });
+
+    function harness() {
+        const paths: string[] = [];
+        const created: Array<{ id: string; data: unknown }> = [];
+        const firestore = {
+            collection: (path: string) => {
+                paths.push(path);
+                return { doc: (id: string) => ({ id }) };
+            },
+        } as unknown as Firestore;
+        const transaction = {
+            create: vi.fn((reference: { id: string }, data: unknown) => { created.push({ id: reference.id, data }); }),
+        };
+        return { firestore, transaction, paths, created };
+    }
+
+    it('creates the parsed event under the scope-owned events collection inside the given transaction', () => {
+        const { firestore, transaction, paths, created } = harness();
+        const recorded = recordDomainEventInTransaction(transaction as never, firestore, { kind: 'user', id: 'user-1' }, domainEvent());
+
+        expect(paths).toEqual(['users/user-1/musicCatalogEvents']);
+        expect(transaction.create).toHaveBeenCalledTimes(1);
+        expect(created[0].id).toBe('payout.batch_staged:payout_batch:batch-1:1');
+        expect(created[0].data).toEqual(recorded);
+        expect(recorded.relatedEntities).toEqual([]);
+        expect(recorded.details).toEqual({});
+    });
+
+    it('writes organization-scoped events to the organization collection', () => {
+        const { firestore, transaction, paths } = harness();
+        recordDomainEventInTransaction(transaction as never, firestore, { kind: 'organization', id: 'org-1' }, domainEvent());
+        expect(paths).toEqual(['organizations/org-1/musicCatalogEvents']);
+        expect(transaction.create).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['a subject kind the event type does not allow', domainEvent({ subject: { entityId: 'release-1', entityType: 'release' } })],
+        ['an external identifier as the subject id', domainEvent({ eventType: 'royalty_ledger.updated', subject: { entityId: 'USABC2600001', entityType: 'usage' } })],
+        ['an event id containing a path separator', domainEvent({ eventId: 'payout.batch_staged:payout_batch/batch-1:1' })],
+        ['an unknown field', domainEvent({ payload: 'raw' })],
+    ])('refuses %s before writing anything', (_label, input) => {
+        const { firestore, transaction } = harness();
+        expect(() => recordDomainEventInTransaction(transaction as never, firestore, { kind: 'user', id: 'user-1' }, input))
+            .toThrow(expect.objectContaining({ code: 'invalid-argument' }));
+        expect(transaction.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unsafe scope id before writing anything', () => {
+        const { firestore, transaction } = harness();
+        expect(() => recordDomainEventInTransaction(transaction as never, firestore, { kind: 'user', id: 'user-1/../x' } as never, domainEvent()))
+            .toThrow(expect.objectContaining({ code: 'invalid-argument' }));
+        expect(transaction.create).not.toHaveBeenCalled();
     });
 });

@@ -286,6 +286,7 @@ export { auditReleaseArtworkForDelivery } from './assets/auditReleaseArtwork';
 export { processRelayCommand } from './relay/relayCommandProcessor';
 export { issueStudioExecutorLease, publishStudioPresence, releaseStudioPresence, claimStudioCommand, publishStudioResponse, completeStudioCommand } from './functions/remote/issueStudioExecutorLease';
 export { notifyMobileVisualResult } from './functions/remote/mobilePushNotifications';
+export { purgeRelayRecords } from './functions/remote/purgeRelayRecords';
 
 // TypeSafe System One judgments — server-side proxy (API key never leaves functions)
 export { typesafeJudge } from './functions/intelligence/typesafeJudge';

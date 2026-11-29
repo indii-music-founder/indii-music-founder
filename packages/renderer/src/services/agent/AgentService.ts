@@ -1,7 +1,9 @@
 import { delegatedAgentText } from '@/services/agent/executionFailure';
+import { resolveActiveMeetingRoomId } from '@/core/store/slices/meetingRoomContext';
 import { inheritExecutionTokenBudget } from '@/services/agent/governance/ExecutionTokenBudget';
 import { runWithAgentDeadline } from '@/services/agent/governance/AgentRunDeadline';
 import { logger } from '@/utils/logger';
+import { boundedBoardroomIntent, boundedBoardroomPlan } from '@/services/agent/orchestration/boardroomRoutingDeadline';
 import { boardroomConversationIsReadOnly } from '@/config/boardroomIntentPolicy';
 import { v4 as uuidv4 } from 'uuid';
 import type { AgentMessage, AgentThought } from '@/core/store';
@@ -444,16 +446,17 @@ export class AgentService {
 
             const store = useStoreInstance || await this.getStore();
             const state = store.getState();
+            const requestedMode = options?.source === 'mobile-remote'
+                ? options.conversationModeOverride ?? state.conversationMode : state.conversationMode;
             const requestedRoomId = options?.meetingRoomSessionId
-                ?? (state.currentModule === 'meeting-rooms' ? state.activeMeetingRoomId : null);
+                ?? resolveActiveMeetingRoomId({ ...state, conversationMode: requestedMode });
             const room = requestedRoomId ? state.sessions?.[requestedRoomId] : undefined;
             const meetingRoom = room?.namespace === 'meeting-room' ? room : undefined;
             if (requestedRoomId && (!meetingRoom || meetingRoom.isArchived)) {
                 throw new Error('Meeting Room is no longer available.');
             }
             if (meetingRoom) userMsg.source = options?.source || 'meeting-room';
-            const isBoardroomMode = !meetingRoom && (options?.source === 'mobile-remote'
-                ? options.conversationModeOverride ?? state.conversationMode : state.conversationMode) === 'boardroom';
+            const isBoardroomMode = !meetingRoom && requestedMode === 'boardroom';
 
             // The session this run started in. Everything the run appends —
             // user message, model message, streaming updates — must stay in
@@ -1320,7 +1323,7 @@ export class AgentService {
         const allAttachments = attachments ?? [];
         const attachedImageCount = allAttachments.filter(attachment => attachment.mimeType.startsWith('image/')).length;
         const intent = isBoardroomCapabilityOnly(task.rawUserUtterance) ? 'capability'
-            : await this.orchestrator.determineBoardroomIntent(context, task.rawUserUtterance, attachedImageCount);
+            : await boundedBoardroomIntent(() => this.orchestrator.determineBoardroomIntent(context, task.rawUserUtterance, attachedImageCount), signal);
         signal?.throwIfAborted();
         if (boardroomConversationIsReadOnly(intent)) {
             // An unavailable/uncertain classifier cannot authorize tools, but must
@@ -1362,7 +1365,7 @@ export class AgentService {
         if (!soloSpecialist) {
             const planningContext = { ...context, boardroomSourceManifest: assetContext };
             inheritExecutionTokenBudget(context, planningContext);
-            const route = await this.orchestrator.determineOrchestrationPath(planningContext, task.rawUserUtterance);
+            const route = await boundedBoardroomPlan(() => this.orchestrator.determineOrchestrationPath(planningContext, task.rawUserUtterance), signal);
             const routedSteps: BoardroomActionStep[] = route.type === 'graph' && route.graph
                 ? stepsFromBoardroomGraph(route.graph)
                 : route.type === 'parallel' && route.subtasks

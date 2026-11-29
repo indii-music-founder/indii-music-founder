@@ -54,11 +54,13 @@ export const createAgentSlice: StateCreator<AgentSlice> = (set, get) => {
         const projectId = state.currentProjectId;
 
         if (mode === 'boardroom') {
-            // Entering Boardroom: save current session if it's direct/department
+            // Entering Boardroom: save current session only if it's direct/department.
+            // A Boardroom or Meeting Room session must never become the direct chat
+            // that other modules restore (ISSUE-1733).
             const currentActive = state.activeSessionId;
-            const isCurrentlyBoardroom = currentActive ? state.sessions[currentActive]?.namespace === 'boardroom' : false;
-            
-            if (currentActive && !isCurrentlyBoardroom) {
+            const isDirectSession = Boolean(currentActive && state.sessions[currentActive] && !state.sessions[currentActive].namespace);
+
+            if (isDirectSession) {
                 set({ lastDirectSessionId: currentActive });
             }
 
@@ -74,13 +76,19 @@ export const createAgentSlice: StateCreator<AgentSlice> = (set, get) => {
                 const newId = sessionState.createSession('Boardroom', ['indii'], 'boardroom', projectId);
                 sessionState.setActiveSession(newId);
             }
+        } else if (
+            state.currentModule === 'meeting-rooms' &&
+            state.sessions[state.activeMeetingRoomId ?? '']?.namespace === 'meeting-room'
+        ) {
+            // Boardroom overlays the Meeting Rooms page: closing it returns to the open room.
+            sessionState.setActiveSession(state.activeMeetingRoomId);
         } else {
             // Leaving Boardroom: Restore last active direct session
             let targetSessionId = state.lastDirectSessionId;
             
             // Validate the target session still exists and belongs to this project (treating missing as wildcard)
             const targetSession = targetSessionId ? state.sessions[targetSessionId] : null;
-            const isMatch = targetSession && (!targetSession.projectId || targetSession.projectId === projectId);
+            const isMatch = targetSession && !targetSession.namespace && (!targetSession.projectId || targetSession.projectId === projectId);
             
             if (!targetSessionId || !targetSession || !isMatch) {
                  const fallback = Object.values(state.sessions).find(

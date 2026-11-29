@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
     Archive,
+    ArchiveRestore,
     Brain,
     Columns,
     FolderKanban,
@@ -9,6 +10,7 @@ import {
     LayoutGrid,
     Lock,
     Maximize2,
+    PanelLeft,
     MessagesSquare,
     Pin,
     Plus,
@@ -29,6 +31,9 @@ import { MeetingRoomSidebar } from '@/modules/meeting-rooms/components/MeetingRo
 import { CreateMeetingRoomModal } from '@/modules/meeting-rooms/components/CreateMeetingRoomModal';
 import { MeetingRoomRosterDrawer } from '@/modules/meeting-rooms/components/MeetingRoomRosterDrawer';
 import { MeetingRoomMemoryPanel } from '@/modules/meeting-rooms/components/MeetingRoomMemoryPanel';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { isDefaultProject } from '@/core/constants';
+import type { ReferencedAsset } from '@/core/store/slices/boardroomSlice';
 import type { MeetingRoomWorkspaceTab } from '@/core/store/slices/meetingRoomSlice';
 import { resolveAgentVisualIdentity } from '@/services/agent/AgentVisualIdentity';
 import { cn } from '@/lib/utils';
@@ -42,6 +47,7 @@ export function MeetingRoomsModule() {
         meetingRoomWorkspaceLayout,
         meetingRoomWorkspaceTab,
         meetingRoomAssetScope,
+        meetingRoomWorkbenchTarget,
         meetingRoomRoundtableStatus,
         isCommandMenuOpen,
         createMeetingRoom,
@@ -51,7 +57,9 @@ export function MeetingRoomsModule() {
         pinAssetToMeetingRoom,
         unpinAssetFromMeetingRoom,
         archiveMeetingRoom,
+        unarchiveSession,
         deleteMeetingRoom,
+        setBoardroomBrowserUrl,
         setMeetingRoomWorkspaceLayout,
         setMeetingRoomWorkspaceTab,
         setMeetingRoomAssetScope,
@@ -66,6 +74,7 @@ export function MeetingRoomsModule() {
             meetingRoomWorkspaceLayout: state.meetingRoomWorkspaceLayout ?? 'closed',
             meetingRoomWorkspaceTab: state.meetingRoomWorkspaceTab ?? 'memory',
             meetingRoomAssetScope: state.meetingRoomAssetScope ?? 'room',
+            meetingRoomWorkbenchTarget: state.meetingRoomWorkbenchTarget ?? null,
             meetingRoomRoundtableStatus: state.meetingRoomRoundtableStatus ?? null,
             isCommandMenuOpen: state.isCommandMenuOpen ?? false,
             createMeetingRoom: state.createMeetingRoom,
@@ -75,7 +84,9 @@ export function MeetingRoomsModule() {
             pinAssetToMeetingRoom: state.pinAssetToMeetingRoom,
             unpinAssetFromMeetingRoom: state.unpinAssetFromMeetingRoom,
             archiveMeetingRoom: state.archiveMeetingRoom,
+            unarchiveSession: state.unarchiveSession,
             deleteMeetingRoom: state.deleteMeetingRoom,
+            setBoardroomBrowserUrl: state.setBoardroomBrowserUrl,
             setMeetingRoomWorkspaceLayout: state.setMeetingRoomWorkspaceLayout,
             setMeetingRoomWorkspaceTab: state.setMeetingRoomWorkspaceTab,
             setMeetingRoomAssetScope: state.setMeetingRoomAssetScope,
@@ -88,6 +99,10 @@ export function MeetingRoomsModule() {
     const [isRosterOpen, setIsRosterOpen] = useState(false);
     const [editingTitle, setEditingTitle] = useState(false);
     const [titleDraft, setTitleDraft] = useState('');
+    const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+    // Below 1100px the list folds away while the workspace is open, so both
+    // panes stay usable at 1280px-wide windows. The toggle brings it back.
+    const [isRoomListPinned, setIsRoomListPinned] = useState(false);
 
     const meetingRooms = useMemo(
         () => Object.values(sessions).filter(s => s.namespace === 'meeting-room'),
@@ -110,6 +125,33 @@ export function MeetingRoomsModule() {
         { id: 'module', label: 'Studio', icon: LayoutGrid },
         { id: 'agent-feed', label: 'Feed', icon: Radio },
     ];
+
+    const isWorkspaceOpen = Boolean(activeRoom) && meetingRoomWorkspaceLayout !== 'closed';
+    const activeRoomKey = activeRoom?.id ?? null;
+
+    const openRoomBrowser = useCallback((url: string) => {
+        setBoardroomBrowserUrl(url);
+        setMeetingRoomWorkspaceTab('browser');
+    }, [setBoardroomBrowserUrl, setMeetingRoomWorkspaceTab]);
+
+    const pinToActiveRoom = useCallback((asset: ReferencedAsset) => {
+        if (activeRoomKey) void pinAssetToMeetingRoom(activeRoomKey, asset);
+    }, [activeRoomKey, pinAssetToMeetingRoom]);
+
+    const confirmDeleteRoom = async (roomId: string, title: string) => {
+        setIsConfirmingDelete(true);
+        try {
+            const confirmed = await ConfirmDialog.call({
+                title: 'Delete meeting room?',
+                message: `"${title}" and its conversation will be permanently deleted. Archive it instead to keep the history.`,
+                confirmText: 'Delete Room',
+                variant: 'destructive',
+            });
+            if (confirmed) deleteMeetingRoom(roomId);
+        } finally {
+            setIsConfirmingDelete(false);
+        }
+    };
 
     const toggleWorkspaceTab = (tab: MeetingRoomWorkspaceTab) => {
         if (meetingRoomWorkspaceLayout !== 'closed' && meetingRoomWorkspaceTab === tab) {
@@ -141,6 +183,7 @@ export function MeetingRoomsModule() {
                 currentProjectId={currentProjectId}
                 onSelectRoom={selectMeetingRoom}
                 onOpenCreateModal={() => setIsCreateOpen(true)}
+                className={isWorkspaceOpen && !isRoomListPinned ? 'hidden @[1100px]:flex' : undefined}
             />
 
             {/* Main Room Canvas */}
@@ -150,6 +193,19 @@ export function MeetingRoomsModule() {
                         {/* Room Header */}
                         <header className="px-4 py-2.5 border-b border-white/10 bg-[#08080e]/90 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 shrink-0">
                             <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                {isWorkspaceOpen && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsRoomListPinned(prev => !prev)}
+                                        aria-label={isRoomListPinned ? 'Hide room list' : 'Show room list'}
+                                        title={isRoomListPinned ? 'Hide room list' : 'Show room list'}
+                                        aria-pressed={isRoomListPinned}
+                                        data-testid="toggle-room-list-btn"
+                                        className="@[1100px]:hidden p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white/60 hover:text-white shrink-0"
+                                    >
+                                        <PanelLeft size={13} />
+                                    </button>
+                                )}
                                 {editingTitle ? (
                                     <input
                                         type="text"
@@ -185,7 +241,7 @@ export function MeetingRoomsModule() {
                                 <label className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-white/80 shrink-0">
                                     <FolderKanban size={11} className="text-indigo-400 shrink-0" />
                                     <select
-                                        value={activeRoom.projectId ?? ''}
+                                        value={isDefaultProject(activeRoom.projectId) ? '' : activeRoom.projectId}
                                         onChange={(e) => assignMeetingRoomToProject(activeRoom.id, e.target.value || null)}
                                         aria-label="Assigned Project"
                                         data-testid="active-room-project-select"
@@ -288,16 +344,18 @@ export function MeetingRoomsModule() {
 
                                 <button
                                     type="button"
-                                    onClick={() => archiveMeetingRoom(activeRoom.id)}
-                                    title="Archive Room"
-                                    aria-label="Archive Room"
+                                    onClick={() => (activeRoom.isArchived
+                                        ? unarchiveSession(activeRoom.id)
+                                        : archiveMeetingRoom(activeRoom.id))}
+                                    title={activeRoom.isArchived ? 'Restore Room' : 'Archive Room'}
+                                    aria-label={activeRoom.isArchived ? 'Restore Room' : 'Archive Room'}
                                     className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-amber-300"
                                 >
-                                    <Archive size={13} />
+                                    {activeRoom.isArchived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => deleteMeetingRoom(activeRoom.id)}
+                                    onClick={() => void confirmDeleteRoom(activeRoom.id, activeRoom.title)}
                                     title="Delete Room"
                                     aria-label="Delete Room"
                                     className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-red-400"
@@ -373,6 +431,8 @@ export function MeetingRoomsModule() {
                                         assetScope={meetingRoomAssetScope}
                                         onAssetScopeChange={setMeetingRoomAssetScope}
                                         onInspectInWorkbench={(itemId) => openMeetingRoomWorkbench({ kind: 'asset', itemId }, 'split')}
+                                        onOpenBrowser={openRoomBrowser}
+                                        emptyStateHint="Send a message to start this room. Its seated team will respond."
                                         emptyStateSlot={
                                             <div className="max-w-md text-xs text-white/50 bg-white/[0.03] border border-white/10 rounded-xl p-3">
                                                 {roomConfig?.missionBrief
@@ -388,8 +448,8 @@ export function MeetingRoomsModule() {
                                 <section
                                     data-testid="meeting-room-workspace-pane"
                                     className={cn(
-                                        'flex flex-col min-h-0 min-w-0 border-l border-white/10 bg-zinc-950 overflow-hidden',
-                                        meetingRoomWorkspaceLayout === 'stage' ? 'flex-1' : 'w-[42%] shrink-0'
+                                        '@container flex flex-col min-h-0 min-w-0 border-l border-white/10 bg-zinc-950 overflow-hidden',
+                                        meetingRoomWorkspaceLayout === 'stage' ? 'flex-1' : 'w-1/2 shrink-0'
                                     )}
                                 >
                                     <div className="px-3 py-1.5 border-b border-white/10 bg-[#09090d] flex items-center justify-between shrink-0">
@@ -427,17 +487,23 @@ export function MeetingRoomsModule() {
                                                 filterProjectId={activeRoom.projectId ?? currentProjectId}
                                                 assetScope={meetingRoomAssetScope}
                                                 onAssetScopeChange={setMeetingRoomAssetScope}
-                                                onPinAsset={(asset) => void pinAssetToMeetingRoom(activeRoom.id, asset)}
+                                                onPinAsset={pinToActiveRoom}
+                                                workbenchTarget={meetingRoomWorkbenchTarget}
+                                                onOpenStudio={() => setMeetingRoomWorkspaceTab('module')}
                                             />
                                         )}
                                         {meetingRoomWorkspaceTab === 'browser' && (
-                                            <BoardroomBrowserView isVisible={!isCreateOpen && !isRosterOpen && !isCommandMenuOpen} />
+                                            <BoardroomBrowserView
+                                                isVisible={!isCreateOpen && !isRosterOpen && !isCommandMenuOpen && !isConfirmingDelete}
+                                                onPinAsset={pinToActiveRoom}
+                                                pinLabel="Pin to Room"
+                                            />
                                         )}
                                         {meetingRoomWorkspaceTab === 'module' && (
                                             <BoardroomModulePreview />
                                         )}
                                         {meetingRoomWorkspaceTab === 'agent-feed' && (
-                                            <BoardroomAgentFeedView />
+                                            <BoardroomAgentFeedView onOpenBrowser={openRoomBrowser} />
                                         )}
                                     </div>
                                 </section>

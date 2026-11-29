@@ -4053,6 +4053,29 @@ describe('Firestore Security Rules', () => {
     // docs/plans/post-mastering-admin-engine-plan-2026-09-26.md §1.1–§1.3
     // ──────────────────────────────────────────────────────────────────────
 
+    describe('users/{userId}/musicCatalogEvents (server-only domain event store)', () => {
+        const eventPath = ['users', ALICE_UID, 'musicCatalogEvents', `master.lifecycle_changed:${'a'.repeat(40)}:1`] as const;
+        const recordedEvent = { eventType: 'master.lifecycle_changed', details: { from: 'DRAFT', to: 'INGESTED' } };
+
+        it('denies the owner reading, creating, changing, or deleting recorded events', async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), ...eventPath), recordedEvent);
+            });
+            const reference = doc(verifiedCtx(ALICE_UID).firestore(), ...eventPath);
+            await assertFails(getDoc(reference));
+            await assertFails(setDoc(doc(verifiedCtx(ALICE_UID).firestore(), 'users', ALICE_UID, 'musicCatalogEvents', 'forged-event'), recordedEvent));
+            await assertFails(updateDoc(reference, { details: { to: 'DISTRIBUTION_READY' } }));
+            await assertFails(deleteDoc(reference));
+        });
+        it('denies other accounts and unauthenticated access', async () => {
+            if (requireEmulator()) return;
+            for (const context of [verifiedCtx(BOB_UID), unauthCtx()]) {
+                await assertFails(getDoc(doc(context.firestore(), ...eventPath)));
+            }
+        });
+    });
+
     describe('users/{userId}/master_admin/{docId} (P1 server-owned lifecycle)', () => {
         const masterAdminPath = ['users', ALICE_UID, 'master_admin', 'a'.repeat(40)] as const;
 

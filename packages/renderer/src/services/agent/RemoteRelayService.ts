@@ -32,8 +32,6 @@ import {
     orderBy,
     limit,
     serverTimestamp,
-    deleteDoc,
-    getDocs,
     runTransaction,
     Timestamp,
     type Unsubscribe,
@@ -929,43 +927,6 @@ class RemoteRelayService {
         if (isFirebaseE2EMockEnabled()) return;
         const { studioExecutorLeaseService } = await import('@/services/agent/StudioExecutorLeaseService');
         await studioExecutorLeaseService.releasePresence(studioInstanceId);
-    }
-
-    // -----------------------------------------------------------------------
-    // CLEANUP
-    // -----------------------------------------------------------------------
-
-    /**
-     * Delete all commands and responses older than the given age (in hours).
-     * Call periodically to prevent unbounded Firestore growth.
-     */
-    async cleanupOld(maxAgeHours = 24): Promise<number> {
-        if (!Number.isFinite(maxAgeHours) || maxAgeHours <= 0) {
-            return 0;
-        }
-        const uid = getUserId();
-        if (!uid) return 0;
-
-        const cutoff = Timestamp.fromMillis(Date.now() - maxAgeHours * 60 * 60 * 1000);
-        let deleted = 0;
-
-        const purgeQuery = async (colRef: ReturnType<typeof getCommandsRef>, field: 'createdAt' | 'timestamp') => {
-            if (!colRef) return;
-            const snap = await getDocs(query(colRef, where(field, '<', cutoff)));
-            const results = await Promise.allSettled(snap.docs.map((d) => deleteDoc(d.ref)));
-            for (const res of results) {
-                if (res.status === 'fulfilled') deleted++;
-            }
-        };
-
-        await purgeQuery(getCommandsRef(), 'createdAt');
-        await purgeQuery(getResponsesRef(), 'timestamp');
-
-        if (deleted > 0) {
-            logger.info(`[RemoteRelay] Cleaned up ${deleted} old relay documents`);
-        }
-
-        return deleted;
     }
 
     /**

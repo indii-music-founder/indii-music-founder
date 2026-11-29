@@ -160,7 +160,7 @@ export default function ShowroomUI() {
     return (
         <div className="flex-1 flex bg-[#0d1117] text-white overflow-hidden h-full">
             {/* Column 1: Asset Rack */}
-            <div className="w-80 border-r border-white/10 flex flex-col p-6 space-y-6 overflow-y-auto scrollbar-hide">
+            <div className="w-80 border-r border-white/10 flex flex-col p-6 space-y-6 overflow-y-auto custom-scrollbar">
                 <div className="flex items-center gap-2 mb-2">
                     <div className="p-2 rounded-lg bg-dept-creative/20 text-dept-creative">
                         <Package size={20} />
@@ -230,7 +230,7 @@ export default function ShowroomUI() {
             </div>
 
             {/* Column 2: Scenario */}
-            <div className="flex-1 border-r border-white/10 flex flex-col p-6 space-y-6 overflow-y-auto scrollbar-hide bg-white/[0.01]">
+            <div className="flex-1 border-r border-white/10 flex flex-col p-6 space-y-6 overflow-y-auto custom-scrollbar bg-white/[0.01]">
                 <div className="flex items-center gap-2 mb-2">
                     <div className="p-2 rounded-lg bg-green-500/20 text-green-400">
                         <Layers size={20} />

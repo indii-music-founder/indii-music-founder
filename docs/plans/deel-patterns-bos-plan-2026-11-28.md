@@ -94,14 +94,31 @@ state machine. No new event collection. Public webhooks out of scope this phase.
   same doc id via `transaction.create` (already-exists = already recorded).
 
 ### 2.2 Write path
-- Extract the claims-path pattern into `packages/firebase/src/lib/recordDomainEvent.ts`:
-  `recordDomainEvent(tx, scope, event)` parses with `MusicDomainEventSchema`, bounds JSON,
+- `recordDomainEventInTransaction(tx, firestore, scope, event)` in
+  `functions/music/canonicalMusicCatalogStore.ts`. It lives beside the store's path and validation
+  helpers rather than in a separate `lib` file, so neither is duplicated. It validates the scope,
+  parses with `MusicDomainEventSchema`, rejects external-identifier-shaped ids, bounds JSON,
   and `tx.create`s into `scopeCollectionPath(scope, 'events')` **inside the caller's
-  transaction** — the state change and its event commit or roll back together.
-- Emitters (existing transition points only; no new state machines):
-  `masterFsm.transitionMasterLifecycle`, `ingestEarningsReport.ts` (after the
-  `dsr_processed_reports` receipt), `firestore-recoupment-ledger.ts` commit,
-  `stageStripePayouts.ts`; P2/P1/P3 add theirs as they land.
+  transaction** — the state change and its event commit or roll back together. A repeated
+  event id aborts the caller's transaction instead of recording a duplicate.
+- **First emitter delivered (2026-11-28):** `masterFsm.transitionMasterLifecycle` records
+  `master.lifecycle_changed:{masterHash}:{lifecycleVersion}`. `lifecycleVersion` is a new
+  monotonic counter on `MasterAdminState`, because history is capped at 200 and its length
+  is not a version; legacy documents start from their history length. No-ops and illegal
+  edges record nothing.
+- Emitters (existing transition points only; no new state machines). The helper accepts a
+  Firestore `Transaction` or `WriteBatch`. Delivered 2026-11-28/29:
+  - `masterFsm.transitionMasterLifecycle` → `master.lifecycle_changed` (transaction).
+  - `ingestEarningsReport.ts` → `royalty_ledger.updated:{batchId}:1`, in the receipt batch,
+    which commits last; already-processed statements record nothing. Provenance is
+    `USER_DECLARED`/`DOCUMENT` because statements are artist-uploaded and unverified.
+  - `firestore-recoupment-ledger.ts` `commitCampaignBudget` → `ad_spend.committed:{reservationId}:1`
+    (transaction), only when spend is actually committed. Zero commits (releases) and
+    re-commits record nothing. `TransactionalContext` gained `create`.
+  - `stageStripePayouts.ts` → `payout.batch_staged:{batchId}:1`. The job, the batch, and
+    the event now commit in one `WriteBatch` instead of two `.add()` calls, so a staged
+    batch can no longer exist without its job or event.
+  - P2/P1/P3 add theirs as they land.
 
 ### 2.3 Relay
 - `functions/events/domainEventRelay.ts` — `onDocumentCreated('users/{uid}/musicCatalogEvents/{eventId}')`
@@ -342,6 +359,8 @@ math as the payout path (Jev p=0.88).
 
 ## 8. Current State
 
+- **2026-11-28 integration:** `codex/merge-all-to-main-20261128` combines this branch with the deployment, routing-deadline, dialog-drop, and scrollbar/log/relay fixes. Full typecheck, lint (0 errors / 254 warnings), 1,724 Vitest files / 13,804 tests, 386 Firestore rules tests, and the production build passed. This is local structural/build evidence; remaining emitters, relay work, and live acceptance remain as listed below.
+
 - **2026-11-28:** Plan authored, then verified claim-by-claim against source (`/plat`
   challenger pass). Corrections folded in: P4 reuses `musicCatalogEvents` + the delivery
   state machine; P1 sources recipients from admin ledger receipts and adds the §4.0
@@ -359,6 +378,30 @@ math as the payout path (Jev p=0.88).
   (§2.1). Shared 820/820, firebase 2,549 passed, typecheck and firebase build pass. No
   emitter or relay exists yet. Next: §2.2 `recordDomainEvent` + first emitter
   (`masterFsm.transitionMasterLifecycle`).
+- **2026-11-28 (`/go` unit 3):** §2.2 helper + first emitter delivered on a branch restarted from
+  `main` after consolidation PR #1061. Evidence:
+  - FSM/store/lifecycle tests 52/52. Mutations caught: removing the emitter fails 3 tests;
+    versioning from history length fails 1.
+  - Firebase project 2,560 passed; shared 820/820.
+  - Firestore rules emulator 386/386, with 2 new cases: clients cannot read or write
+    `musicCatalogEvents`.
+  - Local-real Firestore emulator run of the real Admin SDK passed 8/8: state and event
+    commit together, a colliding event id aborts the transition and leaves state
+    unchanged, no-ops write nothing.
+
+  Remaining §2.2 emitters: `ingestEarningsReport.ts`, `firestore-recoupment-ledger.ts`,
+  `stageStripePayouts.ts`. Then §2.3 relay.
+- **2026-11-29 (`/go` unit 4):** remaining §2.2 emitters delivered (see §2.2). Evidence:
+  - Mutation checks: disabling each emitter turns its suite red (earnings 2, ledger 1,
+    staging 1).
+  - Two new staging tests: one commit carries job + batch + event, and a failed commit
+    writes nothing.
+  - Firebase project 2,563 passed.
+  - Local-real Firestore emulator run (real Admin SDK `Transaction.create` and
+    `WriteBatch.create`) passed 7/7.
+  - Arcjet matrix regenerated (line shift only).
+
+  Next: §2.3 relay (`domainEventRelay` → `musicEventDeliveries` → Inngest).
 
 ---
 

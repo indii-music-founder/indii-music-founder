@@ -83,6 +83,11 @@ vi.mock('@/modules/boardroom/components/BoardroomAgentFeedView', () => ({
     BoardroomAgentFeedView: () => <div data-testid="mock-agent-feed" />,
 }));
 
+const mockConfirm = vi.hoisted(() => vi.fn());
+vi.mock('@/components/ui/ConfirmDialog', () => ({
+    ConfirmDialog: { call: mockConfirm },
+}));
+
 import { createBoardroomSlice } from '@/core/store/slices/boardroomSlice';
 import { createMeetingRoomSlice } from '@/core/store/slices/meetingRoomSlice';
 import { buildAgentSessionState } from '@/core/store/slices/agent/agentSessionSlice';
@@ -194,5 +199,65 @@ describe('MeetingRoomsModule', () => {
                 writeToVaultCategory: undefined,
             });
         });
+    });
+
+    // Regression: ISSUE-1733 — a locked roster must never be inherited from the previous room.
+    it('starts the next room from the default roster after one is created', () => {
+        const { rerender } = render(<MeetingRoomsModule />);
+
+        fireEvent.click(screen.getByTestId('empty-create-meeting-room-btn'));
+        fireEvent.change(screen.getByTestId('room-title-input'), { target: { value: 'Tax Room' } });
+        fireEvent.click(screen.getByTestId('roster-pick-finance.tax'));
+        fireEvent.click(screen.getByTestId('submit-create-room-btn'));
+        rerender(<MeetingRoomsModule />);
+
+        fireEvent.click(screen.getByTestId('create-meeting-room-btn'));
+        fireEvent.change(screen.getByTestId('room-title-input'), { target: { value: 'Visuals Room' } });
+        fireEvent.click(screen.getByTestId('submit-create-room-btn'));
+
+        const state = testStore.instance!.getState();
+        expect(state.sessions[state.activeMeetingRoomId!]?.participants)
+            .toEqual(['generalist', 'creative', 'marketing']);
+    });
+
+    // Regression: ISSUE-1733 — one click permanently deleted a room and its conversation.
+    it('deletes a room only after the artist confirms', async () => {
+        const store = testStore.instance!;
+        const roomId = store.getState().createMeetingRoom({ title: 'Keep Me' });
+        const deleteMeetingRoom = vi.fn();
+        store.setState({ deleteMeetingRoom });
+        render(<MeetingRoomsModule />);
+
+        mockConfirm.mockResolvedValueOnce(false);
+        fireEvent.click(screen.getByLabelText('Delete Room'));
+        await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
+        expect(deleteMeetingRoom).not.toHaveBeenCalled();
+
+        mockConfirm.mockResolvedValueOnce(true);
+        fireEvent.click(screen.getByLabelText('Delete Room'));
+        await waitFor(() => expect(deleteMeetingRoom).toHaveBeenCalledWith(roomId));
+    });
+
+    // Regression: ISSUE-1733 — an archived room offered Archive again and could not be restored.
+    it('offers Restore on an archived room', () => {
+        const store = testStore.instance!;
+        const roomId = store.getState().createMeetingRoom({ title: 'Archived Lab' });
+        store.getState().archiveSession(roomId);
+        render(<MeetingRoomsModule />);
+
+        expect(screen.queryByLabelText('Archive Room')).toBeNull();
+        fireEvent.click(screen.getByLabelText('Restore Room'));
+        expect(store.getState().sessions[roomId]?.isArchived).toBe(false);
+    });
+
+    // Regression: ISSUE-1733 — the header said General while the sidebar printed the raw bucket id.
+    it('labels the default project bucket General in the header and the sidebar', () => {
+        const store = testStore.instance!;
+        store.setState({ currentProjectId: 'default-project' });
+        const roomId = store.getState().createMeetingRoom({ title: 'Unfiled Room' });
+        render(<MeetingRoomsModule />);
+
+        expect(screen.getByTestId(`room-project-badge-${roomId}`).textContent).toBe('General');
+        expect((screen.getByTestId('active-room-project-select') as HTMLSelectElement).value).toBe('');
     });
 });

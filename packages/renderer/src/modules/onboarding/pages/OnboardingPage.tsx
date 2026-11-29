@@ -219,7 +219,7 @@ export default function OnboardingPage() {
                             </motion.div>
                         )}
                     </AnimatePresence>
-                    <div className="flex-1 overflow-y-auto px-4 py-8 lg:px-12 scrollbar-hide">
+                    <div className="flex-1 overflow-y-auto px-4 py-8 lg:px-12 custom-scrollbar">
                         <div className="max-w-3xl mx-auto flex flex-col h-full space-y-8">
 
                             <div className="pt-4 pb-8 sticky top-0 bg-bg-dark/80 backdrop-blur-md z-20 mx-[-1rem] px-[1rem] lg:mx-0 lg:px-0">
@@ -394,7 +394,7 @@ export default function OnboardingPage() {
                 </main>
 
                 {/* Desktop Dashboard Sidebar */}
-                <aside className="hidden lg:flex flex-col w-[400px] border-l border-white/5 bg-bg-dark/30 backdrop-blur-xl p-8 overflow-y-auto scrollbar-hide z-20">
+                <aside className="hidden lg:flex flex-col w-[400px] border-l border-white/5 bg-bg-dark/30 backdrop-blur-xl p-8 overflow-y-auto custom-scrollbar z-20">
                     <ProfileProgressPanel
                         coreProgress={profileStatus.coreProgress}
                         releaseProgress={profileStatus.releaseProgress}
@@ -447,7 +447,7 @@ export default function OnboardingPage() {
                                     </button>
                                 </div>
 
-                                <div className="flex-1 overflow-y-auto pr-2 scrollbar-hide">
+                                <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
                                     <ProfileProgressPanel
                                         coreProgress={profileStatus.coreProgress}
                                         releaseProgress={profileStatus.releaseProgress}

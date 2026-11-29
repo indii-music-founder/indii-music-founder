@@ -107,6 +107,42 @@ function scopeCollectionPath(scope: CanonicalMusicCatalogScope, collection: Cata
 
 export type CanonicalMusicCatalogRecordKind = CatalogCollection;
 
+/** The atomic write unit the event joins: a Firestore Transaction or WriteBatch. */
+export interface DomainEventWriter {
+    create(reference: never, data: FirebaseFirestore.DocumentData): unknown;
+}
+
+/** Anything that can resolve `collection(path).doc(id)` (Firestore or a narrow port). */
+export interface DomainEventDocumentSource {
+    collection(path: string): { doc(id: string): unknown };
+}
+
+/**
+ * Records one canonical domain event inside the caller's transaction or write
+ * batch, so the state change and its event commit or roll back together
+ * (transactional outbox; docs/plans/deel-patterns-bos-plan-2026-11-28.md §2.2).
+ * Server-side only: the caller is the authority for `scope`. Event ids must be
+ * deterministic (`${eventType}:${aggregateId}:${aggregateVersion}`); `create`
+ * fails if that exact event was already recorded, which aborts the caller's
+ * commit instead of silently recording a second copy.
+ */
+export function recordDomainEventInTransaction(
+    writer: DomainEventWriter,
+    firestore: DomainEventDocumentSource,
+    scope: CanonicalMusicCatalogScope,
+    input: unknown,
+): MusicDomainEvent {
+    const parsedScope = parse(CanonicalMusicCatalogScopeSchema, scope, 'event scope');
+    const event = parse(MusicDomainEventSchema, input, 'event');
+    assertInternalEntityReference(event.eventId);
+    assertInternalEntityReference(event.subject.entityId);
+    event.relatedEntities.forEach(reference => assertInternalEntityReference(reference.entityId));
+    assertBoundedJson(event);
+    const reference = firestore.collection(scopeCollectionPath(parsedScope, 'events')).doc(event.eventId);
+    writer.create(reference as never, event as FirebaseFirestore.DocumentData);
+    return event;
+}
+
 export interface CanonicalMusicCatalogStore {
     readCatalogIntelligenceInput(callerUid: string, scope: CanonicalMusicCatalogScope): Promise<CatalogIntelligenceInput>;
     readClaimsInboxInput(callerUid: string, scope: CanonicalMusicCatalogScope): Promise<z.infer<typeof CanonicalClaimsInboxSnapshotSchema>>;
