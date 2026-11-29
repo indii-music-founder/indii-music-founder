@@ -1,3 +1,9 @@
+## 2026-11-28 Node 25 native Web Storage broke jsdom storage spies (NODE25_NATIVE_WEBSTORAGE)
+
+- **Bug:** On Node 25 `milestones.test.ts` failed 2 tests that pass on CI's Node 24. Node's native `localStorage` global keeps Vitest from exposing jsdom's, so `test/setup.ts` installed a plain-object stand-in that `Storage.prototype` spies never reach. `NODE_OPTIONS=--no-experimental-webstorage` made the same tests pass.
+- **Fix:** `test/setup.ts` restores jsdom's own `localStorage` and `sessionStorage` before the stand-in check.
+- **Prevention:** `engines` allows Node 25 while `.nvmrc` and CI pin 24; compare the runtime before treating a local-only failure as a code regression.
+
 ## 2026-11-28 Boardroom message delivered to the Meeting Room underneath (OVERLAY_OWNS_CONVERSATION)
 
 - **Bug:** Boardroom HQ is a full-screen overlay and leaves `currentModule` on the page below. Composer, agent routing, context and asset tagging each read `currentModule === 'meeting-rooms'` as "in the room", so Boardroom sends ran in the room and vanished from Boardroom (ISSUE-1728).

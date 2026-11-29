@@ -4456,3 +4456,13 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Verification (structural, mock-backed):** Browser flow rerun on the branch passes; new regression tests fail on the pre-fix sources. Not real-user evidence.
 - **Remaining:** The browser address and Studio preview module are still one shared value between Boardroom and rooms. Workbench Artifacts are account-scoped, not room-scoped. Message persistence cannot be judged in the mock harness (`mock-project` key mismatch).
 - **Acceptance:** Green CI, then a signed-in account sends in a room and in Boardroom, reloads, and sees each message only in its own conversation.
+
+
+### ISSUE-1729: Renderer test setup replaced jsdom storage with a stand-in on Node 25
+
+- **Status:** 🟡 PARTIAL (2026-11-28 — repaired and verified locally on `claude/meeting-rooms-qa-fixes`; remote CI not observed.)
+- **Severity:** 🟢 LOW (test harness only; blocked `/plat` on Node 25 machines)
+- **Module:** `packages/renderer/src/test/setup.ts`
+- **Evidence:** Two `milestones.test.ts` cases failed on clean `f78a48fa4` under Node 25.9.0 and passed with `NODE_OPTIONS=--no-experimental-webstorage`. CI and `.nvmrc` pin Node 24, which has no default native Web Storage.
+- **Fix:** Setup restores jsdom's `localStorage` and `sessionStorage` when a native global shadows them.
+- **Acceptance:** Green CI on Node 24 and the full suite green on Node 25.
