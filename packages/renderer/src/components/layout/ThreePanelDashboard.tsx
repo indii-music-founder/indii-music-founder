@@ -68,11 +68,11 @@ export function ThreePanelDashboard({
                 leftRailLabel={`${moduleName} navigation`}
                 rightRailLabel={`${moduleName} details`}
             >
-                <div className="flex-1 flex flex-col min-w-0">
+                <div data-testid="three-panel-center" className="flex-1 flex flex-col min-w-0 min-h-0">
                     {/* Header */}
                     <div data-testid={`${moduleName.toLowerCase()}-header`} className="px-4 md:px-6 h-12 border-b border-white/5 flex items-center flex-shrink-0 relative bg-[#0c0c12]/80 backdrop-blur-xl z-20">
                         <div className={`absolute top-[-80px] left-[-80px] w-[300px] h-[300px] blur-[100px] pointer-events-none rounded-full ${bgBlobClass}`} />
-                        <div className="relative z-10 flex items-center gap-3 w-full min-w-0">
+                        <div className="relative z-10 flex items-center gap-3 w-full min-w-0 pl-[var(--rail-trigger-left,0px)] pr-[var(--rail-trigger-right,0px)]">
                             <div className={`w-6 h-6 rounded-md flex items-center justify-center shadow-md shrink-0 ${iconBgClass} ${iconShadowClass}`}>
                                 {headerIcon}
                             </div>
@@ -87,7 +87,7 @@ export function ThreePanelDashboard({
                     </div>
 
                     {/* Content (Tabs / Main feed) */}
-                    <div className="flex-1 flex flex-col overflow-hidden">
+                    <div data-testid="three-panel-content" className="flex-1 flex flex-col min-h-0 overflow-hidden">
                         {children}
                     </div>
                 </div>

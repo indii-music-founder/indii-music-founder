@@ -474,6 +474,7 @@
 - **CAUSE:** `RouterContext.test.tsx` rendered the full `<App />` component (`render(<App />)`), which mounts background interval and polling services (`AlwaysOnMemoryEngine`, `StudioExecutorCore`, `WorkspaceSync`, logger listeners). The test did not capture or invoke `unmount()`. When the Vitest worker finished the test suite and tore down the JSDOM environment, active async effects attempted to write console logs across the closing Vitest IPC channel, throwing an unhandled `EnvironmentTeardownError`.
 - **FIX:** Destructured `const { unmount } = render(<App />)` and invoked `unmount()` in an `afterEach` hook and at the end of root component render tests, ensuring all background listeners, timers, and IPC hooks terminate cleanly before Vitest worker teardown.
 - **PREVENTION:** Any unit test that renders `<App />` or top-level layout components hosting persistent background effects (`setInterval`, event buses, stream listeners) MUST explicitly unmount the component (`unmount()`) upon test completion. Never rely on process termination or garbage collection to clean up rendered root trees.
+- **RECURRENCE (2026-11-28, ISSUE-1737):** same error without `<App />`: `AssetsPanel.test.tsx` fetched thumbnails from the real network and a late 404 logged after teardown. Stub media loading in component tests; search the log for `safeStorageFetch` under the named file.
 
 ## 2026-09-05 Brittle Wall-Clock Timing Assertions on Virtualized CI Runners (CI_WALL_CLOCK_THRESHOLD_JITTER)
 

@@ -4330,6 +4330,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** on production at a short window height the Distribution center column scrolls to the end of the release card.
 - **Production check (2026-11-28, build `index-CSiyJ004.js`, owner's existing Chrome session, viewport 1200×863):** real mouse-wheel scroll moved the Distribution column to its end (137/137 px); the whole Assembly Line Halo card, including its last row, ends at 839 px inside the 863 px viewport. Finance and Legal were not measured.
 - **Closure evidence:** commit a667445c9 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/45258173658
+- **Correction (2026-11-28):** the Finance and Legal part of this change did not work. Both are still clipped on production, because their shared shell lacks `min-h-0` (ISSUE-1735). The closure covers Distribution only.
 
 ### ISSUE-1718: Desktop builds ship without MCP servers, execution scripts or agent catalog; v2.0.0 release upload failed
 
@@ -4475,6 +4476,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Module:** 11 renderer components (Distribution, Marketing, Merch, Onboarding, Showroom, Social, others)
 - **Evidence:** production 2026-11-28, 1200 px window: a 16 px default scrollbar below the tabs. `scrollbar-hide`, `hide-scrollbar` and `scrollbar-none` are used but defined nowhere.
 - **Change (branch):** horizontal strips use `no-scrollbar`; vertical scrollers use `custom-scrollbar`. `scrollbarClasses.test.ts` fails on any undefined name.
+- **Production check (2026-11-28, build `index-B2P6NGYJ.js`, owner's session, 1440×557):** the Distribution tabs overflow and reserve no scrollbar (1 px, the border). Other unstyled scrollers still show the white bar: ISSUE-1736.
 - **Acceptance:** no white scrollbar under the Distribution tabs at 1200 px on production.
 
 ### ISSUE-1730: Idle desktop app keeps opening Firestore write-channel requests
@@ -4527,3 +4529,31 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** Two `milestones.test.ts` cases failed on clean `f78a48fa4` under Node 25.9.0 and passed with `NODE_OPTIONS=--no-experimental-webstorage`. CI and `.nvmrc` pin Node 24, which has no default native Web Storage.
 - **Fix:** Setup restores jsdom's `localStorage` and `sessionStorage` when a native global shadows them.
 - **Acceptance:** Green CI on Node 24 and the full suite green on Node 25.
+
+### ISSUE-1735: Finance and Legal cannot scroll, and panel buttons cover the header
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/department-shell-scroll`; not yet seen on production
+- **Severity:** 🟠 HIGH
+- **Module:** `ThreePanelDashboard` (Finance, Legal, Licensing, Publishing, Social, DevOps, Screenwriter), `AdaptiveWorkspace`, Distribution header
+- **Evidence:** production 2026-11-28, build `index-B2P6NGYJ.js`, 1440×557. Finance: a 895 px column inside a 557 px `main` with `overflow-hidden`; a real mouse wheel moves nothing and Revenue History is cut off. Legal: 715 px in 557 px. Social: 6,664 px in 557 px. The floating rail button covers the Journeys button. Licensing, Publishing, Marketing and Registration were not clipped at that size.
+- **Cause:** `ThreePanelDashboard`'s centre and content columns have no `min-h-0`, so the page's own scroll area never gets a bounded height.
+- **Change (branch):** `min-h-0` on both. `AdaptiveWorkspace` publishes `--rail-trigger-left/right` while a rail button is showing, and the shared and Distribution headers pad by it. Five new checks fail on the old code. Adding the two classes to the live page as a probe made Finance scroll to its end (that is a diagnosis, not acceptance).
+- **Acceptance:** on production at 557 px height, a mouse wheel reaches the end of Finance and Legal, and no panel button overlaps a header control.
+
+### ISSUE-1736: Any scroll area without a scrollbar class shows the browser's white bar
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/department-shell-scroll`; not yet seen on production
+- **Severity:** 🟡 MEDIUM
+- **Module:** `styles/scrollbar.css`, `AdaptiveWorkspace` rails
+- **Evidence:** production 2026-11-28: Legal's left rail shows a 16 px white bar. In source, 175 of 376 scrolling lines in renderer components carry neither `custom-scrollbar` nor `no-scrollbar`.
+- **Change (branch):** a dark 8 px default in `@layer base`, which the two utility classes override. The Firefox rules apply only where `::-webkit-scrollbar` is unsupported, because `scrollbar-color` would otherwise override both classes in Chromium. The department rails use `custom-scrollbar`.
+- **Acceptance:** no white scrollbar on the department pages on production.
+
+### ISSUE-1737: AssetsPanel unit test calls the real network and can fail the run after every test passes
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/department-shell-scroll`; not yet run in CI
+- **Severity:** 🟡 MEDIUM
+- **Module:** `AssetsPanel.test.tsx`, `useSafeImageUrl`
+- **Evidence:** 2026-11-28 full run: 13,833 passed, exit 1, "EnvironmentTeardownError: Closing rpc while onUserConsoleLog was pending" from this file. Its log shows 22 real requests to `example.com` answering 404. Two earlier full runs that evening were clean, so it is timing-dependent.
+- **Change (branch):** the test stubs image loading, which it does not examine; `useSafeImageUrl` no longer logs a failure for a component that has unmounted.
+- **Acceptance:** no network request from this file; full suite exits 0.
