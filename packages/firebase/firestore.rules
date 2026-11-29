@@ -3392,6 +3392,10 @@ service cloud.firestore {
     match /users/{userId}/musicCatalogEvents/{recordId} {
       allow read, write: if false;
     }
+    // Delivery ledger for the domain event relay (BOS plan §2.3); server-only.
+    match /users/{userId}/musicEventDeliveries/{deliveryId} {
+      allow read, write: if false;
+    }
     match /organizations/{orgId}/musicCatalogEntities/{recordId} {
       allow read, write: if false;
     }

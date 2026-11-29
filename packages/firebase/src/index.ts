@@ -40,6 +40,7 @@ import { generateVideoDirect } from "./lib/video_generation_direct";
 import { executeMilestoneFn } from "./timeline/milestone_execution";
 import { catalogAdminAuditFn } from "./functions/audit/catalogAdminAudit";
 import { masterIngestionRunbookFn } from "./functions/audit/masterIngestionRunbook";
+import { deliverDomainEventFn } from "./functions/events/domainEventRelay";
 import {
     processDistribution,
     exportAnalytics,
@@ -295,6 +296,8 @@ export { evaluateVideoAdCut } from './functions/creative/evaluateVideoAdCut';
 
 // Post-Mastering Administrative Engine (P2) — receipt-complete audit trigger
 export { onAnalysisReceiptComplete } from './functions/audit/triggers';
+// BOS plan §2.3: domain event relay (consumer registry empty until the owner approves one).
+export { relayDomainEvent, sweepDomainEventDeliveries } from './functions/events/domainEventRelay';
 
 // Post-Mastering Administrative Engine (P4) — autonomous master upload trigger
 export { onMasterUploaded } from './functions/audit/onMasterUploaded';
@@ -1212,6 +1215,9 @@ export const inngestApi = onRequest(
         // Post-Mastering Administrative Engine: master ingestion runbook (P4)
         const masterIngestionRunbook = masterIngestionRunbookFn(inngestClient);
 
+        // BOS plan §2.3: domain event delivery worker (claim → consumer → ack/fail)
+        const deliverDomainEvent = deliverDomainEventFn(inngestClient);
+
         const handler = serve({
             client: inngestClient,
             functions: [
@@ -1223,6 +1229,7 @@ export const inngestApi = onRequest(
                 canvasRender,
                 catalogAdminAudit,
                 masterIngestionRunbook,
+                deliverDomainEvent,
                 processDistribution,
                 exportAnalytics,
                 retryWebhookDelivery,
