@@ -191,6 +191,18 @@ describe('CreativeNavbar', () => {
         expect(screen.getByTestId('canvas-mode-picker')).not.toHaveClass('absolute');
     });
 
+    it('sizes by its own width and wraps, so no group can cover another (ISSUE-1744)', () => {
+        render(<ToastProvider><CreativeNavbar data-testid="creative-navbar" /></ToastProvider>);
+        const row = screen.getByTestId('canvas-mode-picker').parentElement!;
+        expect(screen.getByTestId('creative-navbar')).toHaveClass('@container');
+        expect(row).toHaveClass('flex-wrap');
+        expect(row).not.toHaveClass('h-12');
+        expect(row.firstElementChild).not.toHaveClass('flex-1');
+        for (const name of ['Builder', 'Brand', 'History', 'Roster', 'Open Projector']) {
+            expect(screen.getByRole('button', { name })).toBeInTheDocument();
+        }
+    });
+
     it('shows OFFLINE indicator when store reports isOffline=true', () => {
         const offlineState = {
             ...defaultState,
@@ -219,7 +231,7 @@ describe('CreativeNavbar', () => {
             </ToastProvider>
         );
         const journey = screen.getByTestId('creative-journey');
-        const headerRow = screen.getByTestId('creative-nav-back-module').closest('.h-12');
+        const headerRow = screen.getByTestId('creative-nav-back-module').closest('.min-h-12');
         expect(headerRow).not.toBeNull();
         expect(headerRow).toContainElement(journey);
         expect(headerRow).toContainElement(screen.getByTestId('creative-journeys-toggle'));

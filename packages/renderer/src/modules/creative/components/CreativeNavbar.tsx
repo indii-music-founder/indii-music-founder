@@ -73,11 +73,13 @@ export default function CreativeNavbar({ embedded = false, ...props }: CreativeN
     const togglePanel = (p: Exclude<RailPanel, null>) => setActivePanel(prev => (prev === p ? null : p));
 
     return (
-        <div {...props} className={`flex flex-col z-20 relative bg-[#060608]/90 backdrop-blur-xl border-b border-white/6 select-none ${props.className || ''}`}>
-            {/* Single Compact Header Row */}
-            <div className={`flex items-center gap-2 px-3 py-2 ${embedded ? 'flex-wrap' : 'h-12 justify-between md:px-4'}`}>
+        <div {...props} className={`@container flex flex-col z-20 relative bg-[#060608]/90 backdrop-blur-xl border-b border-white/6 select-none ${props.className || ''}`}>
+            {/* Header row. It shares the page with both side panels, so it sizes by
+                its own width: labels give way to icons to keep one row, and only a
+                header too narrow for the icons wraps. Groups never overlap. */}
+            <div className={`flex items-center gap-2 px-3 py-2 flex-wrap ${embedded ? '' : 'min-h-12 justify-between md:px-4'}`}>
                 {/* Left: Branding & Tabs */}
-                <div className={`flex items-center gap-2 min-w-0 ${embedded ? 'basis-full flex-wrap' : 'flex-1 md:gap-3'}`}>
+                <div className={`flex items-center gap-2 min-w-0 ${embedded ? 'basis-full flex-wrap' : 'max-w-full grow @3xl:gap-3'}`}>
                     {/* ISSUE-1375: Back/Forward navigation — one-click return
                         to the previous page (module) and previous view
                         (studio/canvas and every other creative view). */}
@@ -117,19 +119,19 @@ export default function CreativeNavbar({ embedded = false, ...props }: CreativeN
                     </div>
                     <div className="flex items-center gap-2 text-gray-400 shrink-0">
                         {generationMode === 'video' ? (
-                            <Video size={15} className="text-blue-400" />
+                            <Video size={15} className="hidden text-blue-400 @3xl:block" />
                         ) : (
-                            <Palette size={15} className="text-green-400" />
+                            <Palette size={15} className="hidden text-green-400 @3xl:block" />
                         )}
-                        <h1 className="text-xs font-bold text-gray-300 tracking-tight hidden sm:block">
+                        <h1 className="text-xs font-bold text-gray-300 tracking-tight sr-only @3xl:not-sr-only">
                             {generationMode === 'video' ? 'Video Producer' : 'Studio'}
                         </h1>
                     </div>
-                    <div className="hidden md:flex items-center gap-1 text-[10px] text-gray-500 shrink-0">
+                    <div className="hidden @3xl:flex items-center gap-1 text-[10px] text-gray-500 shrink-0">
                         {viewMode}
                     </div>
 
-                    <div className="h-3.5 w-px bg-white/8 mx-0.5 shrink-0" />
+                    <div className="hidden h-3.5 w-px bg-white/8 mx-0.5 shrink-0 @3xl:block" />
 
                     {/* Journeys menu + Jev recommendation live in this row — no second bar. */}
                     <CreativeJourney />
@@ -137,50 +139,58 @@ export default function CreativeNavbar({ embedded = false, ...props }: CreativeN
 
                 <CanvasModePicker />
 
-                <div className={`items-center gap-1.5 ${embedded ? 'flex flex-wrap' : 'hidden md:flex shrink-0 overflow-hidden max-w-[40%] justify-end'}`}>
+                <div className={`items-center gap-1.5 ${embedded ? 'flex flex-wrap' : 'ml-auto hidden md:flex flex-wrap justify-end'}`}>
                     <div className="flex items-center bg-white/4 p-0.5 rounded-lg border border-white/6">
                         <button
                             onClick={togglePromptBuilder}
                             data-testid="builder-btn"
-                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all text-[10px] font-bold uppercase tracking-wider
+                            aria-label="Builder"
+                            title="Builder"
+                            className={`flex items-center gap-1.5 px-1.5 @3xl:px-2.5 py-1 rounded-md transition-all text-[10px] font-bold uppercase tracking-wider
                                 ${showPromptBuilder
                                     ? 'bg-green-500/15 text-green-300 shadow-[0_0_12px_rgba(168,85,247,0.1)]'
                                     : 'text-gray-500 hover:text-gray-300 hover:bg-white/4'}`}
                         >
                             <MessageSquare size={11} className={showPromptBuilder ? 'text-green-400' : ''} />
-                            <span className="hidden xl:inline">Builder</span>
+                            <span className="hidden @7xl:inline">Builder</span>
                         </button>
                         <button
                             onClick={() => togglePanel('brand')}
                             data-testid="brand-assets-btn"
-                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all text-[10px] font-bold uppercase tracking-wider
+                            aria-label="Brand"
+                            title="Brand"
+                            className={`flex items-center gap-1.5 px-1.5 @3xl:px-2.5 py-1 rounded-md transition-all text-[10px] font-bold uppercase tracking-wider
                                 ${showBrandAssets
                                     ? 'bg-green-500/15 text-green-300 shadow-[0_0_12px_rgba(168,85,247,0.1)]'
                                     : 'text-gray-500 hover:text-gray-300 hover:bg-white/4'}`}
                         >
                             <Sparkles size={11} className={showBrandAssets ? 'text-green-400' : ''} />
-                            <span className="hidden xl:inline">Brand</span>
+                            <span className="hidden @7xl:inline">Brand</span>
                         </button>
                         <button
                             onClick={() => togglePanel('history')}
                             data-testid="history-btn"
-                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all text-[10px] font-bold uppercase tracking-wider
+                            aria-label="History"
+                            title="History"
+                            className={`flex items-center gap-1.5 px-1.5 @3xl:px-2.5 py-1 rounded-md transition-all text-[10px] font-bold uppercase tracking-wider
                                 ${showHistory
                                     ? 'bg-green-500/15 text-green-300 shadow-[0_0_12px_rgba(168,85,247,0.1)]'
                                     : 'text-gray-500 hover:text-gray-300 hover:bg-white/4'}`}
                         >
                             <Clock size={11} className={showHistory ? 'text-green-400' : ''} />
-                            <span className="hidden xl:inline">History</span>
+                            <span className="hidden @7xl:inline">History</span>
                         </button>
                         <button
                             onClick={() => togglePanel('roster')}
-                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-all text-[10px] font-bold uppercase tracking-wider
+                            aria-label="Roster"
+                            title="Roster"
+                            className={`flex items-center gap-1.5 px-1.5 @3xl:px-2.5 py-1 rounded-md transition-all text-[10px] font-bold uppercase tracking-wider
                                 ${showRosterRegistry
                                     ? 'bg-green-500/15 text-green-300 shadow-[0_0_12px_rgba(168,85,247,0.1)]'
                                     : 'text-gray-500 hover:text-gray-300 hover:bg-white/4'}`}
                         >
                             <Cpu size={11} className={showRosterRegistry ? 'text-green-400' : ''} />
-                            <span className="hidden xl:inline">Roster</span>
+                            <span className="hidden @7xl:inline">Roster</span>
                         </button>
                     </div>
 
@@ -197,16 +207,16 @@ export default function CreativeNavbar({ embedded = false, ...props }: CreativeN
                             }
                         }}
                         title={studioControls.isPLPMode ? "Disable PLP — Promote · Launch · Push" : "Enable PLP — Promote · Launch · Push (15 release-ready ad variants)"}
-                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-all text-[10px] font-bold uppercase tracking-wider shrink-0
+                        className={`flex items-center gap-1.5 px-1.5 @3xl:px-2.5 py-1 rounded-md border transition-all text-[10px] font-bold uppercase tracking-wider shrink-0
                             ${studioControls.isPLPMode
                                 ? 'bg-indigo-600/30 border-indigo-500/50 text-indigo-300 shadow-[0_0_15px_rgba(99,102,241,0.3)] animate-pulse'
                                 : 'bg-white/3 border-white/6 text-gray-500 hover:text-gray-300 hover:bg-white/6'}`}
                     >
                         <Rocket size={11} className={studioControls.isPLPMode ? "text-indigo-400" : ""} />
-                        <span className="hidden lg:inline">PLP</span>
+                        <span className="hidden @3xl:inline">PLP</span>
                     </button>
 
-                    <div className="h-3.5 w-px bg-white/8 mx-0.5 shrink-0" />
+                    <div className="hidden h-3.5 w-px bg-white/8 mx-0.5 shrink-0 @3xl:block" />
 
                     {/* System Status */}
                     <div
@@ -218,7 +228,7 @@ export default function CreativeNavbar({ embedded = false, ...props }: CreativeN
                                 ? 'w-1.5 h-1.5 rounded-full bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.4)]'
                                 : 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_6px_rgba(16,185,129,0.4)]'}
                         />
-                        <span className="text-[8px] font-mono text-white/40 uppercase tracking-widest hidden lg:block">
+                        <span className="text-[8px] font-mono text-white/40 uppercase tracking-widest hidden @7xl:block">
                             {isOffline ? 'OFFLINE' : 'ONLINE'}
                         </span>
                     </div>
@@ -237,6 +247,7 @@ export default function CreativeNavbar({ embedded = false, ...props }: CreativeN
                             }
                         }}
                         title="Open Projector"
+                        aria-label="Open Projector"
                         className="p-1 text-gray-600 hover:text-blue-400 hover:bg-blue-500/10 rounded-md transition-colors shrink-0"
                     >
                         <MonitorPlay size={13} />

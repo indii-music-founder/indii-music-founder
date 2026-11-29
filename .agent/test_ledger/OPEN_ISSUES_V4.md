@@ -4638,3 +4638,22 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Reach (from code):** Spotify, Instagram, TikTok, Gmail and Outlook connections that return by page load; local Screenwriter and workflow drafts, community webhook, visa checklist, tool approvals, offline audio and media caches. Each reload cleared them for the same artist. Only the OAuth keys were observed on production.
 - **Change (branch):** the signed-out cleanup waits for a real answer from sign-in; a timed-out check is not an answer. A sign-out and a change of account clear as before, and the OAuth state check is unchanged.
 - **Acceptance:** on production an Instagram reconnect finishes and the health status leaves RECONNECT_REQUIRED.
+
+### ISSUE-1744: Creative Hub's mode pill covers Back, Forward and Journeys
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Severity:** 🟠 HIGH
+- **Module:** `modules/creative/components/CreativeNavbar.tsx`, `CanvasModePicker.tsx`
+- **Evidence:** production 2026-11-29, 1440 px with both side panels open: the header row is 543 px wide, its left group is squeezed to 0 px under the pill, and the right group runs 135 px past the edge, cutting off PLP and the projector.
+- **Cause:** labels appear by viewport width although the panels leave the header a fraction of it, and the row could not wrap.
+- **Change (branch):** the header is a container, labels follow its own width, and it wraps only when too narrow for the icons. Labels give way to icons first, so it stays one row at 543 px. A layout check with compiled Tailwind from 320 to 1500 px finds no covered or cut-off button; the old markup fails it at every desktop width. Icon-only buttons have names.
+- **Acceptance:** every header button is visible and clickable on production at 1440 px with both panels open.
+
+### ISSUE-1745: DevOps claims a local dev server and invented log times on production
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Severity:** 🟢 LOW
+- **Module:** `modules/devops/DevopsDashboard.tsx`
+- **Evidence:** production 2026-11-29: "Local dev (Studio): Port 4243" shown as healthy, and three log lines with fixed times. Breaks the no-mock-data rule.
+- **Change (branch):** the port shows only in a development build, from the real address; the log lines carry no time.
+- **Acceptance:** production shows neither.
