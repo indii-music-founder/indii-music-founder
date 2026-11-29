@@ -14,7 +14,7 @@ import {
     type MusicRelationship,
     type RightsClaim,
 } from '@indii/shared';
-import { FieldPath, getFirestore, type Firestore, type Transaction } from 'firebase-admin/firestore';
+import { FieldPath, getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { randomUUID } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
@@ -107,18 +107,28 @@ function scopeCollectionPath(scope: CanonicalMusicCatalogScope, collection: Cata
 
 export type CanonicalMusicCatalogRecordKind = CatalogCollection;
 
+/** The atomic write unit the event joins: a Firestore Transaction or WriteBatch. */
+export interface DomainEventWriter {
+    create(reference: never, data: FirebaseFirestore.DocumentData): unknown;
+}
+
+/** Anything that can resolve `collection(path).doc(id)` (Firestore or a narrow port). */
+export interface DomainEventDocumentSource {
+    collection(path: string): { doc(id: string): unknown };
+}
+
 /**
- * Records one canonical domain event inside the caller's transaction, so the
- * state change and its event commit or roll back together (transactional
- * outbox; docs/plans/deel-patterns-bos-plan-2026-11-28.md §2.2). Server-side
- * only: the caller is the authority for `scope`. Event ids must be
+ * Records one canonical domain event inside the caller's transaction or write
+ * batch, so the state change and its event commit or roll back together
+ * (transactional outbox; docs/plans/deel-patterns-bos-plan-2026-11-28.md §2.2).
+ * Server-side only: the caller is the authority for `scope`. Event ids must be
  * deterministic (`${eventType}:${aggregateId}:${aggregateVersion}`); `create`
  * fails if that exact event was already recorded, which aborts the caller's
- * transaction instead of silently recording a second copy.
+ * commit instead of silently recording a second copy.
  */
 export function recordDomainEventInTransaction(
-    transaction: Transaction,
-    firestore: Firestore,
+    writer: DomainEventWriter,
+    firestore: DomainEventDocumentSource,
     scope: CanonicalMusicCatalogScope,
     input: unknown,
 ): MusicDomainEvent {
@@ -129,7 +139,7 @@ export function recordDomainEventInTransaction(
     event.relatedEntities.forEach(reference => assertInternalEntityReference(reference.entityId));
     assertBoundedJson(event);
     const reference = firestore.collection(scopeCollectionPath(parsedScope, 'events')).doc(event.eventId);
-    transaction.create(reference, event as FirebaseFirestore.DocumentData);
+    writer.create(reference as never, event as FirebaseFirestore.DocumentData);
     return event;
 }
 

@@ -802,12 +802,15 @@ describe('FirestoreFinanceRecoupmentLedger', () => {
         db: TransactionalFirestoreDb;
         accounts: Map<string, Record<string, unknown>>;
         reservations: Map<string, Record<string, unknown>>;
+        events: Map<string, Record<string, unknown>>;
     } {
         const accounts = new Map<string, Record<string, unknown>>();
         for (const [id, balance] of Object.entries(initialBalances)) {
             accounts.set(id, { artistId: 'artist_detroit_01', availableBalanceCents: balance });
         }
         const reservations = new Map<string, Record<string, unknown>>();
+        // Domain events recorded by commitCampaignBudget (users/{artistId}/musicCatalogEvents).
+        const events = new Map<string, Record<string, unknown>>();
 
         const makeDocRef = (map: Map<string, Record<string, unknown>>, docId: string) => ({
             id: docId,
@@ -829,7 +832,9 @@ describe('FirestoreFinanceRecoupmentLedger', () => {
 
         const db: TransactionalFirestoreDb = {
             collection(name: string) {
-                const targetMap = name.toLowerCase().includes('reservation') ? reservations : accounts;
+                const targetMap = name.endsWith('/musicCatalogEvents')
+                    ? events
+                    : name.toLowerCase().includes('reservation') ? reservations : accounts;
                 return {
                     doc(docId: string) {
                         return makeDocRef(targetMap, docId);
@@ -839,6 +844,7 @@ describe('FirestoreFinanceRecoupmentLedger', () => {
             async runTransaction<T>(updateFunction: (tx: {
                 get(ref: ReturnType<typeof makeDocRef>): Promise<{ exists: boolean; data(): Record<string, unknown> | undefined }>;
                 set(ref: ReturnType<typeof makeDocRef>, data: Record<string, unknown>, options?: { merge?: boolean }): void;
+                create(ref: ReturnType<typeof makeDocRef>, data: Record<string, unknown>): void;
             }) => Promise<T>): Promise<T> {
                 const tx = {
                     async get(ref: ReturnType<typeof makeDocRef>) {
@@ -847,16 +853,20 @@ describe('FirestoreFinanceRecoupmentLedger', () => {
                     set(ref: ReturnType<typeof makeDocRef>, data: Record<string, unknown>, options?: { merge?: boolean }) {
                         void ref.set(data, options);
                     },
+                    create(ref: ReturnType<typeof makeDocRef>, data: Record<string, unknown>) {
+                        if (events.has(ref.id)) throw new Error('ALREADY_EXISTS');
+                        void ref.set(data);
+                    },
                 };
                 return updateFunction(tx);
             },
         };
 
-        return { db, accounts, reservations };
+        return { db, accounts, reservations, events };
     }
 
     it('atomically reserves, commits with partial refund, and releases recoupment budget in Firestore', async () => {
-        const { db, accounts, reservations } = createMockRecoupmentFirestore({
+        const { db, accounts, reservations, events } = createMockRecoupmentFirestore({
             ledger_fs_01: 200_000, // $2,000.00
         });
         const ledger = new FirestoreFinanceRecoupmentLedger({ db });
@@ -889,6 +899,17 @@ describe('FirestoreFinanceRecoupmentLedger', () => {
         expect(accounts.get('ledger_fs_01')?.availableBalanceCents).toBe(120_000);
         expect(reservations.get(entry.reservationId)?.status).toBe('COMMITTED');
         expect(reservations.get(entry.reservationId)?.committedCents).toBe(80_000);
+        // The committed spend is recorded as one domain event in the same transaction.
+        expect([...events.keys()]).toEqual([`ad_spend.committed:${entry.reservationId}:1`]);
+        expect(events.get(`ad_spend.committed:${entry.reservationId}:1`)).toMatchObject({
+            eventType: 'ad_spend.committed',
+            subject: { entityId: 'campaign_directive:dir_fs_001', entityType: 'campaign' },
+            details: { reservedCents: 100_000, committedCents: 80_000, refundCents: 20_000, platforms: ['META'], currency: 'USD' },
+        });
+
+        // Re-committing an already committed reservation records nothing new.
+        await ledger.commitCampaignBudget(entry.reservationId, 80_000, []);
+        expect(events.size).toBe(1);
 
         // Reserve another $500.00 and release it on failure
         const secondEntry = await ledger.reserveCampaignBudget({
@@ -905,6 +926,8 @@ describe('FirestoreFinanceRecoupmentLedger', () => {
         await ledger.releaseCampaignBudget(secondEntry.reservationId, 'Simulated adapter outage');
         expect(accounts.get('ledger_fs_01')?.availableBalanceCents).toBe(120_000);
         expect(reservations.get(secondEntry.reservationId)?.status).toBe('RELEASED');
+        // A release is not ad spend.
+        expect(events.size).toBe(1);
     });
 
     it('rejects another artist\'s recoupment ledger before changing its balance', async () => {
@@ -1316,18 +1339,26 @@ describe('Cloud Function Callable Handlers (adCampaignCallables)', () => {
             },
         });
 
+        const ledgerEvents = new Map<string, Record<string, unknown>>();
         const ledgerDb: TransactionalFirestoreDb = {
             collection(name: string) {
-                const targetMap = name.toLowerCase().includes('reservation') ? reservations : accounts;
+                const targetMap = name.endsWith('/musicCatalogEvents')
+                    ? ledgerEvents
+                    : name.toLowerCase().includes('reservation') ? reservations : accounts;
                 return { doc: (docId: string) => makeDocRef(targetMap, docId) };
             },
             async runTransaction<T>(fn: (tx: {
                 get(ref: ReturnType<typeof makeDocRef>): Promise<{ exists: boolean; data(): Record<string, unknown> | undefined }>;
                 set(ref: ReturnType<typeof makeDocRef>, data: Record<string, unknown>, options?: { merge?: boolean }): void;
+                create(ref: ReturnType<typeof makeDocRef>, data: Record<string, unknown>): void;
             }) => Promise<T>): Promise<T> {
                 return fn({
                     get: (ref) => ref.get(),
                     set: (ref, data, options) => { void ref.set(data, options); },
+                    create: (ref, data) => {
+                        if (ledgerEvents.has(ref.id)) throw new Error('ALREADY_EXISTS');
+                        void ref.set(data);
+                    },
                 });
             },
         };

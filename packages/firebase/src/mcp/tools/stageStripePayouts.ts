@@ -5,6 +5,7 @@ import { AdminLedgerReceiptSchema, type AdminLedgerReceipt } from '@indii/shared
 import { failedOperationResult, operationResult, requireString, toolResponse } from '../helpers.js';
 import { IndiiMcpTool } from '../types.js';
 import { stripe } from '../../stripe/config.js';
+import { recordDomainEventInTransaction } from '../../functions/music/canonicalMusicCatalogStore.js';
 
 const TOOL_NAME = 'stage_stripe_payouts';
 const RESOURCE_TYPE = 'payout_job';
@@ -393,8 +394,12 @@ export const stageStripePayouts: IndiiMcpTool = {
                 warnings.push(`heldEarnings truncated to ${MAX_HELD_EARNINGS_RECORDED} of ${classification.held.length} held ISRCs on the payout batch record.`);
             }
 
-            // Whitelisted fields only — never persist raw args.
-            const docRef = await firestore.collection('payoutJobs').add({
+            // Whitelisted fields only — never persist raw args. The job, the batch,
+            // and its payout.batch_staged event commit together in one batch.
+            const docRef = firestore.collection('payoutJobs').doc();
+            const batchRef = firestore.collection('payoutBatches').doc();
+            const stagingWrite = firestore.batch();
+            stagingWrite.set(docRef, {
                 artistId,
                 payoutPeriod,
                 stagedNetMicros,
@@ -414,7 +419,8 @@ export const stageStripePayouts: IndiiMcpTool = {
                 accountStatus: r.accountStatus,
                 ...(r.blockReason ? { blockReason: r.blockReason } : {}),
             }));
-            const batchRef = await firestore.collection('payoutBatches').add({
+            const batchStatus = allBlocked ? 'blocked_no_verified_recipients' : 'staged_pending_approval';
+            stagingWrite.set(batchRef, {
                 artistId,
                 payoutPeriod,
                 payoutJobId: docRef.id,
@@ -425,10 +431,37 @@ export const stageStripePayouts: IndiiMcpTool = {
                 recipientSource: 'artist_sole',
                 ledgerReceiptIds: classification.soleLineReceiptIds,
                 recipients: batchRecipients,
-                status: allBlocked ? 'blocked_no_verified_recipients' : 'staged_pending_approval',
+                status: batchStatus,
                 initiatorUid: actorUid,
                 createdAt: admin.firestore.FieldValue.serverTimestamp(),
             });
+            const stagedAtIso = new Date().toISOString();
+            recordDomainEventInTransaction(stagingWrite, firestore, { kind: 'user', id: artistId }, {
+                schemaVersion: 'music-domain-event.v1',
+                eventId: `payout.batch_staged:${batchRef.id}:1`,
+                eventType: 'payout.batch_staged',
+                subject: { entityId: `payout_batch:${batchRef.id}`, entityType: 'payout_batch' },
+                relatedEntities: [],
+                occurredAt: stagedAtIso,
+                recordedAt: stagedAtIso,
+                details: {
+                    payoutJobId: docRef.id,
+                    payoutPeriod,
+                    status: batchStatus,
+                    stagedNetMicros,
+                    heldNetMicros,
+                    recipientCount: batchRecipients.length,
+                    moneyMoved: false,
+                },
+                provenance: {
+                    state: 'DOCUMENTED',
+                    sourceType: 'SYSTEM',
+                    sourceId: TOOL_NAME,
+                    evidence: [],
+                    observedAt: stagedAtIso,
+                },
+            });
+            await stagingWrite.commit();
 
             if (allBlocked) {
                 warnings.push('No recipient has a verified, payout-capable Stripe Connect account. This batch cannot proceed to approval until at least one account is fixed.');

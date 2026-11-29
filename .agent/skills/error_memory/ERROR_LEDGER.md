@@ -1,3 +1,9 @@
+## 2026-11-29 Editing an Arcjet-protected function failed lint on a stale generated inventory (ARCJET_INVENTORY_LINE_SHIFT)
+
+- **Evidence:** `npm run lint` exited 1 with "Arcjet source inventory is stale" after code was added above the `onCall` export in `functions/finance/ingestEarningsReport.ts`. `docs/ARCJET_PROTECTION_MATRIX.md` pins each protected export by `file:line`, so the inventory changed by one line (406 → 440).
+- **Fix:** Run `npm run inventory:arcjet`. Review the diff: only the line number may change, and the App Check and Arcjet columns must still read Present. Commit the regenerated matrix with the code change.
+- **Prevention:** Any edit that moves a protected export's line requires regenerating the matrix in the same commit. A diff that changes a protection column is a regression, not a refresh.
+
 ## 2026-11-28 Payout staging trusted a client-writable split source; an exact identifier query would have failed open (PAYOUT_RECIPIENT_TRUST_SOURCE)
 
 - **Bug:** `stageStripePayouts` read recipients and Stripe account ids from `users/{uid}/splits`, which the rules let the owner client write and no product code writes (ISSUE-1725).
