@@ -1,4 +1,5 @@
 import { StateCreator } from 'zustand';
+import { resolveActiveMeetingRoomId } from '@/core/store/slices/meetingRoomContext';
 import { type ModuleId, isValidModule, MODULE_AGENT_MAP, DEFAULT_PROJECT_ID } from '@/core/constants';
 import type { ProjectMetadata } from '@/services/dashboard/DashboardService';
 import { logger } from '@/utils/logger';
@@ -282,8 +283,12 @@ export const createAppSlice: StateCreator<AppSlice> = (set, get) => ({
         }
         const state = get() as any;
         
+        // An open Meeting Room keeps its own session and project across project switches.
+        const openRoomId = resolveActiveMeetingRoomId(state);
+        const keepsMeetingRoom = Boolean(openRoomId && state.sessions?.[openRoomId]?.namespace === 'meeting-room');
+
         // Only switch session if we have agent slice loaded
-        if (state.sessions && state.setActiveSession) {
+        if (!keepsMeetingRoom && state.sessions && state.setActiveSession) {
             const sessions = Object.values(state.sessions) as any[];
             const currentActive = sessions.find(s => s.id === state.activeSessionId);
             
@@ -327,6 +332,8 @@ export const createAppSlice: StateCreator<AppSlice> = (set, get) => ({
             currentProjectId: newProject.id,
             currentModule: type,
         }));
+        // This path bypasses setModule, so it must release an open Meeting Room itself.
+        (get() as unknown as { leaveMeetingRoomContext?: () => void }).leaveMeetingRoomContext?.();
         return newProject.id;
     },
     updateProjectMetadata: async (projectId, metadata) => {

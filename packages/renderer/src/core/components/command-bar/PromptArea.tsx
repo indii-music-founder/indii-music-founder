@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo, useCallback, memo, useEffect, type MutableRefObject } from 'react';
+import { resolveActiveMeetingRoomId } from '@/core/store/slices/meetingRoomContext';
 import { Paperclip, ChevronUp, PanelTopClose, PanelTopOpen, Database } from 'lucide-react';
 import { useToast } from '@/core/context/ToastContext';
 import { agentService } from '@/services/agent/AgentService';
@@ -180,9 +181,7 @@ export const PromptArea = memo(({ className, isDocked }: PromptAreaProps) => {
         isLiveActive: state?.isLiveConversationActive ?? false,
         livePhase: state?.liveConversationPhase ?? 'idle',
         activeSpeakingAgentId: state?.activeSpeakingAgentId ?? null,
-        activeMeetingRoom: state?.currentModule === 'meeting-rooms' && state?.activeMeetingRoomId
-            ? (state?.sessions?.[state.activeMeetingRoomId] ?? null)
-            : null,
+        activeMeetingRoom: state?.sessions?.[resolveActiveMeetingRoomId(state ?? {}) ?? ''] ?? null,
     })));
 
     const activeSpeakingIdentity = useMemo(() => {

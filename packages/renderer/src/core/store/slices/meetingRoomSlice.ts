@@ -285,6 +285,8 @@ export const createMeetingRoomSlice: StateCreator<StoreState, [], [], MeetingRoo
             set({ activeMeetingRoomId: fallbackId });
             if (fallbackId) {
                 state.setActiveSession(fallbackId);
+            } else {
+                state.leaveMeetingRoomContext();
             }
         }
     },

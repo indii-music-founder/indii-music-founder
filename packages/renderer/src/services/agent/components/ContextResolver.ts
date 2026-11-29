@@ -1,4 +1,5 @@
 import { buildDistributorContext, getDistributorPromptContext } from '@/services/onboarding/DistributorContext';
+import { resolveActiveMeetingRoomId } from '@/core/store/slices/meetingRoomContext';
 
 import { AgentContext, ProjectHandle, DistributorInfo } from '@/services/agent/types';
 import { OrganizationService } from '@/services/OrganizationService';
@@ -16,11 +17,10 @@ export class ContextResolver {
             currentModule,
             conversationMode,
             activeAgents,
-            activeMeetingRoomId,
             sessions,
         } = state;
-        const roomId = meetingRoomId === undefined && currentModule === 'meeting-rooms'
-            ? activeMeetingRoomId
+        const roomId = meetingRoomId === undefined
+            ? resolveActiveMeetingRoomId(state)
             : meetingRoomId;
         const activeMeetingRoom = roomId ? sessions?.[roomId] : undefined;
         if (roomId && (activeMeetingRoom?.namespace !== 'meeting-room' || activeMeetingRoom.isArchived)) {

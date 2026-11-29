@@ -159,6 +159,14 @@ if (typeof window !== 'undefined') {
 // ============================================================================
 // LOCALSTORAGE MOCK - Ensure localStorage is always available in tests
 // ============================================================================
+// Node 25 ships a native Web Storage global, so Vitest no longer copies jsdom's over
+// it. Restore jsdom's real Storage so prototype spies behave as they do on Node 24.
+const jsdomWindow = (globalThis as { jsdom?: { window: Window } }).jsdom?.window;
+for (const name of ['localStorage', 'sessionStorage'] as const) {
+    if (jsdomWindow && globalThis[name] !== jsdomWindow[name]) {
+        Object.defineProperty(globalThis, name, { value: jsdomWindow[name], writable: true, configurable: true });
+    }
+}
 if (typeof globalThis.localStorage === 'undefined' || !(globalThis.localStorage?.getItem)) {
     const store: Record<string, string> = {};
     const localStorageMock = {

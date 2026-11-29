@@ -7,6 +7,7 @@ import type {
 } from '@/core/store/slices/agent/agentSessionSlice';
 import type { CreateMeetingRoomInput } from '@/core/store/slices/meetingRoomSlice';
 import type { ProjectMetadata } from '@/services/dashboard/DashboardService';
+import { isDefaultProject } from '@/core/constants';
 import { listMeetingRoomSelectableDepartments } from '@/services/agent/departments';
 import { resolveAgentVisualIdentity } from '@/services/agent/AgentVisualIdentity';
 import { cn } from '@/lib/utils';
@@ -27,6 +28,8 @@ const CATEGORIES: Array<{ id: MeetingRoomCategory; label: string }> = [
     { id: 'custom', label: 'Custom' },
 ];
 
+const DEFAULT_ROOM_AGENTS = ['creative', 'marketing'];
+
 export function CreateMeetingRoomModal({
     isOpen,
     projects,
@@ -39,9 +42,10 @@ export function CreateMeetingRoomModal({
     const [title, setTitle] = useState('');
     const [category, setCategory] = useState<MeetingRoomCategory>('concept-lab');
     const [projectIdOverride, setProjectIdOverride] = useState<string | null>(null);
-    const projectId = projectIdOverride ?? defaultProjectId;
+    const requestedProjectId = projectIdOverride ?? defaultProjectId;
+    const projectId = isDefaultProject(requestedProjectId) ? '' : requestedProjectId;
     const [missionBrief, setMissionBrief] = useState('');
-    const [selectedAgents, setSelectedAgents] = useState<string[]>(['creative', 'marketing']);
+    const [selectedAgents, setSelectedAgents] = useState<string[]>(DEFAULT_ROOM_AGENTS);
     const [includeConductor, setIncludeConductor] = useState(true);
     const [collaborationMode, setCollaborationMode] = useState<MeetingRoomCollaborationMode>('dag');
     const [maxRoundtableRounds, setMaxRoundtableRounds] = useState(2);
@@ -90,8 +94,16 @@ export function CreateMeetingRoomModal({
             isolateMemory,
             projectId: projectId || null,
         });
+        // Rosters are locked at creation, so the next room must start from the
+        // defaults instead of silently inheriting this room's team and options.
         setTitle('');
+        setCategory('concept-lab');
         setMissionBrief('');
+        setSelectedAgents(DEFAULT_ROOM_AGENTS);
+        setIncludeConductor(true);
+        setCollaborationMode('dag');
+        setMaxRoundtableRounds(2);
+        setIsolateMemory(true);
         setProjectIdOverride(null);
         onClose();
     };

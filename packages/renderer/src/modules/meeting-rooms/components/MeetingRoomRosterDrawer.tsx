@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, Lock, Users, X } from 'lucide-react';
 import type { ConversationSession } from '@/core/store/slices/agent/agentSessionSlice';
 import type { ProjectMetadata } from '@/services/dashboard/DashboardService';
+import { isDefaultProject } from '@/core/constants';
 import { resolveAgentVisualIdentity } from '@/services/agent/AgentVisualIdentity';
 
 export interface MeetingRoomRosterDrawerProps {
@@ -95,7 +96,7 @@ export function MeetingRoomRosterDrawer({
                         </label>
                         <select
                             id="drawer-project-select"
-                            value={room.projectId ?? ''}
+                            value={isDefaultProject(room.projectId) ? '' : room.projectId}
                             onChange={(e) => onAssignProject(e.target.value || null)}
                             className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white focus:outline-none focus:border-indigo-400"
                         >

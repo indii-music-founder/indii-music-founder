@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isBoardroomSpecialistPage, isBoardroomWebSearchQuery, parseBoardroomBrowserAddress, parseBoardroomPublicPage } from '@indii/shared';
 import { auth } from '@/services/firebase';
 import { useStore } from '@/core/store';
+import type { ReferencedAsset } from '@/core/store/slices/boardroomSlice';
 import { agentRegistry } from '@/services/agent/registry';
 import { stopBoardroomMission } from '@/services/agent/boardroomMission';
 import { secureUUIDv4 } from '@/utils/crypto-random';
@@ -24,11 +25,14 @@ interface BrowserState {
 
 interface FontReceipt { filename: string; size: number }
 
-export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, onSearch }: {
+export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, onSearch, onPinAsset, pinLabel = 'Pin to Boardroom' }: {
     endpoint: string;
     targetUrl: string;
     onClose: (pageUrl: string) => void;
     onSearch: (query: string, pageUrl: string) => void;
+    /** Must be referentially stable: it participates in the connection effect. */
+    onPinAsset?: (asset: ReferencedAsset) => void;
+    pinLabel?: string;
 }) {
     const socketRef = useRef<WebSocket>();
     const frameRef = useRef('');
@@ -67,7 +71,8 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
     const mayShare = isBoardroomSpecialistPage(pageUrl);
     const [notice, setNotice] = useState('');
     const captureIntent = useRef<'reader' | 'pin'>('reader');
-    const addReference = useStore(state => state.addReferencedAsset);
+    const pinToBoardroom = useStore(state => state.addReferencedAsset);
+    const addReference = onPinAsset ?? pinToBoardroom;
     const setBoardroomBrowserUrl = useStore(state => state.setBoardroomBrowserUrl);
 
     useEffect(() => {
@@ -433,7 +438,7 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
                 <button type="button" onClick={() => send('forward')} disabled={!mayOperate}>Forward</button>
                 <button type="button" onClick={() => send('reload')} disabled={!mayOperate}>Reload</button>
                 <button type="button" onClick={() => { captureIntent.current = 'reader'; send('capture'); }} disabled={!mayOperate}>Reader</button>
-                <button type="button" onClick={() => { captureIntent.current = 'pin'; send('capture'); }} disabled={!mayOperate}>Pin to Boardroom</button>
+                <button type="button" onClick={() => { captureIntent.current = 'pin'; send('capture'); }} disabled={!mayOperate}>{pinLabel}</button>
                 <a href={pageUrl} target="_blank" rel="noopener noreferrer">Open externally</a>
                 <button type="button" onClick={() => onClose(pageUrl)}>Close live browser</button>
             </div>

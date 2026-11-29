@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Archive, FolderKanban, MessagesSquare, Plus, Search, Users } from 'lucide-react';
 import type { ConversationSession } from '@/core/store/slices/agent/agentSessionSlice';
 import type { ProjectMetadata } from '@/services/dashboard/DashboardService';
-import { projectBucketMatches } from '@/core/constants';
+import { isDefaultProject, projectBucketMatches } from '@/core/constants';
 import { resolveAgentVisualIdentity } from '@/services/agent/AgentVisualIdentity';
 import { isWorker } from '@/services/agent/departments';
 import { cn } from '@/lib/utils';
@@ -14,6 +14,7 @@ export interface MeetingRoomSidebarProps {
     currentProjectId: string;
     onSelectRoom: (roomId: string) => void;
     onOpenCreateModal: () => void;
+    className?: string;
 }
 
 export function MeetingRoomSidebar({
@@ -23,6 +24,7 @@ export function MeetingRoomSidebar({
     currentProjectId,
     onSelectRoom,
     onOpenCreateModal,
+    className,
 }: MeetingRoomSidebarProps) {
     const [searchQuery, setSearchQuery] = useState('');
     const [showArchived, setShowArchived] = useState(false);
@@ -42,7 +44,7 @@ export function MeetingRoomSidebar({
             .filter(room => Boolean(room.isArchived) === showArchived)
             .filter(room => {
                 if (projectFilter === 'all') return true;
-                return !room.projectId || projectBucketMatches(room.projectId, currentProjectId);
+                return isDefaultProject(room.projectId) || projectBucketMatches(room.projectId, currentProjectId);
             })
             .filter(room => {
                 if (!q) return true;
@@ -56,7 +58,10 @@ export function MeetingRoomSidebar({
     return (
         <aside
             data-testid="meeting-room-sidebar"
-            className="w-72 shrink-0 border-r border-white/10 bg-[#08080c] flex flex-col min-h-0 overflow-hidden"
+            className={cn(
+                'w-72 shrink-0 border-r border-white/10 bg-[#08080c] flex flex-col min-h-0 overflow-hidden',
+                className
+            )}
         >
             {/* Header & New Room CTA */}
             <div className="p-3 border-b border-white/10 space-y-2.5 shrink-0">
@@ -194,8 +199,8 @@ export function MeetingRoomSidebar({
                                         data-testid={`room-project-badge-${room.id}`}
                                         className="truncate"
                                     >
-                                        {room.projectId
-                                            ? (projectNameMap.get(room.projectId) ?? room.projectId)
+                                        {room.projectId && !isDefaultProject(room.projectId)
+                                            ? (projectNameMap.get(room.projectId) ?? 'Unavailable project')
                                             : 'General'}
                                     </span>
                                 </div>

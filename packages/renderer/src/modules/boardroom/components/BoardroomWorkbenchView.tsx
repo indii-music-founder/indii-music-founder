@@ -15,10 +15,9 @@ import { useToast } from '@/core/context/ToastContext';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { HistoryItem } from '@/core/types/history';
-import type { ReferencedAsset } from '@/core/store/slices/boardroomSlice';
+import type { BoardroomWorkbenchTarget, ReferencedAsset } from '@/core/store/slices/boardroomSlice';
 import { projectBucketMatches } from '@/core/constants';
 import { cn } from '@/lib/utils';
-import type { BoardroomWorkbenchTarget } from '@/core/store/slices/boardroomSlice';
 import { webArtifactStorage } from '@/services/agent/WebArtifactStorage';
 import { resolveAgentVisualIdentity } from '@/services/agent/AgentVisualIdentity';
 import { isSafeExternalAssetUrl } from '@/modules/boardroom/utils/boardroomUrls';
@@ -35,6 +34,10 @@ export interface BoardroomWorkbenchViewProps {
     assetScope?: 'room' | 'project';
     onAssetScopeChange?: (scope: 'room' | 'project') => void;
     onPinAsset?: (asset: ReferencedAsset) => void;
+    /** Overrides the Boardroom workbench target; `null` means no target. */
+    workbenchTarget?: BoardroomWorkbenchTarget;
+    /** Opens Studio in the hosting surface instead of the Boardroom workspace. */
+    onOpenStudio?: () => void;
 }
 
 export function BoardroomWorkbenchView({
@@ -43,6 +46,8 @@ export function BoardroomWorkbenchView({
     assetScope = 'room',
     onAssetScopeChange,
     onPinAsset,
+    workbenchTarget,
+    onOpenStudio,
 }: BoardroomWorkbenchViewProps = {}) {
     const toast = useToast();
     const openStudio = useStore(state => state.openBoardroomModulePreview);
@@ -52,7 +57,7 @@ export function BoardroomWorkbenchView({
         isHistoryInitialized,
         historySyncError,
         initializeHistory,
-        boardroomWorkbenchTarget,
+        boardroomWorkbenchTarget: storeWorkbenchTarget,
         addReferencedAsset,
         openImageInStudio,
         canvasPanels,
@@ -87,6 +92,7 @@ export function BoardroomWorkbenchView({
         target: BoardroomWorkbenchTarget;
         tab: WorkbenchTab;
     } | null>(null);
+    const boardroomWorkbenchTarget = workbenchTarget !== undefined ? workbenchTarget : storeWorkbenchTarget;
     const defaultTab = boardroomWorkbenchTarget?.kind === 'artifact' || boardroomWorkbenchTarget?.kind === 'split-sheet'
         ? 'artifacts'
         : boardroomWorkbenchTarget?.kind === 'canvas' ? 'canvas' : 'assets';
@@ -284,7 +290,7 @@ export function BoardroomWorkbenchView({
                     role="tablist"
                     aria-label="Asset Workbench sections"
                     onKeyDown={handleWorkbenchTabKeyDown}
-                    className="flex flex-wrap items-center gap-1 min-w-0"
+                    className="flex items-center gap-1 min-w-0 overflow-x-auto custom-scrollbar"
                 >
                     <button
                         id="workbench-tab-assets"
@@ -302,7 +308,7 @@ export function BoardroomWorkbenchView({
                         )}
                     >
                         <ImageIcon size={13} />
-                        <span>Generated Media ({generatedHistory.length})</span>
+                        <span><span className="hidden @[480px]:inline">Generated </span>Media ({generatedHistory.length})</span>
                     </button>
                     <button
                         id="workbench-tab-artifacts"
@@ -320,7 +326,7 @@ export function BoardroomWorkbenchView({
                         )}
                     >
                         <FileText size={13} />
-                        <span>Artifacts & Splits ({artifacts.length})</span>
+                        <span>Artifacts<span className="hidden @[480px]:inline"> & Splits</span> ({artifacts.length})</span>
                     </button>
                     {(requestedPanel || canvasPanels.length > 0) && (
                         <button
@@ -405,9 +411,10 @@ export function BoardroomWorkbenchView({
                                 <button
                                     key={item.id}
                                     type="button"
+                                    aria-label={item.prompt || 'Generated Asset'}
                                     onClick={() => setUserAssetOverride({ forTargetKey: targetAssetKey, itemId: item.id })}
                                     className={cn(
-                                        "flex items-center gap-2 p-2 rounded-xl text-left transition-all border shrink-0 md:w-full",
+                                        "flex items-center gap-2 p-2 rounded-xl text-left transition-all border shrink-0 @[640px]:w-full",
                                         selectedAssetId === item.id
                                             ? "bg-indigo-600/25 border-indigo-400/50 shadow-md"
                                             : "bg-white/5 border-white/5 hover:bg-white/10 text-white/70"
@@ -424,7 +431,7 @@ export function BoardroomWorkbenchView({
                                             <FileText size={16} className="text-amber-400" />
                                         )}
                                     </div>
-                                    <div className="min-w-0 flex-1 hidden md:block">
+                                    <div className="min-w-0 flex-1 hidden @[640px]:block">
                                         <p className="text-xs font-bold truncate text-white/90">
                                             {item.prompt || 'Generated Asset'}
                                         </p>
@@ -509,7 +516,7 @@ export function BoardroomWorkbenchView({
                                 {!generatedHistory.length && (
                                     <button
                                         type="button"
-                                        onClick={() => openStudio('creative')}
+                                        onClick={() => (onOpenStudio ? onOpenStudio() : openStudio('creative'))}
                                         className="mt-3 rounded-lg border border-white/15 px-3 py-2 text-xs text-white/80 hover:bg-white/10"
                                     >
                                         Open Studio

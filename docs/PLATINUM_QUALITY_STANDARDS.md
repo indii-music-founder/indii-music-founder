@@ -199,6 +199,10 @@ Use a public health path such as `/health`, avoiding reserved paths ending in `z
 
 Bind chat history and memory to the turn's session before asynchronous preparation. Keep review evidence tied to the exact rendered cut delivered downstream. For scheduled publishing, verify the persisted delivery time and reuse a stable post key when retrying.
 
+## Overlay conversation ownership
+
+An overlay does not change `currentModule`. Resolve the conversation that owns the foreground through one selector (`resolveActiveMeetingRoomId`) instead of testing the module at each call site. Isolation tests must send from every surface and assert the receiving session.
+
 ## Refactor Phase 1 Guardrails (Enforced in `npm run lint`)
 
 - **Renderer Path Aliases (`@/` and `@shared/`):** All imports in `packages/renderer/src/**/*.{ts,tsx}` must use `@/` or `@shared/` instead of relative `./` or `../` paths (enforced by ESLint `no-restricted-imports`; run `node scripts/codemods/relative-to-alias.mjs --write` for bulk rewrites). `new URL(..., import.meta.url)`, `import.meta.glob`, and `packages/firebase` are exempt.
