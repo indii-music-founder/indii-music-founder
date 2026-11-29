@@ -172,6 +172,19 @@ state machine. No new event collection. Public webhooks out of scope this phase.
 - Emulator: one master upload → `INGESTED` → event stored → consumer ran exactly once.
 - `cd packages/firebase && npm run build` (root typecheck does not cover `packages/firebase`).
 - Deferred, logged: public webhook subscriptions over `dispatcher.ts` + SDK route alignment.
+- **Status (2026-11-29): met locally.** Every item above has passing evidence (units 2–7, §8).
+  The end-to-end emulator run used real code throughout: `masterFsm` lifecycle →
+  stored events → relay fan-out with the production consumer registry → delivery →
+  push receipt.
+  - Four routine transitions produced four events and no deliveries.
+  - `DISTRIBUTION_READY` produced exactly one delivery, delivered once, with one receipt.
+  - Re-running the worker was a no-op.
+- **Still unproven:**
+  - Firestore trigger and Inngest dispatch: called inline, not through the Functions
+    emulator or a live Inngest.
+  - A real FCM push to a real phone. The run had no phone registered, so the sender stopped
+    before calling FCM.
+  - Production behaviour after deploy.
 
 ---
 
@@ -458,6 +471,14 @@ math as the payout path (Jev p=0.88).
     phone with the app registered.
 
   Next: §2.4 exit gate.
+- **2026-11-29 (`/middle` unit 7):** P4 §2.4 exit gate met locally (see §2.4). Real-code
+  end-to-end emulator run passed 5/5. Still unproven: trigger and Inngest wiring outside
+  inline invocation, a real phone push, and production. P4 is code-complete pending merge of
+  #1071.
+  - Next is P2, blocked on owner decisions:
+    1. who reviews clause text;
+    2. v1 jurisdiction (US-only recommended);
+    3. in-app signing vs PandaDoc (current PandaDoc credentials are placeholders).
 
 ---
 
