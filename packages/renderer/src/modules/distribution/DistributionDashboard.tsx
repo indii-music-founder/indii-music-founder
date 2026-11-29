@@ -83,7 +83,8 @@ export default function DistributionDashboard() {
                 {/* ── CENTER — Tabbed Content ─────────────────────────── */}
                 <div className="flex-1 flex flex-col min-w-0 min-h-0">
                     {/* Header — Unified 48px Top Bar */}
-                    <div className="h-12 px-4 md:px-6 border-b border-white/[0.06] flex-shrink-0 bg-[#0c0c12]/80 backdrop-blur-xl flex items-center justify-between gap-4">
+                    <div className="h-12 px-4 md:px-6 border-b border-white/[0.06] flex-shrink-0 bg-[#0c0c12]/80 backdrop-blur-xl">
+                        <div className="flex h-full items-center justify-between gap-4 pl-[var(--rail-trigger-left,0px)] pr-[var(--rail-trigger-right,0px)]">
                         <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-7 h-7 rounded-lg bg-linear-to-br from-dept-publishing to-green-600 flex items-center justify-center shadow-sm border border-white/10 shrink-0">
                                 <Radio size={14} className="text-white" />
@@ -101,6 +102,7 @@ export default function DistributionDashboard() {
                             onSelectTab={handleTabChange}
                             itemCount={releases.length}
                         />
+                        </div>
                     </div>
 
                     {/* Tabs */}

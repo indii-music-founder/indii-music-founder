@@ -143,7 +143,7 @@ export function AdaptiveWorkspace({
                     aria-label={label}
                     tabIndex={-1}
                     className={cn(
-                        'absolute inset-y-0 z-40 flex w-[min(20rem,calc(100%-2rem))] flex-col overflow-y-auto border-white/10 bg-[#0b0d11]/98 p-3 shadow-2xl',
+                        'absolute inset-y-0 z-40 flex w-[min(20rem,calc(100%-2rem))] flex-col overflow-y-auto custom-scrollbar border-white/10 bg-[#0b0d11]/98 p-3 shadow-2xl',
                         side === 'left' ? 'left-0 border-r' : 'right-0 border-l',
                     )}
                 >
@@ -170,9 +170,14 @@ export function AdaptiveWorkspace({
                 data-testid={testId}
                 data-workspace-mode={mode}
                 className={cn('absolute inset-0 flex min-w-0 overflow-hidden @container', className)}
+                // The rail buttons float over the top corners; headers pad by these (ISSUE-1735).
+                style={{
+                    '--rail-trigger-left': leftRail && !hasPersistentLeftRail ? '2rem' : '0px',
+                    '--rail-trigger-right': rightRail && !hasPersistentRightRail ? '2rem' : '0px',
+                } as React.CSSProperties}
             >
                 {hasPersistentLeftRail && (
-                    <aside ref={leftRailRef} data-testid="adaptive-left-rail" aria-label={leftRailLabel} tabIndex={-1} className={cn('flex w-64 shrink-0 flex-col overflow-y-auto border-r p-3 @4xl:w-72 @6xl:w-80', railBorderClass)}>
+                    <aside ref={leftRailRef} data-testid="adaptive-left-rail" aria-label={leftRailLabel} tabIndex={-1} className={cn('flex w-64 shrink-0 flex-col overflow-y-auto custom-scrollbar border-r p-3 @4xl:w-72 @6xl:w-80', railBorderClass)}>
                         {leftRail}
                     </aside>
                 )}
@@ -182,7 +187,7 @@ export function AdaptiveWorkspace({
                 </main>
 
                 {hasPersistentRightRail && (
-                    <aside ref={rightRailRef} data-testid="adaptive-right-rail" aria-label={rightRailLabel} tabIndex={-1} className={cn('flex w-72 shrink-0 flex-col overflow-y-auto border-l p-3 @6xl:w-80', railBorderClass)}>
+                    <aside ref={rightRailRef} data-testid="adaptive-right-rail" aria-label={rightRailLabel} tabIndex={-1} className={cn('flex w-72 shrink-0 flex-col overflow-y-auto custom-scrollbar border-l p-3 @6xl:w-80', railBorderClass)}>
                         {rightRail}
                     </aside>
                 )}

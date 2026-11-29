@@ -1,4 +1,31 @@
 
+/* Default for every scroll area, so none falls back to the browser's white
+   bar. `custom-scrollbar` and `no-scrollbar` below override it (ISSUE-1736). */
+@layer base {
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--color-surface-elevated);
+    border-radius: 4px;
+  }
+
+  /* Firefox only: in Chromium these would replace the rules above. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-surface-elevated) transparent;
+    }
+  }
+}
+
 @layer utilities {
   .custom-scrollbar::-webkit-scrollbar {
     width: 6px;

@@ -20,4 +20,13 @@ describe('scrollbar classes', () => {
         expect(css).toContain('.no-scrollbar');
         expect(css).toContain('.custom-scrollbar');
     });
+
+    // ISSUE-1736: a scroll area without either class must not show the white bar.
+    it('scrollbar.css gives every scroll area a default in a layer the classes override', () => {
+        const css = readFileSync(path.join(root, 'styles/scrollbar.css'), 'utf8');
+        const base = css.indexOf('@layer base');
+        expect(base).toBeGreaterThanOrEqual(0);
+        expect(base).toBeLessThan(css.indexOf('@layer utilities'));
+        expect(css.slice(base, css.indexOf('@layer utilities'))).toContain('*::-webkit-scrollbar-thumb');
+    });
 });
