@@ -17,7 +17,7 @@ describe('snapshotForCurrentPath (ISSUE-1740)', () => {
 
     it('guards every place workspace sync applies a snapshot', () => {
         const source = readFileSync(path.join(__dirname, 'useWorkspaceSync.ts'), 'utf8');
-        const calls = source.match(/applyWorkspaceSnapshot\([^;]*\);/g) ?? [];
+        const calls: string[] = source.match(/applyWorkspaceSnapshot\([^;]*\);/g) ?? [];
         expect(calls.length).toBeGreaterThan(0);
         expect(calls.filter(call => !call.includes('snapshotForCurrentPath'))).toEqual([]);
     });
