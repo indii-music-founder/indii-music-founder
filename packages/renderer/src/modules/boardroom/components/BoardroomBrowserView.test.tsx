@@ -299,4 +299,47 @@ describe('Boardroom page classification', () => {
         const urlInput = screen.getByTestId('boardroom-browser-url-input');
         expect(urlInput.parentElement?.parentElement).toHaveClass('min-w-0', 'overflow-hidden');
     });
+
+    // Regression: ISSUE-1733 — a Meeting Room's page replaced the one open in Boardroom.
+    it('reads and writes the hosting surface address without touching the Boardroom address', () => {
+        const onBrowserUrlChange = vi.fn();
+        render(<BoardroomBrowserView browserUrl="https://www.themlc.com/" onBrowserUrlChange={onBrowserUrlChange} />);
+
+        expect(screen.getByTestId('boardroom-browser-url-input')).toHaveValue('https://www.themlc.com/');
+        fireEvent.click(screen.getByRole('button', { name: /ASCAP Portal/i }));
+
+        expect(onBrowserUrlChange).toHaveBeenLastCalledWith(expect.stringContaining('ascap.com'));
+        expect(mocks.navigate).not.toHaveBeenCalled();
+    });
+
+    it('does not fall back to the Boardroom address when the surface has none yet', () => {
+        mocks.url = 'https://members.ascap.com';
+        render(<BoardroomBrowserView onBrowserUrlChange={vi.fn()} />);
+        expect(screen.getByTestId('boardroom-browser-url-input')).toHaveValue('https://artists.spotify.com');
+    });
+
+    // Boardroom's exit animation keeps its view mounted after the room has attached.
+    it('leaves the native page alone once another view has attached to it', () => {
+        type NativeState = { url: string; isLoading: boolean; canGoBack: boolean; canGoForward: boolean };
+        const listeners: Array<(state: NativeState) => void> = [];
+        const detach = vi.fn().mockResolvedValue({ success: true });
+        vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+        vi.stubGlobal('electronAPI', { boardroomBrowser: {
+            attach: vi.fn().mockResolvedValue({ success: true }), detach,
+            setBounds: vi.fn().mockResolvedValue(undefined),
+            onStateChange: (listener: (state: NativeState) => void) => { listeners.push(listener); return vi.fn(); },
+        } });
+        const leaving = render(<BoardroomBrowserView />);
+        const onBrowserUrlChange = vi.fn();
+        const room = render(<BoardroomBrowserView browserUrl="https://www.themlc.com/" onBrowserUrlChange={onBrowserUrlChange} />);
+
+        act(() => listeners.forEach(listener => listener({ url: 'https://www.themlc.com/search', isLoading: false, canGoBack: false, canGoForward: false })));
+        expect(onBrowserUrlChange).toHaveBeenCalledWith('https://www.themlc.com/search');
+        expect(mocks.navigate).not.toHaveBeenCalled();
+
+        leaving.unmount();
+        expect(detach).not.toHaveBeenCalled();
+        room.unmount();
+        expect(detach).toHaveBeenCalledTimes(1);
+    });
 });

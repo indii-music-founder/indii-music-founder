@@ -8,6 +8,7 @@ export function createMeetingRoomStoreMock() {
         meetingRoomAssetScope: 'room',
         meetingRoomWorkbenchTarget: null,
         meetingRoomRoundtableStatus: null,
+        meetingRoomViews: {},
         createMeetingRoom: vi.fn(),
         selectMeetingRoom: vi.fn(),
         leaveMeetingRoomContext: vi.fn(),
@@ -23,5 +24,6 @@ export function createMeetingRoomStoreMock() {
         setMeetingRoomWorkbenchTarget: vi.fn(),
         openMeetingRoomWorkbench: vi.fn(),
         setMeetingRoomRoundtableStatus: vi.fn(),
+        setMeetingRoomView: vi.fn(),
     };
 }

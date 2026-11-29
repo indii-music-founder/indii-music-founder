@@ -224,6 +224,9 @@ class BoardroomBrowserController {
 
         // Navigate to target if different or not loaded
         if (this.view.webContents.getURL() !== targetUrl) {
+            // The renderer stores every reported URL for the surface that attached, so
+            // load events must never report the page a previous surface left behind.
+            this.currentState = { ...this.currentState, url: targetUrl };
             await this.view.webContents.loadURL(targetUrl);
         }
 

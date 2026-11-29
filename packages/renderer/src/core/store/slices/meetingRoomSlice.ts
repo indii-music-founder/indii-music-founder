@@ -9,6 +9,7 @@ import type {
 import {
     normalizeMeetingRoomAgentIds,
 } from '@/services/agent/departments';
+import type { ModuleId } from '@/core/constants';
 import type { StoreState } from '@/core/store/types';
 import { logger } from '@/utils/logger';
 
@@ -20,6 +21,12 @@ export interface MeetingRoomRoundtableStatus {
     currentRound: number;
     maxRounds: number;
     activeAgentId: string | null;
+}
+
+/** What one room is looking at. Kept apart from Boardroom and from other rooms. */
+export interface MeetingRoomView {
+    browserUrl?: string;
+    previewModuleId?: ModuleId;
 }
 
 export interface CreateMeetingRoomInput {
@@ -41,6 +48,7 @@ export interface MeetingRoomSlice {
     meetingRoomAssetScope: MeetingRoomAssetScope;
     meetingRoomWorkbenchTarget: BoardroomWorkbenchTarget;
     meetingRoomRoundtableStatus: MeetingRoomRoundtableStatus | null;
+    meetingRoomViews: Record<string, MeetingRoomView>;
 
     createMeetingRoom: (input: CreateMeetingRoomInput) => string;
     selectMeetingRoom: (roomId: string) => void;
@@ -61,6 +69,7 @@ export interface MeetingRoomSlice {
     setMeetingRoomWorkbenchTarget: (target: BoardroomWorkbenchTarget) => void;
     openMeetingRoomWorkbench: (target?: BoardroomWorkbenchTarget, layout?: 'split' | 'stage') => void;
     setMeetingRoomRoundtableStatus: (status: MeetingRoomRoundtableStatus | null) => void;
+    setMeetingRoomView: (roomId: string, view: Partial<MeetingRoomView>) => void;
 }
 
 function clampRoundtableRounds(value: number | undefined): number {
@@ -114,6 +123,7 @@ export const createMeetingRoomSlice: StateCreator<StoreState, [], [], MeetingRoo
     meetingRoomAssetScope: 'room',
     meetingRoomWorkbenchTarget: null,
     meetingRoomRoundtableStatus: null,
+    meetingRoomViews: {},
 
     createMeetingRoom: (input) => {
         const state = get();
@@ -154,6 +164,7 @@ export const createMeetingRoomSlice: StateCreator<StoreState, [], [], MeetingRoo
         set({
             activeMeetingRoomId: roomId,
             meetingRoomAssetScope: 'room',
+            meetingRoomWorkbenchTarget: null,
         });
         state.setActiveSession(roomId);
         return roomId;
@@ -173,6 +184,7 @@ export const createMeetingRoomSlice: StateCreator<StoreState, [], [], MeetingRoo
         set({
             activeMeetingRoomId: roomId,
             meetingRoomAssetScope: 'room',
+            meetingRoomWorkbenchTarget: null,
         });
         state.setActiveSession(roomId);
     },
@@ -325,4 +337,11 @@ export const createMeetingRoomSlice: StateCreator<StoreState, [], [], MeetingRoo
     })),
 
     setMeetingRoomRoundtableStatus: (status) => set({ meetingRoomRoundtableStatus: status }),
+
+    setMeetingRoomView: (roomId, view) => set((state) => ({
+        meetingRoomViews: {
+            ...state.meetingRoomViews,
+            [roomId]: { ...state.meetingRoomViews[roomId], ...view },
+        },
+    })),
 });

@@ -149,6 +149,17 @@ describe('BoardroomBrowser IPC Handlers', () => {
         expect(resultMetadata.error).toMatch(/Security Violation/);
     });
 
+    // Regression: ISSUE-1733 — a room attaching was told the page Boardroom had open.
+    it('reports the requested page while it loads, not the page the previous surface left', async () => {
+        const attachHandler = mocks.ipcMainHandlers.get('boardroom-browser:attach')!;
+        const event = { sender: { id: 1 }, senderFrame: { url: 'http://localhost:4243' } };
+        await attachHandler(event, { initialUrl: 'https://artists.spotify.com/' });
+
+        const result = (await attachHandler(event, { initialUrl: 'https://www.themlc.com/' })) as { state: { url: string } };
+
+        expect(result.state.url).toBe('https://www.themlc.com/');
+    });
+
     it('attaches to parent window and loads valid URLs', async () => {
         const attachHandler = mocks.ipcMainHandlers.get('boardroom-browser:attach')!;
         const mockGoodEvent = { sender: { id: 1 }, senderFrame: { url: 'http://localhost:4243' } };
