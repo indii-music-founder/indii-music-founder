@@ -455,6 +455,16 @@ export const moduleColors: Record<ModuleId, ModuleColor> = {
         hoverBg: 'hover:bg-gray-800/20',
         cssVar: '--color-dept-creative',
     },
+    'sign': {
+        // Split sheet signing page — Legal slate
+        text: 'text-dept-legal',
+        bg: 'bg-dept-legal/10',
+        border: 'border-dept-legal',
+        ring: 'focus-within:ring-dept-legal/50',
+        hoverText: 'hover:text-dept-legal',
+        hoverBg: 'hover:bg-dept-legal/5',
+        cssVar: '--color-dept-legal',
+    },
     'registration': {
         // Registration Center — Teal for filing/compliance flows
         text: 'text-dept-licensing',

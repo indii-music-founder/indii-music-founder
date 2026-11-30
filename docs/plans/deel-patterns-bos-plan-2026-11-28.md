@@ -304,7 +304,17 @@ split-lock path.
   - Rules:
     - `users/{uid}/agreements`: owner read, no client writes.
     - `agreementSigningLinks`: no client access.
-  - Not yet: the signing page (links carry a token but no app route reads it).
+  - Signing page delivered (2026-11-30): standalone module `sign`, reached at `/sign#t=<token>`
+    (`modules/legal/signing/AgreementSigningPage.tsx`, client in
+    `services/legal/AgreementSigningService.ts`).
+    - The token travels in the URL fragment, which browsers never send to servers.
+      `buildSigningUrl` / `readSigningToken` live in `modules/legal/signing/signingLink.ts`.
+    - The page needs a signed-in, non-guest account with a verified email; it says so instead
+      of calling the server.
+    - It shows the exact text, the name to type, and a consent box. Server messages (expired,
+      used, replaced, text changed) are shown as written; internal errors are not.
+  - Not yet: the owner's side in the app (create the split sheet from a release, issue links,
+    copy each person's link). The server calls exist; nothing in the app calls them.
 - **Lock + payee binding delivered (2026-11-30):** `evaluateAdminLock` first looks for an
   executed `split_sheet` for the release.
   - It locks only if the release's current splits re-render to the signed `contentHash`,
@@ -649,6 +659,22 @@ math as the payout path (Jev p=0.88).
 
   Next: the signing page (app route that reads the link token, shows the text, collects the
   typed name).
+
+
+- **2026-11-30 (`/go` unit 12):** signing page delivered (see §3.3). PR #1071 (units 6–11) merged
+  to `main` at the owner's request after CI passed on its last commit (merge `547ad5c0`).
+  - Page, client and link tests 9/9. Mutations caught:
+    - loading without the account check fails 1;
+    - enabling Sign without consent fails 1;
+    - showing internal error text fails 1;
+    - putting the token in the query string fails 2.
+  - Built bundle in headless Chromium: `/sign#t=…` signed out shows the sign-in screen, and
+    the URL keeps the token.
+  - Not verified: the signed-in page against real servers. This container has no Firebase
+    keys.
+  - Gates: typecheck, lint (0 errors), file-size budget, test quality, `build:studio`.
+
+  Next: the owner's side (create the sheet from a release, issue and copy links).
 
 ---
 

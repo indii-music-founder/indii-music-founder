@@ -109,6 +109,7 @@ const GrowthIntelligenceDashboard = lazyWithRetry(() => import('@/modules/analyt
 const DesktopDashboard = lazyWithRetry(() => import('@/modules/desktop/DesktopDashboard'));
 const FoundersCheckout = lazyWithRetry(() => import('@/modules/founders/FoundersCheckout'));
 const FoundersPortal = lazyWithRetry(() => import('@/modules/founders/FoundersPortal'));
+const AgreementSigningPage = lazyWithRetry(() => import('@/modules/legal/signing/AgreementSigningPage'));
 const FoundersRecognition = lazyWithRetry(() => import('@/modules/founders/FoundersRecognition'));
 const VideoPopout = lazyWithRetry(() => import('@/modules/creative/video/editor/VideoPopout'));
 const RegistrationCenter = lazyWithRetry(() => import('@/modules/registration/RegistrationCenter'));
@@ -170,6 +171,7 @@ const MODULE_COMPONENTS: Record<ModuleId, React.LazyExoticComponent<React.Compon
     'desktop': DesktopDashboard,
     'founders-checkout': FoundersCheckout,
     'founders-portal': FoundersPortal,
+    'sign': AgreementSigningPage,
     'founders-recognition': FoundersRecognition,
     'video-popout': VideoPopout,
     'registration': RegistrationCenter,
