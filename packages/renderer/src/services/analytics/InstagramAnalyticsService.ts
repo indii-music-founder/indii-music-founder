@@ -178,6 +178,7 @@ export class InstagramAnalyticsService {
             platform:    'instagram',
             code,
             redirectUri: this.redirectUri,
+            clientAppId: import.meta.env.VITE_META_APP_ID,
         });
         const data = response.data;
         clearAccountBoundOAuthSession('instagram');

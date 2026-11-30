@@ -4602,38 +4602,79 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1740: Direct links open Boardroom when another device was last in Boardroom
 
-- **Status:** 🟡 PARTIAL — addressed on branch `claude/deep-links-and-release-card`; not yet seen on production
+- **Status:** 🟡 PARTIAL — on production in e65464267; the two-device case is not yet reproduced
 - **Severity:** 🟠 HIGH
 - **Module:** `useWorkspaceSync`
 - **Evidence:** production 2026-11-29: opening /licensing landed on /creative with Boardroom over it, and opening /social landed on / in Boardroom; both worked when repeated. The owner's desktop app was in Boardroom at the time.
 - **Cause (from code):** the workspace snapshot contains `currentModule` and `conversationMode`. Since #1026 (ISSUE-1708) a newer snapshot from another device is applied without asking, after the URL has already chosen the page. #1026 was reviewed for lost work only; navigation was missed.
 - **Change (branch):** on any page address the snapshot restores work but not the module or Boardroom overlay; on the home page both are restored as before. A source guard covers both apply sites.
+- **Production evidence (2026-11-29, web, owner account):** deploy https://github.com/indii-music-founder/indii-music-founder/actions/runs/46318257673 succeeded. Direct links to /social, /licensing, /publishing and /distribution each stayed put. Whether another device was last in Boardroom at that moment is unknown.
 - **Acceptance:** with another device last in Boardroom, a direct link to /social opens Social on production.
 
 ### ISSUE-1741: Publishing release card badges spill outside the card
 
-- **Status:** 🟡 PARTIAL — addressed on branch `claude/deep-links-and-release-card`; not yet seen on production
+- **Status:** 🟡 PARTIAL — on production in e65464267, not enough; second part on branch `claude/screenwriter-empty-draft`
 - **Severity:** 🟢 LOW
 - **Module:** `modules/publishing/components/ReleaseStatusCard.tsx`
 - **Evidence:** production 2026-11-29, 1440 px: the genre and status badges and the delete button of "Assembly Line Halo" sit to the right of its card. The badges' `@lg` measured the page rather than the card, and the text column could not shrink.
 - **Change (branch):** the card is its own container; text truncates; a narrow card shows its status in the text line. The two icon-only buttons have names.
+- **Production evidence (2026-11-29, web, owner account):** the delete button is inside, but with both panels open the card is 160 px wide: the title has no room and the status text still leaves the card. Cause: the grid picks its columns from the window, not the page. The branch sizes the grid by its own width and lets the text line wrap.
 - **Acceptance:** nothing leaves the card at 1440 px on production.
 
 ### ISSUE-1742: Screenwriter opens on invented scenes
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
 - **Severity:** 🟡 MEDIUM
 - **Module:** `modules/screenwriter/ScreenwriterDashboard.tsx` (`DEFAULT_SCENES`, `createDefaultDraft`)
 - **Evidence:** production 2026-11-29: three hard-coded scenes and a song concept fill a new draft and can be exported or sent to Creative Studio as if they were the artist's. Breaks the no-mock-data rule.
+- **Change (branch):** a new draft has no concept and no scenes, with one empty state on every tab. Export and Creative Studio need a scene. An empty draft saves, so removing the last scene no longer brings old scenes back; merely opening the page creates no cloud draft. The made-up screenplay title is now the project's name. Drafts already saved with the samples keep them.
 - **Acceptance:** a new draft starts empty with an honest empty state; saved drafts are unchanged.
 
 ### ISSUE-1743: Every page load is treated as a sign-out, so Instagram cannot connect and local work is wiped
 
-- **Status:** 🟡 PARTIAL — addressed on branch `claude/deep-links-and-release-card`; not yet seen on production
+- **Status:** 🟡 PARTIAL — on production in e65464267 and working; reconnect now stops at ISSUE-1746
 - **Severity:** 🔴 CRITICAL
 - **Module:** `packages/renderer/src/providers/AppInitializationProvider.tsx` (`AuthInitializationProvider`)
 - **Evidence:** production 2026-11-29, web, owner's real account: two Instagram reconnects, both accepted by Facebook with the same four scopes, ended at "OAuth state mismatch". Health stayed RECONNECT_REQUIRED and the exchange function logged no call. A diagnostic marker under an OAuth key was gone after an ordinary same-site reload while a plain key beside it survived.
 - **Cause:** the page starts with no user until Firebase answers. The provider read that as signed out and ran the account-boundary cleanup with no account, while the last-account marker still named the artist, so everything account-owned was cleared.
 - **Reach (from code):** Spotify, Instagram, TikTok, Gmail and Outlook connections that return by page load; local Screenwriter and workflow drafts, community webhook, visa checklist, tool approvals, offline audio and media caches. Each reload cleared them for the same artist. Only the OAuth keys were observed on production.
 - **Change (branch):** the signed-out cleanup waits for a real answer from sign-in; a timed-out check is not an answer. A sign-out and a change of account clear as before, and the OAuth state check is unchanged.
+- **Production evidence (2026-11-29, web, owner account):** deploy https://github.com/indii-music-founder/indii-music-founder/actions/runs/46318257673 succeeded. The same marker test now survives a reload, and an Instagram reconnect passed the state check and reached `analyticsExchangeToken` for the first time. Health is still RECONNECT_REQUIRED because of ISSUE-1746.
 - **Acceptance:** on production an Instagram reconnect finishes and the health status leaves RECONNECT_REQUIRED.
+
+### ISSUE-1744: Creative Hub's mode pill covers Back, Forward and Journeys
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Severity:** 🟠 HIGH
+- **Module:** `modules/creative/components/CreativeNavbar.tsx`, `CanvasModePicker.tsx`
+- **Evidence:** production 2026-11-29, 1440 px with both side panels open: the header row is 543 px wide, its left group is squeezed to 0 px under the pill, and the right group runs 135 px past the edge, cutting off PLP and the projector.
+- **Cause:** labels appear by viewport width although the panels leave the header a fraction of it, and the row could not wrap.
+- **Change (branch):** the header is a container, labels follow its own width, and it wraps only when too narrow for the icons. Labels give way to icons first, so it stays one row at 543 px. A layout check with compiled Tailwind from 320 to 1500 px finds no covered or cut-off button; the old markup fails it at every desktop width. Icon-only buttons have names.
+- **Acceptance:** every header button is visible and clickable on production at 1440 px with both panels open.
+
+### ISSUE-1745: DevOps claims a local dev server and invented log times on production
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Severity:** 🟢 LOW
+- **Module:** `modules/devops/DevopsDashboard.tsx`
+- **Evidence:** production 2026-11-29: "Local dev (Studio): Port 4243" shown as healthy, and three log lines with fixed times. Breaks the no-mock-data rule.
+- **Change (branch):** the port shows only in a development build, from the real address; the log lines carry no time.
+- **Acceptance:** production shows neither.
+
+### ISSUE-1746: Studio and server use different Meta apps, so Instagram can never finish connecting
+
+- **Status:** 🔴 OPEN — needs the owner: Meta app ID and app secret in Secret Manager
+- **Severity:** 🔴 CRITICAL
+- **Module:** configuration (`VITE_META_APP_ID` against Secret Manager `META_APP_ID` / `META_APP_SECRET`); `analytics/platformTokenExchange.ts`
+- **Evidence:** production 2026-11-29: after the ISSUE-1743 fix a reconnect reached the server and ended with "Meta authorization-code exchange failed". The Studio sends artists to app 1442818421044460, the live `indii.music` app recorded in the ISSUE-1173 audit. The deployed function uses `META_APP_ID` version 3, which is 1840131180337575. Both are public identifiers. Meta only accepts a code from the app that issued it.
+- **Change (branch `claude/screenwriter-empty-draft`):** the Studio sends its app ID; on a mismatch the server stops before the exchange and says trying again will not help. Failures log Meta's status and error numbers only. No credential was changed or read except the public app ID.
+- **Acceptance:** both sides use one Meta app and a production reconnect leaves RECONNECT_REQUIRED.
+
+### ISSUE-1747: Department header actions cover the page title when panels are open
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Severity:** 🟡 MEDIUM
+- **Module:** `components/layout/ThreePanelDashboard.tsx`, `DepartmentJourneyBar.tsx`
+- **Evidence:** production 2026-11-29, Publishing at 1440 px with both panels open: the title group is 0 px wide and the suggestion button sits on top of "PUBLISHING".
+- **Change (branch):** the title keeps its room, the subtitle fills what is left, and actions wrap. The suggestion chip yields below 768 px of page width; the Journeys menu still marks it. A layout check with compiled Tailwind from 343 to 1400 px finds no overlap; the old markup overlaps at 343, 430 and 560 px.
+- **Acceptance:** title and actions do not touch on production at 1440 px with both panels open.

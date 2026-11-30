@@ -198,7 +198,7 @@ export default function CreativeJourney() {
                     className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-gray-300 transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300"
                 >
                     <Compass size={12} aria-hidden="true" className="text-violet-300" />
-                    <span className="hidden sm:inline">Journeys</span>
+                    <span className="hidden @3xl:inline">Journeys</span>
                     <ChevronDown
                         size={11}
                         aria-hidden="true"

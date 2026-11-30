@@ -74,8 +74,8 @@ export const ReleaseStatusCard: React.FC<ReleaseStatusCardProps> = ({
                     <h4 className="font-bold text-base text-white group-hover:text-blue-400 transition-colors mb-0.5 truncate">
                         {release.metadata.trackTitle}
                     </h4>
-                    <div className="flex min-w-0 items-center gap-2 text-xs text-gray-500 font-medium font-mono lowercase">
-                        <span className="truncate">{release.metadata.artistName}</span>
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 overflow-hidden text-xs text-gray-500 font-medium font-mono lowercase">
+                        <span className="min-w-0 truncate">{release.metadata.artistName}</span>
                         <span className="w-0.5 h-0.5 shrink-0 rounded-full bg-gray-600" />
                         <span>{release.metadata.releaseType}</span>
                         {/* Narrow cards have no room for the badge on the right. */}

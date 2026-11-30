@@ -34,6 +34,7 @@ import {
     MetaInstagramConnectionError,
     type FacebookInstagramConnection,
     type InstagramPageOption,
+    assertSameMetaApp,
     resolveFacebookInstagramConnection,
 } from './instagramGraphConnection';
 
@@ -154,12 +155,13 @@ export const analyticsExchangeToken = onCall(
                 );
             }
         }
-        const { platform, code, redirectUri, codeVerifier, facebookPageId } = (request.data ?? {}) as {
+        const { platform, code, redirectUri, codeVerifier, facebookPageId, clientAppId } = (request.data ?? {}) as {
             platform: string;
             code: string;
             redirectUri: string;
             codeVerifier?: string;
             facebookPageId?: string;
+            clientAppId?: string;
         };
 
         if (!platform || !code || !redirectUri) {
@@ -196,6 +198,7 @@ export const analyticsExchangeToken = onCall(
         if (targetPlatform === "instagram") {
             let resolution;
             try {
+                assertSameMetaApp(clientAppId, metaAppId.value());
                 resolution = await resolveFacebookInstagramConnection({
                     code,
                     redirectUri: validatedRedirectUri,
@@ -203,7 +206,13 @@ export const analyticsExchangeToken = onCall(
                     appSecret: metaAppSecret.value(),
                 });
             } catch (error) {
-                if (error instanceof MetaInstagramConnectionError) throw metaConnectionError(error);
+                if (error instanceof MetaInstagramConnectionError) {
+                    logger.error('[analyticsExchangeToken] Instagram connection failed', {
+                        reason: error.code,
+                        meta: error.provider,
+                    });
+                    throw metaConnectionError(error);
+                }
                 throw error;
             }
             if (!facebookPageId && resolution.pages.length > 1) {

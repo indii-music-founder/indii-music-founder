@@ -17,13 +17,13 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | Source (relative to packages/firebase/src) | Declaration | Trigger | ARCJET_KEY option reference | Local guard-call reference |
 |---|---|---|---|---|
 | `analytics/aggregateUserDashboardStats.ts:25` | `aggregateUserDashboardStats` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:139` | `analyticsExchangeToken` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:238` | `analyticsFinalizeInstagramConnection` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:271` | `analyticsGetConnectionStatus` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:322` | `auditInstagramConnectionCallable` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:397` | `instagramAnalyticsProxy` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:507` | `analyticsRefreshToken` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:627` | `analyticsRevokeToken` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:140` | `analyticsExchangeToken` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:247` | `analyticsFinalizeInstagramConnection` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:280` | `analyticsGetConnectionStatus` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:331` | `auditInstagramConnectionCallable` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:406` | `instagramAnalyticsProxy` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:516` | `analyticsRefreshToken` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:636` | `analyticsRevokeToken` | `onCall` | Present | Present |
 | `assets/auditReleaseArtwork.ts:33` | `auditReleaseArtworkForDelivery` | `onCall` | Present | Present |
 | `distribution/ingestion.ts:226` | `processAudioIngestion` | `onCall` | Present | Present |
 | `email/sendEmail.ts:288` | `sendEmail` | `onCall` | Present | Present |
