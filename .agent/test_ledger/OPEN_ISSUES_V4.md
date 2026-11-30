@@ -4613,22 +4613,26 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1741: Publishing release card badges spill outside the card
 
-- **Status:** 🟡 PARTIAL — on production in e65464267, not enough; second part on branch `claude/screenwriter-empty-draft`
+- **Status:** ✅ FIXED — verified on production
 - **Severity:** 🟢 LOW
 - **Module:** `modules/publishing/components/ReleaseStatusCard.tsx`
 - **Evidence:** production 2026-11-29, 1440 px: the genre and status badges and the delete button of "Assembly Line Halo" sit to the right of its card. The badges' `@lg` measured the page rather than the card, and the text column could not shrink.
 - **Change (branch):** the card is its own container; text truncates; a narrow card shows its status in the text line. The two icon-only buttons have names.
 - **Production evidence (2026-11-29, web, owner account):** the delete button is inside, but with both panels open the card is 160 px wide: the title has no room and the status text still leaves the card. Cause: the grid picks its columns from the window, not the page. The branch sizes the grid by its own width and lets the text line wrap.
 - **Acceptance:** nothing leaves the card at 1440 px on production.
+- **Production evidence (2026-11-29, 2950d624d, web, owner account, 1440 px):** with both side panels open the release card shows its title, status badge and delete button inside the card.
+- **Closure evidence:** commit 2950d624d CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46327114239
 
 ### ISSUE-1742: Screenwriter opens on invented scenes
 
-- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Status:** ✅ FIXED — verified on production
 - **Severity:** 🟡 MEDIUM
 - **Module:** `modules/screenwriter/ScreenwriterDashboard.tsx` (`DEFAULT_SCENES`, `createDefaultDraft`)
 - **Evidence:** production 2026-11-29: three hard-coded scenes and a song concept fill a new draft and can be exported or sent to Creative Studio as if they were the artist's. Breaks the no-mock-data rule.
 - **Change (branch):** a new draft has no concept and no scenes, with one empty state on every tab. Export and Creative Studio need a scene. An empty draft saves, so removing the last scene no longer brings old scenes back; merely opening the page creates no cloud draft. The made-up screenplay title is now the project's name. Drafts already saved with the samples keep them.
 - **Acceptance:** a new draft starts empty with an honest empty state; saved drafts are unchanged.
+- **Production evidence (2026-11-29, 2950d624d, web, owner account, 1440 px):** Screenwriter opened with no concept, "Untitled screenplay" and the "No scenes yet" state. That saved drafts are unchanged rests on tests only.
+- **Closure evidence:** commit 2950d624d CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46327114239
 
 ### ISSUE-1743: Every page load is treated as a sign-out, so Instagram cannot connect and local work is wiped
 
@@ -4644,22 +4648,26 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1744: Creative Hub's mode pill covers Back, Forward and Journeys
 
-- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Status:** ✅ FIXED — verified on production
 - **Severity:** 🟠 HIGH
 - **Module:** `modules/creative/components/CreativeNavbar.tsx`, `CanvasModePicker.tsx`
 - **Evidence:** production 2026-11-29, 1440 px with both side panels open: the header row is 543 px wide, its left group is squeezed to 0 px under the pill, and the right group runs 135 px past the edge, cutting off PLP and the projector.
 - **Cause:** labels appear by viewport width although the panels leave the header a fraction of it, and the row could not wrap.
 - **Change (branch):** the header is a container, labels follow its own width, and it wraps only when too narrow for the icons. Labels give way to icons first, so it stays one row at 543 px. A layout check with compiled Tailwind from 320 to 1500 px finds no covered or cut-off button; the old markup fails it at every desktop width. Icon-only buttons have names.
 - **Acceptance:** every header button is visible and clickable on production at 1440 px with both panels open.
+- **Production evidence (2026-11-29, 2950d624d, web, owner account, 1440 px):** all header controls are visible in one row and a real click on History opened its drawer. A script hit test flagged seven buttons because of an empty page-level element outside the app; only History was clicked.
+- **Closure evidence:** commit 2950d624d CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46327114239
 
 ### ISSUE-1745: DevOps claims a local dev server and invented log times on production
 
-- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Status:** ✅ FIXED — verified on production
 - **Severity:** 🟢 LOW
 - **Module:** `modules/devops/DevopsDashboard.tsx`
 - **Evidence:** production 2026-11-29: "Local dev (Studio): Port 4243" shown as healthy, and three log lines with fixed times. Breaks the no-mock-data rule.
 - **Change (branch):** the port shows only in a development build, from the real address; the log lines carry no time.
 - **Acceptance:** production shows neither.
+- **Production evidence (2026-11-29, 2950d624d, web, owner account, 1440 px):** DevOps shows "Local dev (Studio): Not running here" and log lines without times.
+- **Closure evidence:** commit 2950d624d CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46327114239
 
 ### ISSUE-1746: Studio and server use different Meta apps, so Instagram can never finish connecting
 
@@ -4669,12 +4677,15 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** production 2026-11-29: after the ISSUE-1743 fix a reconnect reached the server and ended with "Meta authorization-code exchange failed". The Studio sends artists to app 1442818421044460, the live `indii.music` app recorded in the ISSUE-1173 audit. The deployed function uses `META_APP_ID` version 3, which is 1840131180337575. Both are public identifiers. Meta only accepts a code from the app that issued it.
 - **Change (branch `claude/screenwriter-empty-draft`):** the Studio sends its app ID; on a mismatch the server stops before the exchange and says trying again will not help. Failures log Meta's status and error numbers only. No credential was changed or read except the public app ID.
 - **Acceptance:** both sides use one Meta app and a production reconnect leaves RECONNECT_REQUIRED.
+- **Production evidence (2026-11-29, 2950d624d, web, owner account, 1440 px):** the new server code is deployed; the mismatch message has not been exercised. `META_APP_ID` and `META_APP_SECRET` are still version 3, so the owner step remains, followed by a redeploy of the functions that read them.
 
 ### ISSUE-1747: Department header actions cover the page title when panels are open
 
-- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Status:** ✅ FIXED — verified on production
 - **Severity:** 🟡 MEDIUM
 - **Module:** `components/layout/ThreePanelDashboard.tsx`, `DepartmentJourneyBar.tsx`
 - **Evidence:** production 2026-11-29, Publishing at 1440 px with both panels open: the title group is 0 px wide and the suggestion button sits on top of "PUBLISHING".
 - **Change (branch):** the title keeps its room, the subtitle fills what is left, and actions wrap. The suggestion chip yields below 768 px of page width; the Journeys menu still marks it. A layout check with compiled Tailwind from 343 to 1400 px finds no overlap; the old markup overlaps at 343, 430 and 560 px.
 - **Acceptance:** title and actions do not touch on production at 1440 px with both panels open.
+- **Production evidence (2026-11-29, 2950d624d, web, owner account, 1440 px):** on Publishing the title and the three actions do not touch. Other department pages were not looked at.
+- **Closure evidence:** commit 2950d624d CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46327114239
