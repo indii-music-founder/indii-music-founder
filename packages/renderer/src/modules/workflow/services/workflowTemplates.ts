@@ -507,7 +507,7 @@ export const WORKFLOW_TEMPLATES: SavedWorkflow[] = [
     {
         id: 'template-song-performance-video',
         name: 'Song → Performance Video',
-        description: 'Create a beat-synced performance music video from an uploaded song and AI artist imagery.',
+        description: 'Create a beat-synced performance music video from an uploaded song and generated artist imagery.',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         viewport: { x: 0, y: 0, zoom: 1 },

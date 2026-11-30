@@ -11,7 +11,7 @@ describe('manual contact input contract (pure logic)', () => {
         expect(manualContactRecord(fields)).toEqual({
             fields: { ...fields, name: 'Example Artist', phone: '+1 555 0100', email: 'artist@example.com', organization: 'Independent label' },
             source: 'manual', status: 'completed', reviewStatus: 'confirmed',
-            analysisCoverage: 'Manually entered and confirmed by the user. No AI extraction was performed.',
+            analysisCoverage: 'Manually entered and confirmed by the user. No automated extraction was performed.',
         });
     });
     it('accepts a name-only contact without inventing any other details', () => {

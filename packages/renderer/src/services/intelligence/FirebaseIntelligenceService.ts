@@ -100,7 +100,7 @@ const generationCapacityFromPayload = (
     return new AppException(
         AppErrorCode.GENERATION_CAPACITY_LIMITED,
         payload.error.message
-            || 'Too many AI requests in the last minute. Please wait about 60 seconds and try again.',
+            || 'Too many requests in the last minute. Please wait about 60 seconds and try again.',
         {
             retryable: payload.error.retryable === true,
             retryAfterMs: typeof retryAfterSeconds === 'number'
@@ -162,9 +162,9 @@ const normalizeStreamInterruption = (error: unknown, signal?: AbortSignal): unkn
 
     if (signal?.aborted) {
         if (signal.reason === 'TIMEOUT') {
-            return new AppException(AppErrorCode.TIMEOUT, 'AI Request timed out.', { retryable: true });
+            return new AppException(AppErrorCode.TIMEOUT, 'Request timed out.', { retryable: true });
         }
-        return new AppException(AppErrorCode.CANCELLED, 'AI Request was cancelled.', { retryable: false });
+        return new AppException(AppErrorCode.CANCELLED, 'Request was cancelled.', { retryable: false });
     }
 
     if (isDomAbort || isBodyStreamAbort) {
@@ -174,7 +174,7 @@ const normalizeStreamInterruption = (error: unknown, signal?: AbortSignal): unkn
         });
         return new AppException(
             AppErrorCode.NETWORK_ERROR,
-            'The AI response stream was interrupted. Please retry.',
+            'The response stream was interrupted. Please retry.',
             { retryable: true, originalError: message },
         );
     }
@@ -409,7 +409,7 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
 
     private async prepareBackendRequestHeaders(): Promise<Record<string, string>> {
         const currentUser = auth.currentUser;
-        if (!currentUser) throw new AppException(AppErrorCode.UNAUTHORIZED, 'User must be authenticated for AI requests.', { retryable: false });
+        if (!currentUser) throw new AppException(AppErrorCode.UNAUTHORIZED, 'User must be authenticated for this request.', { retryable: false });
         const getIdToken = currentUser.getIdToken;
         if (typeof getIdToken !== 'function' && import.meta.env.MODE !== 'test') {
             throw new AppException(AppErrorCode.UNAUTHORIZED, 'Authenticated user is missing an ID token provider.', { retryable: false });
@@ -462,7 +462,7 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
         if (!costCheck.allowed) {
             const unavailable = costCheck.reason?.includes('unavailable') || costCheck.reason?.includes('permission/auth check failed');
             throw new AppException(unavailable ? AppErrorCode.INTERNAL_ERROR : AppErrorCode.QUOTA_EXCEEDED,
-                unavailable ? 'AI service temporarily unavailable' : costCheck.reason || 'Budget limit reached');
+                unavailable ? 'Intelligence service temporarily unavailable' : costCheck.reason || 'Budget limit reached');
         }
         if (!costCheck.operationId) {
             throw new AppException(AppErrorCode.INTERNAL_ERROR, 'Cost ledger approved the request without a durable reservation id.');
@@ -503,18 +503,18 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
                 // The server's contents guard rejected the serialized request.
                 // Name the actual failure instead of masking it as INTERNAL_ERROR.
                 throw new AppException(AppErrorCode.PAYLOAD_TOO_LARGE,
-                    message || 'AI request payload exceeded the backend size limit.',
+                    message || 'Request payload exceeded the backend size limit.',
                     { retryable: false, context: { httpStatus: response.status } });
             }
             if (response.status === 429) {
                 throw new AppException(AppErrorCode.QUOTA_EXCEEDED,
-                    message || 'AI service quota exhausted. Please try again shortly.',
+                    message || 'Intelligence service quota exhausted. Please try again shortly.',
                     { retryable: true, context: { httpStatus: 429 } });
             }
             if (response.status === 401 || response.status === 403) {
-                throw new AppException(AppErrorCode.UNAUTHORIZED, message || 'AI backend authentication failed', { retryable: false });
+                throw new AppException(AppErrorCode.UNAUTHORIZED, message || 'Intelligence service authentication failed', { retryable: false });
             }
-            throw new AppException(AppErrorCode.INTERNAL_ERROR, message || `AI backend failed with HTTP ${response.status}`);
+            throw new AppException(AppErrorCode.INTERNAL_ERROR, message || `Intelligence service failed with HTTP ${response.status}`);
         }
 
         const reader = response.body.getReader();
@@ -570,7 +570,7 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
                             void reader.cancel('IDLE_TIMEOUT').catch(() => {});
                             reject(new AppException(
                                 AppErrorCode.TIMEOUT,
-                                `AI response stream stalled with no data for ${STREAM_CHUNK_IDLE_TIMEOUT_MS}ms`,
+                                `The response stream stalled with no data for ${STREAM_CHUNK_IDLE_TIMEOUT_MS}ms`,
                                 { retryable: true },
                             ));
                         }, STREAM_CHUNK_IDLE_TIMEOUT_MS);
@@ -656,7 +656,7 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
                             }
                         }
                     }
-                    if (!receivedComplete) throw new AppException(AppErrorCode.NETWORK_ERROR, 'AI stream ended before billing settlement completed.', { retryable: true });
+                    if (!receivedComplete) throw new AppException(AppErrorCode.NETWORK_ERROR, 'Response ended before billing settlement completed.', { retryable: true });
                     controller.close();
                     const finalResponse = buildWrappedResponse();
                     logger.debug(`[FirebaseIntelligenceService] Stream completed with ${finalResponse.functionCalls()?.length ?? 0} function calls`);
@@ -788,7 +788,7 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
             // (rate-limiter queue wait + pre-flight + token stream), and the
             // server contract for generateContentStream is timeoutSeconds: 300.
             // A 3-seat swarm turn or a slow Vertex model routinely exceeds 25s;
-            // the abort surfaced as "AI Request timed out after 25000ms" and the
+            // the abort surfaced as "Request timed out after 25000ms" and the
             // agent misattributed it to the image engine (generateImageV3 never
             // received the request). 120s bounds runaway calls while fitting the
             // real server capability.
@@ -822,9 +822,9 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
                         // Check if already aborted
                         if (internalSignal.aborted) {
                             if (internalSignal.reason === 'TIMEOUT') {
-                                throw new AppException(AppErrorCode.TIMEOUT, `AI Request timed out after ${requestTimeout}ms`);
+                                throw new AppException(AppErrorCode.TIMEOUT, `Request timed out after ${requestTimeout}ms`);
                             }
-                            throw new AppException(AppErrorCode.CANCELLED, 'AI Request was cancelled by user');
+                            throw new AppException(AppErrorCode.CANCELLED, 'Request was cancelled by user');
                         }
                         await this.ensureInitialized();
 
@@ -835,7 +835,7 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
 
                         // 2. Quota & Rate Limit
                         const userId = auth.currentUser?.uid;
-                        if (!userId) throw new AppException(AppErrorCode.UNAUTHORIZED, 'User must be authenticated for AI requests.', { retryable: false });
+                        if (!userId) throw new AppException(AppErrorCode.UNAUTHORIZED, 'User must be authenticated for this request.', { retryable: false });
                         {
                             // Quota and rate limit checks are independent.
                             const [_quotaResult, _rateLimitResult] = await Promise.all([
@@ -919,9 +919,9 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
                 }
                 if (internalSignal.aborted) {
                     if (internalSignal.reason === 'TIMEOUT') {
-                        throw new AppException(AppErrorCode.TIMEOUT, `AI Request timed out after ${requestTimeout}ms`);
+                        throw new AppException(AppErrorCode.TIMEOUT, `Request timed out after ${requestTimeout}ms`);
                     }
-                    throw new AppException(AppErrorCode.CANCELLED, 'AI Request was cancelled by user');
+                    throw new AppException(AppErrorCode.CANCELLED, 'Request was cancelled by user');
                 }
                 throw error;
             } finally {
@@ -1044,9 +1044,9 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
                 return this.withRetry(async () => {
                     if (internalSignal.aborted) {
                         if (internalSignal.reason === 'TIMEOUT') {
-                            throw new AppException(AppErrorCode.TIMEOUT, `AI Request timed out after ${requestTimeout}ms`);
+                            throw new AppException(AppErrorCode.TIMEOUT, `Request timed out after ${requestTimeout}ms`);
                         }
-                        throw new AppException(AppErrorCode.CANCELLED, 'AI Request was cancelled by user');
+                        throw new AppException(AppErrorCode.CANCELLED, 'Request was cancelled by user');
                     }
                     await this.ensureInitialized();
 
@@ -1057,7 +1057,7 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
 
                     // 2. Quota & Rate Limit (Backend)
                     const userId = auth.currentUser?.uid;
-                    if (!userId) throw new AppException(AppErrorCode.UNAUTHORIZED, 'User must be authenticated for AI requests.', { retryable: false });
+                    if (!userId) throw new AppException(AppErrorCode.UNAUTHORIZED, 'User must be authenticated for this request.', { retryable: false });
                     // Header preparation and admission checks can run concurrently.
                     [headers] = await Promise.all([
                         this.prepareBackendRequestHeaders(),
@@ -1105,9 +1105,9 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
             }
             if (internalSignal.aborted) {
                 if (internalSignal.reason === 'TIMEOUT') {
-                    throw new AppException(AppErrorCode.TIMEOUT, `AI Request timed out after ${requestTimeout}ms`);
+                    throw new AppException(AppErrorCode.TIMEOUT, `Request timed out after ${requestTimeout}ms`);
                 }
-                throw new AppException(AppErrorCode.CANCELLED, 'AI Request was cancelled by user');
+                throw new AppException(AppErrorCode.CANCELLED, 'Request was cancelled by user');
             }
             throw error;
         }
@@ -1338,7 +1338,7 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
         if ((error instanceof Error && error.name === 'AbortError') || msg.includes('aborted') || msg.includes('signal is aborted') || msg.includes('AbortError')) {
             return new AppException(
                 AppErrorCode.CANCELLED,
-                'AI Request was cancelled.',
+                'Request was cancelled.',
                 { retryable: false }
             );
         }
@@ -1359,7 +1359,7 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
             lowerMsg.includes('app-check-token') ||
             lowerMsg.includes('unauthorized')
         ) {
-            return new AppException(AppErrorCode.UNAUTHORIZED, 'AI Verification Failed (App Check/Auth)', { retryable: false });
+            return new AppException(AppErrorCode.UNAUTHORIZED, 'Verification Failed (App Check/Auth)', { retryable: false });
         }
         if (msg.includes('Recaptcha')) {
             return new AppException(AppErrorCode.UNAUTHORIZED, 'Client Verification Failed (ReCaptcha)');
@@ -1367,10 +1367,10 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
 
         // Detailed Quota & Rate Limit Mapping
         if (msg.includes('quota') || msg.includes('resource-exhausted')) {
-            return new AppException(AppErrorCode.QUOTA_EXCEEDED, 'AI Quota Exceeded');
+            return new AppException(AppErrorCode.QUOTA_EXCEEDED, 'Quota Exceeded');
         }
         if (msg.includes('429') || lowerMsg.includes('rate limit')) {
-            return new AppException(AppErrorCode.RATE_LIMITED, 'AI Rate Limit Exceeded', { retryable: true });
+            return new AppException(AppErrorCode.RATE_LIMITED, 'Rate Limit Exceeded', { retryable: true });
         }
 
         // Service Availability
@@ -1383,19 +1383,19 @@ export class FirebaseIntelligenceService implements IntelligenceContext {
         if (httpStatus === 404) {
             return new AppException(
                 AppErrorCode.INTERNAL_ERROR,
-                'AI Model Not Found — the requested model is not available on this API endpoint. Check model configuration.',
+                'Model Not Found — the requested model is not available on this API endpoint. Check model configuration.',
                 { retryable: false, originalError: msg }
             );
         }
         if (httpStatus === 400) {
             return new AppException(
                 AppErrorCode.INTERNAL_ERROR,
-                `AI Bad Request — invalid model or request configuration. ${msg}`,
+                `Bad Request — invalid model or request configuration. ${msg}`,
                 { retryable: false, originalError: msg }
             );
         }
         if (httpStatus === 429) {
-            return new AppException(AppErrorCode.RATE_LIMITED, 'AI Rate Limit Exceeded', { retryable: true });
+            return new AppException(AppErrorCode.RATE_LIMITED, 'Rate Limit Exceeded', { retryable: true });
         }
         if (httpStatus === 503 || httpStatus === 500) {
             return new AppException(AppErrorCode.NETWORK_ERROR, 'Intelligence Service Temporarily Unavailable', { retryable: true });

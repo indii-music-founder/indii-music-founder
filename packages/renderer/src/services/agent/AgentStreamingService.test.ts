@@ -127,7 +127,7 @@ describe('AgentStreamingService', () => {
 
   it('propagates server errors to onError callback and fails fast on 4xx', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response('Forbidden: Verify your email before using AI generation.', {
+      new Response('Forbidden: Verify your email before generating.', {
         status: 403,
       })
     );

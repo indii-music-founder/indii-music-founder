@@ -4734,3 +4734,14 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. A cold load still showed "Loading project files…" after 10 seconds and had finished by about 20. The project holds about 400 files. Cause not investigated.
 - **Fix:** Not started. Measure whether the time goes to auth or App Check startup, the query, or reading every file at once.
 - **Acceptance:** A cold load of the same project shows files within 3 seconds.
+
+### ISSUE-1754: On-screen copy uses the banned word "AI"
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/copy-no-ai-word`; not deployed; legal and disclosure wording waits for the owner's decision)
+- **Severity:** 🟠 HIGH (breaks Absolute Rule 1 of `directives/brand_voice_and_copy.md`)
+- **Module:** renderer, landing and Functions messages; `scripts/check-user-copy.mjs`
+- **Evidence:** Reported by William. ISSUE-1727 W3 added the button "Improve with AI". A parse of every string in the code also found the word on the landing page (Passport hero, Principles), in the install manifest, in tool names, and in error messages that reach the chat.
+- **Fix:** Replaced with the wording already approved in the directive, the copywriting brief and the app ("Improve with Intelligence", "trained intelligence", "generated", "automated"). Error messages keep their original phrasing without the word, so code that matches them still does. `check:user-copy` runs in lint and fails on new uses in rendered copy.
+- **Held for the owner:** the release disclosure step (`ReleaseWizard.tsx`, 11 strings), Creator Protection (`CreatorProtectionCenter.tsx`, 3 strings, plus its notices and clause text), the "I am an AI, not a lawyer" disclaimers (`LegalTools.ts`, `UniversalTools.ts`), the "AI-generated draft" notice (`RoadTools.ts`), contract-risk and training-consent messages, and the official U.S. Copyright Office report titles. The word has a legal or store-defined meaning there.
+- **Not covered by the guard:** text the models write, messages built in `.ts` files, and email bodies.
+- **Acceptance:** Production shows none of the replaced strings, and the owner has decided the held wording.

@@ -239,7 +239,7 @@ export const CommerceTools = {
                     promptUsed: mockup.promptUsed,
                     mockupImageUrl: mockup.url,
                     readyForPOD: false,
-                    reason: 'AI mockup preview only. Requires product variant ID, print-area mapping, DPI verification, and provider file acceptance before upload.',
+                    reason: 'Generated mockup preview only. Requires product variant ID, print-area mapping, DPI verification, and provider file acceptance before upload.',
                 }, `Artwork-faithful ${mockup.kind} mockup generated. Visual reference only — not production-ready for upload.`);
             } catch (err: unknown) {
                 logger.error('[CommerceTools] artwork mockup generation failed:', err);
@@ -284,7 +284,7 @@ export const CommerceTools = {
                 mockupImageUrl,
                 providers: ['Printful', 'Printify'],
                 readyForPOD: false,
-                reason: 'AI mockup preview only. Requires product variant ID, print-area mapping, DPI verification, and provider file acceptance before upload.',
+                reason: 'Generated mockup preview only. Requires product variant ID, print-area mapping, DPI verification, and provider file acceptance before upload.',
             }, `Merchandise mockup preview generated for ${args.productType}. This is a visual reference only—not production-ready for upload.`);
         } catch (err: unknown) {
             logger.error('[CommerceTools] mockup_merchandise image gen failed:', err);

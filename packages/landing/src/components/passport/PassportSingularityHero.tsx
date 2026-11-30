@@ -252,7 +252,7 @@ export default function PassportSingularityHero({
           </div>
           <div className="mt-1.5 text-sm font-bold text-white">100% Human-Made Music</div>
           <p className="mt-1 text-xs leading-relaxed text-[#9AA1B2]">
-            No AI-generated tracks get in. Built for artists who own their masters.
+            No machine-generated tracks get in. Built for artists who own their masters.
           </p>
         </div>
       </div>

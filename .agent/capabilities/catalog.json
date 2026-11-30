@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "a585c637e59faacb22c56791c3abf8c4eb73823f1e096fa190ae5f0548b5e9e8",
+  "sourceDigest": "327650479ffc371ef849846148516662786332280f125085d746d7338d0297a7",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
@@ -8,7 +8,7 @@
   "counts": {
     "certified": 38,
     "conditional": 76,
-    "quarantined": 100,
+    "quarantined": 101,
     "deprecated": 1
   },
   "capabilities": [
@@ -997,6 +997,36 @@
       "conflicts": []
     },
     {
+      "id": "script:npm:check:user-copy",
+      "name": "npm run check:user-copy",
+      "kind": "script",
+      "registry": "package.json",
+      "path": "package.json",
+      "mutable": true,
+      "available": true,
+      "description": "node --test scripts/check-user-copy.test.mjs && node scripts/check-user-copy.mjs",
+      "descriptionHash": "3d9e79e168da3dd5eb452609e4d38658a2d094aab52983e9362189db546910b6",
+      "contentHash": "ef3a571de3f313cc943ea5c959c7897ee9da340e9164149567496ae24013b7b1",
+      "state": "quarantined",
+      "authority": "local-execution",
+      "prerequisites": [
+        "Dependencies are installed",
+        "The script exists in package.json"
+      ],
+      "outputs": [
+        "Process exit code and script output"
+      ],
+      "verification": [
+        "Require exit code zero and inspect the relevant result"
+      ],
+      "failure": "Report the first logged root cause; do not mutate unrelated files.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Re-run only when the script is documented as repeat-safe.",
+      "authenticity": "Local command success is local evidence only.",
+      "reason": "Package script has not been explicitly reviewed for automatic routing.",
+      "conflicts": []
+    },
+    {
       "id": "script:npm:check:workflow-exits",
       "name": "npm run check:workflow-exits",
       "kind": "script",
@@ -1655,9 +1685,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "npm run check:brace-resolution && npm run check:grpc-resolution && npm run check:test-quality && npm run validate:ci-node-runtime && npm run check:arcjet-inventory && npm run validate:mainline-workflows && npm run validate:capabilities && npm run check:functions && npm run check:deploy-guards && npm run security:frontend-api-boundary && npm run security:vertex-only && npm run security:vertex-routing && npm run check:workflow-exits && npm run check:file-size && eslint packages/main/src packages/renderer/src packages/shared/src packages/firebase/src packages/landing/src packages/sdk/src && eslint --config packages/admin-dashboard/eslint.config.js packages/admin-dashboard/src packages/admin-dashboard/server.ts",
-      "descriptionHash": "4f5728b64522f735fe8d63fc319eb1797e3027b2a5954546097e5c36a8dae504",
-      "contentHash": "4992b4f04a7561ccc50b957b12118437f5da185125b33cbfe1d643e4aea3faf8",
+      "description": "npm run check:brace-resolution && npm run check:grpc-resolution && npm run check:test-quality && npm run validate:ci-node-runtime && npm run check:arcjet-inventory && npm run validate:mainline-workflows && npm run validate:capabilities && npm run check:functions && npm run check:deploy-guards && npm run security:frontend-api-boundary && npm run security:vertex-only && npm run security:vertex-routing && npm run check:workflow-exits && npm run check:user-copy && npm run check:file-size && eslint packages/main/src packages/renderer/src packages/shared/src packages/firebase/src packages/landing/src packages/sdk/src && eslint --config packages/admin-dashboard/eslint.config.js packages/admin-dashboard/src packages/admin-dashboard/server.ts",
+      "descriptionHash": "7ed4d246a44296903e65ea43d7c4d03768aa39b0a5de05388b2059f8b9d544df",
+      "contentHash": "03d316624d44747578ef278a1e1f9ea962165faee75fc4d15b10a6a0f4bf4f66",
       "state": "certified",
       "authority": "local-execution",
       "prerequisites": [

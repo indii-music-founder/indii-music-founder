@@ -45,10 +45,10 @@ export const LicensingAgent: AgentConfig = {
 
                 if (scanResult.licenseType === 'Royalty-Free' || scanResult.licenseType === 'Public Domain') {
                     status = 'available';
-                    notes = `AI Analysis: ${scanResult.termsSummary}`;
+                    notes = `Automated analysis: ${scanResult.termsSummary}`;
                 } else if (scanResult.licenseType === 'Rights-Managed') {
                     status = 'restricted';
-                    notes = `AI Analysis: ${scanResult.termsSummary} requires negotiation.`;
+                    notes = `Automated analysis: ${scanResult.termsSummary} requires negotiation.`;
                 }
             }
 
@@ -136,7 +136,7 @@ export const LicensingAgent: AgentConfig = {
                     success: true,
                     data: {
                         summary: responseText,
-                        next_steps: "AI Analysis complete. Legal counsel review mandatory for final approval."
+                        next_steps: "Automated analysis complete. Legal counsel review mandatory for final approval."
                     }
                 };
             } catch (error: unknown) {

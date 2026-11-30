@@ -31,5 +31,5 @@ export function planPrintUpscale(
 export type PrintUpscaleMethod = 'desktop-realesrgan' | 'browser-esrgan' | 'resize-only';
 
 export function printUpscaleMethodLabel(method: PrintUpscaleMethod): string {
-    return method === 'desktop-realesrgan' ? 'Desktop AI' : method === 'browser-esrgan' ? 'Browser AI' : 'Source pixels (no AI enlargement)';
+    return method === 'desktop-realesrgan' ? 'Desktop enhancement' : method === 'browser-esrgan' ? 'Browser enhancement' : 'Source pixels (no enlargement)';
 }

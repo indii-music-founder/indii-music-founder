@@ -56,7 +56,7 @@ const EditableCopyModal: React.FC<EditableCopyModalProps> = ({ post, onClose, on
                         className="mr-auto flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-800 text-gray-200 hover:bg-gray-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <Sparkles size={16} />
-                        Improve with AI
+                        Improve with Intelligence
                     </button>
                     <button
                         onClick={onClose}

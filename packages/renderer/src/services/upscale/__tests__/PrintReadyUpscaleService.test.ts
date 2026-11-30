@@ -31,8 +31,8 @@ describe('print enhancement requirements', () => {
         expect(() => planPrintUpscale(5000, 5000, 10000, 10000)).toThrow('80 megapixel');
     });
     it('distinguishes browser enhancement from a resize of existing pixels', () => {
-        expect(printUpscaleMethodLabel('browser-esrgan')).toBe('Browser AI');
-        expect(printUpscaleMethodLabel('resize-only')).toBe('Source pixels (no AI enlargement)');
-        expect(printUpscaleMethodLabel('desktop-realesrgan')).toBe('Desktop AI');
+        expect(printUpscaleMethodLabel('browser-esrgan')).toBe('Browser enhancement');
+        expect(printUpscaleMethodLabel('resize-only')).toBe('Source pixels (no enlargement)');
+        expect(printUpscaleMethodLabel('desktop-realesrgan')).toBe('Desktop enhancement');
     });
 });

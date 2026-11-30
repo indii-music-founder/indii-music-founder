@@ -50,7 +50,7 @@ function checkWCP(): ServiceHealth {
 
 async function checkGeminiAPI(): Promise<ServiceHealth> {
     return {
-        name: 'Firebase AI',
+        name: 'Intelligence service',
         status: 'unavailable',
         error: 'No authenticated provider probe is implemented; health is not verified.',
     };
@@ -60,7 +60,7 @@ export const HealthPanel: React.FC = () => {
     const [services, setServices] = useState<ServiceHealth[]>([
         { name: 'Firestore', status: 'checking' },
         { name: 'Control Plane (WCP)', status: 'checking' },
-        { name: 'Firebase AI', status: 'checking' },
+        { name: 'Intelligence service', status: 'checking' },
     ]);
     const [lastChecked, setLastChecked] = useState<Date | null>(null);
 
