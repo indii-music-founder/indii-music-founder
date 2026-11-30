@@ -183,9 +183,12 @@ export async function createSplitSheetAgreement(
     const reference = deps.firestore.doc(agreementPath(ownerUid, agreementId));
     return deps.firestore.runTransaction(async tx => {
         const existing = await tx.get(reference as never);
-        if (existing.exists) {
-            const record = existing.data() as unknown as AgreementRecord;
-            return { agreementId, created: false, status: record.status };
+        const previous = existing.exists ? existing.data() as unknown as AgreementRecord : null;
+        // Same content returns the live agreement. A cancelled one is restarted as a
+        // fresh draft under the same id: its version keeps counting, so event ids stay
+        // unique, and every earlier link is dead because no signer keeps a link hash.
+        if (previous && previous.status !== 'voided') {
+            return { agreementId, created: false, status: previous.status };
         }
         const nowIso = deps.now().toISOString();
         const holders = [...new Set([...resolution.fields.composition, ...resolution.fields.recording].map(row => row.holderName))];
@@ -208,11 +211,12 @@ export async function createSplitSheetAgreement(
             fields: resolution.fields,
             status: 'draft',
             signers,
-            version: 1,
+            version: previous ? previous.version + 1 : 1,
             createdAt: nowIso,
             updatedAt: nowIso,
         };
-        tx.create(reference as never, plain(record));
+        if (previous) tx.set(reference as never, plain(record));
+        else tx.create(reference as never, plain(record));
         recordEvent(tx, deps, record, 'agreement.generated', nowIso, { releaseId: input.releaseId, signerCount: holders.length });
         return { agreementId, created: true, status: record.status };
     });

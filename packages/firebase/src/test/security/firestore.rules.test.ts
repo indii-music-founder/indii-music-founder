@@ -4140,6 +4140,15 @@ describe('Firestore Security Rules', () => {
                 await assertFails(getDoc(doc(context.firestore(), ...agreementPath)));
             }
         });
+        it('lets the owner list a release\'s agreements (the release page query) and no one else', async () => {
+            if (requireEmulator()) return;
+            await seed();
+            const releaseQuery = (context: any, uid: string) =>
+                query(collection(context.firestore(), 'users', uid, 'agreements'), where('releaseId', '==', 'rel-1'));
+            await assertSucceeds(getDocs(releaseQuery(verifiedCtx(ALICE_UID), ALICE_UID)));
+            await assertFails(getDocs(releaseQuery(verifiedCtx(BOB_UID), ALICE_UID)));
+            await assertFails(getDocs(releaseQuery(unauthCtx(), ALICE_UID)));
+        });
         it('never exposes signing links to any client, including the owner', async () => {
             if (requireEmulator()) return;
             await seed();
