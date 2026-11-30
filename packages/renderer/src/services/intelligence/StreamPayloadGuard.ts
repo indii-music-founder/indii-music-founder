@@ -101,7 +101,7 @@ export function assertContentsWithinStreamBudget(contents: Content[], label: str
 
     throw new AppException(
         AppErrorCode.PAYLOAD_TOO_LARGE,
-        `AI request payload is too large to send (${Math.round(lengthChars / 1000)}KB serialized against a ~800KB limit). ` +
+        `Request payload is too large to send (${Math.round(lengthChars / 1000)}KB serialized against a ~800KB limit). ` +
         'Reduce image attachments or start a fresh conversation.',
         {
             retryable: false,

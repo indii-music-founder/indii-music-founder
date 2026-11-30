@@ -80,7 +80,7 @@ export async function runAgenticWorkflow(
         date: Date.now(),
         tags: ['gemini-response', sources.length > 0 ? 'rag' : 'general-knowledge'],
         sources: sources.map((s) => ({
-            name: s.sourceId || 'AI',
+            name: s.sourceId || 'Unnamed source',
             content: s.content?.parts?.[0]?.text || ''
         })),
         retrievalDetails: sources as Record<string, unknown>[],

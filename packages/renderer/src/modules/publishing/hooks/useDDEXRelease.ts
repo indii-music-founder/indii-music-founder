@@ -3,6 +3,7 @@
  * Manages state for DDEX release creation workflow
  */
 
+import { FULLY_GENERATED_RECORDING_REFUSED } from '@/services/distribution/proprietary-ingestion/IngestionNotificationService';
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { collection, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
@@ -423,7 +424,7 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
         break;
 
       case 'ai_disclosure':
-        // Autonomous disclosure is optional, no required fields
+        if (metadata.aiGeneratedContent?.isFullyAIGenerated) errors.push(FULLY_GENERATED_RECORDING_REFUSED);
         break;
 
       case 'assets':
@@ -492,6 +493,8 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
     // Navigation normally prevents this, but callers can invoke submission
     // directly. Recheck the real measured asset here so an undersized/non-square
     // cover can never enter the packaging record by bypassing the UI step.
+    const disclosureErrors = getValidationErrors('ai_disclosure');
+    if (disclosureErrors.length > 0) throw new Error(disclosureErrors.join('; '));
     const assetErrors = getValidationErrors('assets');
     if (assetErrors.length > 0) {
       throw new Error(`Release assets are not ready: ${assetErrors.join('; ')}`);

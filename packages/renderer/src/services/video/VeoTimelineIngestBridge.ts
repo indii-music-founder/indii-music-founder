@@ -133,7 +133,7 @@ export class VeoTimelineIngestBridge {
         // 5. Build VideoProject
         const projectId = `veo_project_${uuidv4()}`;
         const videoTrackId = `track_video_${uuidv4()}`;
-        const projectTitle = title || `AI Video — ${jobData.prompt.substring(0, 50)}...`;
+        const projectTitle = title || `Generated Video — ${jobData.prompt.substring(0, 50)}...`;
 
         const project: VideoProject = {
             id: projectId,
@@ -158,7 +158,7 @@ export class VeoTimelineIngestBridge {
                 trackId: videoTrackId,
                 name: segmentUrls.length > 1
                     ? `Segment ${index + 1}/${segmentUrls.length}`
-                    : 'AI Video',
+                    : 'Generated Video',
                 // Cross-dissolve between segments for smooth daisychain joins
                 ...(index > 0 && {
                     transitionIn: { type: 'fade' as const, duration: Math.round(fps * 0.5) }, // 0.5s fade
@@ -218,7 +218,7 @@ export class VeoTimelineIngestBridge {
 
         return {
             id: `veo_project_${uuidv4()}`,
-            name: options.title || 'AI Video Project',
+            name: options.title || 'Generated Video Project',
             fps,
             durationInFrames: framesPerSegment * segmentUrls.length,
             width,

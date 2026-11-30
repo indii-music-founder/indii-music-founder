@@ -16,6 +16,7 @@ import {
     Layers
 } from 'lucide-react';
 import type { ExtendedGoldenMetadata } from '@/services/metadata/types';
+import { SplitSheetSigningPanel } from '@/modules/legal/signing/SplitSheetSigningPanel';
 import type { ReleaseAssets, DistributorId, ReleaseStatus } from '@/services/distribution/types/distributor';
 
 interface ReleaseDetailPageProps {
@@ -35,7 +36,6 @@ interface ReleaseDetailPageProps {
 }
 
 export const ReleaseDetailPage: React.FC<ReleaseDetailPageProps> = ({
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     releaseId,
     metadata,
     assets,
@@ -169,6 +169,8 @@ export const ReleaseDetailPage: React.FC<ReleaseDetailPageProps> = ({
                             )}
                         </div>
                     </div>
+
+                    <SplitSheetSigningPanel releaseId={releaseId} />
                 </div>
 
                 {/* Right Column: Metadata Detail */}

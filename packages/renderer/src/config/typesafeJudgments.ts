@@ -7480,7 +7480,7 @@ export async function judgeStemSeparationAcousticPurity(
 
     let remedy = 'Stem separation is studio pristine and ready for spatial remixing.';
     if (fallbackScore <= 2) {
-        remedy = `High bleed detected (${input.bleedDb} dB). Apply high-pass filter or run secondary phase-aligned AI de-bleed pass.`;
+        remedy = `High bleed detected (${input.bleedDb} dB). Apply high-pass filter or run secondary phase-aligned automated de-bleed pass.`;
     } else if (fallbackScore <= 3) {
         remedy = 'Acceptable for background backing tracks; minor chirping artifacts in high frequencies.';
     }
@@ -10520,11 +10520,11 @@ export const DEPARTMENT_JOURNEYS: Record<DepartmentWorkspaceId, readonly Departm
         { id: 'growth_analytics', label: 'Growth & Funnel Telemetry', description: 'Track conversion velocity across streaming and socials.', actionLabel: 'Open Analytics', targetTab: 'analytics' },
     ],
     legal: [
-        { id: 'contract_analyzer', label: 'AI Contract Risk Scanner', description: 'Scan PDF/DOCX agreements for predatory clauses.', actionLabel: 'Scan Contract', targetTab: 'analyzer' },
+        { id: 'contract_analyzer', label: 'Contract Risk Scanner', description: 'Scan PDF/DOCX agreements for predatory clauses.', actionLabel: 'Scan Contract', targetTab: 'analyzer' },
         { id: 'split_agreements', label: 'My Contracts & Split Sheets', description: 'Generate 50/50 co-writer splits, NDAs, and IP assignments.', actionLabel: 'Open Contracts', targetTab: 'contracts' },
         { id: 'dmca_takedown', label: 'DMCA Takedown Generator', description: 'Draft formal copyright infringement notices.', actionLabel: 'Draft DMCA', targetTab: 'dmca' },
         { id: 'claims_inbox', label: 'Rights & Claims Inbox', description: 'Resolve active territory disputes and ownership conflicts.', actionLabel: 'Review Claims', targetTab: 'claims' },
-        { id: 'creator_protection', label: 'Creator Protection Shield', description: 'Audit voice/likeness cloning guards and AI clauses.', actionLabel: 'Open Protection', targetTab: 'protection' },
+        { id: 'creator_protection', label: 'Creator Protection Shield', description: 'Audit voice/likeness cloning guards and model-training clauses.', actionLabel: 'Open Protection', targetTab: 'protection' },
     ],
     publishing: [
         { id: 'publishing_catalog', label: 'Composition & Catalog Registry', description: 'Manage ISWCs, writers, and publisher shares.', actionLabel: 'Open Catalog', targetTab: 'catalog' },
@@ -10546,7 +10546,7 @@ export const DEPARTMENT_JOURNEYS: Record<DepartmentWorkspaceId, readonly Departm
     ],
     licensing: [
         { id: 'clearance_pipeline', label: 'Sync Deal & Clearance Pipeline', description: 'Manage active TV, film, and game placement requests.', actionLabel: 'Open Deal Pipeline', targetTab: 'overview' },
-        { id: 'sync_brief_matcher', label: 'AI Sync Brief Matcher', description: 'Match catalog tracks against supervisor mood and tempo briefs.', actionLabel: 'Match Sync Briefs', targetTab: 'briefs' },
+        { id: 'sync_brief_matcher', label: 'Sync Brief Matcher', description: 'Match catalog tracks against supervisor mood and tempo briefs.', actionLabel: 'Match Sync Briefs', targetTab: 'briefs' },
         { id: 'sync_catalog', label: 'One-Stop Sync Catalog Search', description: 'Filter instrumentals, stems, and 100% pre-cleared masters.', actionLabel: 'Search Sync Catalog', targetTab: 'catalog' },
         { id: 'micro_licensing', label: 'Creator Micro-Licensing Portal', description: 'Configure instant social and podcast sync tiers.', actionLabel: 'Open Micro-Sync', targetTab: 'micro' },
     ],

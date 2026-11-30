@@ -1308,7 +1308,7 @@ export const generateContentStream = onRequest(
             // verified-email boundary as the media gateway so a disposable,
             // unverified account cannot consume the shared project quota.
             if (decodedToken.email_verified !== true) {
-                res.status(403).send('Forbidden: Verify your email before using AI generation.');
+                res.status(403).send('Forbidden: Verify your email before generating.');
                 return;
             }
 
@@ -1460,7 +1460,7 @@ export const generateContentStream = onRequest(
                     err_stack: error instanceof Error ? error.stack : undefined,
                 });
                 await finalizePreSubmission('server-admission-failed');
-                res.status(503).send('AI generation admission is temporarily unavailable.');
+                res.status(503).send('Generation is temporarily unavailable.');
                 return;
             }
 
@@ -1482,7 +1482,7 @@ export const generateContentStream = onRequest(
                             // at capacity") described a rate limit as an outage and
                             // the founder could not tell what went wrong. Say what
                             // actually happened and what to do.
-                            message: 'Too many AI requests in the last minute. Please wait about 60 seconds and try again.',
+                            message: 'Too many requests in the last minute. Please wait about 60 seconds and try again.',
                             retryable: true,
                             retryAfterSeconds: 60,
                             category: 'application_rate_limit',
@@ -1494,7 +1494,7 @@ export const generateContentStream = onRequest(
                 }
                 logger.error('[generateContentStream] Rate-limit check failed:', error);
                 await finalizePreSubmission('rate-limit-unavailable');
-                res.status(503).send('AI generation admission is temporarily unavailable.');
+                res.status(503).send('Generation is temporarily unavailable.');
                 return;
             }
 
@@ -1778,7 +1778,7 @@ export const generateContentStream = onRequest(
                         res.status(429).json({
                             error: {
                                 code: 429,
-                                message: 'Resource exhausted. Quota limit reached or AI service busy. Please retry shortly.',
+                                message: 'Resource exhausted. Quota limit reached or service busy. Please retry shortly.',
                                 status: 'RESOURCE_EXHAUSTED'
                             }
                         });
@@ -1859,7 +1859,7 @@ export const ragProxy = onRequest(
             // equivalent owner-scoped Cloud Storage + Vertex RAG service ships.
             res.status(503).send({
                 code: 'VERTEX_RAG_MIGRATION_REQUIRED',
-                error: 'Document retrieval is temporarily unavailable while it is migrated to the secure Vertex AI pipeline.',
+                error: 'Document retrieval is temporarily unavailable while it is migrated to a secure pipeline.',
             });
         });
     });

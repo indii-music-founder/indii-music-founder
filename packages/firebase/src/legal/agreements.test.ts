@@ -107,6 +107,23 @@ describe('createSplitSheetAgreement', () => {
         expect(events()).toHaveLength(1);
     });
 
+    it('restarts a cancelled sheet with the same details as a fresh draft whose old links stay dead', async () => {
+        const first = await requested();
+        await voidAgreement(first.deps, 'owner-1', { agreementId: first.agreementId });
+
+        const again = await createSplitSheetAgreement(first.deps, 'owner-1', { releaseId: 'rel-1', effectiveDate: '2026-11-30' });
+        expect(again).toEqual({ agreementId: first.agreementId, created: true, status: 'draft' });
+        const record = first.agreement(first.agreementId);
+        expect(record.version).toBe(4);
+        expect(record.voidedAt).toBeUndefined();
+        expect(Object.values(record.signers).every(signer => signer.status === 'pending' && !signer.activeLinkHash)).toBe(true);
+        expect(first.events()).toContain(`users/owner-1/musicCatalogEvents/agreement.generated:${first.agreementId}:4`);
+        await expectHttps(getAgreementForSigning(first.deps, { token: first.ada.token }), 'failed-precondition');
+
+        const { links } = await requestAgreementSignatures(first.deps, 'owner-1', { agreementId: first.agreementId });
+        await expect(getAgreementForSigning(first.deps, { token: links[0]!.token })).resolves.toMatchObject({ agreementId: first.agreementId });
+    });
+
     it('refuses someone else\'s release and releases missing split details', async () => {
         const { deps, store } = setup();
         await expectHttps(createSplitSheetAgreement(deps, 'intruder', { releaseId: 'rel-1', effectiveDate: '2026-11-30' }), 'not-found');

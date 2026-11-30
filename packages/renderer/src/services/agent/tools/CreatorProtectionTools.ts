@@ -1,3 +1,4 @@
+import { LEGAL_OUTPUT_DISCLOSURE } from '@/services/legal/legalOutputDisclosure';
 import { auth } from '@/services/firebase';
 import { saveHarnessRun } from '@/services/business-harness';
 import {
@@ -186,7 +187,7 @@ export const CreatorProtectionTools: Record<string, AnyToolFunction> = {
   }) => {
     if (!args.contractText?.trim()) return toolError('contractText is required', 'VALIDATION_ERROR');
     const review = await creatorProtectionHarnessService.reviewAIVoiceLikenessClauseWithJev(args.contractText);
-    return toolSuccess(review, 'AI voice/likeness clause reviewed. Attorney review remains required for final legal advice.');
+    return toolSuccess({ ...review, disclaimer: LEGAL_OUTPUT_DISCLOSURE }, 'AI voice/likeness clause reviewed. Have a licensed attorney review the contract before relying on this.');
   }),
 
   create_ai_voice_license_terms: wrapTool('create_ai_voice_license_terms', async (args: {
@@ -194,11 +195,15 @@ export const CreatorProtectionTools: Record<string, AnyToolFunction> = {
     licensee: string;
     permittedUses?: string[];
     compensation?: string;
+    intendedUse?: string;
+    term?: string;
+    territory?: string;
+    representation?: 'legal_counsel' | 'labor_union';
   }) => {
     const userId = auth.currentUser?.uid;
     if (!userId) return toolError('Authentication required', 'AUTH_REQUIRED');
     const license = creatorProtectionHarnessService.createAIVoiceLicenseTerms({ ...args, userId });
-    return toolSuccess(license, 'Draft AI voice/likeness license terms created. This is not a signed authorization.');
+    return toolSuccess({ ...license, disclaimer: LEGAL_OUTPUT_DISCLOSURE }, `Draft AI voice/likeness license terms created. This is not a signed authorization. Still needed: ${license.missingTerms?.join('; ')}.`);
   }),
 
   monitor_identity_misuse: wrapTool('monitor_identity_misuse', async (args: {

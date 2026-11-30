@@ -77,6 +77,9 @@ export interface AuthorizedReplicaLicense {
   compensation: string;
   revocation: string;
   approvalRequiredForNewUse: boolean;
+  status?: 'draft';
+  licenseText?: string;
+  missingTerms?: string[];
   createdAt: string;
 }
 

@@ -484,7 +484,7 @@ export const FinanceTools = {
                 filesProcessed: args.csvFiles.length,
                 normalizationAnalysis: analysisText,
                 status: 'mapping_draft'
-            }, `Generated a draft normalization mapping suggestion for ${args.csvFiles.length} distributor statement(s). No files were actually parsed and no ledger rows were created — this is an AI-suggested column mapping only. Real CSV import, row validation, and totals reconciliation still need to happen before this can be trusted as ledger data.`);
+            }, `Generated a draft normalization mapping suggestion for ${args.csvFiles.length} distributor statement(s). No files were actually parsed and no ledger rows were created — this is an automated column mapping suggestion only. Real CSV import, row validation, and totals reconciliation still need to happen before this can be trusted as ledger data.`);
         } catch (error: unknown) {
             logger.warn('[FinanceTools] Gemini normalization failed:', error);
             return toolError(

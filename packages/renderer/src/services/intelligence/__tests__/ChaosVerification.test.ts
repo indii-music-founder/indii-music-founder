@@ -137,7 +137,7 @@ describe('ChaosVerification', () => {
 
             const promise = AutonomousIntelligence.rawGenerateContent('Slow request', undefined, {}, undefined, [], { timeout });
 
-            await expect(promise).rejects.toThrow('AI Request timed out');
+            await expect(promise).rejects.toThrow('Request timed out');
             const end = Date.now();
             expect(end - start).toBeLessThan(300); // Admission should abort at the request timeout, not after the queued work.
         });

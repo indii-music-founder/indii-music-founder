@@ -16,7 +16,7 @@ const operatingPrinciples = [
     label: 'Replace them, not you',
     hex: '#FF3366',
     title: '100% human-made music only.',
-    text: 'AI replaces the administrative overhead, legal paperwork, and middlemen you cannot afford to hire—never the music. Synthetic AI-generated audio is strictly barred from release in our code, while human producers, beatmakers, and sample-based works are pre-registered and protected from automated platform takedowns.',
+    text: 'Trained intelligence replaces the administrative overhead, legal paperwork, and middlemen you cannot afford to hire—never the music. Synthetic, machine-generated audio is strictly barred from release in our code, while human producers, beatmakers, and sample-based works are pre-registered and protected from automated platform takedowns.',
   },
 ];
 

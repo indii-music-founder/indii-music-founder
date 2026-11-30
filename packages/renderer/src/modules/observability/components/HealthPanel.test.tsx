@@ -15,11 +15,11 @@ vi.mock('@/services/agent/WebSocketControlPlane', () => ({
 }));
 
 describe('HealthPanel', () => {
-    it('marks an unimplemented Firebase AI probe unavailable instead of healthy', async () => {
+    it('marks an unimplemented Intelligence service probe unavailable instead of healthy', async () => {
         render(<HealthPanel />);
 
         await waitFor(() => expect(screen.getByText('System Unavailable')).toBeInTheDocument());
-        expect(screen.getByText('Firebase AI')).toBeInTheDocument();
+        expect(screen.getByText('Intelligence service')).toBeInTheDocument();
         expect(screen.getByText('No authenticated provider probe is implemented; health is not verified.')).toBeInTheDocument();
     });
 });

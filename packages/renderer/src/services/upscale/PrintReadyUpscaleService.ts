@@ -129,7 +129,7 @@ export class PrintReadyUpscaleService {
         if (plan.passes.length > 0) {
             const totalPasses = plan.passes.length;
             if (isDesktop) {
-                options.onProgress?.(0.3, 'Enhancing details with local AI upscaler...');
+                options.onProgress?.(0.3, 'Enhancing details on this computer...');
                 let currentDataUrl = sourceDataUrl;
                 for (let i = 0; i < totalPasses; i++) {
                     const passScale = plan.passes[i]!;
@@ -149,7 +149,7 @@ export class PrintReadyUpscaleService {
                 intermediateDataUrl = currentDataUrl;
                 method = 'desktop-realesrgan';
             } else {
-                options.onProgress?.(0.3, 'Enhancing details with on-device browser AI...');
+                options.onProgress?.(0.3, 'Enhancing details in your browser...');
                 const { browserUpscale } = await runPrintStage('Loading browser enhancement', 120_000,
                     () => import('@/services/upscale/BrowserUpscale'), options.signal);
                 let currentDataUrl = sourceDataUrl;

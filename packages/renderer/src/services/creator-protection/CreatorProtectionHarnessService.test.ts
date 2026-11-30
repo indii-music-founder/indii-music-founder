@@ -47,7 +47,7 @@ describe('CreatorProtectionHarnessService', () => {
     expect(incident.incidentType).toBe('voice_clone');
     expect(incident.route).toBe('platform_digital_replica');
     expect(takedown.approvalRequired).toBe(true);
-    expect(takedown.draftText).toContain('AI digital replica');
+    expect(takedown.draftText).toContain('AI DIGITAL REPLICA');
     expect(takedown.warnings).toContain('User approval is required before sending.');
   });
 
@@ -58,7 +58,30 @@ describe('CreatorProtectionHarnessService', () => {
 
     expect(review.severity).toBe('high');
     expect(review.flags.length).toBeGreaterThan(4);
-    expect(review.recommendedClause).toContain('No AI voice');
+    expect(review.recommendedClause).toContain('No AI Rights');
+  });
+
+  it('drafts a copyright notice with the statutory statements and relies on enacted law only', () => {
+    const incident = creatorProtectionHarnessService.classifyIncident({ userId: 'user-a', suspectedUrl: 'https://example.test/x', description: 'They stole my song and uploaded my track.' });
+    const takedown = creatorProtectionHarnessService.prepareTakedownDraft({ userId: 'user-a', incident, rightsholderName: 'A. Artist', originalWorkTitle: 'Signal' });
+
+    expect(incident.route).toBe('dmca');
+    expect(takedown.draftText).toContain('Under penalty of perjury');
+    expect(takedown.draftText).toContain('[SIGNATURE OF THE SENDER]');
+    expect(takedown.attorneyReviewRecommended).toBe(true);
+    expect(incident.legalBasisRefs).not.toContain('no_fakes_act_2025');
+  });
+
+  it('keeps a replica license a draft and lists what the statutes still need', () => {
+    const license = creatorProtectionHarnessService.createAIVoiceLicenseTerms({ userId: 'user-a', profileId: 'p1', licensee: 'Acme LLC' });
+    expect(license.status).toBe('draft');
+    expect(license.missingTerms?.join(' ')).toMatch(/specific description.*Compensation.*Term.*Territory.*counsel.*Signatures/);
+
+    const detailed = creatorProtectionHarnessService.createAIVoiceLicenseTerms({
+      userId: 'user-a', profileId: 'p1', licensee: 'Acme LLC', intendedUse: 'One 30-second radio spot for Signal', compensation: '$5,000', term: '6 months', territory: 'United States', representation: 'legal_counsel',
+    });
+    expect(detailed.licenseText).toContain('One 30-second radio spot for Signal');
+    expect(detailed.missingTerms).toEqual(["Signatures of both parties, and the artist's initials on sections 2 and 7"]);
   });
 });
 

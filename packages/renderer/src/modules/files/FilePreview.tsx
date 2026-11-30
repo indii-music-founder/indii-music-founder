@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { FileNode } from '@/services/FileSystemService';
 import { FileText, Image as ImageIcon, Music, Video, File, Folder } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { StorageImage, StorageVideo } from '@/modules/files/components/StorageMedia';
 
 interface FilePreviewProps {
     variant?: 'default' | 'compact';
@@ -65,7 +66,7 @@ export default function FilePreview({ variant = 'default' }: FilePreviewProps) {
 function renderContent(node: FileNode, variant: 'default' | 'compact' = 'default') {
     if (node.fileType === 'image') {
         const url = node.data?.url;
-        if (url) return <img src={url} alt={node.name} className="max-w-full max-h-full object-contain rounded-lg shadow-2xl border border-white/5" />;
+        if (url) return <StorageImage url={url} alt={node.name} className="max-w-full max-h-full object-contain rounded-lg shadow-2xl border border-white/5" fallback={<ImageIcon size={variant === 'compact' ? 24 : 48} className="opacity-20" />} />;
         return (
             <div className="flex flex-col items-center text-gray-500">
                 <ImageIcon size={variant === 'compact' ? 24 : 48} className="mb-4 opacity-20" />
@@ -75,7 +76,7 @@ function renderContent(node: FileNode, variant: 'default' | 'compact' = 'default
     }
     if (node.fileType === 'video') {
         const url = node.data?.url;
-        if (url) return <video src={url} controls className="max-w-full max-h-full rounded-lg shadow-2xl border border-white/5" />;
+        if (url) return <StorageVideo url={url} className="max-w-full max-h-full rounded-lg shadow-2xl border border-white/5" fallback={<Video size={variant === 'compact' ? 24 : 48} className="opacity-20" />} />;
         return (
             <div className="flex flex-col items-center text-gray-500">
                 <Video size={variant === 'compact' ? 24 : 48} className="mb-4 opacity-20" />

@@ -158,7 +158,7 @@ export const PUBLICIST_TOOLS = {
         // ISSUE-911: pitch_story requires AI model to generate real content.
         // Placeholder implementation removed to avoid fabricating copy.
         return toolError(
-            `pitch_story requires an active AI model connection to generate a custom pitch for ${args.outlet} based on angle: "${args.angle}". This is not yet implemented.`,
+            `pitch_story requires an active Intelligence connection to generate a custom pitch for ${args.outlet} based on angle: "${args.angle}". This is not yet implemented.`,
             'NOT_IMPLEMENTED'
         );
     }),

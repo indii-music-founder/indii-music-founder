@@ -97,7 +97,7 @@ export const typesafeJudge = onCall(
             throw new HttpsError('permission-denied', 'Anonymous accounts may not perform this operation.');
         }
         if (!request.auth.token.email_verified) {
-            throw new HttpsError('permission-denied', 'Verify your email to use AI judgments.');
+            throw new HttpsError('permission-denied', 'Verify your email to use this feature.');
         }
         if (request.rawRequest) {
             const protection = await protectAuthenticatedApiRequest(request.rawRequest as never, {
