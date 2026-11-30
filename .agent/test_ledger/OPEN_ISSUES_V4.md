@@ -4457,13 +4457,14 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1728: Production deploy rebuilds unchanged print workers and fails on Cloud Run CPU quota
 
-- **Status:** 🟡 PARTIAL (2026-11-28, repaired on `claude/deploy-worker-skip-check`; needs a main deploy that shows both workers skipped.)
+- **Status:** ✅ FIXED (2026-11-30, commit `20ea11618`, CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46327114239)
 - **Severity:** 🟠 HIGH (main deploys go red; hosting, rules and Functions are already live by then)
 - **Module:** `.github/workflows/deploy.yml` (Deploy authenticated print preparation worker), `scripts/check-production-deploy-guards.mjs`
 - **Evidence:** Run 46187447460 attempt 1 failed only at that step. Revision `engine-dsp-00746-pq5` was refused: `Quota exceeded for total allowable CPU per project per region`. Run 46086267682 attempt 1 failed the same way (`engine-dsp-00742-8vw`). The skip check's gcloud filter returns empty against the live services, so both workers rebuilt on every push although their source last changed 2026-10-05. Both refusals followed a Functions rollout of about 265 revisions within 5 minutes.
 - **Fix:** Read the source hash from the latest ready revision with a working gcloud projection, and print both hashes. A guard rejects JMESPath filters in deploy.yml `--format`.
 - **Remaining risk:** When engine-dsp source really changes in the same push as a large Functions rollout, the quota can still refuse it; rerun the failed job. Flag-only changes (CPU, memory) to either worker need a `workflow_dispatch` run, which forces both deploys.
 - **Acceptance:** A push deploy on main shows both "matches live Cloud Run service — skipping rebuild" notices and a green run URL is recorded here.
+- **Acceptance evidence (2026-11-30):** All 7 main deploys from run 46215484773 through https://github.com/indii-music-founder/indii-music-founder/actions/runs/46327114239 finished green with both "skipping rebuild" notices. The worker step took 5 to 6 seconds (14m10s in the failed attempt). Four of the 7 ran a full Functions rollout (13 to 17 minutes) immediately before it, the condition behind both earlier refusals. Neither worker has a new revision since 2026-11-28. The remaining risk above was not exercised.
 
 ### ISSUE-1731: Desktop log records full request URLs (session ids, API key) and rolls over in about 30 minutes
 
