@@ -1,0 +1,78 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8P52DNSM54DDCYMSQRD04Y8",
+  "strategy": "manual-commit",
+  "branch": "claude/copy-no-ai-word",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".agent/capabilities/catalog.json",
+    ".agent/capabilities/catalog.md",
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "directives/brand_voice_and_copy.md",
+    "package.json",
+    "packages/firebase/src/__tests__/image_gen.test.ts",
+    "packages/firebase/src/functions/creative/gateway.ts",
+    "packages/firebase/src/functions/intelligence/typesafeJudge.ts",
+    "packages/firebase/src/index.ts",
+    "packages/firebase/src/streaming/agentStream.ts",
+    "packages/landing/src/components/passport/PassportSingularityHero.tsx",
+    "packages/landing/src/components/sections/PrinciplesSection.tsx",
+    "packages/renderer/public/manifest.json",
+    "packages/renderer/src/config/typesafeJudgments.ts",
+    "packages/renderer/src/modules/marketing/components/EditableCopyModal.test.tsx",
+    "packages/renderer/src/modules/marketing/components/EditableCopyModal.tsx",
+    "packages/renderer/src/modules/marketing/tools.ts",
+    "packages/renderer/src/modules/observability/components/HealthPanel.tsx",
+    "packages/renderer/src/modules/publicist/tools.ts",
+    "packages/renderer/src/modules/workflow/services/workflowTemplates.ts",
+    "packages/renderer/src/services/agent/AgentStreamingService.test.ts",
+    "packages/renderer/src/services/agent/WorkflowRegistry.ts",
+    "packages/renderer/src/services/agent/definitions/LicensingAgent.ts",
+    "packages/renderer/src/services/agent/flowFailure.test.ts",
+    "packages/renderer/src/services/agent/tools/CommerceTools.ts",
+    "packages/renderer/src/services/agent/tools/FinanceTools.ts",
+    "packages/renderer/src/services/encounters/manualContact.ts",
+    "packages/renderer/src/services/intelligence/FirebaseIntelligenceService.test.ts",
+    "packages/renderer/src/services/intelligence/FirebaseIntelligenceService.ts",
+    "packages/renderer/src/services/intelligence/StreamPayloadGuard.ts",
+    "packages/renderer/src/services/intelligence/__tests__/ChaosVerification.test.ts",
+    "packages/renderer/src/services/intelligence/__tests__/FirebaseIntelligenceService.enhancements.test.ts",
+    "packages/renderer/src/services/rag/ragService.ts",
+    "packages/renderer/src/services/upscale/PrintReadyUpscaleService.ts",
+    "packages/renderer/src/services/upscale/__tests__/PrintReadyUpscaleService.test.ts",
+    "packages/renderer/src/services/upscale/printUpscalePlan.ts",
+    "packages/renderer/src/services/video/VeoTimelineIngestBridge.ts",
+    "scripts/check-user-copy.mjs",
+    "scripts/check-user-copy.test.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 46,
+    "cache_creation_tokens": 94759,
+    "cache_read_tokens": 7836793,
+    "output_tokens": 26549,
+    "api_call_count": 23
+  },
+  "redaction": {
+    "replacements": 196,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 0,
+      "entropy": 170,
+      "key_context": 14,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
