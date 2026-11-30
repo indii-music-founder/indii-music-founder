@@ -1179,9 +1179,7 @@ jobs:
           PIDS=""
           if [ "$DEPLOY_PRINT_PREP" = "true" ]; then
             (
-              gcloud run deploy print-prep \
-                --project indii-music-founder \
-                --region us-central1 \
+              bash scripts/deploy-cloud-run-worker.sh print-prep \
                 --source execution/print_prep \
                 --service-account print-prep-runtime@indii-music-founder.iam.gserviceaccount.com \
                 --cpu 4 \
@@ -1189,8 +1187,7 @@ jobs:
                 --concurrency 1 \
                 --timeout 30m \
                 --no-allow-unauthenticated \
-                --update-env-vars "GOOGLE_CLOUD_PROJECT=indii-music-founder,SOURCE_TREE_HASH=$PRINT_PREP_HASH" \
-                --quiet
+                --update-env-vars "GOOGLE_CLOUD_PROJECT=indii-music-founder,SOURCE_TREE_HASH=$PRINT_PREP_HASH"
               gcloud run services add-iam-policy-binding print-prep \
                 --project indii-music-founder \
                 --region us-central1 \
@@ -1202,26 +1199,25 @@ jobs:
           fi
 
           if [ "$DEPLOY_ENGINE_DSP" = "true" ]; then
-            (
-              gcloud run deploy engine-dsp \
-                --project indii-music-founder \
-                --region us-central1 \
-                --source packages/engine-dsp \
-                --service-account engine-dsp-runtime@indii-music-founder.iam.gserviceaccount.com \
-                --cpu 2 \
-                --memory 2Gi \
-                --concurrency 1 \
-                --timeout 30m \
-                --no-allow-unauthenticated \
-                --update-env-vars "SESSION_MEDIA_BUCKET=indii-music-founder.firebasestorage.app,SOURCE_TREE_HASH=$ENGINE_DSP_HASH" \
-                --quiet
-            ) &
+            bash scripts/deploy-cloud-run-worker.sh engine-dsp \
+              --source packages/engine-dsp \
+              --service-account engine-dsp-runtime@indii-music-founder.iam.gserviceaccount.com \
+              --cpu 2 \
+              --memory 2Gi \
+              --concurrency 1 \
+              --timeout 30m \
+              --no-allow-unauthenticated \
+              --update-env-vars "SESSION_MEDIA_BUCKET=indii-music-founder.firebasestorage.app,SOURCE_TREE_HASH=$ENGINE_DSP_HASH" &
             PIDS="$PIDS $!"
           fi
 
+          # Wait for every worker even when one fails, so a failure never cuts
+          # short the other rollout.
+          WORKERS_OK=true
           for pid in $PIDS; do
-            wait "$pid"
+            wait "$pid" || WORKERS_OK=false
           done
+          [ "$WORKERS_OK" = "true" ]
 
       - name: Pipeline health summary
         run: |

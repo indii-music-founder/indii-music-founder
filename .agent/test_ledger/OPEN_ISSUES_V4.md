@@ -4679,3 +4679,13 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** production 2026-11-29, Publishing at 1440 px with both panels open: the title group is 0 px wide and the suggestion button sits on top of "PUBLISHING".
 - **Change (branch):** the title keeps its room, the subtitle fills what is left, and actions wrap. The suggestion chip yields below 768 px of page width; the Journeys menu still marks it. A layout check with compiled Tailwind from 343 to 1400 px finds no overlap; the old markup overlaps at 343, 430 and 560 px.
 - **Acceptance:** title and actions do not touch on production at 1440 px with both panels open.
+
+### ISSUE-1748: A real worker change can still be refused for Cloud Run CPU quota after a Functions rollout
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/worker-deploy-quota-retry`; needs a main deploy that actually deploys a worker.)
+- **Severity:** 🟡 MEDIUM (red main deploy needing a manual rerun; the previous revision keeps serving)
+- **Module:** `scripts/deploy-cloud-run-worker.sh`, `.github/workflows/deploy.yml` (Deploy authenticated print preparation worker)
+- **Evidence:** The remaining risk recorded in ISSUE-1728. gcloud reports a quota refusal only as a container that failed to start; the revision condition holds the real reason (`engine-dsp-00746-pq5`). The step also stopped waiting on the second worker when the first one failed.
+- **Fix:** A shared script deploys each worker. It retries up to 3 times, 180 seconds apart, only when the revision created by that attempt was refused for regional CPU quota. Any other failure stops at once with the revision's message. The step now waits for both workers before reporting a failure.
+- **Verification (structural):** `node --test scripts/deploy-cloud-run-worker.test.mjs` 5/5 with a local `gcloud` stand-in; removing the revision check and retrying every failure each turn tests red. The refusal text is read with the same query from the real refused revision. Runs in `check:deploy-guards`.
+- **Acceptance:** A main deploy in which a worker's source changed shows "deployed on attempt N" for it; record the run URL here.
