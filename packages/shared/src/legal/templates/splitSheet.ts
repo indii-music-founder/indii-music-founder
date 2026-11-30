@@ -6,10 +6,11 @@ import type { AgreementTemplate } from '../agreementTemplate.js';
  * Split sheet v1 (US). Records who owns what share of a song's composition and
  * of its master recording, in exact basis units (1,000,000 = 100%).
  *
- * Wording status: DRAFT. It is plain-language starter text written for owner
- * review (owner decision 2026-11-29: the owner reviews template wording; v1 is
- * US-only; signing happens in indii). Until `approval` is set to approved, the
- * document renders with a draft banner and cannot be signed.
+ * Wording status: APPROVED by the repository owner on 2026-11-30 (owner
+ * decisions 2026-11-29: the owner reviews template wording; v1 is US-only;
+ * signing happens in indii). The approved wording is frozen by a fingerprint
+ * test; any change to clause text, slots, or schedules must ship as v2 and be
+ * approved again.
  */
 
 const NameSchema = z.string().trim().min(1).max(200);
@@ -74,7 +75,7 @@ export const SPLIT_SHEET_V1: AgreementTemplate<SplitSheetFields> = {
     version: 1,
     title: 'Split Sheet',
     jurisdiction: 'US',
-    approval: { status: 'draft' },
+    approval: { status: 'approved', approvedBy: 'repository owner', approvedAt: '2026-11-30T10:58:05Z' },
     fieldsSchema: SplitSheetFieldsSchema,
     clauses: [
         {

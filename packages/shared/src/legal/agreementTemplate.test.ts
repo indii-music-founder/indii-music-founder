@@ -11,6 +11,9 @@ import {
 import { formatSharePercent, SPLIT_SHEET_V1, type SplitSheetFields } from './templates/splitSheet.js';
 import { resolveSplitSheetFields } from './splitSheetFieldResolver.js';
 
+/** Fingerprint of the owner-approved v1 wording (2026-11-30). */
+const APPROVED_V1_WORDING_SHA256 = 'ca6ef1e5cbf0e97d4e251ac5490e6152d32ddb9b2d9e32cf139d28a2b1b4c690';
+
 const fields: SplitSheetFields = {
     songTitle: 'Water Finds a Way',
     isrc: 'USABC2600001',
@@ -26,9 +29,7 @@ const fields: SplitSheetFields = {
 };
 
 /** Golden text: any wording or formatting change must update this deliberately. */
-const GOLDEN = `${DRAFT_BANNER}
-
-SPLIT SHEET
+const GOLDEN = `SPLIT SHEET
 Template split_sheet v1 · Jurisdiction: US
 
 1. What this records
@@ -65,10 +66,22 @@ ${AGREEMENT_DISCLOSURE}
 `;
 
 describe('renderAgreement (split sheet v1)', () => {
-    it('renders the exact golden text with the draft banner and disclosure', () => {
+    it('renders the exact approved golden text with the disclosure and no draft banner', () => {
         const rendered = renderAgreement(SPLIT_SHEET_V1, fields);
         expect(rendered.text).toBe(GOLDEN);
-        expect(rendered.signable).toBe(false);
+        expect(rendered.signable).toBe(true);
+        expect(rendered.text).not.toContain(DRAFT_BANNER);
+    });
+
+    it('freezes the approved v1 wording: changing it requires a new version and a new approval', () => {
+        expect(SPLIT_SHEET_V1.approval).toEqual({ status: 'approved', approvedBy: 'repository owner', approvedAt: '2026-11-30T10:58:05Z' });
+        const wording = canonicalJson({
+            clauses: SPLIT_SHEET_V1.clauses,
+            title: SPLIT_SHEET_V1.title,
+            jurisdiction: SPLIT_SHEET_V1.jurisdiction,
+            version: SPLIT_SHEET_V1.version,
+        });
+        expect(sha256Hex(wording)).toBe(APPROVED_V1_WORDING_SHA256);
     });
 
     it('is deterministic: same fields in any key order give identical text and hashes', () => {
@@ -87,11 +100,11 @@ describe('renderAgreement (split sheet v1)', () => {
         expect(renderAgreement(SPLIT_SHEET_V1, changed).contentHash).not.toBe(renderAgreement(SPLIT_SHEET_V1, fields).contentHash);
     });
 
-    it('becomes signable and drops the banner only once the template is approved', () => {
-        const approved = { ...SPLIT_SHEET_V1, approval: { status: 'approved' as const, approvedBy: 'owner', approvedAt: '2026-12-01T00:00:00.000Z' } };
-        const rendered = renderAgreement(approved, fields);
-        expect(rendered.signable).toBe(true);
-        expect(rendered.text.startsWith('SPLIT SHEET')).toBe(true);
+    it('marks any unapproved template as a draft that cannot be signed', () => {
+        const draft = { ...SPLIT_SHEET_V1, approval: { status: 'draft' as const } };
+        const rendered = renderAgreement(draft, fields);
+        expect(rendered.signable).toBe(false);
+        expect(rendered.text.startsWith(`${DRAFT_BANNER}\n\nSPLIT SHEET`)).toBe(true);
         expect(rendered.text).toContain(AGREEMENT_DISCLOSURE);
     });
 

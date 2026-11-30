@@ -221,7 +221,10 @@ split-lock path.
   - `templates/splitSheet.ts`: `split_sheet` v1 (US).
     - Composition and master recording shares are in exact basis units. Each section must
       total exactly 100%, and a person may appear only once per section.
-    - Wording is draft, awaiting owner review.
+    - Wording **approved by the owner on 2026-11-30**, based on the clause summary in chat
+      and the file reference. The approved wording is frozen by a fingerprint test, and
+      any clause change must ship as v2 with a new approval. Approval makes the template
+      `signable`, but no signing exists until §3.3.
   - Jev advisory (`req_01a22a0da6887398910fcf833aa6ef22`): the draft is an adequate minimal
     sheet (p=0.60). It recommended none of eight candidate additions (all <0.5); the
     strongest were samples disclosure 0.38, signature block 0.37 (comes with §3.3 signing),
@@ -530,6 +533,11 @@ math as the payout path (Jev p=0.88).
 
   Next: §3.3 agreements collection + FSM + in-app signing (server), then remaining
   templates. The owner's wording review gates any real signing.
+
+- **2026-11-30:** owner approved `split_sheet` v1 wording. The template is now
+  `approved`/`signable`, with the wording frozen by a fingerprint test; editing a clause
+  without bumping the version fails 2 tests. Legal tests 19/19, shared 839/839 at that
+  point. Next: §3.3 in-app signing.
 
 ---
 
