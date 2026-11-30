@@ -18,6 +18,12 @@ export const LedgerShareLineSchema = z
         collaboratorId: z.string().min(1).max(160),
         /** Exact basis-point share units; per-stream totals MUST be 1,000,000. */
         shareBasisUnits: z.number().int().nonnegative(),
+        /**
+         * Account that signed for this share in indii (BOS plan §3.3). Present only
+         * when the lock came from an executed in-app split sheet; payouts may only
+         * route to a share line that carries one.
+         */
+        payeeUid: z.string().min(1).max(128).optional(),
     })
     .strict();
 export type LedgerShareLine = z.infer<typeof LedgerShareLineSchema>;

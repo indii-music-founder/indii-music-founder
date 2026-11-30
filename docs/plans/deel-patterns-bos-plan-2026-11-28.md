@@ -146,7 +146,18 @@ state machine. No new event collection. Public webhooks out of scope this phase.
   - `musicEventDeliveries` is server-only in rules, with a `status` collection-group
     index override.
   - Only `users/` scope is relayed; organization-scoped events are not yet.
-- **Owner decision pending — first consumer.** Pushes reach real phones and stay paused
+- **First consumer approved and delivered (2026-11-29): `master-milestone-push`**
+  (`functions/events/masterMilestonePush.ts`).
+  - Sends a phone push via the existing FCM sender when a master becomes
+    `DISTRIBUTION_READY` ("Release ready to distribute") or `ADMIN_BLOCKED` ("Your release
+    needs attention").
+  - Other lifecycle steps are filtered by `accepts(event)` and get no delivery record.
+  - A server-only `users/{uid}/push_receipts/{idempotencyKey}` claim (default-deny rules)
+    prevents duplicate pushes on redelivery. A failed send releases the claim and throws,
+    so the relay retries.
+  - Pushes carry no internal reasons or hashes.
+  - Relay contract change: `handle(delivery, { uid })` and optional `accepts`.
+- **(Superseded) Owner decision pending — first consumer.** Pushes reach real phones and stay paused
   until chosen. Findings that shape the choice:
   - `users/{uid}/notifications` has no reader in the app (ISSUE-1738).
   - Payout approval has no UI yet, so a "payout ready to approve" push would point at
@@ -161,6 +172,19 @@ state machine. No new event collection. Public webhooks out of scope this phase.
 - Emulator: one master upload → `INGESTED` → event stored → consumer ran exactly once.
 - `cd packages/firebase && npm run build` (root typecheck does not cover `packages/firebase`).
 - Deferred, logged: public webhook subscriptions over `dispatcher.ts` + SDK route alignment.
+- **Status (2026-11-29): met locally.** Every item above has passing evidence (units 2–7, §8).
+  The end-to-end emulator run used real code throughout: `masterFsm` lifecycle →
+  stored events → relay fan-out with the production consumer registry → delivery →
+  push receipt.
+  - Four routine transitions produced four events and no deliveries.
+  - `DISTRIBUTION_READY` produced exactly one delivery, delivered once, with one receipt.
+  - Re-running the worker was a no-op.
+- **Still unproven:**
+  - Firestore trigger and Inngest dispatch: called inline, not through the Functions
+    emulator or a live Inngest.
+  - A real FCM push to a real phone. The run had no phone registered, so the sender stopped
+    before calling FCM.
+  - Production behaviour after deploy.
 
 ---
 
@@ -180,6 +204,35 @@ split-lock path.
 - `renderAgreement(templateId, version, fields) → { text, contentHash }` — pure;
   `contentHash = sha256(canonical({ templateId, version, fields }))`.
 
+- **Owner decisions (2026-11-29):**
+  1. The owner reviews template wording.
+  2. v1 is US-only.
+  3. Signing happens in indii, not PandaDoc.
+- **Delivered 2026-11-30 (engine + first template):** `packages/shared/src/legal/`.
+  - `agreementTemplate.ts` is a deterministic renderer.
+    - Clauses are fixed text with typed `{{slot}}` tokens. Slot text is forced to one line
+      and stripped of slot braces, so field values cannot inject clauses or slots.
+    - It returns `contentHash`, the sha256 of the canonical `{templateId, version, fields}`
+      and the agreement's identity, and `textHash`, the sha256 of the exact text a signer
+      sees.
+    - A template whose `approval.status` is not `approved` renders with a "DRAFT … Do not
+      sign" banner and `signable: false`.
+    - Every document ends with the not-legal-advice disclosure.
+  - `templates/splitSheet.ts`: `split_sheet` v1 (US).
+    - Composition and master recording shares are in exact basis units. Each section must
+      total exactly 100%, and a person may appear only once per section.
+    - Wording **approved by the owner on 2026-11-30**, based on the clause summary in chat
+      and the file reference. The approved wording is frozen by a fingerprint test, and
+      any clause change must ship as v2 with a new approval. Approval makes the template
+      `signable`, but no signing exists until §3.3.
+  - Jev advisory (`req_01a22a0da6887398910fcf833aa6ef22`): the draft is an adequate minimal
+    sheet (p=0.60). It recommended none of eight candidate additions (all <0.5); the
+    strongest were samples disclosure 0.38, signature block 0.37 (comes with §3.3 signing),
+    not-work-for-hire 0.37, per-writer publisher 0.36 and creation date 0.35. These are
+    inputs to the owner's wording review.
+  - Remaining v1 templates: producer agreement, featured-artist clearance, work-for-hire
+    session, publishing admin mandate.
+
 ### 3.2 Field sourcing
 - `packages/shared/src/legal/agreementFieldResolver.ts` maps release metadata
   (`recordingSplits`/`compositionSplits`, as read by `masterIngestionRunbook.ts`) +
@@ -188,6 +241,17 @@ split-lock path.
 - Missing required field → new additive `AdministrativeTaskType` value
   `AGREEMENT_FIELD_MISSING` (schema + `isValidAdministrativeTask()` rules validator updated
   together); generation blocks until resolved.
+- **Delivered 2026-11-30 for `split_sheet`:** `splitSheetFieldResolver.ts`.
+  - Maps `trackTitle`, `isrc`, `iswc`, `compositionSplits` and `recordingSplits` (falling
+    back to legacy `splits`), each `RoyaltySplit {legalName, role, percentage}`.
+  - Role mapping:
+    - composition: songwriter→songwriter, producer→composer;
+    - recording: performer→artist, producer→producer, songwriter/other→other.
+    - Any other role is returned as an issue, never guessed.
+  - Shares with more than four decimal places are refused rather than rounded into 100%.
+  - Emails are not carried into the document.
+  - Returns every issue at once. Turning issues into `AGREEMENT_FIELD_MISSING` tasks is
+    still to do (server side, with §3.3).
 - Jev (runtime, advisory): a server judgment beside `functions/audit/judgments.ts`
   (same cooldown/threshold/heuristic-fallback pattern, `typesafeClient.ts`):
   `judgeAgreementCoverageGap` (noul) — "does this credit list contain a contributor with no
@@ -214,6 +278,62 @@ split-lock path.
   `payeeUid` on each bound share line. The runbook stays the only writer of ledger receipts.
 - Collaborator invite (Jev p=0.54 — minimal): the signing link offers optional account
   creation. Full funnel and attribution land in P5.
+
+- **Delivered 2026-11-30 (server flow; no UI yet):** `packages/firebase/src/legal/agreements.ts`
+  plus five callables in `agreementCallables.ts`. Each callable requires App Check, a
+  verified non-anonymous account, and Arcjet; all are listed Present/Present in the Arcjet
+  matrix.
+  - `createSplitSheetAgreement`:
+    - owner-only; reads `proprietaryIngestionReleases/{id}` and resolves the fields;
+    - refuses unapproved templates;
+    - creates `users/{owner}/agreements/agr_{contentHash}` (idempotent) with one signer per
+      distinct holder name.
+  - `requestAgreementSignatures`:
+    - one link per unsigned person: a 32-byte token, stored only as its sha256 in
+      `agreementSigningLinks`;
+    - single use, 14-day expiry;
+    - reissuing revokes the person's previous link.
+  - `getAgreementForSigning`: shows the signer the exact text and its hash.
+  - `signAgreement`: requires a signed-in account, explicit consent, the `textHash` the signer
+    was shown, and the typed name matching their name on the sheet (case- and
+    space-insensitive). It rejects one account signing for two people, and records signer
+    uid, typed name, server time and a signature hash. The last signature sets `executed`.
+  - `voidAgreement`: owner-only, before execution; stops every link.
+  - Events (same transaction): `agreement.generated`, `agreement.signature_requested`,
+    `agreement.signed` (once, on execution), `agreement.voided`.
+  - Rules:
+    - `users/{uid}/agreements`: owner read, no client writes.
+    - `agreementSigningLinks`: no client access.
+  - Not yet: the signing page (links carry a token but no app route reads it).
+- **Lock + payee binding delivered (2026-11-30):** `evaluateAdminLock` first looks for an
+  executed `split_sheet` for the release.
+  - It locks only if the release's current splits re-render to the signed `contentHash`,
+    using the signed effective date.
+  - The receipt records each signer's uid as `payeeUid` on their share lines
+    (`LedgerShareLineSchema.payeeUid`, optional), with method `indii-signature@v1`, the
+    real `signedAt` and the signature hash.
+  - If the splits changed after signing, the lock is refused; it does not fall back to the
+    legacy path.
+  - The legacy owner-writable task path is relabeled `owner-attested@v1` (ISSUE-1748).
+- **Lock re-check delivered (2026-11-30):** when the last person signs, `agreement.signed`
+  re-runs the lock.
+  - The runbook's bind step records `linkedReleaseId` on the master (optional
+    `MasterAdminStateSchema` field, written by `setMasterLinkedRelease`).
+  - The lock step is one exported function, `lockMasterIfReady`, used by both the runbook
+    and a new relay consumer, `split-lock-recheck`.
+  - That consumer (`functions/events/splitLockRecheck.ts`) takes `agreement.signed` events
+    whose details carry a `releaseId`. It finds up to 20 masters bound to that release that
+    are still `SPLITS_PENDING` and runs the lock for each.
+  - A master that has left `SPLITS_PENDING` is skipped, so redelivery does nothing.
+  - The legacy path now also needs an executed task for every person named in the splits.
+    With no tasks it used to lock with no signatories (ISSUE-1749).
+  - Limits:
+    - Masters bound before this change have no `linkedReleaseId` until the runbook runs again
+      for them.
+    - The runbook and the consumer can lock the same master at the same moment. The guarded
+      lifecycle transition admits only one, but each can write a ledger receipt (receipt ids
+      include the lock time), leaving one unreferenced receipt. This was already true of
+      Inngest step retries.
 
 ### 3.4 Exit gate
 - Golden-file tests per template (same input → byte-identical text and hash).
@@ -435,6 +555,100 @@ math as the payout path (Jev p=0.88).
   - Arcjet matrix regenerated (28 `index.ts` rows, line numbers only).
 
   Next: the owner picks the first consumer; then §2.4 exit gate.
+- **2026-11-29 (`/go` unit 6):** owner approved the phone push; `master-milestone-push` delivered
+  (see §2.3). Evidence:
+  - Consumer tests 9/9. Mutations caught: removing the duplicate-push receipt fails 1, not
+    releasing it on send failure fails 1, removing the milestone filter fails 1.
+  - Firestore rules emulator 389/389, including a new `push_receipts` default-deny case.
+  - Firebase project 2,591 passed.
+  - Local-real Firestore emulator run (real relay, delivery ledger and receipts; push sender
+    stubbed because FCM cannot run in the emulator) passed 5/5.
+  - Not verified: a real push reaching a real phone. That needs the deploy plus a signed-in
+    phone with the app registered.
+
+  Next: §2.4 exit gate.
+- **2026-11-29 (`/middle` unit 7):** P4 §2.4 exit gate met locally (see §2.4). Real-code
+  end-to-end emulator run passed 5/5. Still unproven: trigger and Inngest wiring outside
+  inline invocation, a real phone push, and production. P4 is code-complete pending merge of
+  #1071.
+  - Next is P2, blocked on owner decisions (resolved 2026-11-29, see §3.1):
+    1. who reviews clause text;
+    2. v1 jurisdiction (US-only recommended);
+    3. in-app signing vs PandaDoc (current PandaDoc credentials are placeholders).
+
+- **2026-11-30 (`/middle` unit 8):** P2 §3.1/§3.2 started: deterministic agreement engine,
+  `split_sheet` v1 (draft wording), and its field resolver, all in `packages/shared/src/legal/`.
+  Evidence:
+  - Legal tests 18/18, including byte-exact golden text, key-order-independent hashes and
+    injection resistance.
+  - Mutations caught: removing the draft banner fails 1; removing the precision guard fails
+    1; letting slot text keep line breaks fails 1.
+  - Shared 838/838; typecheck, firebase build and lint (0 errors) pass.
+  - Two defects the tests caught before commit: a slot's leading space was trimmed (ISRC
+    glued to the title), and 33.33333% + 66.66666% rounded to exactly 100%. Both fixed.
+
+  Next: §3.3 agreements collection + FSM + in-app signing (server), then remaining
+  templates. The owner's wording review gates any real signing.
+
+- **2026-11-30:** owner approved `split_sheet` v1 wording. The template is now
+  `approved`/`signable`, with the wording frozen by a fingerprint test; editing a clause
+  without bumping the version fails 2 tests. Legal tests 19/19, shared 839/839 at that
+  point. Next: §3.3 in-app signing.
+
+- **2026-11-30 (`/go` unit 9):** §3.3 server signing flow delivered (see §3.3). Evidence:
+  - Agreement tests 10/10. Mutations caught: removing the text-hash check, the name check,
+    the one-account rule or link revocation each fails 1; "executed when anyone signed"
+    fails 3.
+  - Rules emulator 392/392, with 3 new agreement/link cases.
+  - Firebase project 2,604 passed.
+  - Local-real Firestore emulator passed 5/5: two simultaneous submissions of one link
+    produced exactly one signature, and the three events committed with their changes.
+  - Lint caught a `256MiB` memory override that would have failed the functions deploy (a
+    known ledger pattern); raised to `512MiB`.
+
+  Next: wire executed split sheets into the split lock and payee binding, then the signing
+  page.
+
+- **2026-11-30 (`/go` unit 10):** split lock now trusts executed in-app split sheets, with
+  payee binding.
+  - Found and logged ISSUE-1748: the legacy lock accepted owner-set task status as
+    collaborator signatures. It is now labeled owner-attested.
+  - Runbook tests 17/17, with 4 new. Mutations caught: dropping the content-match check,
+    falling back to legacy on mismatch, the old method label, and dropping payee binding
+    (each fails 1).
+
+  Next: re-run the lock automatically on `agreement.signed` (relay consumer), then the
+  signing page.
+
+
+- **2026-11-30 (`/go` unit 11):** the split lock re-runs when the last signature lands (see §3.3).
+  - Consumer tests 6/6. Mutations caught:
+    - accepting every event fails 1;
+    - skipping a bound master fails 2;
+    - allowing `/` in the release id fails 1.
+  - Runbook tests 19/19, with 2 new. Removing the every-person check fails both.
+  - Local-real Firestore emulator run passed 11/11, using the real agreement flow, the real
+    relay with the production consumer list, and the real lock:
+    - before signatures, the lock is withheld;
+    - one of two signatures creates no delivery and the master keeps waiting;
+    - the second signature produces one `split-lock-recheck` delivery;
+    - the master reaches `ADMIN_LOCKED` with a receipt that carries both signers' uids and
+      `indii-signature@v1`;
+    - a master bound to another release is untouched;
+    - redelivery is a no-op.
+  - The first emulator run found ISSUE-1749: with no signature tasks, the legacy lock locked
+    the master before anyone signed. Fixed in this unit.
+  - Gates:
+    - typecheck and firebase build pass;
+    - shared 839/839;
+    - firebase non-emulator suite 2,608 passed;
+    - lint 0 errors;
+    - test-quality and ledger validator clean.
+  - Two firebase test files fail locally with or without this change and were not touched:
+    `stripe/redirectAndSsrfSecurity` (no default app) and one `agentLoopCron` timing case.
+
+  Next: the signing page (app route that reads the link token, shows the text, collects the
+  typed name).
 
 ---
 

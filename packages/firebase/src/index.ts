@@ -194,6 +194,14 @@ export { exportSplitSheet } from './legal/exportSplitSheet';
 export { analyzeContract } from './legal/analyzeContract';
 
 export { sendForDigitalSignature } from './legal/digitalSignature';
+// BOS plan §3.3: in-app agreement signing (owner-approved templates only)
+export {
+    createSplitSheetAgreementCallable as createSplitSheetAgreement,
+    requestAgreementSignaturesCallable as requestAgreementSignatures,
+    getAgreementForSigningCallable as getAgreementForSigning,
+    signAgreementCallable as signAgreement,
+    voidAgreementCallable as voidAgreement,
+} from './legal/agreementCallables';
 export { verifyMechanicalLicense, searchSongfile, requestMechanicalLicense } from './legal/mechanicalLicense';
 
 // Legal Functions (Item 242: PandaDoc Proxy — API key secured server-side)
