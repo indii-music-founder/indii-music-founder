@@ -4689,3 +4689,48 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Fix:** A shared script deploys each worker. It retries up to 3 times, 180 seconds apart, only when the revision created by that attempt was refused for regional CPU quota. Any other failure stops at once with the revision's message. The step now waits for both workers before reporting a failure.
 - **Verification (structural):** `node --test scripts/deploy-cloud-run-worker.test.mjs` 5/5 with a local `gcloud` stand-in; removing the revision check and retrying every failure each turn tests red. The refusal text is read with the same query from the real refused revision. Runs in `check:deploy-guards`.
 - **Acceptance:** A main deploy in which a worker's source changed shows "deployed on attempt N" for it; record the run URL here.
+
+### ISSUE-1749: Campaign posts are unreachable when the campaign description is long
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Severity:** 🟠 HIGH (posts cannot be read or edited, and "Improve with AI" cannot be opened)
+- **Module:** `modules/marketing/components/CampaignDetail.tsx`
+- **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. The post list measured 0px high with 2,026px of content, because the header took the whole height and the list had its own scroll area. A browser harness reproduced 0px at 416 and 700px module widths.
+- **Fix:** The detail view scrolls as one page. Header, stats, posts and the prediction panel size to the module with container queries; the panel stacks below when narrow. Harness after the fix: every "Edit post" button reachable and clickable at 416, 700 and 1,100px, with no sideways overflow.
+- **Acceptance:** On production, open a campaign at 1400x900, scroll to its last post, and open Edit.
+
+### ISSUE-1750: Settings descriptions are cut off, including the Do Not Sell explanation
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `modules/settings/settings-panel/SettingsShared.tsx` (SettingRow, 24 uses)
+- **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. Both Privacy descriptions end in an ellipsis, so the user cannot read what the opt-out does.
+- **Fix:** Descriptions wrap. The harness confirms the text is no longer clipped at 420px.
+- **Acceptance:** Both Privacy descriptions read in full on production.
+
+### ISSUE-1751: Desktop download cards offer Windows, Linux and Intel builds that do not exist
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `modules/settings/components/DownloadHub.tsx`
+- **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. All three cards link to the latest release; v2.0.6 contains only the arm64 macOS DMG. Mounted by ISSUE-1727 W1 without checking the release assets.
+- **Fix:** Only macOS (Apple Silicon) is a download; Windows and Linux say "Not available yet". Also replaces "Scheduler only available in Electron context" with plain wording.
+- **Acceptance:** Production shows one download link and it opens the release.
+
+### ISSUE-1752: Files thumbnails and trash downloads fail for gs:// files
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `modules/files/FileDashboard.tsx`, `FilePreview.tsx`, `components/StorageMedia.tsx`
+- **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. The console shows 18 images blocked by the content security policy because the stored URL is a `gs://` locator. By code reading, downloading such a file did nothing and said nothing.
+- **Fix:** Thumbnails and previews resolve the locator and keep the file icon until then; images load lazily. Downloads resolve it too and report a failure.
+- **Acceptance:** Production Files shows those thumbnails with no `gs://` console errors.
+
+### ISSUE-1753: Files takes more than 10 seconds to show project files on a cold load
+
+- **Status:** 🔴 OPEN (2026-11-30)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `core/store/slices/fileSystemSlice.ts` (fetchFileNodes), `services/FileSystemService.ts` (getProjectNodes)
+- **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. A cold load still showed "Loading project files…" after 10 seconds and had finished by about 20. The project holds about 400 files. Cause not investigated.
+- **Fix:** Not started. Measure whether the time goes to auth or App Check startup, the query, or reading every file at once.
+- **Acceptance:** A cold load of the same project shows files within 3 seconds.

@@ -33,6 +33,9 @@ import { FileNode } from '@/services/FileSystemService';
 import { desktopFileIndexService } from '@/services/agent/DesktopFileIndexService';
 import { navigateToModule } from '@/services/agent/tools/navigationOutcome';
 import { cn } from '@/lib/utils';
+import { StorageImage } from '@/modules/files/components/StorageMedia';
+import { resolveStorageUrl } from '@/services/storage/resolveStorageUrl';
+import { useToast } from '@/core/context/ToastContext';
 import FilePreview from '@/modules/files/FilePreview';
 import { NavItem } from '@/modules/files/components/NavItem';
 import { DetailRow } from '@/modules/files/components/DetailRow';
@@ -51,6 +54,7 @@ import {
 type TrashSourceFilter = 'all' | 'user' | 'agent';
 
 export default function FileDashboard() {
+    const toast = useToast();
     const {
         fileNodes, currentProjectId, selectedFileNodeId, setSelectedFileNode,
         fetchFileNodes, isFileSystemLoading, fileNodesLoadError,
@@ -150,9 +154,13 @@ export default function FileDashboard() {
         }
     };
 
-    const downloadFileUrl = (url?: string, name?: string) => {
-        const safeUrl = normalizeExternalHttpUrl(url);
-        if (!safeUrl) return;
+    const downloadFileUrl = async (url?: string, name?: string) => {
+        // Stored files may hold a gs:// locator, which the browser cannot download.
+        const safeUrl = normalizeExternalHttpUrl(url ? await resolveStorageUrl(url) : undefined);
+        if (!safeUrl) {
+            toast.error(`Could not download ${name || 'this file'}.`);
+            return;
+        }
         const a = document.createElement('a');
         a.href = safeUrl;
         a.download = name || 'file';
@@ -582,7 +590,12 @@ export default function FileDashboard() {
                                                 )}
                                             >
                                                 {node.fileType === 'image' && node.data?.url ? (
-                                                    <img src={node.data.url} alt={node.name} className="w-full h-full object-cover" />
+                                                    <StorageImage
+                                                        url={node.data.url}
+                                                        alt={node.name}
+                                                        className="w-full h-full object-cover"
+                                                        fallback={getFileIcon(node.fileType, cn('opacity-30', viewMode === 'grid' ? 'w-12 h-12' : 'w-6 h-6'))}
+                                                    />
                                                 ) : (
                                                     getFileIcon(node.fileType, cn('opacity-30', viewMode === 'grid' ? 'w-12 h-12' : 'w-6 h-6'))
                                                 )}
@@ -744,7 +757,7 @@ export default function FileDashboard() {
                                         return (
                                             <>
                                                 <button
-                                                    onClick={() => downloadFileUrl(node?.data?.url, node?.name)}
+                                                    onClick={() => void downloadFileUrl(node?.data?.url, node?.name)}
                                                     disabled={!node?.data?.url}
                                                     className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/5 text-sm text-gray-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                                                 >

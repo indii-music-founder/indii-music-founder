@@ -33,18 +33,19 @@ const CampaignDetail: React.FC<CampaignDetailProps> = ({ campaign, onBack, onExe
     const postsWithoutImages = (campaign.posts || []).filter(p => !p.imageAsset.imageUrl).length;
 
     return (
-        <div className="space-y-6 h-full flex flex-col">
+        <div className="@container h-full space-y-6 overflow-y-auto custom-scrollbar">
             {/* Header */}
             <div className="flex flex-col gap-6 pb-6 border-b border-white/5">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-start gap-x-2 gap-y-4">
                     <button
+                        aria-label="Back to campaigns"
                         onClick={onBack}
                         className="p-2 -ml-2 text-gray-400 hover:text-white hover:bg-white/5 rounded-full transition-colors"
                     >
                         <ArrowLeftIcon size={20} />
                     </button>
-                    <div className="flex-1">
-                        <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1 basis-80">
+                        <div className="flex flex-wrap items-center gap-3">
                             <h1 className="text-lg font-bold text-white tracking-tight">{campaign.title}</h1>
                             <span
                                 data-testid="campaign-status-badge"
@@ -59,7 +60,7 @@ const CampaignDetail: React.FC<CampaignDetailProps> = ({ campaign, onBack, onExe
                         <p className="text-gray-400 mt-1">{campaign.description}</p>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                         <div className="flex bg-gray-900 rounded-lg p-1 border border-gray-800">
                             <button
                                 onClick={() => setViewMode('timeline')}
@@ -106,7 +107,7 @@ const CampaignDetail: React.FC<CampaignDetailProps> = ({ campaign, onBack, onExe
                 </div>
 
                 {/* Stats Row */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-4">
                     <StatCard label="Total Posts" value={campaign.posts?.length || 0} icon={<ImageIconComponent size={16} className="text-blue-400" />} />
                     <StatCard label="Duration" value={`${campaign.durationDays} Days`} icon={<ClockIcon size={16} className="text-green-400" />} />
                     <StatCard label="Platform Reach" value="--" subtext="Connect analytics" icon={<CalendarIcon size={16} className="text-pink-400" />} />
@@ -115,8 +116,8 @@ const CampaignDetail: React.FC<CampaignDetailProps> = ({ campaign, onBack, onExe
             </div>
 
             {/* Content View */}
-            <div className="flex-1 min-h-0 overflow-hidden flex gap-6">
-                <div className="flex-1 overflow-hidden">
+            <div className="flex flex-col gap-6 @4xl:flex-row">
+                <div className="min-w-0 flex-1">
                     <AnimatePresence mode='wait'>
                         {viewMode === 'timeline' ? (
                             <TimelineView posts={campaign.posts || []} onEdit={onEditPost} key="timeline" />
@@ -127,7 +128,7 @@ const CampaignDetail: React.FC<CampaignDetailProps> = ({ campaign, onBack, onExe
                 </div>
 
                 {/* Autonomous Prediction Panel - Sidebar */}
-                <div className="w-80 flex-shrink-0 overflow-y-auto hidden xl:block">
+                <div className="w-full flex-shrink-0 @4xl:w-80">
                     <IntelligencePredictionPanel campaign={campaign} />
                 </div>
             </div>
@@ -157,7 +158,7 @@ const TimelineView = ({ posts, onEdit }: { posts: ScheduledPost[], onEdit: (p: S
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -10 }}
-        className="h-full overflow-y-auto pr-2 space-y-4 custom-scrollbar"
+        className="space-y-4"
     >
         {posts.map((post, index) => (
             <div key={post.id || index} className="group flex gap-6 relative">
@@ -173,7 +174,7 @@ const TimelineView = ({ posts, onEdit }: { posts: ScheduledPost[], onEdit: (p: S
                 </div>
 
                 {/* Content Card */}
-                <div className="flex-1 bg-gray-900/30 border border-white/5 rounded-2xl p-5 hover:bg-gray-900/50 hover:border-gray-700 transition-colors">
+                <div className="min-w-0 flex-1 bg-gray-900/30 border border-white/5 rounded-2xl p-5 hover:bg-gray-900/50 hover:border-gray-700 transition-colors">
                     <div className="flex justify-between items-start mb-4">
                         <div className="flex items-center gap-3">
                             <span className={`px-2 py-1 rounded-md text-xs font-bold ${post.platform === 'Twitter' ? 'bg-sky-500/10 text-sky-400' :
@@ -198,7 +199,7 @@ const TimelineView = ({ posts, onEdit }: { posts: ScheduledPost[], onEdit: (p: S
                                 </div>
                             </div>
                         )}
-                        <div className="flex-1 space-y-3">
+                        <div className="min-w-0 flex-1 space-y-3">
                             <p className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap font-mono bg-black/20 p-3 rounded-lg border border-white/5">
                                 {post.copy}
                             </p>
@@ -222,7 +223,7 @@ const GridView = ({ posts, onEdit }: { posts: ScheduledPost[], onEdit: (p: Sched
     <motion.div
         initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 h-full overflow-y-auto pr-2 custom-scrollbar"
+        className="grid grid-cols-1 @xl:grid-cols-2 @5xl:grid-cols-3 gap-4"
     >
         {posts.map((post) => (
             <div key={post.id} className="group bg-gray-900/30 border border-white/5 rounded-2xl p-4 hover:border-gray-700 transition-all hover:shadow-xl hover:shadow-black/50 flex flex-col">
