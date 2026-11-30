@@ -3,6 +3,7 @@ import { Shield, Copy, Download, CheckCircle2, AlertTriangle, FileText } from 'l
 import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
 import { logger } from '@/utils/logger';
+import { buildDmcaNotice, DMCA_AGENT_DIRECTORY_URL, type CopyrightWorkType, type SignerCapacity } from '@/services/legal/takedownNotices';
 
 /* ================================================================== */
 /*  DMCA / Takedown Notice Generator                                    */
@@ -15,9 +16,15 @@ interface DMCAForm {
     platform: Platform;
     infringingDescription: string;
     originalTitle: string;
+    workType: CopyrightWorkType;
     isrc: string;
     copyrightOwner: string;
+    capacity: SignerCapacity | '';
+    contactAddress: string;
+    contactPhone: string;
     contactEmail: string;
+    signature: string;
+    confirmed: boolean;
 }
 
 const INITIAL_FORM: DMCAForm = {
@@ -25,88 +32,35 @@ const INITIAL_FORM: DMCAForm = {
     platform: 'YouTube',
     infringingDescription: '',
     originalTitle: '',
+    workType: 'sound recording',
     isrc: '',
     copyrightOwner: '',
+    capacity: '',
+    contactAddress: '',
+    contactPhone: '',
     contactEmail: '',
+    signature: '',
+    confirmed: false,
 };
 
-const PLATFORM_CONTACTS: Record<Platform, string> = {
-    YouTube: 'copyright@youtube.com (via YouTube Copyright Complaint form at https://www.youtube.com/copyright_complaint_form)',
-    Spotify: 'Spotify Artist Support — via https://artists.spotify.com/help/article/dmca-takedown',
-    SoundCloud: 'copyright@soundcloud.com',
-    TikTok: 'legal@tiktok.com (via https://www.tiktok.com/legal/copyright-policy)',
-    Other: '[Platform Copyright Team — Insert contact details]',
-};
+const WORK_TYPES: CopyrightWorkType[] = ['sound recording', 'musical composition', 'sound recording and musical composition', 'other work'];
 
-function buildNoticeHTML(form: DMCAForm): string {
-    const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-    const platformContact = PLATFORM_CONTACTS[form.platform];
-
-    return `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8"><title>DMCA Takedown Notice — ${form.originalTitle || 'Original Work'}</title>
-<style>
-body{font-family:Arial,sans-serif;max-width:800px;margin:40px auto;padding:0 40px;color:#111;line-height:1.8;font-size:14px}
-h1{font-size:18px;text-transform:uppercase;letter-spacing:1px;border-bottom:2px solid #111;padding-bottom:10px}
-h2{font-size:13px;text-transform:uppercase;letter-spacing:0.5px;margin-top:24px;color:#333}
-p{margin:8px 0}.highlight{background:#fff3cd;padding:2px 6px;border-radius:3px;font-weight:bold}
-.block{background:#f9f9f9;border-left:4px solid #111;padding:12px 16px;margin:16px 0;font-size:13px}
-.sig-line{border-top:1px solid #111;padding-top:8px;font-size:12px;margin-top:60px;width:300px}
-</style></head>
-<body>
-<h1>DMCA Copyright Infringement Notice</h1>
-<p><strong>Date:</strong> ${today}</p>
-<p><strong>To:</strong> Designated Copyright Agent / Legal Team<br><strong>Platform:</strong> ${form.platform}<br><strong>Contact:</strong> ${platformContact}</p>
-
-<h2>I. Identification of the Copyright Owner</h2>
-<p>I, <span class="highlight">${form.copyrightOwner || '[COPYRIGHT OWNER NAME]'}</span>, am the copyright owner (or authorized agent thereof) of the original work described below. My contact information is as follows:</p>
-<div class="block">
-  Name / Organization: ${form.copyrightOwner || '[COPYRIGHT OWNER NAME]'}<br>
-  Email Address: ${form.contactEmail || '[CONTACT EMAIL]'}
-</div>
-
-<h2>II. Identification of the Copyrighted Work</h2>
-<p>The copyrighted work subject to this notice is:</p>
-<div class="block">
-  Title: <strong>${form.originalTitle || '[ORIGINAL WORK TITLE]'}</strong><br>
-  ${form.isrc ? `ISRC Code: <strong>${form.isrc}</strong><br>` : ''}
-  Type: Original Musical Composition and Sound Recording<br>
-  Copyright Owner: ${form.copyrightOwner || '[COPYRIGHT OWNER NAME]'}
-</div>
-
-<h2>III. Identification of the Infringing Material</h2>
-<p>The material that is claimed to be infringing, and which I request be removed or disabled, is located at the following URL:</p>
-<div class="block">
-  Platform: <strong>${form.platform}</strong><br>
-  Infringing URL: <strong>${form.infringerUrl || '[INFRINGING URL]'}</strong><br>
-  Description: ${form.infringingDescription || '[DESCRIPTION OF INFRINGING CONTENT]'}
-</div>
-
-<h2>IV. Statement of Good Faith</h2>
-<p>I have a good faith belief that the use of the copyrighted material described above is not authorized by the copyright owner, its agent, or the law. The information in this notification is accurate, and under penalty of perjury, I am the owner or agent authorized to act on behalf of the owner of an exclusive right that is allegedly infringed.</p>
-
-<h2>V. DMCA § 512(c)(3) Compliance Statement</h2>
-<p>This notice is submitted pursuant to the Digital Millennium Copyright Act (DMCA), 17 U.S.C. § 512. By submitting this notice, I acknowledge that misrepresentation of material facts in this statement may subject me to civil liability under 17 U.S.C. § 512(f).</p>
-
-<h2>VI. Requested Action</h2>
-<p>I respectfully request that you promptly:</p>
-<ol>
-  <li>Remove or disable access to the infringing material identified above;</li>
-  <li>Notify the alleged infringer of the removal; and</li>
-  <li>Provide confirmation to me at the email address above once the removal has been completed.</li>
-</ol>
-
-<h2>VII. Electronic Signature</h2>
-<p>I declare under penalty of perjury that the information in this notice is accurate and that I am the copyright owner or agent authorized to act on the copyright owner's behalf.</p>
-
-<div class="sig-line">
-  <p><strong>${form.copyrightOwner || '[COPYRIGHT OWNER NAME]'}</strong></p>
-  <p>${form.contactEmail || '[CONTACT EMAIL]'}</p>
-  <p>Date: ${today}</p>
-</div>
-
-<p style="margin-top:50px;font-size:11px;color:#888"><em>Generated by indii DMCA Notice Generator. This document is a template and does not constitute legal advice. Review with qualified legal counsel before submission.</em></p>
-</body></html>`;
+function buildNotice(form: DMCAForm): string {
+    return buildDmcaNotice({
+        ownerName: form.copyrightOwner,
+        signature: form.signature,
+        capacity: form.capacity || undefined,
+        address: form.contactAddress,
+        phone: form.contactPhone,
+        email: form.contactEmail,
+        date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+        platform: form.platform === 'Other' ? undefined : form.platform,
+        workTitle: form.originalTitle,
+        workType: form.workType,
+        identifier: form.isrc ? `ISRC ${form.isrc}` : undefined,
+        infringingUrl: form.infringerUrl,
+        infringingDescription: form.infringingDescription,
+    });
 }
 
 export function DMCANoticeGenerator() {
@@ -114,7 +68,7 @@ export function DMCANoticeGenerator() {
         userProfile: state.userProfile
     })));
     const [form, setForm] = useState<DMCAForm>(INITIAL_FORM);
-    const [noticeHTML, setNoticeHTML] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
 
     useEffect(() => {
@@ -129,31 +83,35 @@ export function DMCANoticeGenerator() {
         }
     }, [userProfile]);
 
-    const update = <K extends keyof DMCAForm>(key: K, value: DMCAForm[K]) =>
-        setForm(prev => ({ ...prev, [key]: value }));
+    // Any edit withdraws the confirmation and the generated text, so a signed notice always matches the form.
+    const update = <K extends keyof DMCAForm>(key: K, value: DMCAForm[K]) => {
+        setNotice(null);
+        setForm(prev => ({ ...prev, confirmed: false, [key]: value }));
+    };
 
-    const isFormValid = form.infringerUrl.trim() && form.originalTitle.trim() && form.copyrightOwner.trim() && form.contactEmail.trim();
+    const isFormValid = Boolean(form.infringerUrl.trim() && form.originalTitle.trim() && form.copyrightOwner.trim() && form.capacity
+        && form.contactAddress.trim() && form.contactPhone.trim() && form.contactEmail.trim() && form.signature.trim() && form.confirmed);
 
     const handleGenerate = () => {
         if (!isFormValid) return;
-        setNoticeHTML(buildNoticeHTML(form));
+        setNotice(buildNotice(form));
     };
 
     const handleCopy = () => {
-        if (!noticeHTML) return;
-        navigator.clipboard.writeText(noticeHTML).then(() => {
+        if (!notice) return;
+        navigator.clipboard.writeText(notice).then(() => {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         }).catch((err) => logger.error('Failed to copy DMCA notice to clipboard:', err));
     };
 
     const handleDownload = () => {
-        if (!noticeHTML) return;
-        const blob = new Blob([noticeHTML], { type: 'text/html' });
+        if (!notice) return;
+        const blob = new Blob([notice], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `dmca-notice-${(form.originalTitle || 'notice').replace(/\s+/g, '-').toLowerCase()}.html`;
+        a.download = `dmca-notice-${(form.originalTitle || 'notice').replace(/\s+/g, '-').toLowerCase()}.txt`;
         a.click();
         URL.revokeObjectURL(url);
     };
@@ -267,6 +225,45 @@ export function DMCANoticeGenerator() {
                         />
                     </div>
 
+                    <div>
+                        <label htmlFor="dmca-work-type" className={labelClass}>What was copied *</label>
+                        <select id="dmca-work-type" value={form.workType} onChange={e => update('workType', e.target.value as CopyrightWorkType)} className={inputClass}>
+                            {WORK_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label htmlFor="dmca-address" className={labelClass}>Mailing Address *</label>
+                        <input id="dmca-address" type="text" value={form.contactAddress} onChange={e => update('contactAddress', e.target.value)} className={inputClass} />
+                    </div>
+
+                    <div>
+                        <label htmlFor="dmca-phone" className={labelClass}>Telephone *</label>
+                        <input id="dmca-phone" type="tel" value={form.contactPhone} onChange={e => update('contactPhone', e.target.value)} className={inputClass} />
+                    </div>
+
+                    <div>
+                        <label htmlFor="dmca-capacity" className={labelClass}>You are signing as *</label>
+                        <select id="dmca-capacity" value={form.capacity} onChange={e => update('capacity', e.target.value as DMCAForm['capacity'])} className={inputClass}>
+                            <option value="">Choose one</option>
+                            <option value="owner">The owner of the right</option>
+                            <option value="agent">An agent authorized by the owner</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label htmlFor="dmca-signature" className={labelClass}>Electronic signature: type your full legal name *</label>
+                        <input id="dmca-signature" type="text" autoComplete="off" value={form.signature} onChange={e => update('signature', e.target.value)} className={inputClass} />
+                    </div>
+
+                    <label className="flex items-start gap-2 text-xs text-gray-300">
+                        <input type="checkbox" checked={form.confirmed} onChange={e => update('confirmed', e.target.checked)} className="mt-0.5" />
+                        <span>
+                            I checked that this use is not licensed and considered whether it is fair use. I intend my typed name to be my signature,
+                            and I understand that part of this notice is stated under penalty of perjury.
+                        </span>
+                    </label>
+
                     <button
                         onClick={handleGenerate}
                         disabled={!isFormValid}
@@ -281,7 +278,7 @@ export function DMCANoticeGenerator() {
                 <div className="bg-white/[0.02] border border-white/5 rounded-xl p-4 flex flex-col">
                     <div className="flex items-center justify-between mb-3">
                         <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Notice Preview</h3>
-                        {noticeHTML && (
+                        {notice && (
                             <div className="flex items-center gap-2">
                                 <button
                                     onClick={handleCopy}
@@ -301,10 +298,10 @@ export function DMCANoticeGenerator() {
                         )}
                     </div>
 
-                    {noticeHTML ? (
+                    {notice ? (
                         <div className="flex-1 bg-white/[0.02] rounded-lg border border-white/5 p-4 overflow-y-auto max-h-[500px]">
                             <pre className="text-[11px] text-gray-300 whitespace-pre-wrap font-mono leading-relaxed">
-                                {noticeHTML}
+                                {notice}
                             </pre>
                         </div>
                     ) : (
@@ -325,7 +322,10 @@ export function DMCANoticeGenerator() {
             <div className="flex items-start gap-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/10">
                 <AlertTriangle size={14} className="text-amber-400 flex-shrink-0 mt-0.5" />
                 <p className="text-[11px] text-amber-300/70 leading-relaxed">
-                    Submitting a false DMCA notice may expose you to legal liability under 17 U.S.C. § 512(f). Always verify the infringement and consult a qualified entertainment attorney before submitting.
+                    A knowing material misrepresentation in this notice can make you liable for damages and attorney fees under 17 U.S.C. § 512(f).
+                    indii does not send it for you. Send it to the service&apos;s designated agent, listed in the{' '}
+                    <a href={DMCA_AGENT_DIRECTORY_URL} target="_blank" rel="noopener noreferrer" className="underline">U.S. Copyright Office directory</a>.
+                    It covers copyright only, not your voice or likeness. This is not legal advice; have a licensed attorney review it.
                 </p>
             </div>
         </div>

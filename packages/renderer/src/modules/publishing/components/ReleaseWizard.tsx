@@ -595,8 +595,8 @@ export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProp
           <div>
             <h4 className="text-xs font-black uppercase tracking-widest text-amber-400 mb-1">AI Content Disclosure</h4>
             <p className="text-xs text-amber-300/80">
-              Streaming platforms ask you to say how AI was used in making a release.
-              This helps them and listeners understand how the music was created.
+              State accurately how AI was used to make this recording. Your answer is recorded with the release
+              as your statement. Stores may reject or remove a release if it is wrong.
             </p>
           </div>
         </div>
@@ -618,7 +618,7 @@ export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProp
           />
           <div>
             <span className="text-white text-xs font-bold">Fully AI-Generated</span>
-            <p className="text-xs text-gray-400">The whole track was generated with AI tools</p>
+            <p className="text-xs text-gray-400">AI generated the whole recording. indii.music does not distribute these recordings</p>
           </div>
         </label>
 
@@ -637,7 +637,7 @@ export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProp
           />
           <div>
             <span className="text-white text-xs font-bold">Partially AI-Generated</span>
-            <p className="text-xs text-gray-400">Some elements were created with AI tools</p>
+            <p className="text-xs text-gray-400">AI generated part of the vocals, instruments, lyrics, or composition, and people made the rest</p>
           </div>
         </label>
       </div>

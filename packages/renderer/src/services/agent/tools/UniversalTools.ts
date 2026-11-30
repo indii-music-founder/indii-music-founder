@@ -1,3 +1,4 @@
+import { LEGAL_OUTPUT_DISCLOSURE } from '@/services/legal/legalOutputDisclosure';
 import { wrapTool, toolSuccess, toolError } from '@/services/agent/utils/ToolUtils';
 import type { AnyToolFunction } from '@/services/agent/types';
 import { importWithRetry } from '@/utils/dynamicImport';
@@ -225,7 +226,7 @@ export const UniversalTools = {
             const { AutonomousIntelligence, getResponseText } = await importWithRetry(() => import('@/services/intelligence/AutonomousIntelligence'));
             const { getFineTunedModel } = await importWithRetry(() => import('@/services/agent/fine-tuned-models'));
 
-            const systemPrompt = `You are the Legal Counsel for indii. Analyze the provided contract/document content. Support your answers with exact quotes and clause citations where applicable. Always include the disclaimer: "I am an AI, not a lawyer. This is for informational purposes only."`;
+            const systemPrompt = `You analyze legal documents for indii. You are not an attorney and must not say you are. Analyze the provided contract/document content. Support your answers with exact quotes and clause citations where applicable. Always include the disclaimer: "${LEGAL_OUTPUT_DISCLOSURE}"`;
             const prompt = `Document Title/Source: ${fileName}\n\nDocument Content:\n${docContent}\n\nUser Query: ${args.query}`;
 
             const response = await AutonomousIntelligence.generateContent(

@@ -14,10 +14,10 @@ const COPY_PROPS = new Set(['label', 'title', 'text', 'description', 'placeholde
 const COPY_ATTRS = new Set(['title', 'alt', 'placeholder', 'label', 'description', 'aria-label', 'aria-description']);
 
 /**
- * Legal and store-disclosure wording, where the term has a defined meaning. Held for the owner's
- * decision (ISSUE-1754). Counts may only go down.
+ * Legal and store-disclosure wording keeps the defined term (owner decision, 2026-11-30; see
+ * directives/brand_voice_and_copy.md). Counts may only go down.
  */
-export const HELD_FOR_OWNER = {
+export const LEGAL_TERM_EXCEPTIONS = {
   'packages/renderer/src/modules/legal/components/CreatorProtectionCenter.tsx': 3,
   'packages/renderer/src/modules/publishing/components/ReleaseWizard.tsx': 11,
 };
@@ -60,9 +60,9 @@ function main() {
     let source;
     try { source = readFileSync(file, 'utf8'); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
     const hits = findBannedCopy(file, source);
-    const held = HELD_FOR_OWNER[file] ?? 0;
+    const held = LEGAL_TERM_EXCEPTIONS[file] ?? 0;
     if (hits.length > held) problems.push(...hits.map(({ line, text }) => `${file}:${line}  ${text.slice(0, 110)}`));
-    else if (hits.length < held) problems.push(`${file}: lower HELD_FOR_OWNER to ${hits.length}.`);
+    else if (hits.length < held) problems.push(`${file}: lower LEGAL_TERM_EXCEPTIONS to ${hits.length}.`);
   }
   for (const file of ['packages/renderer/index.html', 'packages/landing/index.html', 'packages/renderer/public/manifest.json']) {
     readFileSync(file, 'utf8').split('\n').forEach((line, i) => { if (BANNED.test(line)) problems.push(`${file}:${i + 1}  ${line.trim().slice(0, 110)}`); });

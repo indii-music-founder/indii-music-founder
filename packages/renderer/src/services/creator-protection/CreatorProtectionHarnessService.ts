@@ -1,3 +1,4 @@
+import { buildDigitalReplicaNotice, buildDmcaNotice, buildIntimateImageRemovalRequest } from '@/services/legal/takedownNotices';
 import type {
   HarnessEvidenceRef,
   HarnessFinding,
@@ -30,10 +31,10 @@ export const CREATOR_PROTECTION_SOURCES: LegalSourceSnapshot[] = [
     jurisdiction: 'federal',
     status: 'enacted',
     effectiveDate: '2025-05-19',
-    sourceUrl: 'https://www.whitehouse.gov/presidential-actions/2025/05/president-donald-j-trump-signed-s-146-into-law/?query-11-page=6',
-    summary: 'Federal law addressing nonconsensual intimate visual depictions and covered platform removal obligations. It is not a broad music voice-clone registry.',
+    sourceUrl: 'https://www.law.cornell.edu/uscode/text/47/223a',
+    summary: '47 U.S.C. § 223a. Covered platforms must remove a nonconsensual intimate visual depiction, and make reasonable efforts to remove known identical copies, within 48 hours of a valid written request. The process was due by May 19, 2026. It does not cover music voice clones.',
     attorneyReviewRequired: true,
-    checkedAt: '2026-05-28',
+    checkedAt: '2026-11-30',
   },
   {
     id: 'no_fakes_act_2025',
@@ -41,9 +42,9 @@ export const CREATOR_PROTECTION_SOURCES: LegalSourceSnapshot[] = [
     jurisdiction: 'federal',
     status: 'proposed',
     sourceUrl: 'https://www.congress.gov/bill/119th-congress/senate-bill/1367/all-info',
-    summary: 'Proposed federal digital-replica right for voice and visual likeness. Treat as pending until official status changes.',
+    summary: 'Proposed federal digital-replica right for voice and visual likeness. Not law: no notice or claim may rely on it unless its official status changes.',
     attorneyReviewRequired: true,
-    checkedAt: '2026-05-28',
+    checkedAt: '2026-11-30',
   },
   {
     id: 'copyright_office_digital_replicas_part_1',
@@ -72,9 +73,40 @@ export const CREATOR_PROTECTION_SOURCES: LegalSourceSnapshot[] = [
     status: 'enacted',
     effectiveDate: '2024-07-01',
     sourceUrl: 'https://www.tn.gov/governor/news/2024/3/21/photos--gov--lee-signs-elvis-act-into-law.html',
-    summary: 'State-level music-industry protection for voice, likeness, and image against AI misuse. State applicability depends on facts and counsel review.',
+    summary: 'Tenn. Code Ann. § 47-25-1105. Protects name, photograph, voice, and likeness, including a simulated voice. Reaches making a voice or likeness available to the public, and tools whose primary purpose is producing it, with knowledge that the use was not authorized. Whether Tennessee law applies depends on the facts.',
     attorneyReviewRequired: true,
-    checkedAt: '2026-05-28',
+    checkedAt: '2026-11-30',
+  },
+  {
+    id: 'dmca_512',
+    label: 'DMCA notice and takedown',
+    jurisdiction: 'federal',
+    status: 'enacted',
+    sourceUrl: 'https://www.law.cornell.edu/uscode/text/17/512',
+    summary: '17 U.S.C. § 512(c)(3) sets what a copyright takedown notice must contain. § 512(f) makes a knowing material misrepresentation in one a basis for damages and attorney fees. It covers copyright, not voice or likeness.',
+    attorneyReviewRequired: true,
+    checkedAt: '2026-11-30',
+  },
+  {
+    id: 'california_labor_927',
+    label: 'California Labor Code § 927',
+    jurisdiction: 'state',
+    status: 'enacted',
+    effectiveDate: '2025-01-01',
+    sourceUrl: 'https://california.public.law/codes/labor_code_section_927',
+    summary: 'A digital replica term in a personal or professional services contract is unenforceable for new performances when it replaces work the person would have done, lacks a reasonably specific description of the intended uses, and the person had neither legal counsel nor a qualifying union on those terms.',
+    attorneyReviewRequired: true,
+    checkedAt: '2026-11-30',
+  },
+  {
+    id: 'new_york_gob_5_302',
+    label: 'New York General Obligations Law § 5-302',
+    jurisdiction: 'state',
+    status: 'enacted',
+    sourceUrl: 'https://www.nysenate.gov/legislation/laws/GOB/5-302',
+    summary: 'A digital replica term in a personal or professional services contract is void for new performances when it replaces in-person work, lacks a reasonably specific description of the intended use, and the person had neither legal counsel nor a qualifying union on those terms.',
+    attorneyReviewRequired: true,
+    checkedAt: '2026-11-30',
   },
 ];
 
@@ -315,9 +347,10 @@ export class CreatorProtectionHarnessService {
       subject,
       draftText: buildTakedownText(input),
       approvalRequired: true,
-      attorneyReviewRecommended: input.incident.route === 'attorney_escalation' || input.incident.legalBasisRefs.includes('no_fakes_act_2025'),
+      attorneyReviewRecommended: input.incident.route !== 'platform_impersonation',
       warnings: [
-        'Draft only. No notice has been sent.',
+        'Draft only. No notice has been sent. Complete every item in square brackets and sign it yourself.',
+        'A knowing material misrepresentation in a copyright notice can make the sender liable for damages and attorney fees (17 U.S.C. § 512(f)). Check that the use is not licensed and consider fair use first.',
         'User approval is required before sending.',
         'Attorney review is recommended for unclear rights, state-law claims, damages, or court action.',
       ],
@@ -369,7 +402,7 @@ export class CreatorProtectionHarnessService {
     return {
       flags,
       severity: highRisk ? 'high' : flags.length ? 'medium' : 'low',
-      recommendedClause: 'No AI voice, likeness, digital replica, synthetic performance, or model-training use is authorized unless separately approved in a signed writing that states scope, duration, compensation, sublicensing limits, revocation rights, and deletion obligations.',
+      recommendedClause: NO_REPLICA_RIGHTS_CLAUSE,
     };
   }
 
@@ -411,16 +444,23 @@ export class CreatorProtectionHarnessService {
     licensee: string;
     permittedUses?: string[];
     compensation?: string;
+    intendedUse?: string;
+    term?: string;
+    territory?: string;
+    representation?: 'legal_counsel' | 'labor_union';
   }): AuthorizedReplicaLicense {
+    const terms = buildReplicaLicense(input);
     return {
+      ...terms,
+      status: 'draft',
       id: `replica_license_${Date.now()}`,
       userId: input.userId,
       profileId: input.profileId,
       licensee: input.licensee,
       permittedUses: input.permittedUses ?? ['Specific project use only after written approval'],
       prohibitedUses: ['model training', 'political endorsement', 'adult content', 'defamatory content', 'sublicensing without written approval', 'new songs without separate written approval'],
-      compensation: input.compensation ?? 'TBD by written agreement',
-      revocation: 'License may be revoked for unauthorized scope expansion, nonpayment, misleading endorsement, or platform/policy violations.',
+      compensation: input.compensation ?? '[COMPENSATION]',
+      revocation: 'The licensor may revoke by written notice for use outside the described uses, nonpayment, or any use that implies an endorsement the licensor did not give.',
       approvalRequiredForNewUse: true,
       createdAt: new Date().toISOString(),
     };
@@ -561,8 +601,8 @@ function confidenceForIncident(type: ReplicaIncidentType, text: string): number 
 
 function legalBasisRefsForIncident(type: ReplicaIncidentType): string[] {
   if (type === 'take_it_down_ncii') return ['take_it_down_act_2025'];
-  if (type === 'voice_clone' || type === 'likeness_image') return ['no_fakes_act_2025', 'copyright_office_digital_replicas_part_1', 'tennessee_elvis_act_2024'];
-  if (type === 'copyright_infringement') return ['copyright_office_ai_copyrightability_part_2'];
+  if (type === 'voice_clone' || type === 'likeness_image') return ['copyright_office_digital_replicas_part_1', 'tennessee_elvis_act_2024'];
+  if (type === 'copyright_infringement') return ['dmca_512'];
   return ['copyright_office_digital_replicas_part_1'];
 }
 
@@ -591,23 +631,80 @@ function buildTakedownText(input: {
   rightsholderName?: string;
   originalWorkTitle?: string;
 }): string {
+  const { incident, packet } = input;
+  const recipient = recipientForRoute(incident.route, incident.platform);
+  const sender = { ownerName: input.rightsholderName };
+  const work = input.originalWorkTitle ?? packet?.workTitle;
+  if (incident.route === 'dmca') {
+    return buildDmcaNotice({ ...sender, platform: incident.platform, workTitle: work, infringingUrl: incident.suspectedUrl });
+  }
+  if (incident.route === 'take_it_down_ftc') {
+    return buildIntimateImageRemovalRequest({ ...sender, platform: incident.platform, url: incident.suspectedUrl });
+  }
+  if (incident.route === 'platform_digital_replica') {
+    return buildDigitalReplicaNotice({ ...sender, recipient, url: incident.suspectedUrl, evidenceRef: packet?.id });
+  }
   const name = input.rightsholderName ?? '[RIGHTSHOLDER NAME]';
-  const work = input.originalWorkTitle ?? input.packet?.workTitle ?? '[ORIGINAL WORK / IDENTITY]';
-  const url = input.incident.suspectedUrl ?? '[INFRINGING URL]';
   return [
-    `To: ${recipientForRoute(input.incident.route, input.incident.platform)}`,
+    `To: ${recipient}`,
     '',
-    `I am ${name}, or an authorized representative of ${name}. I am reporting suspected misuse involving ${work}.`,
+    `I am ${name}, or an authorized representative of ${name}. I am reporting suspected misuse involving ${work ?? '[ORIGINAL WORK / IDENTITY]'}.`,
     '',
-    `Reported URL or location: ${url}`,
-    `Incident type: ${input.incident.incidentType}`,
-    `Requested route: ${input.incident.route}`,
+    `Reported URL or location: ${incident.suspectedUrl ?? '[EXACT URL OF THE MATERIAL]'}`,
+    `Incident type: ${incident.incidentType.replaceAll('_', ' ')}`,
     '',
-    `I have a good-faith belief that the reported material is an unauthorized ${input.incident.route === 'platform_digital_replica' ? 'AI digital replica or voice/likeness misuse' : 'use'} or otherwise violates the applicable rights/policies identified in the attached evidence packet.`,
-    input.packet ? `Evidence packet: ${input.packet.id}` : 'Evidence packet: [ATTACH SUPPORTING EVIDENCE BEFORE SENDING]',
+    'I have a good faith belief that the reported material violates the rights or policies identified in the attached evidence.',
+    packet ? `Evidence packet: ${packet.id}` : 'Evidence packet: [ATTACH SUPPORTING EVIDENCE BEFORE SENDING]',
     '',
-    'Please remove, disable access to, demonetize, or escalate the reported material under the platform process that applies to this incident.',
+    'Please review the material under the process that applies and tell me the outcome. All rights are reserved.',
     '',
-    'This is a draft generated for review. The sender must confirm accuracy before submission.',
+    'Name: ' + name,
+    'Contact: [EMAIL AND TELEPHONE]',
+    'Signature: [SIGNATURE OF THE SENDER]',
+    'Date: [DATE SIGNED]',
   ].join('\n');
+}
+
+/** Default position for any contract that does not grant replica rights. */
+export const NO_REPLICA_RIGHTS_CLAUSE =
+  'No AI Rights. Notwithstanding any other provision, no right is granted to use the Artist\'s name, voice, likeness, performances, recordings, compositions, or data to train, develop, or improve any AI model, or to create or use any voice clone, digital replica, or synthetic performance. '
+  + 'Any such right requires a separate writing signed by the Artist that specifically describes each intended use and states its term, territory, compensation, sublicensing limits, revocation rights, and deletion duties, and that the Artist negotiated with their own legal counsel or a labor union whose collective bargaining agreement expressly addresses digital replicas. '
+  + 'Any use without that writing is a material breach. This clause survives termination.';
+
+/** License text built to meet Cal. Lab. Code § 927 and N.Y. Gen. Oblig. Law § 5-302; it stays a draft until signed. */
+function buildReplicaLicense(input: {
+  licensee: string;
+  permittedUses?: string[];
+  compensation?: string;
+  intendedUse?: string;
+  term?: string;
+  territory?: string;
+  representation?: 'legal_counsel' | 'labor_union';
+}): { licenseText: string; missingTerms: string[] } {
+  const intendedUse = input.intendedUse?.trim() || input.permittedUses?.filter(Boolean).join('; ') || '';
+  const missingTerms = [
+    !intendedUse && 'Reasonably specific description of each intended use',
+    !input.compensation?.trim() && 'Compensation',
+    !input.term?.trim() && 'Term',
+    !input.territory?.trim() && 'Territory',
+    !input.representation && 'Legal counsel or a qualifying labor union for the artist on these terms',
+    'Signatures of both parties, and the artist\'s initials on sections 2 and 7',
+  ].filter((term): term is string => Boolean(term));
+  const licenseText = [
+    'LIMITED DIGITAL REPLICA LICENSE',
+    '',
+    `1. Parties. Licensor: [ARTIST FULL LEGAL NAME]. Licensee: ${input.licensee || '[LICENSEE FULL LEGAL NAME]'}. Effective date: [EFFECTIVE DATE].`,
+    `2. Intended use. Licensee may create and use an AI-generated replica of Licensor's voice or likeness only for: ${intendedUse || '[SPECIFIC DESCRIPTION OF EACH INTENDED USE]'}. Any other use requires a new signed writing. Licensor's initials: ______`,
+    `3. Term and territory. Term: ${input.term?.trim() || '[TERM]'}. Territory: ${input.territory?.trim() || '[TERRITORY]'}. The license is non-exclusive, non-transferable, and may not be sublicensed without Licensor's signed consent.`,
+    `4. Compensation. ${input.compensation?.trim() || '[COMPENSATION]'}`,
+    '5. Not permitted. Training or improving any AI model beyond what the described use strictly requires; new songs or performances not described in section 2; political, adult, defamatory, or false-endorsement use; and any use after the term ends.',
+    '6. Revocation and deletion. Licensor may revoke by written notice for use outside section 2, nonpayment, or false endorsement. Within 30 days after the term ends or revocation, Licensee must stop all use, delete the replica, its source recordings, and any model made from them, and certify deletion in writing.',
+    `7. Representation. Licensor was represented on these terms by ${input.representation === 'legal_counsel' ? 'legal counsel: [ATTORNEY NAME AND BAR JURISDICTION]' : input.representation === 'labor_union' ? 'a labor union whose collective bargaining agreement expressly addresses digital replicas: [UNION AND AGREEMENT]' : '[LEGAL COUNSEL OR QUALIFYING LABOR UNION]'}. Licensor's initials: ______`,
+    '8. Ownership. Licensor keeps all rights in their name, voice, and likeness. Nothing here transfers copyright or any right not stated.',
+    '9. General. Governing law: [GOVERNING LAW]. This is the entire agreement on its subject and changes only by a writing signed by both parties. If a term is unenforceable, the rest remains. It may be signed in counterparts and by electronic signature, each of which has the same effect as an original.',
+    '',
+    'Licensor signature: ____________________  Printed legal name: ____________________  Date: __________',
+    'Licensee signature: ____________________  Printed name and title: ________________  Date: __________',
+  ].join('\n');
+  return { licenseText, missingTerms };
 }

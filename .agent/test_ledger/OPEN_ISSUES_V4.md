@@ -4742,6 +4742,24 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Module:** renderer, landing and Functions messages; `scripts/check-user-copy.mjs`
 - **Evidence:** Reported by William. ISSUE-1727 W3 added the button "Improve with AI". A parse of every string in the code also found the word on the landing page (Passport hero, Principles), in the install manifest, in tool names, and in error messages that reach the chat.
 - **Fix:** Replaced with the wording already approved in the directive, the copywriting brief and the app ("Improve with Intelligence", "trained intelligence", "generated", "automated"). Error messages keep their original phrasing without the word, so code that matches them still does. `check:user-copy` runs in lint and fails on new uses in rendered copy.
-- **Held for the owner:** the release disclosure step (`ReleaseWizard.tsx`, 11 strings), Creator Protection (`CreatorProtectionCenter.tsx`, 3 strings, plus its notices and clause text), the "I am an AI, not a lawyer" disclaimers (`LegalTools.ts`, `UniversalTools.ts`), the "AI-generated draft" notice (`RoadTools.ts`), contract-risk and training-consent messages, and the official U.S. Copyright Office report titles. The word has a legal or store-defined meaning there.
+- **Owner decision (2026-11-30):** legal and disclosure wording keeps the defined term and was strengthened under ISSUE-1755. It covers: the release disclosure step (`ReleaseWizard.tsx`, 11 strings), Creator Protection (`CreatorProtectionCenter.tsx`, 3 strings, plus its notices and clause text), the "I am an AI, not a lawyer" disclaimers (`LegalTools.ts`, `UniversalTools.ts`), the "AI-generated draft" notice (`RoadTools.ts`), contract-risk and training-consent messages, and the official U.S. Copyright Office report titles. The word has a legal or store-defined meaning there.
 - **Not covered by the guard:** text the models write, messages built in `.ts` files, and email bodies.
 - **Acceptance:** Production shows none of the replaced strings, and the owner has decided the held wording.
+
+### ISSUE-1755: Legal notices, contracts and disclosures did not follow the law they cite
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/legal-wording`; not deployed and not reviewed by an attorney)
+- **Severity:** 🟠 HIGH (a defective copyright notice can be disregarded; overstated perjury and enforceability claims create risk for the artist and the company)
+- **Module:** `services/legal/{takedownNotices,contractEssentials,legalOutputDisclosure}.ts`, `services/creator-protection`, `services/agent/tools/LegalTools.ts`, `modules/legal/components/DMCANoticeGenerator.tsx`, `modules/publishing`, `services/distribution/proprietary-ingestion`
+- **Evidence, fix and open questions:** `docs/legal/COUNSEL_REVIEW_2026-11-30.md`.
+- **Owner or counsel needed:** recorded Terms acceptance at sign-up; unsupported website claims in PrinciplesSection; default "no AI used" answers sent without the artist's statement.
+- **Acceptance:** An attorney has approved the texts, and production shows the new notice, draft and disclosure behavior.
+
+### ISSUE-1756: Every takedown release message fails structural validation
+
+- **Status:** 🔴 OPEN (2026-11-30)
+- **Severity:** 🟡 MEDIUM (the app's takedown request uses a Cloud Function, so this path may be unused; not traced)
+- **Module:** `services/distribution/proprietary-ingestion/IngestionNotificationService.ts` (`validateIngestionNotificationXML`)
+- **Evidence:** `generateIngestionNotification(..., { action: 'Takedown' })` returns "Missing required element: <NewReleaseMessage> root element". Found while testing ISSUE-1755; not caused by it.
+- **Fix:** Not started. Validate a takedown against its own message type.
+- **Acceptance:** A takedown message builds and validates.

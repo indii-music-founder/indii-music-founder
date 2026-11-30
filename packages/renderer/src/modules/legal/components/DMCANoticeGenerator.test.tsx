@@ -78,4 +78,30 @@ describe('DMCANoticeGenerator', () => {
         // At least one should be in the rendered output (may be hidden before generation)
         expect(copyIcon !== null || downloadIcon !== null || screen.getAllByRole('button').length > 0).toBe(true);
     });
+
+    it('needs a typed signature, capacity and confirmation, and withdraws them when the form changes', () => {
+        render(<DMCANoticeGenerator />);
+        const generate = screen.getByRole('button', { name: /Generate DMCA Notice/ });
+        const type = (element: Element, value: string) => fireEvent.change(element, { target: { value } });
+        type(screen.getByPlaceholderText(/youtube\.com\/watch/), 'https://example.test/1');
+        type(screen.getByPlaceholderText('My Song Title'), '<b>Signal</b>');
+        type(screen.getByPlaceholderText('Your name or company name'), 'A. Artist');
+        type(screen.getByPlaceholderText('legal@yourdomain.com'), 'a@example.com');
+        type(screen.getByLabelText(/Mailing Address/), '1 Main St');
+        type(screen.getByLabelText(/Telephone/), '555-0100');
+        type(screen.getByLabelText(/You are signing as/), 'owner');
+        expect(generate).toBeDisabled();
+
+        type(screen.getByLabelText(/Electronic signature/), 'A. Artist');
+        expect(generate).toBeDisabled();
+        fireEvent.click(screen.getByRole('checkbox'));
+        expect(generate).toBeEnabled();
+        fireEvent.click(generate);
+        expect(screen.getByText(/Under penalty of perjury, I state/)).toHaveTextContent('/s/ A. Artist');
+
+        type(screen.getByLabelText(/Telephone/), '555-0199');
+        expect(screen.queryByText(/Under penalty of perjury, I state/)).not.toBeInTheDocument();
+        expect(screen.getByRole('checkbox')).not.toBeChecked();
+        expect(generate).toBeDisabled();
+    });
 });
