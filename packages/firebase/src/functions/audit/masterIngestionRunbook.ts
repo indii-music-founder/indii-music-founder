@@ -6,6 +6,7 @@ import { buildSemanticNode, projectSemanticNode } from '../catalog/semanticProje
 import {
     ensureMasterAdminState,
     readMasterAdminState,
+    setMasterLinkedRelease,
     setMasterOpenTasks,
     transitionMasterLifecycle,
 } from './masterFsm';
@@ -257,6 +258,17 @@ export async function evaluateAdminLock(
     if (outstanding.length > 0) {
         return { lockable: false, reason: `${outstanding.length} split signature(s) outstanding` };
     }
+    // Every person named in either stream needs an executed task. Without this,
+    // a release with no tasks at all passed vacuously and locked unsigned.
+    const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+    const signedNames = new Set(releaseSignatures.map((document) => {
+        const refs = (document.data()['entityRefs'] ?? {}) as Record<string, unknown>;
+        return nameKey(String(refs['collaboratorId'] ?? ''));
+    }));
+    const unsigned = new Set([...recording, ...publishing].map((row) => nameKey(row.name)).filter((name) => !signedNames.has(name)));
+    if (unsigned.size > 0) {
+        return { lockable: false, reason: `${unsigned.size} collaborator(s) have no signature on record` };
+    }
 
     const signatories = releaseSignatures.map((document) => {
         const data = document.data();
@@ -401,6 +413,62 @@ async function transition(userId: string, masterHash: string, to: MasterLifecycl
     }
 }
 
+export interface LockAttempt {
+    locked: boolean;
+    ledgerReceiptId: string | undefined;
+    reason: string;
+    transition?: { to: MasterLifecycleStatus; changed: boolean };
+}
+
+/**
+ * ADMIN_LOCK step shared by the runbook and the split-lock recheck consumer
+ * (BOS plan §3.3): evaluate the lock for the bound release, write the
+ * content-addressed ledger receipt, project the private catalog node, and
+ * transition to ADMIN_LOCKED. A withheld lock writes nothing.
+ */
+export async function lockMasterIfReady(params: {
+    userId: string;
+    masterHash: string;
+    generation: string;
+    releaseId: string;
+}): Promise<LockAttempt> {
+    const release = await loadRelease(params.userId, params.releaseId);
+    if (!release) return { locked: false, ledgerReceiptId: undefined, reason: 'linked release missing' };
+    const evaluation = await evaluateAdminLock(params.userId, params.releaseId, release);
+    if (!evaluation.lockable || !evaluation.splits || !evaluation.signatories) {
+        console.log(`[MasterIngestionRunbook] ${params.masterHash}: lock withheld — ${evaluation.reason}`);
+        return { locked: false, ledgerReceiptId: undefined, reason: evaluation.reason };
+    }
+    const metadata = (release['metadata'] ?? {}) as Record<string, unknown>;
+    const lockedAtIso = new Date().toISOString();
+    const receipt = buildLedgerReceipt({
+        userId: params.userId,
+        masterHash: params.masterHash,
+        generation: params.generation,
+        releaseId: params.releaseId,
+        evaluation: { ...evaluation, splits: evaluation.splits, signatories: evaluation.signatories },
+        identifiers: {
+            isrc: typeof metadata['isrc'] === 'string' ? metadata['isrc'] : undefined,
+            iswc: typeof metadata['iswc'] === 'string' ? metadata['iswc'] : undefined,
+            upc: typeof metadata['upc'] === 'string' ? metadata['upc'] : undefined,
+        },
+        lockedAtIso,
+    });
+    await writeLedgerReceipt(receipt);
+    const persistedReceipt = await getDb().collection('users').doc(params.userId).collection('admin_ledger').doc(String(receipt['id'])).get();
+    const projection = await projectLockedReceipt(params.userId, persistedReceipt.data() ?? {}, release);
+    if (!projection.projected) {
+        console.log(`[MasterIngestionRunbook] ${params.masterHash}: private catalog projection skipped — ${projection.reason}`);
+    }
+    const locked = await transition(params.userId, params.masterHash, 'ADMIN_LOCKED', 'runbook', `ledger receipt ${receipt['id']} written`, { ledgerReceiptId: String(receipt['id']) });
+    return {
+        locked: locked.changed || locked.to === 'ADMIN_LOCKED',
+        ledgerReceiptId: String(receipt['id']),
+        reason: evaluation.reason,
+        transition: locked,
+    };
+}
+
 export const masterIngestionRunbookFn = (inngestClient: Inngest) =>
     inngestClient.createFunction(
         {
@@ -451,6 +519,7 @@ export const masterIngestionRunbookFn = (inngestClient: Inngest) =>
                 if (!release) {
                     return { linkedReleaseId, releaseAuditRequested: false, splits: await transition(payload.userId, payload.masterHash, 'SPLITS_PENDING', 'runbook', 'linked release missing') };
                 }
+                await setMasterLinkedRelease(payload.userId, payload.masterHash, linkedReleaseId);
                 await dispatchAuditRequested(inngestClient, {
                     name: 'admin/audit.requested',
                     data: { userId: payload.userId, entityType: 'release', entityRefs: { releaseId: linkedReleaseId, masterHash: payload.masterHash } },
@@ -466,41 +535,14 @@ export const masterIngestionRunbookFn = (inngestClient: Inngest) =>
                 if (!binding.linkedReleaseId) {
                     return { locked: false, ledgerReceiptId: undefined };
                 }
-                const release = await loadRelease(payload.userId, binding.linkedReleaseId);
-                if (!release) return { locked: false, ledgerReceiptId: undefined };
-                const evaluation = await evaluateAdminLock(payload.userId, binding.linkedReleaseId, release);
-                if (!evaluation.lockable || !evaluation.splits || !evaluation.signatories) {
-                    console.log(`[MasterIngestionRunbook] ${payload.masterHash}: lock withheld — ${evaluation.reason}`);
-                    return { locked: false, ledgerReceiptId: undefined };
-                }
-                const metadata = (release['metadata'] ?? {}) as Record<string, unknown>;
-                const lockedAtIso = new Date().toISOString();
-                const receipt = buildLedgerReceipt({
+                const result = await lockMasterIfReady({
                     userId: payload.userId,
                     masterHash: payload.masterHash,
                     generation: payload.generation ?? '0',
                     releaseId: binding.linkedReleaseId,
-                    evaluation: { ...evaluation, splits: evaluation.splits, signatories: evaluation.signatories },
-                    identifiers: {
-                        isrc: typeof metadata['isrc'] === 'string' ? metadata['isrc'] : undefined,
-                        iswc: typeof metadata['iswc'] === 'string' ? metadata['iswc'] : undefined,
-                        upc: typeof metadata['upc'] === 'string' ? metadata['upc'] : undefined,
-                    },
-                    lockedAtIso,
                 });
-                await writeLedgerReceipt(receipt);
-                const persistedReceipt = await getDb().collection('users').doc(payload.userId).collection('admin_ledger').doc(String(receipt['id'])).get();
-                const projection = await projectLockedReceipt(
-                    payload.userId,
-                    persistedReceipt.data() ?? {},
-                    release,
-                );
-                if (!projection.projected) {
-                    console.log(`[MasterIngestionRunbook] ${payload.masterHash}: private catalog projection skipped — ${projection.reason}`);
-                }
-                const locked = await transition(payload.userId, payload.masterHash, 'ADMIN_LOCKED', 'runbook', `ledger receipt ${receipt['id']} written`, { ledgerReceiptId: String(receipt['id']) });
-                transitions.push(locked);
-                return { locked: locked.changed || locked.to === 'ADMIN_LOCKED', ledgerReceiptId: String(receipt['id']) };
+                if (result.transition) transitions.push(result.transition);
+                return { locked: result.locked, ledgerReceiptId: result.ledgerReceiptId };
             });
 
             const finalState = await readMasterAdminState(payload.userId, payload.masterHash);

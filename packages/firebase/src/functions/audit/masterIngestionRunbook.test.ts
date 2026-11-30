@@ -157,6 +157,22 @@ describe('evaluateAdminLock (human-gate observation)', () => {
         expect(evaluation.splits?.publishing[0]).toEqual({ collaboratorId: 'Ana Artist', shareBasisUnits: 600_000 });
     });
 
+    it('withholds the lock when no signature was ever recorded (no vacuous pass)', async () => {
+        queryDocs = [];
+        const evaluation = await evaluateAdminLock('user-1', 'rel-1', release);
+        expect(evaluation).toMatchObject({ lockable: false, reason: '3 collaborator(s) have no signature on record' });
+    });
+
+    it('withholds the lock when someone named in the splits has no signature task', async () => {
+        queryDocs = [
+            { id: 'sig-1', data: () => ({ type: 'SPLIT_SIGNATURE_OUTSTANDING', status: 'executed', entityRefs: { releaseId: 'rel-1', collaboratorId: 'ana  artist' } }) },
+            { id: 'sig-2', data: () => ({ type: 'SPLIT_SIGNATURE_OUTSTANDING', status: 'executed', entityRefs: { releaseId: 'rel-1', collaboratorId: 'Zed Producer' } }) },
+            { id: 'sig-3', data: () => ({ type: 'SPLIT_SIGNATURE_OUTSTANDING', status: 'executed', entityRefs: { releaseId: 'rel-OTHER', collaboratorId: 'Wren Writer' } }) },
+        ];
+        const evaluation = await evaluateAdminLock('user-1', 'rel-1', release);
+        expect(evaluation).toMatchObject({ lockable: false, reason: '1 collaborator(s) have no signature on record' });
+    });
+
     it('withholds the lock on float-only splits that merely look like 100', async () => {
         const floaty = { metadata: { splits: [{ legalName: 'A', percentage: 33.333333 }, { legalName: 'B', percentage: 33.333333 }, { legalName: 'C', percentage: 33.333334 }], compositionSplits: [{ legalName: 'A', percentage: 100 }] } };
         queryDocs = [];

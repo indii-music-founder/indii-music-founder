@@ -315,8 +315,25 @@ split-lock path.
   - If the splits changed after signing, the lock is refused; it does not fall back to the
     legacy path.
   - The legacy owner-writable task path is relabeled `owner-attested@v1` (ISSUE-1748).
-  - Not yet: re-running the lock automatically when an agreement executes. Today the lock is
-    evaluated only when the runbook runs, which is the same as for the legacy path.
+- **Lock re-check delivered (2026-11-30):** when the last person signs, `agreement.signed`
+  re-runs the lock.
+  - The runbook's bind step records `linkedReleaseId` on the master (optional
+    `MasterAdminStateSchema` field, written by `setMasterLinkedRelease`).
+  - The lock step is one exported function, `lockMasterIfReady`, used by both the runbook
+    and a new relay consumer, `split-lock-recheck`.
+  - That consumer (`functions/events/splitLockRecheck.ts`) takes `agreement.signed` events
+    whose details carry a `releaseId`. It finds up to 20 masters bound to that release that
+    are still `SPLITS_PENDING` and runs the lock for each.
+  - A master that has left `SPLITS_PENDING` is skipped, so redelivery does nothing.
+  - The legacy path now also needs an executed task for every person named in the splits.
+    With no tasks it used to lock with no signatories (ISSUE-1749).
+  - Limits:
+    - Masters bound before this change have no `linkedReleaseId` until the runbook runs again
+      for them.
+    - The runbook and the consumer can lock the same master at the same moment. The guarded
+      lifecycle transition admits only one, but each can write a ledger receipt (receipt ids
+      include the lock time), leaving one unreferenced receipt. This was already true of
+      Inngest step retries.
 
 ### 3.4 Exit gate
 - Golden-file tests per template (same input → byte-identical text and hash).
@@ -602,6 +619,36 @@ math as the payout path (Jev p=0.88).
 
   Next: re-run the lock automatically on `agreement.signed` (relay consumer), then the
   signing page.
+
+
+- **2026-11-30 (`/go` unit 11):** the split lock re-runs when the last signature lands (see §3.3).
+  - Consumer tests 6/6. Mutations caught:
+    - accepting every event fails 1;
+    - skipping a bound master fails 2;
+    - allowing `/` in the release id fails 1.
+  - Runbook tests 19/19, with 2 new. Removing the every-person check fails both.
+  - Local-real Firestore emulator run passed 11/11, using the real agreement flow, the real
+    relay with the production consumer list, and the real lock:
+    - before signatures, the lock is withheld;
+    - one of two signatures creates no delivery and the master keeps waiting;
+    - the second signature produces one `split-lock-recheck` delivery;
+    - the master reaches `ADMIN_LOCKED` with a receipt that carries both signers' uids and
+      `indii-signature@v1`;
+    - a master bound to another release is untouched;
+    - redelivery is a no-op.
+  - The first emulator run found ISSUE-1749: with no signature tasks, the legacy lock locked
+    the master before anyone signed. Fixed in this unit.
+  - Gates:
+    - typecheck and firebase build pass;
+    - shared 839/839;
+    - firebase non-emulator suite 2,608 passed;
+    - lint 0 errors;
+    - test-quality and ledger validator clean.
+  - Two firebase test files fail locally with or without this change and were not touched:
+    `stripe/redirectAndSsrfSecurity` (no default app) and one `agentLoopCron` timing case.
+
+  Next: the signing page (app route that reads the link token, shows the text, collects the
+  typed name).
 
 ---
 

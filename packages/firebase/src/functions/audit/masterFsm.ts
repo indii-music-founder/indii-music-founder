@@ -205,6 +205,14 @@ export async function setMasterOpenTasks(userId: string, masterHash: string, ope
     );
 }
 
+/** Record which release this master is bound to (bookkeeping; no lifecycle change). */
+export async function setMasterLinkedRelease(userId: string, masterHash: string, releaseId: string): Promise<void> {
+    await docPath(userId, masterHash).set(
+        { linkedReleaseId: releaseId, updatedAt: Timestamp.now(), serverUpdatedAt: FieldValue.serverTimestamp() },
+        { merge: true },
+    );
+}
+
 /** ISO-string domain object → Firestore document (timestamps where rules demand). */
 function toFirestoreState(state: Record<string, unknown>): Record<string, unknown> {
     const now = Timestamp.now();

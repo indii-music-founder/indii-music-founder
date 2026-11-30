@@ -126,6 +126,8 @@ export const MasterAdminStateSchema = z
         ledgerReceiptId: z.string().regex(/^[0-9a-zA-Z_.-]{1,128}$/).optional(),
         /** Set when lifecycle reaches DISTRIBUTION_READY (ERN digest reference). */
         distributionReadyRef: z.string().min(1).max(256).optional(),
+        /** Release this master is bound to, set by the runbook; lets a signed split sheet re-check the lock. */
+        linkedReleaseId: z.string().min(1).max(200).optional(),
         createdAt: z.string().datetime(),
         updatedAt: z.string().datetime(),
     })

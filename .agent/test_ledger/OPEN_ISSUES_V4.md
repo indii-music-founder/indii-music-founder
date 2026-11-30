@@ -4689,3 +4689,13 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Change:** An executed in-app split sheet (BOS plan §3.3) is now the preferred lock evidence. It locks only if the release's current splits re-render to the signed content hash, and its record carries real signer uid, signature hash, signing time and per-line `payeeUid`. If a signed sheet no longer matches, the lock is refused; it does not fall back to the legacy path. The legacy task path is recorded as `owner-attested@v1` with no claimed signing time, and payouts never route to unbound lines.
 - **Remaining:** Owner decision on retiring the legacy task path once the signing page ships. Existing ledger receipts written before this change still say `split-invitation@v1`; read those as owner-attested.
 - **Acceptance:** After the legacy path is retired or kept by decision, no receipt claims a collaborator signature without that collaborator's in-app signature.
+
+### ISSUE-1749: Split lock passed with zero signatures on record
+
+- **Status:** 🟡 PARTIAL (2026-11-30 — guarded on `claude/nice-planck-zucn3x`; production receipts written before the guard are unaudited.)
+- **Severity:** 🟠 HIGH (a master could reach ADMIN_LOCKED, and its splits feed payouts, with no one having signed)
+- **Module:** `packages/firebase/src/functions/audit/masterIngestionRunbook.ts` (`evaluateAdminLock`, legacy task path)
+- **Evidence:** The legacy path withheld the lock only while a `SPLIT_SIGNATURE_OUTSTANDING` task for the release was not `executed`. With no tasks at all, nothing was outstanding, so any release whose splits totalled exactly 100% locked with an empty signatory list. Found by a local Firestore emulator run on 2026-11-30: the runbook's lock step locked a freshly bound master before anyone signed (reason "all signatures executed and splits resolve exactly").
+- **Change:** The legacy path now also requires an executed task for every person named in either split stream (names compared trimmed, case-insensitive, with internal spaces collapsed). Zero tasks now withholds the lock with "N collaborator(s) have no signature on record". Unit tests cover the empty and partially covered cases, and the emulator run now shows the lock withheld until the in-app split sheet is fully signed.
+- **Remaining:** Production `admin_ledger` receipts with an empty `signatories` list were written through this gap and need an audit (no production access from this session). Retiring the legacy path is tracked under ISSUE-1748.
+- **Acceptance:** No ADMIN_LOCKED master has a ledger receipt without a signatory for every split holder; the production audit finds none, or lists and reopens them.
