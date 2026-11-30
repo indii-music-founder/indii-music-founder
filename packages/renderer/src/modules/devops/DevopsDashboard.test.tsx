@@ -28,4 +28,17 @@ describe('DevopsDashboard', () => {
         expect(screen.queryByRole('button', { name: /deploy production/i })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /run tests/i })).not.toBeInTheDocument();
     });
+
+    it('does not claim a local dev server in a production build', () => {
+        vi.stubEnv('DEV', false);
+        render(<DevopsDashboard />);
+        expect(screen.getByText('Not running here')).toBeInTheDocument();
+        expect(screen.queryByText(/^Port /)).not.toBeInTheDocument();
+        vi.unstubAllEnvs();
+    });
+
+    it('shows no invented log times', () => {
+        render(<DevopsDashboard />);
+        expect(screen.queryByText(/\[\d{2}:\d{2}:\d{2}\]/)).not.toBeInTheDocument();
+    });
 });

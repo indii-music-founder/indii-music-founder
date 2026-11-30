@@ -4070,6 +4070,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Fix:** render modal dialogs above the agent panel (or dock the panel while a modal is open); close or route past the Boardroom overlay when the URL names a module.
 - **Change (branch `antigravity/studio-publishing-fixes-1697-1698`, 2026-11-24):** (1) `ReleaseWizard` backdrop overlay raised from `z-[100]` to `z-[700]` (above floating `ChatOverlay` at `z-[600]`, below Boardroom/modals/toasts) while preserving `lg:pr-[calc(var(--right-panel-width,0px)+1rem)]` clearance for `RightPanel`; (2) `useURLSync` now calls `setConversationMode('department')` when resolving an explicit `/<module>` route on initial load or module navigation so deep links like `/publishing` reveal the target module instead of staying under the Boardroom overlay (root `/` preserves Boardroom). Structural tests: `ReleaseWizard.test.tsx` (10/10) and `useURLSync.test.ts` (22/22). Jev: not needed, z-index and URL sync only.
 - **Acceptance:** with the chat panel open, every Create Release field is visible and receives input; a direct /publishing link opens Publishing.
+- **Regression found (2026-11-29, production):** direct links to /licensing and /social opened Boardroom on the first load. Separate cause: ISSUE-1740.
 
 ### ISSUE-1698: Publishing analytics and payouts fail with permission errors for the owner account
 
@@ -4218,6 +4219,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 - **Workspace prompt change (2026-11-23, branch `claude/workspace-prompt`):** the prompt protects work on this device, but on a page load there usually is none, yet it asked whenever another device (desktop app, another browser) had saved last. `useWorkspaceSync` now loads the newer cloud copy without asking when this device has no notes, referenced assets, selected plan or typed prompt that the cloud copy lacks (`hasLocalWorkToLose`); otherwise it asks as before. This applies the cloud copy instead of keeping an empty local one, so it does not reopen the overwrite risk Codex raised on #1002. Tests: `useWorkspaceSync.workToLose.test.ts` (3); hooks suites 21 files passed; renderer tsc 0 errors; ESLint 0 errors. Not verified live; the slow canvas save part is covered by the 2026-11-23 production check (~19-22 s).
 - **Canvas save performance & dirty-baseline repair (2026-11-26, branch `fix/v4-batch2-royalty-nle-canvas`):** Added direct async `CanvasOperationsService.saveCanvasBlob()` (`toCanvasElement` + `HTMLCanvasElement.toBlob`) to eliminate synchronous 3000x3000 base64 data-URL encode/decode on the main thread, parallelized post-upload layer/session cloud persistence in `useCreativeCanvas.saveCanvas()`, and synced `baselineJsonRef`/`dirtyRef` upon full cloud persistence. Structural tests pass (`CanvasOperationsService.saveBlob.test.ts`, `CreativeCanvas.test.tsx`); live production save timing check remains pending.
+- **Canvas save (2026-11-29, production, owner's session, after the relay write loop stopped):** Save Canvas on the 3000×3000 original: button busy 0.3–17.2 s, "Saved to gallery & cloud!" at 17.2 s, tile at 21.2 s; the copy is 3000×3000 (17,186,051 bytes). Closing the canvas raised no unsaved-changes prompt. The write loop is therefore not what makes this save slow today. Per-phase timings were not captured (no console line, no resource entries).
+
 ### ISSUE-1709: Nine remote MCP tools are wired to agents without function declarations
 
 - **Status:** 🟡 PARTIAL — declarations added on branch `claude/mcp-tool-declarations`; no live call made yet
@@ -4334,7 +4337,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1718: Desktop builds ship without MCP servers, execution scripts or agent catalog; v2.0.0 release upload failed
 
-- **Status:** 🟡 PARTIAL — v2.0.0 published with MCP servers; not yet seen connecting in an installed app
+- **Status:** ✅ FIXED — installed 2.0.6 connects to both MCP servers (2026-11-29)
 - **Severity:** 🟠 HIGH
 - **Module:** Desktop packaging (`electron-builder.json`, `package.json`), `scripts/verify-packed-mcp.cjs`, `.github/workflows/release.yml`
 - **Evidence:** 2026-11-23, packaged 2.0.0 app logged "[MCP] Local MCP server is not built; skipping local MCP connection"; its `Resources/` held no `mcp-server-local`, `mcp-server-harness`, `execution` or `agents`. `package.json` carried its own `build` block, which electron-builder uses instead of `electron-builder.json`, so `beforePack` (MCP bundling), `afterPack` (pack verification) and every `extraResources` entry were silently skipped. With the JSON config active: `win.signingHashAlgorithms` fails the electron-builder 26 schema, and electron-builder drops `node_modules` from `extraResources` even with an explicit filter, so the bundled local MCP server crashed on start (`Cannot find module 'ffprobe-static'`; afterPack: "MCP error -32000: Connection closed"). Release run actions/runs/45247439287 built the DMG, then the publish step failed with "no matches found for `dist-electron/latest.yml`": `nullglob` only drops unmatched globs, and the manifest names were literals. The v2.0.0 release page exists with no files.
@@ -4343,6 +4346,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** re-tagged v2.0.0 Release run is green with DMG, blockmap and `latest-mac.yml` attached; the installed app connects to the local MCP server.
 - **Release (2026-11-23):** merged as `f4dc8b904` (#1024); v2.0.0 Release run https://github.com/indii-music-founder/indii-music-founder/actions/runs/45252898158 green with all three assets (DMG grew from ~295 MB to ~682 MB with the bundled servers, scripts and catalog).
 - **Installed check (2026-11-28, 2.0.4):** both bundled servers run as children of the app process (pid 51319, up 2 d 7 h). A live child process is not proof of a tool call; no tool was called.
+- **Installed check (2026-11-29, 2.0.6):** the app logged "[MCP] Successfully connected to local server" and "Connected to harness MCP Server over Stdio". Started directly from the installed bundle, both servers list 8 tools and answer a real call (`blender_get_status` found Blender 5.2.2; `list_harness_catalog` returned the catalog). RAW conversion is still not built in CI (see "Not covered").
+- **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46255837699
 
 ### ISSUE-1719: v2.0.0 desktop release can't sign in ("Missing VITE_FIREBASE_API_KEY in .env"); unsigned DMG shows "damaged"
 
@@ -4355,6 +4360,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Ad-hoc signing & v2.0.2 prep (2026-11-24, branch `antigravity/desktop-adhoc-signing-202`):** set `"mac": { "identity": "-" }` in `electron-builder.json` (keeping `hardenedRuntime: false`, `gatekeeperAssess: false`, `notarize: false`), added `codesign --verify --deep --strict --verbose=2 "dist-electron/mac-arm64/indii.music.app"` after packaging in `.github/workflows/release.yml`, and bumped the workspace version to `2.0.2` so `v2.0.2` can be tagged cleanly after merge. Local `npm run build:studio` + `CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --arm64 --publish never` sealed all 727 bundle files with `Signature=adhoc` and passed `codesign --verify --deep --strict` (`valid on disk`, `satisfies its Designated Requirement`). Quarantine Gatekeeper prompt and v2.0.2 DMG sign-in remain pending tag release on macOS. Jev: not needed, build configuration and version bump only.
 - **Acceptance:** a new v2.0.x DMG signs in with no manual steps beyond the first-open warning.
 - **Installed check (2026-11-28, 2.0.4):** `codesign -dv` reports `Signature=adhoc`; no quarantine attribute is present. How the owner's first open and sign-in went was not observed.
+- **Installed check (2026-11-29, 2.0.6):** the saved session was restored after the keychain prompt; a fresh sign-in was not done. The DMG was fetched with curl, which sets no quarantine mark, so the first-open Gatekeeper check was not exercised. Until the prompt was answered (32 minutes) the whole app was blocked; its first App Check token request was then aborted and the next succeeded.
 
 ### ISSUE-1720: Boardroom follow-ups — autorater fast model, unused CommandBar removal, and ISSUE-757 memory-recall e2e flake
 
@@ -4461,7 +4467,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1731: Desktop log records full request URLs (session ids, API key) and rolls over in about 30 minutes
 
-- **Status:** 🟡 PARTIAL — query strings dropped on branch `claude/scrollbar-and-log-urls`; volume already addressed in 2.0.5
+- **Status:** ✅ FIXED — no query strings in the installed 2.0.6 log (2026-11-29)
 - **Merge reconciliation (2026-11-28):** Renumbered from ISSUE-1728 because the deployment fix independently used that ID; both findings are retained.
 - **Severity:** 🟠 HIGH
 - **Module:** `packages/main/src/security/index.ts`, `packages/main/src/security/csp.ts`
@@ -4469,6 +4475,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Change (branch):** `logSafeUrl` keeps origin and path only, used at all three call sites. Test: `logSafeUrl.test.ts`, including a source check that fails on a raw `details.url` in a log call.
 - **Acceptance:** an installed build with this change writes no query string from a request URL.
 - **Release (2026-11-29):** v2.0.6 (run https://github.com/indii-music-founder/indii-music-founder/actions/runs/46255837699) is built from `837edc370`, which contains this change. A local package of the same version had no raw `details.url` in its main process. An installed 2.0.6 log has not been read.
+- **Installed check (2026-11-29, 2.0.6):** from 08:43 to 11:01 no request line in the log carries a query string, including failed Firestore requests and the App Check token call. The log now keeps its startup lines for hours (239 lines in 36 idle minutes). Older log files on disk still contain the old values until they roll over.
+- **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46255837699
 
 ### ISSUE-1729: Bright white scrollbar under the Distribution tabs
 
@@ -4484,7 +4492,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1730: Idle desktop app keeps opening Firestore write-channel requests
 
-- **Status:** 🟡 PARTIAL — server cleanup ran and refused deletes fell to zero (2026-11-29); installed 2.0.6 idle check remains
+- **Status:** ✅ FIXED — server cleanup live; installed 2.0.6 is quiet when idle (2026-11-29)
 - **Severity:** 🟠 HIGH
 - **Module:** `RemoteRelayService.cleanupOld`, `StudioExecutorCore` (30-minute cadence)
 - **Evidence:** 2026-11-28, installed 2.0.4. Log 17:35–18:22: 434 then 433 write sessions, about 0.33 s each, rounds of up to 18 and 8 minutes. Cloud Monitoring, two hours, project-wide: 7,799 DELETEs denied by rules. Owner's records: 145 relay commands older than 24 h (all `executionTarget: studio`) plus 288 responses older than 24 h = 433; `firestore.rules` refuses both kinds.
@@ -4498,6 +4506,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** one scheduled run logs `[RelayPurge]` with `failed: 0`; a build with this change idles 35 minutes with no repeating write sessions; denied client DELETEs fall to near zero in Cloud Monitoring.
 - **First scheduled run (2026-11-29 04:20 Detroit):** `[RelayPurge] { deleted: 485, kept: 0, failed: 0, truncated: false }` across all artists; the owner's 433 records are gone. Cloud Monitoring, client DELETEs denied by rules per hour: about 3,465 steadily overnight, 2,167 in the hour of the run, then 0 and 0. The installed app was still 2.0.4, so the drop comes from the records being gone.
 - **Still open:** a build with the client change idling 35 minutes (the owner has 2.0.4; v2.0.6 was published 2026-11-29 from `837edc370` and contains it). Whether the loop caused the slow saves in ISSUE-1707/1708 remains unproven.
+- **Installed check (2026-11-29, 2.0.6 from the release DMG, hashes verified):** 09:17–09:53 idle, signed in: no write-channel line in the log, and refused DELETEs stayed at 0 in every hour from 10:53 to 14:53 UTC. 2.0.6 logs only failed requests, so traffic was measured too: the app's network process sent 15 KB and received 11 KB in 120 s of idle (about 404 KB sent in total since 08:43). Whether the loop caused ISSUE-1707/1708 remains unproven.
+- **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46255837699
 
 ### ISSUE-1732: Two milestone storage tests fail on Node 25
 
@@ -4546,6 +4556,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** on production at 557 px height, a mouse wheel reaches the end of Finance and Legal, and no panel button overlaps a header control.
 - **Production check (2026-11-29, build `index-CKGFQpYM.js`, owner's session, 1440×557, real mouse wheel):** Finance reaches its end (338/338 px) and Legal reaches its end (158/158 px); Social, which hid about 6,100 px, scrolls through its full content (6,131 px). `main` no longer overflows on any of the three, and no header button overlaps the panel button on Finance or Legal. Licensing, Publishing, DevOps and Screenwriter were not re-measured after the change.
 - **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46220892993
+- **Remaining pages (2026-11-29, production, 1440×557, mouse wheel):** Licensing 423/423 px, DevOps 72/72 px, Screenwriter 334/334 px; Publishing fits its window. No header button overlaps the panel button on Licensing, DevOps or Screenwriter (Publishing shows none).
 
 ### ISSUE-1736: Any scroll area without a scrollbar class shows the browser's white bar
 
@@ -4579,3 +4590,91 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Verified:** full local suite 13,833 passed, 0 errors, exit 0; unit tests green on the merge commit's deploy run.
 - **Closure evidence:** commit 837edc370 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46220892993
 
+### ISSUE-1739: The local MCP server prints a dotenv banner into its protocol channel
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/mcp-stdout-clean`; not yet in a release
+- **Severity:** 🟢 LOW
+- **Module:** `packages/mcp-server-local/src/index.ts`, `scripts/verify-bundled-mcp.mjs`
+- **Evidence:** 2026-11-29, installed 2.0.6: the server's first stdout line is "◇ injected env (0) from …". stdout carries MCP messages; the client skips the line and continues, but reports a parse error. The same line was visible on 2026-11-23 and was not logged then.
+- **Cause:** dotenv 17 prints a banner to stdout unless `quiet` is set.
+- **Change (branch):** `quiet: true`. The pack check, which runs on every desktop build, now fails on any non-protocol stdout; it fails on the old server with that exact line and passes on the new one.
+- **Acceptance:** the server in a released build writes only protocol messages to stdout.
+
+### ISSUE-1740: Direct links open Boardroom when another device was last in Boardroom
+
+- **Status:** 🟡 PARTIAL — on production in e65464267; the two-device case is not yet reproduced
+- **Severity:** 🟠 HIGH
+- **Module:** `useWorkspaceSync`
+- **Evidence:** production 2026-11-29: opening /licensing landed on /creative with Boardroom over it, and opening /social landed on / in Boardroom; both worked when repeated. The owner's desktop app was in Boardroom at the time.
+- **Cause (from code):** the workspace snapshot contains `currentModule` and `conversationMode`. Since #1026 (ISSUE-1708) a newer snapshot from another device is applied without asking, after the URL has already chosen the page. #1026 was reviewed for lost work only; navigation was missed.
+- **Change (branch):** on any page address the snapshot restores work but not the module or Boardroom overlay; on the home page both are restored as before. A source guard covers both apply sites.
+- **Production evidence (2026-11-29, web, owner account):** deploy https://github.com/indii-music-founder/indii-music-founder/actions/runs/46318257673 succeeded. Direct links to /social, /licensing, /publishing and /distribution each stayed put. Whether another device was last in Boardroom at that moment is unknown.
+- **Acceptance:** with another device last in Boardroom, a direct link to /social opens Social on production.
+
+### ISSUE-1741: Publishing release card badges spill outside the card
+
+- **Status:** 🟡 PARTIAL — on production in e65464267, not enough; second part on branch `claude/screenwriter-empty-draft`
+- **Severity:** 🟢 LOW
+- **Module:** `modules/publishing/components/ReleaseStatusCard.tsx`
+- **Evidence:** production 2026-11-29, 1440 px: the genre and status badges and the delete button of "Assembly Line Halo" sit to the right of its card. The badges' `@lg` measured the page rather than the card, and the text column could not shrink.
+- **Change (branch):** the card is its own container; text truncates; a narrow card shows its status in the text line. The two icon-only buttons have names.
+- **Production evidence (2026-11-29, web, owner account):** the delete button is inside, but with both panels open the card is 160 px wide: the title has no room and the status text still leaves the card. Cause: the grid picks its columns from the window, not the page. The branch sizes the grid by its own width and lets the text line wrap.
+- **Acceptance:** nothing leaves the card at 1440 px on production.
+
+### ISSUE-1742: Screenwriter opens on invented scenes
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Severity:** 🟡 MEDIUM
+- **Module:** `modules/screenwriter/ScreenwriterDashboard.tsx` (`DEFAULT_SCENES`, `createDefaultDraft`)
+- **Evidence:** production 2026-11-29: three hard-coded scenes and a song concept fill a new draft and can be exported or sent to Creative Studio as if they were the artist's. Breaks the no-mock-data rule.
+- **Change (branch):** a new draft has no concept and no scenes, with one empty state on every tab. Export and Creative Studio need a scene. An empty draft saves, so removing the last scene no longer brings old scenes back; merely opening the page creates no cloud draft. The made-up screenplay title is now the project's name. Drafts already saved with the samples keep them.
+- **Acceptance:** a new draft starts empty with an honest empty state; saved drafts are unchanged.
+
+### ISSUE-1743: Every page load is treated as a sign-out, so Instagram cannot connect and local work is wiped
+
+- **Status:** 🟡 PARTIAL — on production in e65464267 and working; reconnect now stops at ISSUE-1746
+- **Severity:** 🔴 CRITICAL
+- **Module:** `packages/renderer/src/providers/AppInitializationProvider.tsx` (`AuthInitializationProvider`)
+- **Evidence:** production 2026-11-29, web, owner's real account: two Instagram reconnects, both accepted by Facebook with the same four scopes, ended at "OAuth state mismatch". Health stayed RECONNECT_REQUIRED and the exchange function logged no call. A diagnostic marker under an OAuth key was gone after an ordinary same-site reload while a plain key beside it survived.
+- **Cause:** the page starts with no user until Firebase answers. The provider read that as signed out and ran the account-boundary cleanup with no account, while the last-account marker still named the artist, so everything account-owned was cleared.
+- **Reach (from code):** Spotify, Instagram, TikTok, Gmail and Outlook connections that return by page load; local Screenwriter and workflow drafts, community webhook, visa checklist, tool approvals, offline audio and media caches. Each reload cleared them for the same artist. Only the OAuth keys were observed on production.
+- **Change (branch):** the signed-out cleanup waits for a real answer from sign-in; a timed-out check is not an answer. A sign-out and a change of account clear as before, and the OAuth state check is unchanged.
+- **Production evidence (2026-11-29, web, owner account):** deploy https://github.com/indii-music-founder/indii-music-founder/actions/runs/46318257673 succeeded. The same marker test now survives a reload, and an Instagram reconnect passed the state check and reached `analyticsExchangeToken` for the first time. Health is still RECONNECT_REQUIRED because of ISSUE-1746.
+- **Acceptance:** on production an Instagram reconnect finishes and the health status leaves RECONNECT_REQUIRED.
+
+### ISSUE-1744: Creative Hub's mode pill covers Back, Forward and Journeys
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Severity:** 🟠 HIGH
+- **Module:** `modules/creative/components/CreativeNavbar.tsx`, `CanvasModePicker.tsx`
+- **Evidence:** production 2026-11-29, 1440 px with both side panels open: the header row is 543 px wide, its left group is squeezed to 0 px under the pill, and the right group runs 135 px past the edge, cutting off PLP and the projector.
+- **Cause:** labels appear by viewport width although the panels leave the header a fraction of it, and the row could not wrap.
+- **Change (branch):** the header is a container, labels follow its own width, and it wraps only when too narrow for the icons. Labels give way to icons first, so it stays one row at 543 px. A layout check with compiled Tailwind from 320 to 1500 px finds no covered or cut-off button; the old markup fails it at every desktop width. Icon-only buttons have names.
+- **Acceptance:** every header button is visible and clickable on production at 1440 px with both panels open.
+
+### ISSUE-1745: DevOps claims a local dev server and invented log times on production
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Severity:** 🟢 LOW
+- **Module:** `modules/devops/DevopsDashboard.tsx`
+- **Evidence:** production 2026-11-29: "Local dev (Studio): Port 4243" shown as healthy, and three log lines with fixed times. Breaks the no-mock-data rule.
+- **Change (branch):** the port shows only in a development build, from the real address; the log lines carry no time.
+- **Acceptance:** production shows neither.
+
+### ISSUE-1746: Studio and server use different Meta apps, so Instagram can never finish connecting
+
+- **Status:** 🔴 OPEN — needs the owner: Meta app ID and app secret in Secret Manager
+- **Severity:** 🔴 CRITICAL
+- **Module:** configuration (`VITE_META_APP_ID` against Secret Manager `META_APP_ID` / `META_APP_SECRET`); `analytics/platformTokenExchange.ts`
+- **Evidence:** production 2026-11-29: after the ISSUE-1743 fix a reconnect reached the server and ended with "Meta authorization-code exchange failed". The Studio sends artists to app 1442818421044460, the live `indii.music` app recorded in the ISSUE-1173 audit. The deployed function uses `META_APP_ID` version 3, which is 1840131180337575. Both are public identifiers. Meta only accepts a code from the app that issued it.
+- **Change (branch `claude/screenwriter-empty-draft`):** the Studio sends its app ID; on a mismatch the server stops before the exchange and says trying again will not help. Failures log Meta's status and error numbers only. No credential was changed or read except the public app ID.
+- **Acceptance:** both sides use one Meta app and a production reconnect leaves RECONNECT_REQUIRED.
+
+### ISSUE-1747: Department header actions cover the page title when panels are open
+
+- **Status:** 🟡 PARTIAL — addressed on branch `claude/screenwriter-empty-draft`; not yet seen on production
+- **Severity:** 🟡 MEDIUM
+- **Module:** `components/layout/ThreePanelDashboard.tsx`, `DepartmentJourneyBar.tsx`
+- **Evidence:** production 2026-11-29, Publishing at 1440 px with both panels open: the title group is 0 px wide and the suggestion button sits on top of "PUBLISHING".
+- **Change (branch):** the title keeps its room, the subtitle fills what is left, and actions wrap. The suggestion chip yields below 768 px of page width; the Journeys menu still marks it. A layout check with compiled Tailwind from 343 to 1400 px finds no overlap; the old markup overlaps at 343, 430 and 560 px.
+- **Acceptance:** title and actions do not touch on production at 1440 px with both panels open.

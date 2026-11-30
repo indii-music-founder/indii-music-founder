@@ -2913,3 +2913,17 @@ committing.
 - BUG: The worker skip check in `deploy.yml` used `--format="value(...env[?name=='SOURCE_TREE_HASH'].value)"`. gcloud projections are not JMESPath, so it printed nothing and exited 0; `2>/dev/null || true` hid any hint. The live hash was always empty, so the skip never ran.
 - FIX: `env.filter('name:SOURCE_TREE_HASH').extract('value').flatten()`, read from the latest READY revision. The service template carries the new hash even when its revision was refused, so reading it there would skip a worker that never went live.
 - PREVENTION: `npm run check:deploy-guards` rejects `[?` in a deploy.yml `--format`. Run any gcloud projection against the live resource before relying on it, and print both sides of a skip decision.
+
+## 2026-11-29 — "No user yet" read as "signed out" (AUTH_PENDING_IS_NOT_SIGNED_OUT)
+
+**SEVERITY:** Critical (every reload cleared the returning artist's OAuth state and account-owned local data; ISSUE-1743)
+- BUG: `AuthInitializationProvider` ran `enforceAccountBoundaryCleanup(null)` whenever `user` was null, including the moments before Firebase answers on every load. OAuth callbacks always failed with "state mismatch", which looked like a browser or CSRF problem.
+- FIX: Run the signed-out cleanup only once `authLoading` is false and the check did not time out, or once an account has been seen in this page.
+- PREVENTION: Null auth has three meanings: pending, unanswered, signed out. Never destroy data on the first two. When state vanishes across a redirect, put a marker under the real key and a plain key beside it and reload: only code deletes one and keeps the other.
+
+## 2026-11-29 — OAuth client ID and server secret from different apps (OAUTH_APP_SPLIT)
+
+**SEVERITY:** Critical (Instagram could never connect; ISSUE-1746)
+- BUG: The browser's public app ID (`VITE_META_APP_ID`, GitHub secret) and the server's `META_APP_ID` (Secret Manager) were set separately and named different Meta apps. Consent worked, the code exchange always failed, and "reconnect and try again" hid the cause. It stayed hidden behind ISSUE-1743 because no attempt ever reached the server.
+- FIX: The client sends the app ID it used; the server compares before exchanging and reports a configuration fault. The credential itself must be corrected by the owner.
+- PREVENTION: When an OAuth exchange fails, compare the client ID in the consent URL with the server's before anything else. Log the provider's error numbers, never the body.

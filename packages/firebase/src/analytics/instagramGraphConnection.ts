@@ -23,11 +23,19 @@ export interface FacebookInstagramResolution {
     adAccountId?: string;
 }
 
+export interface MetaErrorNumbers {
+    status?: number;
+    code?: number;
+    subcode?: number;
+}
+
 export class MetaInstagramConnectionError extends Error {
     constructor(
-        readonly code: 'META_TOKEN_EXCHANGE_FAILED' | 'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT' | 'PAGE_SELECTION_REQUIRED' | 'INVALID_FACEBOOK_PAGE_SELECTION',
+        readonly code: 'META_APP_MISMATCH' | 'META_TOKEN_EXCHANGE_FAILED' | 'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT' | 'PAGE_SELECTION_REQUIRED' | 'INVALID_FACEBOOK_PAGE_SELECTION',
         message: string,
         readonly pages: InstagramPageOption[] = [],
+        /** Meta's own error numbers. Never carries a code, token or secret. */
+        readonly provider: MetaErrorNumbers = {},
     ) {
         super(message);
         this.name = 'MetaInstagramConnectionError';
@@ -36,6 +44,7 @@ export class MetaInstagramConnectionError extends Error {
 
 interface FetchResponse {
     ok: boolean;
+    status?: number;
     json(): Promise<unknown>;
     text(): Promise<string>;
 }
@@ -61,10 +70,37 @@ function graphUrl(path: string, params: Record<string, string>): string {
     return url.toString();
 }
 
+async function readMetaErrorNumbers(response: FetchResponse): Promise<MetaErrorNumbers> {
+    const numbers: MetaErrorNumbers = {};
+    if (typeof response.status === 'number') numbers.status = response.status;
+    const body = await response.json().catch(() => null) as { error?: { code?: unknown; error_subcode?: unknown } } | null;
+    if (typeof body?.error?.code === 'number') numbers.code = body.error.code;
+    if (typeof body?.error?.error_subcode === 'number') numbers.subcode = body.error.error_subcode;
+    return numbers;
+}
+
+/**
+ * An authorization code only works for the Meta app that issued it. When the
+ * Studio and the server are configured with different apps every reconnect
+ * fails, so say so instead of asking the artist to try again.
+ */
+export function assertSameMetaApp(clientAppId: unknown, serverAppId: string): void {
+    if (typeof clientAppId !== 'string' || !clientAppId || clientAppId === serverAppId) return;
+    throw new MetaInstagramConnectionError(
+        'META_APP_MISMATCH',
+        'Instagram connection is misconfigured on our side, so trying again will not help. Please contact support.',
+    );
+}
+
 async function readGraphToken(fetcher: GraphFetcher, url: string, stage: string): Promise<GraphTokenResponse> {
     const response = await fetcher(url, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) {
-        throw new MetaInstagramConnectionError('META_TOKEN_EXCHANGE_FAILED', `Meta ${stage} failed. Reconnect Instagram and try again.`);
+        throw new MetaInstagramConnectionError(
+            'META_TOKEN_EXCHANGE_FAILED',
+            `Meta ${stage} failed. Reconnect Instagram and try again.`,
+            [],
+            await readMetaErrorNumbers(response),
+        );
     }
     const body = await response.json() as GraphTokenResponse;
     if (!body.access_token) {

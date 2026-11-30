@@ -21,6 +21,9 @@ export async function verifyBundledMcp(packages = {
             const destination = path.join(isolated, name);
             await cp(packages[name], destination, { recursive: true });
             const client = new Client({ name: 'indii-package-verifier', version: '1.0.0' }, { capabilities: {} });
+            // stdout carries the protocol: any other line surfaces here (ISSUE-1739).
+            const protocolErrors = [];
+            client.onerror = error => protocolErrors.push(error.message);
             let timer;
             try {
                 const verify = async () => {
@@ -58,6 +61,7 @@ export async function verifyBundledMcp(packages = {
                 await Promise.race([verify(), new Promise((_, reject) => {
                     timer = setTimeout(() => reject(new Error(`${name} package verification timed out`)), 20_000);
                 })]);
+                assert.deepEqual(protocolErrors, [], `${name} MCP server wrote non-protocol output to stdout`);
                 console.log(`Verified isolated ${name} MCP package and actual tool responses.`);
             } finally {
                 clearTimeout(timer);

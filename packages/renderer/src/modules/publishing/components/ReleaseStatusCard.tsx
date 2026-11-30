@@ -37,20 +37,22 @@ export const ReleaseStatusCard: React.FC<ReleaseStatusCardProps> = ({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98 }}
-            className={`group relative flex items-center justify-between p-4 rounded-xl border transition-all duration-200 cursor-pointer ${isSelected
+            className={`@container group relative flex items-center justify-between gap-4 p-4 rounded-xl border transition-all duration-200 cursor-pointer ${isSelected
                 ? 'bg-blue-500/5 border-blue-500/40 shadow-[0_0_20px_rgba(59,130,246,0.05)]'
                 : 'bg-[#121212] hover:bg-[#161616] border-gray-800/50 hover:border-gray-700 shadow-lg'
                 }`}
             onClick={() => onOpenDetail?.(release.id)}
         >
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 flex-1 items-center gap-4">
                 {/* Selection Checkbox */}
                 <button
                     onClick={(e) => {
                         e.stopPropagation();
                         onToggleSelection(release.id);
                     }}
-                    className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors ${isSelected
+                    aria-label={`Select ${release.metadata.trackTitle}`}
+                    aria-pressed={isSelected}
+                    className={`w-5 h-5 shrink-0 rounded-md flex items-center justify-center border transition-colors ${isSelected
                         ? 'bg-blue-500 border-blue-500 text-white'
                         : 'border-gray-700 hover:border-gray-500 text-transparent'
                         }`}
@@ -58,7 +60,7 @@ export const ReleaseStatusCard: React.FC<ReleaseStatusCardProps> = ({
                     <CheckSquare size={12} fill="currentColor" />
                 </button>
 
-                <div className="relative w-14 h-14 bg-gray-800 rounded-lg overflow-hidden flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
+                <div className="relative w-14 h-14 shrink-0 bg-gray-800 rounded-lg overflow-hidden flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-300">
                     {release.assets.coverArtUrl ? (
                         <img src={release.assets.coverArtUrl} alt={release.metadata.trackTitle} className="w-full h-full object-cover" />
                     ) : (
@@ -68,27 +70,30 @@ export const ReleaseStatusCard: React.FC<ReleaseStatusCardProps> = ({
                     <div className={`absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full border-2 border-gray-800 ${statusInfo.color}`} />
                 </div>
 
-                <div className="flex flex-col">
-                    <h4 className="font-bold text-base text-white group-hover:text-blue-400 transition-colors mb-0.5 max-w-[200px] sm:max-w-none truncate">
+                <div className="flex min-w-0 flex-col">
+                    <h4 className="font-bold text-base text-white group-hover:text-blue-400 transition-colors mb-0.5 truncate">
                         {release.metadata.trackTitle}
                     </h4>
-                    <div className="flex items-center gap-2 text-xs text-gray-500 font-medium font-mono lowercase">
-                        <span>{release.metadata.artistName}</span>
-                        <span className="w-0.5 h-0.5 rounded-full bg-gray-600" />
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 overflow-hidden text-xs text-gray-500 font-medium font-mono lowercase">
+                        <span className="min-w-0 truncate">{release.metadata.artistName}</span>
+                        <span className="w-0.5 h-0.5 shrink-0 rounded-full bg-gray-600" />
                         <span>{release.metadata.releaseType}</span>
+                        {/* Narrow cards have no room for the badge on the right. */}
+                        <span data-testid="release-status-inline" className="@md:hidden w-0.5 h-0.5 shrink-0 rounded-full bg-gray-600" />
+                        <span className="@md:hidden">{release._hasPendingWrites ? 'Syncing' : statusInfo.text}</span>
                     </div>
                 </div>
             </div>
 
             {/* DDEX / DSP Delivery Mini Badges (Removed - waiting for real backend integration) */}
-            <div className="hidden @lg:flex items-center gap-2 mr-Auto">
+            <div className="hidden @xl:flex shrink-0 items-center gap-2">
                 <div className="flex items-center gap-1.5 text-[10px] text-gray-400 uppercase tracking-widest font-bold bg-gray-900/50 px-2 py-0.5 rounded border border-gray-800">
                     <Globe size={10} /> {release.metadata.genre || 'GENRE'}
                 </div>
             </div>
 
-            <div className="flex items-center gap-6">
-                <div className="text-right hidden sm:block">
+            <div className="flex shrink-0 items-center gap-6">
+                <div data-testid="release-status-badge" className="text-right hidden @md:block">
                     <div className={`flex items-center justify-end gap-1.5 px-2.5 py-1 bg-gray-900 rounded border group-hover:border-gray-700 transition-colors ${release._hasPendingWrites ? 'border-blue-500/30' : 'border-gray-800/80'}`}>
                         {release._hasPendingWrites ? (
                             <>
@@ -119,6 +124,7 @@ export const ReleaseStatusCard: React.FC<ReleaseStatusCardProps> = ({
                             e.stopPropagation();
                             onDelete(release.id);
                         }}
+                        aria-label={`Delete ${release.metadata.trackTitle}`}
                         className="p-2 text-gray-600 hover:text-red-400 hover:bg-gray-800 rounded-lg transition-colors"
                     >
                         <Trash2 size={16} />

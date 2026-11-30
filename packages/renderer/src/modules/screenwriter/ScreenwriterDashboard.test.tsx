@@ -42,10 +42,22 @@ vi.mock('motion/react', () => ({
     AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
+const SAVED_DRAFT = {
+    activeTab: 'scriptwriter',
+    songConcept: 'A night walk to the show.',
+    selectedTone: 'cinematic',
+    selectedSceneId: '1',
+    scenes: [
+        { id: '1', sceneNumber: 1, heading: 'EXT. CITY ALLEY - NIGHT', description: 'Rain on the storefronts.', cameraAngle: 'Wide shot', duration: 5, veoPrompt: 'Artist in a rainy city alley.' },
+        { id: '2', sceneNumber: 2, heading: 'INT. METRO STATION - NIGHT', description: 'Down the steps.', cameraAngle: 'Close up', duration: 8, veoPrompt: 'Artist on metro steps.' },
+        { id: '3', sceneNumber: 3, heading: 'EXT. ROOFTOP - DAWN', description: 'Over the waking city.', cameraAngle: 'Crane shot', duration: 7, veoPrompt: 'Artist on a rooftop.' },
+    ],
+};
+
 describe('ScreenwriterDashboard', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        window.localStorage.removeItem(DRAFT_KEY);
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify(SAVED_DRAFT));
         Object.assign(useStore.getState() as any, {
             setModule: mockSetModule,
             setGenerationMode: mockSetGenerationMode,
@@ -100,7 +112,7 @@ describe('ScreenwriterDashboard', () => {
         expect(editorState.storyboardProject?.slots[0]).toMatchObject({
             sourceSceneNumber: 1,
             heading: 'EXT. CITY ALLEY - NIGHT',
-            cameraAngle: 'Extreme Wide Shot - Slow tracking lateral pan',
+            cameraAngle: 'Wide shot',
             durationSeconds: 5,
             startSeconds: 0,
             prompt: expect.stringContaining('rainy city alley'),
@@ -120,9 +132,7 @@ describe('ScreenwriterDashboard', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /visual storyboarder/i }));
 
-        const sceneDescription = screen.getByDisplayValue(
-            'Storefront lights glow through the rain. Puddles on the sidewalk reflect passing traffic as the artist walks toward the venue.'
-        );
+        const sceneDescription = screen.getByDisplayValue('Rain on the storefronts.');
         fireEvent.change(sceneDescription, { target: { value: 'Reloaded scene description' } });
 
         await waitFor(() => {
@@ -202,5 +212,50 @@ describe('ScreenwriterDashboard', () => {
             expect(screen.queryByRole('alert')).not.toBeInTheDocument();
             expect(window.localStorage.getItem(DRAFT_KEY)).toContain('"duration":9');
         });
+    });
+
+    describe('a new draft (ISSUE-1742)', () => {
+        beforeEach(() => { window.localStorage.removeItem(DRAFT_KEY); });
+
+        it('starts empty, with nothing to export or hand off', () => {
+            render(<ScreenwriterDashboard />);
+
+            expect(screen.getByText('0 scene boards')).toBeInTheDocument();
+            expect(screen.getByText('0 words')).toBeInTheDocument();
+            expect(screen.getByPlaceholderText(/story theme/i)).toHaveValue('');
+            expect(screen.getByText(/no scenes yet/i)).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: /export script/i })).toBeDisabled();
+            expect(screen.getByRole('button', { name: /open creative studio/i })).toBeDisabled();
+        });
+
+        it('starts a scene from the empty state on any tab', () => {
+            render(<ScreenwriterDashboard />);
+            fireEvent.click(screen.getByRole('button', { name: /veo video prompting/i }));
+            fireEvent.click(screen.getByRole('button', { name: /add your first scene/i }));
+
+            expect(screen.getByDisplayValue('UNTITLED SCENE')).toBeInTheDocument();
+            expect(screen.queryByText(/no scenes yet/i)).not.toBeInTheDocument();
+        });
+
+        it('keeps a concept written before any scene exists', async () => {
+            const { unmount } = render(<ScreenwriterDashboard />);
+            fireEvent.change(screen.getByPlaceholderText(/story theme/i), { target: { value: 'My own idea' } });
+            await waitFor(() => expect(window.localStorage.getItem(DRAFT_KEY)).toContain('My own idea'));
+            unmount();
+            render(<ScreenwriterDashboard />);
+            expect(screen.getByDisplayValue('My own idea')).toBeInTheDocument();
+        });
+    });
+
+    it('stays empty after the last scene is removed and the page is reopened', async () => {
+        const { unmount } = render(<ScreenwriterDashboard />);
+        fireEvent.click(screen.getByRole('button', { name: /visual storyboarder/i }));
+        for (let left = SAVED_DRAFT.scenes.length; left > 0; left -= 1) {
+            fireEvent.click(screen.getByRole('button', { name: /remove scene board/i }));
+        }
+        await waitFor(() => expect(window.localStorage.getItem(DRAFT_KEY)).toContain('"scenes":[]'));
+        unmount();
+        render(<ScreenwriterDashboard />);
+        expect(screen.getByText(/no scenes yet/i)).toBeInTheDocument();
     });
 });

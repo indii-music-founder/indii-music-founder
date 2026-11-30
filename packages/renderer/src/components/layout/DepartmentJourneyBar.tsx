@@ -122,7 +122,7 @@ export function DepartmentJourneyBar({
                     onClick={handleTriggerVerdict}
                     title={verdict.headline}
                     data-testid={`dept-journey-recommendation-${department}`}
-                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-all ${accentColorClass}`}
+                    className={`hidden @3xl:inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-all ${accentColorClass}`}
                 >
                     <Sparkles size={11} aria-hidden="true" className="shrink-0" />
                     <span className="max-w-36 truncate">{verdict.actionLabel}</span>

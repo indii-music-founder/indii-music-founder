@@ -16,6 +16,7 @@ import { auth } from '@/services/firebase';
 import { logger } from '@/utils/logger';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { WorkspaceSnapshot } from '@/services/sync/WorkspaceSyncService';
+import { snapshotForCurrentPath } from '@/hooks/workspaceSnapshotNavigation';
 
 export function useWorkspaceSync(): void {
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -179,7 +180,7 @@ export function useWorkspaceSync(): void {
                 // device has no work of its own that differs from it.
                 if (!hasLocalWorkToLose(getWorkspaceSnapshot(useStore.getState()), snapshot)) {
                     logger.info('[WorkspaceSync] Newer workspace from another device and nothing local to lose; loading it');
-                    applyWorkspaceSnapshot(snapshot);
+                    applyWorkspaceSnapshot(snapshotForCurrentPath(snapshot, window.location.pathname));
                     markHydrated();
                     return;
                 }
@@ -193,7 +194,7 @@ export function useWorkspaceSync(): void {
 
                 if (shouldLoad) {
                     logger.info('[WorkspaceSync] User confirmed, applying cloud snapshot');
-                    applyWorkspaceSnapshot(snapshot);
+                    applyWorkspaceSnapshot(snapshotForCurrentPath(snapshot, window.location.pathname));
                 } else {
                     logger.info('[WorkspaceSync] User declined, keeping local state');
                     // Schedule a push so local state overrides cloud

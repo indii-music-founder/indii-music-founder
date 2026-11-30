@@ -51,9 +51,9 @@ const TEST_COMMANDS = [
 ];
 
 const STATIC_LOGS = [
-    { timestamp: '18:56:50', level: 'info' as const, message: 'DevOps dashboard loaded in read-only mode.' },
-    { timestamp: '18:56:51', level: 'warn' as const, message: 'No live CI/CD provider connected.' },
-    { timestamp: '18:56:52', level: 'warn' as const, message: 'No telemetry export configured.' },
+    { level: 'info' as const, message: 'DevOps dashboard loaded in read-only mode.' },
+    { level: 'warn' as const, message: 'No live CI/CD provider connected.' },
+    { level: 'warn' as const, message: 'No telemetry export configured.' },
 ];
 
 function StatusBadge({ label, tone }: { label: string; tone: 'neutral' | 'warn' | 'ok' }) {
@@ -77,6 +77,7 @@ export default function DevopsDashboard() {
     // solely for the operator account; subscribers never see the entry point,
     // and the backing callable re-verifies founder status server-side.
     const isFounderTier = useIsFounderTier();
+    const isLocalDev = import.meta.env.DEV;
 
     return (
         <ThreePanelDashboard
@@ -141,7 +142,7 @@ export default function DevopsDashboard() {
                             </div>
                             <div className="flex items-center justify-between text-xs py-1">
                                 <span className="text-gray-400 font-medium">Local dev (Studio)</span>
-                                <StatusBadge label="Port 4243" tone="ok" />
+                                <StatusBadge label={isLocalDev ? `Port ${window.location.port}` : 'Not running here'} tone={isLocalDev ? 'ok' : 'neutral'} />
                             </div>
                         </div>
                     </div>
@@ -160,7 +161,6 @@ export default function DevopsDashboard() {
                         <div className="flex-1 overflow-y-auto font-mono text-[10px] space-y-2 custom-scrollbar pr-1">
                             {STATIC_LOGS.map((log, idx) => (
                                 <div key={idx} className="leading-relaxed border-b border-white/[0.01] pb-1.5">
-                                    <span className="text-gray-600 mr-2">[{log.timestamp}]</span>
                                     <span className={`font-bold mr-1.5 ${
                                         log.level === 'warn'
                                             ? 'text-amber-400'

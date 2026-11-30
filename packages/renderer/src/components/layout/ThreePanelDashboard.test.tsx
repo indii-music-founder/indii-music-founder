@@ -25,4 +25,22 @@ describe('ThreePanelDashboard', () => {
         expect(screen.getByRole('heading', { name: 'Finance' }).closest('.z-10'))
             .toHaveClass('pl-[var(--rail-trigger-left,0px)]', 'pr-[var(--rail-trigger-right,0px)]');
     });
+
+    it('keeps the title clear of its actions (ISSUE-1747)', () => {
+        render(
+            <ThreePanelDashboard
+                moduleName="Publishing" title="Publishing" subtitle="Rights" headerIcon={<span />}
+                bgBlobClass="" iconBgClass="" iconShadowClass="" leftPanel={null}
+                actions={<button>New Release</button>}
+            >
+                <span />
+            </ThreePanelDashboard>
+        );
+        const title = screen.getByRole('heading', { name: 'Publishing' });
+        expect(title).toHaveClass('shrink-0');
+        expect(title.parentElement).toHaveClass('min-w-fit');
+        expect(title.parentElement!.parentElement).toHaveClass('flex-wrap');
+        expect(screen.getByTestId('publishing-header')).not.toHaveClass('h-12');
+        expect(screen.getByRole('button', { name: 'New Release' }).parentElement).not.toHaveClass('shrink-0');
+    });
 });
