@@ -204,6 +204,32 @@ split-lock path.
 - `renderAgreement(templateId, version, fields) → { text, contentHash }` — pure;
   `contentHash = sha256(canonical({ templateId, version, fields }))`.
 
+- **Owner decisions (2026-11-29):**
+  1. The owner reviews template wording.
+  2. v1 is US-only.
+  3. Signing happens in indii, not PandaDoc.
+- **Delivered 2026-11-30 (engine + first template):** `packages/shared/src/legal/`.
+  - `agreementTemplate.ts` is a deterministic renderer.
+    - Clauses are fixed text with typed `{{slot}}` tokens. Slot text is forced to one line
+      and stripped of slot braces, so field values cannot inject clauses or slots.
+    - It returns `contentHash`, the sha256 of the canonical `{templateId, version, fields}`
+      and the agreement's identity, and `textHash`, the sha256 of the exact text a signer
+      sees.
+    - A template whose `approval.status` is not `approved` renders with a "DRAFT … Do not
+      sign" banner and `signable: false`.
+    - Every document ends with the not-legal-advice disclosure.
+  - `templates/splitSheet.ts`: `split_sheet` v1 (US).
+    - Composition and master recording shares are in exact basis units. Each section must
+      total exactly 100%, and a person may appear only once per section.
+    - Wording is draft, awaiting owner review.
+  - Jev advisory (`req_01a22a0da6887398910fcf833aa6ef22`): the draft is an adequate minimal
+    sheet (p=0.60). It recommended none of eight candidate additions (all <0.5); the
+    strongest were samples disclosure 0.38, signature block 0.37 (comes with §3.3 signing),
+    not-work-for-hire 0.37, per-writer publisher 0.36 and creation date 0.35. These are
+    inputs to the owner's wording review.
+  - Remaining v1 templates: producer agreement, featured-artist clearance, work-for-hire
+    session, publishing admin mandate.
+
 ### 3.2 Field sourcing
 - `packages/shared/src/legal/agreementFieldResolver.ts` maps release metadata
   (`recordingSplits`/`compositionSplits`, as read by `masterIngestionRunbook.ts`) +
@@ -212,6 +238,17 @@ split-lock path.
 - Missing required field → new additive `AdministrativeTaskType` value
   `AGREEMENT_FIELD_MISSING` (schema + `isValidAdministrativeTask()` rules validator updated
   together); generation blocks until resolved.
+- **Delivered 2026-11-30 for `split_sheet`:** `splitSheetFieldResolver.ts`.
+  - Maps `trackTitle`, `isrc`, `iswc`, `compositionSplits` and `recordingSplits` (falling
+    back to legacy `splits`), each `RoyaltySplit {legalName, role, percentage}`.
+  - Role mapping:
+    - composition: songwriter→songwriter, producer→composer;
+    - recording: performer→artist, producer→producer, songwriter/other→other.
+    - Any other role is returned as an issue, never guessed.
+  - Shares with more than four decimal places are refused rather than rounded into 100%.
+  - Emails are not carried into the document.
+  - Returns every issue at once. Turning issues into `AGREEMENT_FIELD_MISSING` tasks is
+    still to do (server side, with §3.3).
 - Jev (runtime, advisory): a server judgment beside `functions/audit/judgments.ts`
   (same cooldown/threshold/heuristic-fallback pattern, `typesafeClient.ts`):
   `judgeAgreementCoverageGap` (noul) — "does this credit list contain a contributor with no
@@ -475,10 +512,24 @@ math as the payout path (Jev p=0.88).
   end-to-end emulator run passed 5/5. Still unproven: trigger and Inngest wiring outside
   inline invocation, a real phone push, and production. P4 is code-complete pending merge of
   #1071.
-  - Next is P2, blocked on owner decisions:
+  - Next is P2, blocked on owner decisions (resolved 2026-11-29, see §3.1):
     1. who reviews clause text;
     2. v1 jurisdiction (US-only recommended);
     3. in-app signing vs PandaDoc (current PandaDoc credentials are placeholders).
+
+- **2026-11-30 (`/middle` unit 8):** P2 §3.1/§3.2 started: deterministic agreement engine,
+  `split_sheet` v1 (draft wording), and its field resolver, all in `packages/shared/src/legal/`.
+  Evidence:
+  - Legal tests 18/18, including byte-exact golden text, key-order-independent hashes and
+    injection resistance.
+  - Mutations caught: removing the draft banner fails 1; removing the precision guard fails
+    1; letting slot text keep line breaks fails 1.
+  - Shared 838/838; typecheck, firebase build and lint (0 errors) pass.
+  - Two defects the tests caught before commit: a slot's leading space was trimmed (ISRC
+    glued to the title), and 33.33333% + 66.66666% rounded to exactly 100%. Both fixed.
+
+  Next: §3.3 agreements collection + FSM + in-app signing (server), then remaining
+  templates. The owner's wording review gates any real signing.
 
 ---
 
