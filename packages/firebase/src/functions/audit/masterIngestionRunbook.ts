@@ -1,11 +1,12 @@
 import { Inngest } from 'inngest';
 import { createHash } from 'node:crypto';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { AdminLedgerReceiptSchema, SemanticCatalogNodeSchema, splitsResolveExactly } from '@indii/shared';
+import { AdminLedgerReceiptSchema, renderAgreement, resolveSplitSheetFields, SemanticCatalogNodeSchema, SPLIT_SHEET_V1, splitsResolveExactly } from '@indii/shared';
 import { buildSemanticNode, projectSemanticNode } from '../catalog/semanticProjection.js';
 import {
     ensureMasterAdminState,
     readMasterAdminState,
+    setMasterLinkedRelease,
     setMasterOpenTasks,
     transitionMasterLifecycle,
 } from './masterFsm';
@@ -119,16 +120,96 @@ async function loadRelease(userId: string, releaseId: string): Promise<Record<st
     return snap.exists ? snap.data() ?? undefined : undefined;
 }
 
+type LockShareLine = { collaboratorId: string; shareBasisUnits: number; payeeUid?: string };
+
 export interface LockEvaluation {
     lockable: boolean;
     reason: string;
-    splits?: { recording: { collaboratorId: string; shareBasisUnits: number }[]; publishing: { collaboratorId: string; shareBasisUnits: number }[] };
-    signatories?: { collaboratorId: string; method: string; receiptHash: string }[];
+    splits?: { recording: LockShareLine[]; publishing: LockShareLine[] };
+    signatories?: { collaboratorId: string; method: string; receiptHash: string; signedAt?: string }[];
+}
+
+/** Signature method recorded for each evidence source. */
+export const SIGNATURE_METHOD_IN_APP = 'indii-signature@v1';
+/**
+ * Legacy split-invitation tasks are owner-writable, so their "executed" status is
+ * the owner's own attestation, not a collaborator's signature (ISSUE-1748).
+ */
+export const SIGNATURE_METHOD_OWNER_ATTESTED = 'owner-attested@v1';
+
+interface ExecutedAgreement {
+    agreementId: string;
+    templateId: string;
+    templateVersion: number;
+    contentHash: string;
+    executedAt?: string;
+    fields: { effectiveDate: string; composition: { holderName: string; shareBasisUnits: number }[]; recording: { holderName: string; shareBasisUnits: number }[] };
+    signers: Record<string, { holderName: string; signerUid?: string; signedAt?: string; signatureHash?: string; status: string }>;
 }
 
 /**
- * ADMIN_LOCK gate: every SPLIT_SIGNATURE_OUTSTANDING task for this release is
- * `executed`, and both split streams resolve to exactly 100.00%.
+ * Lock from an executed in-app split sheet (BOS plan §3.3), but only if the
+ * release's current splits still produce exactly the signed document: the
+ * content hash is recomputed from current metadata with the signed effective
+ * date. Returns undefined when no executed split sheet exists for the release.
+ */
+async function evaluateFromSignedSplitSheet(
+    userId: string,
+    releaseId: string,
+    metadata: Record<string, unknown>,
+): Promise<LockEvaluation | undefined> {
+    const executed = await getDb()
+        .collection('users')
+        .doc(userId)
+        .collection('agreements')
+        .where('releaseId', '==', releaseId)
+        .where('status', '==', 'executed')
+        .limit(20)
+        .get();
+    const latest = executed.docs
+        .map((document) => document.data() as unknown as ExecutedAgreement)
+        .filter((agreement) => agreement.templateId === SPLIT_SHEET_V1.templateId)
+        .sort((a, b) => String(b.executedAt ?? '').localeCompare(String(a.executedAt ?? '')))[0];
+    if (!latest) return undefined;
+
+    const current = resolveSplitSheetFields(metadata, latest.fields.effectiveDate);
+    const stillMatches = latest.templateVersion === SPLIT_SHEET_V1.version
+        && current.ok
+        && renderAgreement(SPLIT_SHEET_V1, current.fields).contentHash === latest.contentHash;
+    if (!stillMatches) {
+        return { lockable: false, reason: 'the release splits changed after the split sheet was signed; sign a new split sheet' };
+    }
+
+    const signers = Object.values(latest.signers);
+    if (signers.some((signer) => signer.status !== 'signed' || !signer.signerUid || !signer.signatureHash || !signer.signedAt)) {
+        return { lockable: false, reason: 'the executed split sheet is missing signature evidence' };
+    }
+    const payeeFor = new Map(signers.map((signer) => [signer.holderName, signer.signerUid!]));
+    const line = (row: { holderName: string; shareBasisUnits: number }): LockShareLine => ({
+        collaboratorId: row.holderName,
+        shareBasisUnits: row.shareBasisUnits,
+        payeeUid: payeeFor.get(row.holderName)!,
+    });
+    return {
+        lockable: true,
+        reason: `split sheet ${latest.agreementId} signed by everyone listed`,
+        splits: { recording: latest.fields.recording.map(line), publishing: latest.fields.composition.map(line) },
+        signatories: signers
+            .sort((a, b) => a.holderName.localeCompare(b.holderName, 'en'))
+            .map((signer) => ({
+                collaboratorId: signer.holderName,
+                method: SIGNATURE_METHOD_IN_APP,
+                receiptHash: signer.signatureHash!,
+                signedAt: signer.signedAt!,
+            })),
+    };
+}
+
+/**
+ * ADMIN_LOCK gate. Preferred evidence: an executed in-app split sheet that still
+ * matches the release. Legacy fallback: every SPLIT_SIGNATURE_OUTSTANDING task
+ * for this release is `executed` (recorded as owner-attested, not signed), and
+ * both split streams resolve to exactly 100.00%.
  */
 export async function evaluateAdminLock(
     userId: string,
@@ -136,6 +217,9 @@ export async function evaluateAdminLock(
     release: Record<string, unknown>,
 ): Promise<LockEvaluation> {
     const metadata = (release['metadata'] ?? {}) as Record<string, unknown>;
+    const signed = await evaluateFromSignedSplitSheet(userId, releaseId, metadata);
+    if (signed) return signed;
+
     const toRows = (raw: unknown): { name: string; percentage: number }[] =>
         Array.isArray(raw)
             ? (raw as Record<string, unknown>[]).map((split) => ({
@@ -174,6 +258,17 @@ export async function evaluateAdminLock(
     if (outstanding.length > 0) {
         return { lockable: false, reason: `${outstanding.length} split signature(s) outstanding` };
     }
+    // Every person named in either stream needs an executed task. Without this,
+    // a release with no tasks at all passed vacuously and locked unsigned.
+    const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+    const signedNames = new Set(releaseSignatures.map((document) => {
+        const refs = (document.data()['entityRefs'] ?? {}) as Record<string, unknown>;
+        return nameKey(String(refs['collaboratorId'] ?? ''));
+    }));
+    const unsigned = new Set([...recording, ...publishing].map((row) => nameKey(row.name)).filter((name) => !signedNames.has(name)));
+    if (unsigned.size > 0) {
+        return { lockable: false, reason: `${unsigned.size} collaborator(s) have no signature on record` };
+    }
 
     const signatories = releaseSignatures.map((document) => {
         const data = document.data();
@@ -181,7 +276,7 @@ export async function evaluateAdminLock(
         const refs = (data['entityRefs'] ?? {}) as Record<string, unknown>;
         return {
             collaboratorId: String(refs['collaboratorId'] ?? 'unknown'),
-            method: 'split-invitation@v1',
+            method: SIGNATURE_METHOD_OWNER_ATTESTED,
             receiptHash: String(action.payload?.['sheetHash'] ?? ''),
         };
     });
@@ -234,7 +329,8 @@ export function buildLedgerReceipt(params: {
         masterHash: params.masterHash,
         storageGeneration: params.generation,
         splits: params.evaluation.splits,
-        signatories: params.evaluation.signatories.map((signatory) => ({ ...signatory, signedAt: params.lockedAtIso })),
+        // In-app signatures keep their real time; legacy attestations take the lock time.
+        signatories: params.evaluation.signatories.map((signatory) => ({ ...signatory, signedAt: signatory.signedAt ?? params.lockedAtIso })),
         identifiers,
         lockedAt: params.lockedAtIso,
     };
@@ -317,6 +413,62 @@ async function transition(userId: string, masterHash: string, to: MasterLifecycl
     }
 }
 
+export interface LockAttempt {
+    locked: boolean;
+    ledgerReceiptId: string | undefined;
+    reason: string;
+    transition?: { to: MasterLifecycleStatus; changed: boolean };
+}
+
+/**
+ * ADMIN_LOCK step shared by the runbook and the split-lock recheck consumer
+ * (BOS plan §3.3): evaluate the lock for the bound release, write the
+ * content-addressed ledger receipt, project the private catalog node, and
+ * transition to ADMIN_LOCKED. A withheld lock writes nothing.
+ */
+export async function lockMasterIfReady(params: {
+    userId: string;
+    masterHash: string;
+    generation: string;
+    releaseId: string;
+}): Promise<LockAttempt> {
+    const release = await loadRelease(params.userId, params.releaseId);
+    if (!release) return { locked: false, ledgerReceiptId: undefined, reason: 'linked release missing' };
+    const evaluation = await evaluateAdminLock(params.userId, params.releaseId, release);
+    if (!evaluation.lockable || !evaluation.splits || !evaluation.signatories) {
+        console.log(`[MasterIngestionRunbook] ${params.masterHash}: lock withheld — ${evaluation.reason}`);
+        return { locked: false, ledgerReceiptId: undefined, reason: evaluation.reason };
+    }
+    const metadata = (release['metadata'] ?? {}) as Record<string, unknown>;
+    const lockedAtIso = new Date().toISOString();
+    const receipt = buildLedgerReceipt({
+        userId: params.userId,
+        masterHash: params.masterHash,
+        generation: params.generation,
+        releaseId: params.releaseId,
+        evaluation: { ...evaluation, splits: evaluation.splits, signatories: evaluation.signatories },
+        identifiers: {
+            isrc: typeof metadata['isrc'] === 'string' ? metadata['isrc'] : undefined,
+            iswc: typeof metadata['iswc'] === 'string' ? metadata['iswc'] : undefined,
+            upc: typeof metadata['upc'] === 'string' ? metadata['upc'] : undefined,
+        },
+        lockedAtIso,
+    });
+    await writeLedgerReceipt(receipt);
+    const persistedReceipt = await getDb().collection('users').doc(params.userId).collection('admin_ledger').doc(String(receipt['id'])).get();
+    const projection = await projectLockedReceipt(params.userId, persistedReceipt.data() ?? {}, release);
+    if (!projection.projected) {
+        console.log(`[MasterIngestionRunbook] ${params.masterHash}: private catalog projection skipped — ${projection.reason}`);
+    }
+    const locked = await transition(params.userId, params.masterHash, 'ADMIN_LOCKED', 'runbook', `ledger receipt ${receipt['id']} written`, { ledgerReceiptId: String(receipt['id']) });
+    return {
+        locked: locked.changed || locked.to === 'ADMIN_LOCKED',
+        ledgerReceiptId: String(receipt['id']),
+        reason: evaluation.reason,
+        transition: locked,
+    };
+}
+
 export const masterIngestionRunbookFn = (inngestClient: Inngest) =>
     inngestClient.createFunction(
         {
@@ -367,6 +519,7 @@ export const masterIngestionRunbookFn = (inngestClient: Inngest) =>
                 if (!release) {
                     return { linkedReleaseId, releaseAuditRequested: false, splits: await transition(payload.userId, payload.masterHash, 'SPLITS_PENDING', 'runbook', 'linked release missing') };
                 }
+                await setMasterLinkedRelease(payload.userId, payload.masterHash, linkedReleaseId);
                 await dispatchAuditRequested(inngestClient, {
                     name: 'admin/audit.requested',
                     data: { userId: payload.userId, entityType: 'release', entityRefs: { releaseId: linkedReleaseId, masterHash: payload.masterHash } },
@@ -382,41 +535,14 @@ export const masterIngestionRunbookFn = (inngestClient: Inngest) =>
                 if (!binding.linkedReleaseId) {
                     return { locked: false, ledgerReceiptId: undefined };
                 }
-                const release = await loadRelease(payload.userId, binding.linkedReleaseId);
-                if (!release) return { locked: false, ledgerReceiptId: undefined };
-                const evaluation = await evaluateAdminLock(payload.userId, binding.linkedReleaseId, release);
-                if (!evaluation.lockable || !evaluation.splits || !evaluation.signatories) {
-                    console.log(`[MasterIngestionRunbook] ${payload.masterHash}: lock withheld — ${evaluation.reason}`);
-                    return { locked: false, ledgerReceiptId: undefined };
-                }
-                const metadata = (release['metadata'] ?? {}) as Record<string, unknown>;
-                const lockedAtIso = new Date().toISOString();
-                const receipt = buildLedgerReceipt({
+                const result = await lockMasterIfReady({
                     userId: payload.userId,
                     masterHash: payload.masterHash,
                     generation: payload.generation ?? '0',
                     releaseId: binding.linkedReleaseId,
-                    evaluation: { ...evaluation, splits: evaluation.splits, signatories: evaluation.signatories },
-                    identifiers: {
-                        isrc: typeof metadata['isrc'] === 'string' ? metadata['isrc'] : undefined,
-                        iswc: typeof metadata['iswc'] === 'string' ? metadata['iswc'] : undefined,
-                        upc: typeof metadata['upc'] === 'string' ? metadata['upc'] : undefined,
-                    },
-                    lockedAtIso,
                 });
-                await writeLedgerReceipt(receipt);
-                const persistedReceipt = await getDb().collection('users').doc(payload.userId).collection('admin_ledger').doc(String(receipt['id'])).get();
-                const projection = await projectLockedReceipt(
-                    payload.userId,
-                    persistedReceipt.data() ?? {},
-                    release,
-                );
-                if (!projection.projected) {
-                    console.log(`[MasterIngestionRunbook] ${payload.masterHash}: private catalog projection skipped — ${projection.reason}`);
-                }
-                const locked = await transition(payload.userId, payload.masterHash, 'ADMIN_LOCKED', 'runbook', `ledger receipt ${receipt['id']} written`, { ledgerReceiptId: String(receipt['id']) });
-                transitions.push(locked);
-                return { locked: locked.changed || locked.to === 'ADMIN_LOCKED', ledgerReceiptId: String(receipt['id']) };
+                if (result.transition) transitions.push(result.transition);
+                return { locked: result.locked, ledgerReceiptId: result.ledgerReceiptId };
             });
 
             const finalState = await readMasterAdminState(payload.userId, payload.masterHash);

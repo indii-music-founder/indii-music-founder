@@ -1,3 +1,9 @@
+## 2026-11-30 "No outstanding items" read as "everything done" (VACUOUS_ALL_DONE)
+
+- **Bug:** The split lock checked "no signature task is still open". A release with no signature tasks at all passed that check and locked with zero signatures (ISSUE-1749). The emulator caught it; the unit tests never built the empty case.
+- **Fix:** Check the requirement itself: every person named in the splits has an executed signature task.
+- **Prevention:** When a gate is phrased as "none outstanding", also assert that the expected set is non-empty and covered, and write the empty-input test first.
+
 ## 2026-11-28 A leaving view detached the native page its replacement had just attached (NATIVE_VIEW_OWNER)
 
 - **Bug:** Electron has one native browser page. Boardroom's exit animation keeps its view mounted after the Meeting Room view attaches, so its cleanup would detach the room's page and its state listener would store the room's URL as Boardroom's (ISSUE-1733). Found by reading the code; not observed in Electron.
