@@ -279,6 +279,35 @@ split-lock path.
 - Collaborator invite (Jev p=0.54 — minimal): the signing link offers optional account
   creation. Full funnel and attribution land in P5.
 
+- **Delivered 2026-11-30 (server flow; no UI yet):** `packages/firebase/src/legal/agreements.ts`
+  plus five callables in `agreementCallables.ts`. Each callable requires App Check, a
+  verified non-anonymous account, and Arcjet; all are listed Present/Present in the Arcjet
+  matrix.
+  - `createSplitSheetAgreement`:
+    - owner-only; reads `proprietaryIngestionReleases/{id}` and resolves the fields;
+    - refuses unapproved templates;
+    - creates `users/{owner}/agreements/agr_{contentHash}` (idempotent) with one signer per
+      distinct holder name.
+  - `requestAgreementSignatures`:
+    - one link per unsigned person: a 32-byte token, stored only as its sha256 in
+      `agreementSigningLinks`;
+    - single use, 14-day expiry;
+    - reissuing revokes the person's previous link.
+  - `getAgreementForSigning`: shows the signer the exact text and its hash.
+  - `signAgreement`: requires a signed-in account, explicit consent, the `textHash` the signer
+    was shown, and the typed name matching their name on the sheet (case- and
+    space-insensitive). It rejects one account signing for two people, and records signer
+    uid, typed name, server time and a signature hash. The last signature sets `executed`.
+  - `voidAgreement`: owner-only, before execution; stops every link.
+  - Events (same transaction): `agreement.generated`, `agreement.signature_requested`,
+    `agreement.signed` (once, on execution), `agreement.voided`.
+  - Rules:
+    - `users/{uid}/agreements`: owner read, no client writes.
+    - `agreementSigningLinks`: no client access.
+  - Not yet: the signing page (links carry a token but no app route reads it), payee binding
+    into the admin ledger, and turning executed sheets into the split-lock signatures the
+    runbook reads (next unit).
+
 ### 3.4 Exit gate
 - Golden-file tests per template (same input → byte-identical text and hash).
 - Resolver tests from a fixture release; missing field → task, never a partial document.
@@ -538,6 +567,20 @@ math as the payout path (Jev p=0.88).
   `approved`/`signable`, with the wording frozen by a fingerprint test; editing a clause
   without bumping the version fails 2 tests. Legal tests 19/19, shared 839/839 at that
   point. Next: §3.3 in-app signing.
+
+- **2026-11-30 (`/go` unit 9):** §3.3 server signing flow delivered (see §3.3). Evidence:
+  - Agreement tests 10/10. Mutations caught: removing the text-hash check, the name check,
+    the one-account rule or link revocation each fails 1; "executed when anyone signed"
+    fails 3.
+  - Rules emulator 392/392, with 3 new agreement/link cases.
+  - Firebase project 2,604 passed.
+  - Local-real Firestore emulator passed 5/5: two simultaneous submissions of one link
+    produced exactly one signature, and the three events committed with their changes.
+  - Lint caught a `256MiB` memory override that would have failed the functions deploy (a
+    known ledger pattern); raised to `512MiB`.
+
+  Next: wire executed split sheets into the split lock and payee binding, then the signing
+  page.
 
 ---
 

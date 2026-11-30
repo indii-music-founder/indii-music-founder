@@ -3396,6 +3396,15 @@ service cloud.firestore {
     match /users/{userId}/musicEventDeliveries/{deliveryId} {
       allow read, write: if false;
     }
+    // In-app agreements (BOS plan §3.3): the owner reads; only the server writes.
+    match /users/{userId}/agreements/{agreementId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+    // Signing links are stored by token hash and are never client-readable.
+    match /agreementSigningLinks/{tokenHash} {
+      allow read, write: if false;
+    }
     match /organizations/{orgId}/musicCatalogEntities/{recordId} {
       allow read, write: if false;
     }

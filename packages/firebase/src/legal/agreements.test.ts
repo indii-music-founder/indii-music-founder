@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import {
+    createSplitSheetAgreement,
+    getAgreementForSigning,
+    requestAgreementSignatures,
+    signAgreement,
+    SIGNING_LINK_TTL_MS,
+    voidAgreement,
+    type AgreementDeps,
+    type AgreementFirestore,
+    type AgreementRecord,
+} from './agreements';
+
+/** Firestore double: transactional reads, writes buffered and applied only if the transaction succeeds. */
+function memoryFirestore() {
+    const store = new Map<string, Record<string, unknown>>();
+    const ref = (path: string) => ({ path, id: path.split('/').at(-1)! });
+    const firestore: AgreementFirestore = {
+        doc: path => ref(path),
+        collection: path => ({ doc: (id: string) => ref(`${path}/${id}`) }),
+        runTransaction: async fn => {
+            const writes: Array<{ kind: 'set' | 'create'; path: string; data: Record<string, unknown> }> = [];
+            const result = await fn({
+                get: async (reference: never) => {
+                    const data = store.get((reference as { path: string }).path);
+                    return { exists: data !== undefined, data: () => (data ? structuredClone(data) : undefined) };
+                },
+                set: (reference: never, data) => { writes.push({ kind: 'set', path: (reference as { path: string }).path, data: structuredClone(data) }); },
+                create: (reference: never, data) => { writes.push({ kind: 'create', path: (reference as { path: string }).path, data: structuredClone(data) }); },
+            });
+            for (const write of writes) {
+                if (write.kind === 'create' && store.has(write.path)) throw Object.assign(new Error('ALREADY_EXISTS'), { code: 6 });
+            }
+            for (const write of writes) store.set(write.path, write.data);
+            return result;
+        },
+    };
+    return { firestore, store };
+}
+
+const T0 = Date.parse('2026-11-30T12:00:00.000Z');
+const release = {
+    userId: 'owner-1',
+    metadata: {
+        trackTitle: 'Water Finds a Way',
+        isrc: 'USABC2600001',
+        compositionSplits: [
+            { legalName: 'Ada Writer', role: 'songwriter', percentage: 50, email: 'ada@example.com' },
+            { legalName: 'Ben Producer', role: 'producer', percentage: 50, email: 'ben@example.com' },
+        ],
+        recordingSplits: [
+            { legalName: 'Ada Writer', role: 'performer', percentage: 70 },
+            { legalName: 'Ben Producer', role: 'producer', percentage: 30 },
+        ],
+    },
+};
+
+function setup(nowMs = T0) {
+    const { firestore, store } = memoryFirestore();
+    store.set('proprietaryIngestionReleases/rel-1', structuredClone(release));
+    let clock = nowMs;
+    let tokenSeq = 0;
+    const deps: AgreementDeps = {
+        firestore,
+        now: () => new Date(clock),
+        newToken: () => `token${String(++tokenSeq).padStart(38, '0')}`,
+    };
+    const advance = (ms: number) => { clock += ms; };
+    const agreement = (id: string) => store.get(`users/owner-1/agreements/${id}`) as unknown as AgreementRecord;
+    const events = () => [...store.keys()].filter(key => key.startsWith('users/owner-1/musicCatalogEvents/'));
+    return { deps, store, advance, agreement, events };
+}
+
+async function requested() {
+    const env = setup();
+    const { agreementId } = await createSplitSheetAgreement(env.deps, 'owner-1', { releaseId: 'rel-1', effectiveDate: '2026-11-30' });
+    const { links } = await requestAgreementSignatures(env.deps, 'owner-1', { agreementId });
+    const byName = Object.fromEntries(links.map(link => [link.holderName, link]));
+    return { ...env, agreementId, links, ada: byName['Ada Writer']!, ben: byName['Ben Producer']! };
+}
+
+const expectHttps = async (promise: Promise<unknown>, code: string, message?: RegExp) => {
+    await expect(promise).rejects.toMatchObject({ code });
+    if (message) await expect(promise).rejects.toThrow(message);
+};
+
+describe('createSplitSheetAgreement', () => {
+    it('creates a draft agreement from the release with one signer per person and records agreement.generated', async () => {
+        const { deps, agreement, events } = setup();
+        const result = await createSplitSheetAgreement(deps, 'owner-1', { releaseId: 'rel-1', effectiveDate: '2026-11-30' });
+
+        expect(result).toMatchObject({ created: true, status: 'draft' });
+        expect(result.agreementId).toMatch(/^agr_[0-9a-f]{40}$/);
+        const record = agreement(result.agreementId);
+        expect(Object.values(record.signers).map(s => s.holderName).sort()).toEqual(['Ada Writer', 'Ben Producer']);
+        expect(record.text).toContain('SPLIT SHEET');
+        expect(record.text).not.toContain('DRAFT');
+        expect(record.text).not.toContain('example.com');
+        expect(events()).toEqual([`users/owner-1/musicCatalogEvents/agreement.generated:${result.agreementId}:1`]);
+    });
+
+    it('returns the same agreement when called again for unchanged splits', async () => {
+        const { deps, events } = setup();
+        const first = await createSplitSheetAgreement(deps, 'owner-1', { releaseId: 'rel-1', effectiveDate: '2026-11-30' });
+        const second = await createSplitSheetAgreement(deps, 'owner-1', { releaseId: 'rel-1', effectiveDate: '2026-11-30' });
+        expect(second).toEqual({ ...first, created: false });
+        expect(events()).toHaveLength(1);
+    });
+
+    it('refuses someone else\'s release and releases missing split details', async () => {
+        const { deps, store } = setup();
+        await expectHttps(createSplitSheetAgreement(deps, 'intruder', { releaseId: 'rel-1', effectiveDate: '2026-11-30' }), 'not-found');
+        store.set('proprietaryIngestionReleases/rel-2', { userId: 'owner-1', metadata: { trackTitle: 'No Splits' } });
+        await expectHttps(createSplitSheetAgreement(deps, 'owner-1', { releaseId: 'rel-2', effectiveDate: '2026-11-30' }), 'failed-precondition', /missing split details/);
+    });
+});
+
+describe('signing flow', () => {
+    it('issues single-use links stored only by hash', async () => {
+        const { store, links, agreementId, agreement, events } = await requested();
+        expect(links).toHaveLength(2);
+        expect(links.every(link => Date.parse(link.expiresAt) === T0 + SIGNING_LINK_TTL_MS)).toBe(true);
+        const everything = JSON.stringify([...store.entries()]);
+        for (const link of links) expect(everything).not.toContain(link.token);
+        expect(agreement(agreementId).status).toBe('signature_requested');
+        expect(events()).toContain(`users/owner-1/musicCatalogEvents/agreement.signature_requested:${agreementId}:2`);
+    });
+
+    it('shows a signer exactly what they will sign', async () => {
+        const { deps, ada, agreementId, agreement } = await requested();
+        const view = await getAgreementForSigning(deps, { token: ada.token });
+        expect(view).toMatchObject({ agreementId, holderName: 'Ada Writer', textHash: agreement(agreementId).textHash });
+        expect(view.text).toBe(agreement(agreementId).text);
+    });
+
+    it('executes only when everyone has signed, then records agreement.signed once', async () => {
+        const { deps, ada, ben, agreementId, agreement, events } = await requested();
+        const { textHash } = await getAgreementForSigning(deps, { token: ada.token });
+
+        expect(await signAgreement(deps, 'uid-ada', { token: ada.token, textHash, typedName: '  ada   WRITER ', consent: true }))
+            .toEqual({ agreementId, status: 'partially_signed' });
+        expect(events().some(key => key.includes('agreement.signed'))).toBe(false);
+
+        expect(await signAgreement(deps, 'uid-ben', { token: ben.token, textHash, typedName: 'Ben Producer', consent: true }))
+            .toEqual({ agreementId, status: 'executed' });
+        const record = agreement(agreementId);
+        expect(record.executedAt).toBeDefined();
+        for (const signer of Object.values(record.signers)) {
+            expect(signer).toMatchObject({ status: 'signed' });
+            expect(signer.signatureHash).toMatch(/^[0-9a-f]{64}$/);
+            expect(signer).not.toHaveProperty('activeLinkHash');
+        }
+        expect(record.signers[Object.keys(record.signers).find(id => record.signers[id]!.holderName === 'Ada Writer')!]!.signerUid).toBe('uid-ada');
+        expect(events().filter(key => key.includes('agreement.signed'))).toEqual([`users/owner-1/musicCatalogEvents/agreement.signed:${agreementId}:4`]);
+    });
+
+    it('rejects a used link, a mismatched text hash, a wrong name, and missing consent without writing anything', async () => {
+        const { deps, ada, ben, store, agreementId, agreement } = await requested();
+        const { textHash } = await getAgreementForSigning(deps, { token: ada.token });
+        const before = JSON.stringify(agreement(agreementId));
+
+        await expectHttps(signAgreement(deps, 'uid-ada', { token: ada.token, textHash: 'f'.repeat(64), typedName: 'Ada Writer', consent: true }), 'failed-precondition', /text changed/);
+        await expectHttps(signAgreement(deps, 'uid-ada', { token: ada.token, textHash, typedName: 'Ada W.', consent: true }), 'invalid-argument', /exactly as it appears/);
+        await expectHttps(signAgreement(deps, 'uid-ada', { token: ada.token, textHash, typedName: 'Ada Writer', consent: false as unknown as true }), 'invalid-argument');
+        expect(JSON.stringify(agreement(agreementId))).toBe(before);
+
+        await signAgreement(deps, 'uid-ada', { token: ada.token, textHash, typedName: 'Ada Writer', consent: true });
+        await expectHttps(signAgreement(deps, 'uid-ada', { token: ada.token, textHash, typedName: 'Ada Writer', consent: true }), 'failed-precondition', /already been used/);
+        await expectHttps(signAgreement(deps, 'uid-ada', { token: ben.token, textHash, typedName: 'Ben Producer', consent: true }), 'permission-denied');
+        expect(store.size).toBeGreaterThan(0);
+    });
+
+    it('revokes a person\'s earlier link when links are reissued', async () => {
+        const { deps, ada, agreementId } = await requested();
+        const { links } = await requestAgreementSignatures(deps, 'owner-1', { agreementId });
+        const freshAda = links.find(link => link.holderName === 'Ada Writer')!;
+        await expectHttps(getAgreementForSigning(deps, { token: ada.token }), 'failed-precondition', /replaced/);
+        await expect(getAgreementForSigning(deps, { token: freshAda.token })).resolves.toMatchObject({ holderName: 'Ada Writer' });
+    });
+
+    it('refuses expired and unknown links', async () => {
+        const { deps, ada, advance } = await requested();
+        await expectHttps(getAgreementForSigning(deps, { token: 'x'.repeat(43) }), 'not-found');
+        advance(SIGNING_LINK_TTL_MS);
+        await expectHttps(getAgreementForSigning(deps, { token: ada.token }), 'failed-precondition', /expired/);
+    });
+
+    it('lets the owner cancel before execution, which stops every link; executed agreements cannot be cancelled', async () => {
+        const first = await requested();
+        expect(await voidAgreement(first.deps, 'owner-1', { agreementId: first.agreementId })).toMatchObject({ status: 'voided' });
+        await expectHttps(getAgreementForSigning(first.deps, { token: first.ada.token }), 'failed-precondition', /cancelled/);
+        await expectHttps(requestAgreementSignatures(first.deps, 'owner-1', { agreementId: first.agreementId }), 'failed-precondition');
+        await expectHttps(voidAgreement(first.deps, 'intruder', { agreementId: first.agreementId }), 'not-found');
+
+        const second = await requested();
+        const { textHash } = await getAgreementForSigning(second.deps, { token: second.ada.token });
+        await signAgreement(second.deps, 'uid-ada', { token: second.ada.token, textHash, typedName: 'Ada Writer', consent: true });
+        await signAgreement(second.deps, 'uid-ben', { token: second.ben.token, textHash, typedName: 'Ben Producer', consent: true });
+        await expectHttps(voidAgreement(second.deps, 'owner-1', { agreementId: second.agreementId }), 'failed-precondition', /executed/);
+    });
+});

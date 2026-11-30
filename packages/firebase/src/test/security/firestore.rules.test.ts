@@ -4116,6 +4116,41 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('users/{userId}/agreements and agreementSigningLinks (BOS plan §3.3)', () => {
+        const agreementPath = ['users', ALICE_UID, 'agreements', `agr_${'a'.repeat(40)}`] as const;
+        const linkPath = ['agreementSigningLinks', 'b'.repeat(64)] as const;
+        const seed = () => testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+            await setDoc(doc(ctx.firestore(), ...agreementPath), { status: 'signature_requested', ownerUid: ALICE_UID });
+            await setDoc(doc(ctx.firestore(), ...linkPath), { ownerUid: ALICE_UID, signerId: 'sgn_x' });
+        });
+
+        it('lets the owner read their agreements but never write them', async () => {
+            if (requireEmulator()) return;
+            await seed();
+            const reference = doc(verifiedCtx(ALICE_UID).firestore(), ...agreementPath);
+            await assertSucceeds(getDoc(reference));
+            await assertFails(updateDoc(reference, { status: 'executed' }));
+            await assertFails(setDoc(doc(verifiedCtx(ALICE_UID).firestore(), 'users', ALICE_UID, 'agreements', 'forged'), { status: 'executed' }));
+            await assertFails(deleteDoc(reference));
+        });
+        it('denies other accounts and unauthenticated access to agreements', async () => {
+            if (requireEmulator()) return;
+            await seed();
+            for (const context of [verifiedCtx(BOB_UID), unauthCtx()]) {
+                await assertFails(getDoc(doc(context.firestore(), ...agreementPath)));
+            }
+        });
+        it('never exposes signing links to any client, including the owner', async () => {
+            if (requireEmulator()) return;
+            await seed();
+            for (const context of [verifiedCtx(ALICE_UID), verifiedCtx(BOB_UID), unauthCtx()]) {
+                const reference = doc(context.firestore(), ...linkPath);
+                await assertFails(getDoc(reference));
+                await assertFails(setDoc(reference, { ownerUid: ALICE_UID }));
+            }
+        });
+    });
+
     describe('users/{userId}/master_admin/{docId} (P1 server-owned lifecycle)', () => {
         const masterAdminPath = ['users', ALICE_UID, 'master_admin', 'a'.repeat(40)] as const;
 
