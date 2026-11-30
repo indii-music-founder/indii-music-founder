@@ -1,3 +1,10 @@
+## 2026-11-30 Arcjet trial expiry missed request-quota continuity (ARCJET_TRIAL_QUOTA_CLASSIFICATION)
+
+- **Evidence:** `analyticsExchangeToken` logged `[resource_exhausted] trial quota exceeded` on 2026-11-30 at 17:44:44 UTC with `protected_requests (2532/500000 requests)` and `total_requests (2532/500000 requests)`. The quota classifier required usage at or above the cap, so the authenticated exchange returned `SECURITY_UNAVAILABLE` instead of using the existing distributed limiter.
+- **Repair:** Recognize the explicit provider trial-cutoff message with a valid request counter, including zero usage. Keep the ordinary quota-count threshold, safe-integer checks, and rejection of rate limits, invalid keys, WAF denials, token-only quotas and missing provider error markers.
+- **Boundary:** This only activates the existing authenticated quota fallback (30 requests/minute/user). Anonymous policy is unchanged; no quota-continuity fallback was added. A successful build or structural suite does not verify Instagram reconnection or recover anonymous webhooks.
+- **Prevention:** Cover trial expiry separately from allowance exhaustion. Record live reconnect evidence only after deployment and a genuine UI flow.
+
 ## 2026-11-30 "No outstanding items" read as "everything done" (VACUOUS_ALL_DONE)
 
 - **Bug:** The split lock checked "no signature task is still open". A release with no signature tasks at all passed that check and locked with zero signatures (ISSUE-1749). The emulator caught it; the unit tests never built the empty case.

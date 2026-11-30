@@ -4683,6 +4683,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** both sides use one Meta app and a production reconnect leaves RECONNECT_REQUIRED.
 - **Production evidence (2026-11-29, 2950d624d, web, owner account, 1440 px):** the new server code is deployed; the mismatch message has not been exercised. `META_APP_ID` and `META_APP_SECRET` are still version 3, so the owner step remains, followed by a redeploy of the functions that read them.
 
+- **Continuation (2026-11-30, `codex/publicist-arcjet-trial-20261130`):** Recovered the unfinished Publicist live-check session. Current production logs confirm `analyticsExchangeToken` failed at 17:44:44 UTC on `[resource_exhausted] trial quota exceeded` with `protected_requests (2532/500000 requests)`; this is a separate admission blocker after the Meta configuration repair described in that session. The quota classifier now recognizes explicit trial expiry and activates the existing authenticated distributed limiter (30 requests/minute/user). Anonymous webhook policy is unchanged. Regression reproduced before the fix; deployment and genuine UI reconnect remain unverified. The built-in browser reported unavailable in this continuation, so no account was created, no plan was observed, and no new live success is claimed. ISSUE-1691 already contains its earlier 2026-11-22 MCP PASS evidence; that historical result is not a new acceptance run.
+
 ### ISSUE-1747: Department header actions cover the page title when panels are open
 
 - **Status:** ✅ FIXED — verified on production
