@@ -1,0 +1,17 @@
+ok
+
+---
+
+[https://github.com/indii-music-founder/indii-music-founder/actions](https://github.com/indii-music-founder/indii-music-founder/actions)
+
+---
+
+Hi
+
+---
+
+Ok
+
+---
+
+[go.md](work/indii-publicist/.agent/workflows/go.md)
