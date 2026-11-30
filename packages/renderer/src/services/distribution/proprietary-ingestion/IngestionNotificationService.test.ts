@@ -47,16 +47,29 @@ describe('IngestionNotificationService', () => {
         const aiMetadata = {
             ...MOCK_METADATA,
             aiGeneratedContent: {
-                isFullyAIGenerated: true,
-                isPartiallyAIGenerated: false,
-                aiToolsUsed: ['Suno', 'Udio']
+                isFullyAIGenerated: false,
+                isPartiallyAIGenerated: true,
+                aiToolsUsed: ['Vocal tuner']
             }
         };
         const result = await ingestionNotificationService.generateIngestionNotification(aiMetadata);
         const parseResult = ingestionNotificationService.parseIngestionNotification(result.xml!);
         expect(parseResult.success).toBe(true);
         const release = parseResult.data!.releaseList[0];
-        expect(release!.aiGenerationInfo?.isFullyAIGenerated).toBe(true);
+        expect(release!.aiGenerationInfo?.isPartiallyAIGenerated).toBe(true);
+    });
+
+    it('refuses a recording declared as fully generated, but never blocks its takedown', async () => {
+        const declared = { ...MOCK_METADATA, aiGeneratedContent: { isFullyAIGenerated: true, isPartiallyAIGenerated: false } };
+
+        const release = await ingestionNotificationService.generateIngestionNotification(declared);
+        expect(release.success).toBe(false);
+        expect(release.xml).toBeUndefined();
+        expect(release.error).toContain('does not distribute fully AI-generated recordings');
+
+        const takedown = await ingestionNotificationService.generateIngestionNotification(declared, undefined, undefined, undefined, { action: 'Takedown' });
+        // ISSUE-1756: takedown messages fail a separate structural check; this rule must not be the reason.
+        expect(takedown.error ?? '').not.toContain('does not distribute');
     });
 });
 

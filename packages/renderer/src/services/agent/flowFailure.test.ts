@@ -13,7 +13,7 @@ describe('isUserCancellation (ISSUE-1667)', () => {
     });
 
     it('recognises cancellation errors without a signal', () => {
-        expect(isUserCancellation(new AppException(AppErrorCode.CANCELLED, 'AI Request was cancelled by user'))).toBe(true);
+        expect(isUserCancellation(new AppException(AppErrorCode.CANCELLED, 'Request was cancelled by user'))).toBe(true);
         expect(isUserCancellation(new DOMException('Aborted', 'AbortError'))).toBe(true);
     });
 

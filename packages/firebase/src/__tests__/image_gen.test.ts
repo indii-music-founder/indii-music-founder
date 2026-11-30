@@ -356,7 +356,7 @@ describe('Image and Content Generation Functions', () => {
                 error: {
                     code: 'GENERATION_CAPACITY_LIMITED',
                     // ISSUE-1366: rate limit described honestly, not as an outage.
-                    message: 'Too many AI requests in the last minute. Please wait about 60 seconds and try again.',
+                    message: 'Too many requests in the last minute. Please wait about 60 seconds and try again.',
                     retryable: true,
                     retryAfterSeconds: 60,
                     category: 'application_rate_limit',
@@ -474,7 +474,7 @@ describe('Image and Content Generation Functions', () => {
             generateContentStream(req, res);
             await vi.waitFor(() => expect(res.status).toHaveBeenCalledWith(403));
 
-            expect(res.send).toHaveBeenCalledWith('Forbidden: Verify your email before using AI generation.');
+            expect(res.send).toHaveBeenCalledWith('Forbidden: Verify your email before generating.');
             expect(mocks.generateContentStream).not.toHaveBeenCalled();
         });
 

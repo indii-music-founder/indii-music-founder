@@ -4235,6 +4235,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1710: Boardroom first send fails with "Context preparation timed out during memory recall"
 
+- **Production attempt (2026-11-30, main `547ad5c0d`): BLOCKED, not a pass.** Main deploy CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46473265988 completed successfully. The owner signed in through the production UI; the existing account reached `https://app.indii.music/meeting-rooms` with two other production tabs open. No authentication injection, mocks, or persisted-state manipulation was used. The account's actual plan was not inspected. Browser observation repeatedly timed out; native screenshots showed the signed-in workspace, but the Boardroom transition was not confirmed. Browser control then reported unavailable for this chat. No test message was submitted, no new model/tool call was made, and no `ContextPreparation` / `Context ready` timings were captured. First-send and routing-deadline acceptance remain unverified. Jev: 0 calls / 0 tokens; flags not assessed (no new product or model-facing text).
 - **Status:** 🟡 PARTIAL — branch `claude/wizard-and-canvas-fixes`; not yet seen on production
 - **Severity:** 🟠 HIGH (the first send of most Boardroom sessions fails; the artist must resend several times)
 - **Module:** Agents / `ContextPipeline`, `ContextPreparation`
@@ -4286,6 +4287,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Change (2026-11-23, branch `claude/dialog-over-panel`):** the panel publishes its width as `--right-panel-width` on the document root (`RightPanel.tsx`), and the Create Release overlay pads its right side by that width on large screens, so the dialog centres in the space beside the panel; the panel stays clickable for the Project Assets cover pick. Production check of the layout (2026-11-23, live DOM on build `057eba5c2`, padding applied inline then reverted): panel 800 px wide starting at x=1120; before, Next's centre was covered; after, Next was the top element and the dialog's right edge was at x=896. Test: `RightPanel.test.tsx` checks the variable is set and cleared; RightPanel + publishing suites 9 files passed; ESLint 0 errors.
 ### ISSUE-1711: Security policy blocks the post-turn quality check (and, once, a Publicist step) for the owner
 
+- **Cloud Logging check (2026-11-30, project `indii-music-founder`):** `gcloud logging read 'jsonPayload.message:"[Arcjet] Request blocked"' --project indii-music-founder --freshness=10d --limit=30` returned four entries. The three `generatecontentstream` entries are the previously recorded 2026-11-22 blocks and have no `reasonType`; the remaining entry is `reportbugfn` at `2026-11-27T01:44:40.260804Z`, policy `admin`, `reasonType: SHIELD`. That entry does not establish the denying rule for the older generation calls. No later matching generation block was returned in this bounded query. No new Boardroom turn or autorater run was exercised because browser access became unavailable (ISSUE-1710); live acceptance remains unverified. No security policy changed. Jev: 0 calls / 0 tokens; flags not assessed (log inspection only).
 - **Status:** 🟡 PARTIAL — diagnostic logging on branch `claude/autorater-arcjet-block`; cause of the denial not yet known
 - **Severity:** 🟡 MEDIUM (the quality check is silent to the artist; the 19:13 run also showed "Publicist Director: Step failed · Request blocked by security policy" in the transcript)
 - **Module:** Agents / `MultiTurnAutorater`; backend `generateContentStream` Arcjet guard
@@ -4465,6 +4467,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Remaining risk:** When engine-dsp source really changes in the same push as a large Functions rollout, the quota can still refuse it; rerun the failed job. Flag-only changes (CPU, memory) to either worker need a `workflow_dispatch` run, which forces both deploys.
 - **Acceptance:** A push deploy on main shows both "matches live Cloud Run service — skipping rebuild" notices and a green run URL is recorded here.
 - **Acceptance evidence (2026-11-30):** All 7 main deploys from run 46215484773 through https://github.com/indii-music-founder/indii-music-founder/actions/runs/46327114239 finished green with both "skipping rebuild" notices. The worker step took 5 to 6 seconds (14m10s in the failed attempt). Four of the 7 ran a full Functions rollout (13 to 17 minutes) immediately before it, the condition behind both earlier refusals. Neither worker has a new revision since 2026-11-28. The remaining risk above was not exercised.
+- **Closure evidence:** commit 20ea11618 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46327114239
 
 ### ISSUE-1731: Desktop log records full request URLs (session ids, API key) and rolls over in about 30 minutes
 
@@ -4711,3 +4714,90 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Change:** The legacy path now also requires an executed task for every person named in either split stream (names compared trimmed, case-insensitive, with internal spaces collapsed). Zero tasks now withholds the lock with "N collaborator(s) have no signature on record". Unit tests cover the empty and partially covered cases, and the emulator run now shows the lock withheld until the in-app split sheet is fully signed.
 - **Remaining:** Production `admin_ledger` receipts with an empty `signatories` list were written through this gap and need an audit (no production access from this session). Retiring the legacy path is tracked under ISSUE-1748.
 - **Acceptance:** No ADMIN_LOCKED master has a ledger receipt without a signatory for every split holder; the production audit finds none, or lists and reopens them.
+
+### ISSUE-1757: A real worker change can still be refused for Cloud Run CPU quota after a Functions rollout
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/worker-deploy-quota-retry`; needs a main deploy that actually deploys a worker.)
+- **Merge reconciliation (2026-11-30):** Renumbered from ISSUE-1748 because the split-lock fix independently used that ID; both findings are retained.
+- **Severity:** 🟡 MEDIUM (red main deploy needing a manual rerun; the previous revision keeps serving)
+- **Module:** `scripts/deploy-cloud-run-worker.sh`, `.github/workflows/deploy.yml` (Deploy authenticated print preparation worker)
+- **Evidence:** The remaining risk recorded in ISSUE-1728. gcloud reports a quota refusal only as a container that failed to start; the revision condition holds the real reason (`engine-dsp-00746-pq5`). The step also stopped waiting on the second worker when the first one failed.
+- **Fix:** A shared script deploys each worker. It retries up to 3 times, 180 seconds apart, only when the revision created by that attempt was refused for regional CPU quota. Any other failure stops at once with the revision's message. The step now waits for both workers before reporting a failure.
+- **Verification (structural):** `node --test scripts/deploy-cloud-run-worker.test.mjs` 5/5 with a local `gcloud` stand-in; removing the revision check and retrying every failure each turn tests red. The refusal text is read with the same query from the real refused revision. Runs in `check:deploy-guards`.
+- **Acceptance:** A main deploy in which a worker's source changed shows "deployed on attempt N" for it; record the run URL here.
+
+### ISSUE-1758: Campaign posts are unreachable when the campaign description is long
+
+- **Merge reconciliation (2026-11-30):** Renumbered from ISSUE-1749 because the split-lock fix on `main` independently used that ID; both findings are retained.
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Severity:** 🟠 HIGH (posts cannot be read or edited, and "Improve with AI" cannot be opened)
+- **Module:** `modules/marketing/components/CampaignDetail.tsx`
+- **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. The post list measured 0px high with 2,026px of content, because the header took the whole height and the list had its own scroll area. A browser harness reproduced 0px at 416 and 700px module widths.
+- **Fix:** The detail view scrolls as one page. Header, stats, posts and the prediction panel size to the module with container queries; the panel stacks below when narrow. Harness after the fix: every "Edit post" button reachable and clickable at 416, 700 and 1,100px, with no sideways overflow.
+- **Acceptance:** On production, open a campaign at 1400x900, scroll to its last post, and open Edit.
+
+### ISSUE-1750: Settings descriptions are cut off, including the Do Not Sell explanation
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `modules/settings/settings-panel/SettingsShared.tsx` (SettingRow, 24 uses)
+- **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. Both Privacy descriptions end in an ellipsis, so the user cannot read what the opt-out does.
+- **Fix:** Descriptions wrap. The harness confirms the text is no longer clipped at 420px.
+- **Acceptance:** Both Privacy descriptions read in full on production.
+
+### ISSUE-1751: Desktop download cards offer Windows, Linux and Intel builds that do not exist
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `modules/settings/components/DownloadHub.tsx`
+- **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. All three cards link to the latest release; v2.0.6 contains only the arm64 macOS DMG. Mounted by ISSUE-1727 W1 without checking the release assets.
+- **Fix:** Only macOS (Apple Silicon) is a download; Windows and Linux say "Not available yet". Also replaces "Scheduler only available in Electron context" with plain wording.
+- **Acceptance:** Production shows one download link and it opens the release.
+
+### ISSUE-1752: Files thumbnails and trash downloads fail for gs:// files
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `modules/files/FileDashboard.tsx`, `FilePreview.tsx`, `components/StorageMedia.tsx`
+- **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. The console shows 18 images blocked by the content security policy because the stored URL is a `gs://` locator. By code reading, downloading such a file did nothing and said nothing.
+- **Fix:** Thumbnails and previews resolve the locator and keep the file icon until then; images load lazily. Downloads resolve it too and report a failure.
+- **Acceptance:** Production Files shows those thumbnails with no `gs://` console errors.
+
+### ISSUE-1753: Files takes more than 10 seconds to show project files on a cold load
+
+- **Status:** 🔴 OPEN (2026-11-30)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `core/store/slices/fileSystemSlice.ts` (fetchFileNodes), `services/FileSystemService.ts` (getProjectNodes)
+- **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. A cold load still showed "Loading project files…" after 10 seconds and had finished by about 20. The project holds about 400 files. Cause not investigated.
+- **Fix:** Not started. Measure whether the time goes to auth or App Check startup, the query, or reading every file at once.
+- **Acceptance:** A cold load of the same project shows files within 3 seconds.
+
+### ISSUE-1754: On-screen copy uses the banned word "AI"
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/copy-no-ai-word`; not deployed; legal and disclosure wording waits for the owner's decision)
+- **Severity:** 🟠 HIGH (breaks Absolute Rule 1 of `directives/brand_voice_and_copy.md`)
+- **Module:** renderer, landing and Functions messages; `scripts/check-user-copy.mjs`
+- **Evidence:** Reported by William. ISSUE-1727 W3 added the button "Improve with AI". A parse of every string in the code also found the word on the landing page (Passport hero, Principles), in the install manifest, in tool names, and in error messages that reach the chat.
+- **Fix:** Replaced with the wording already approved in the directive, the copywriting brief and the app ("Improve with Intelligence", "trained intelligence", "generated", "automated"). Error messages keep their original phrasing without the word, so code that matches them still does. `check:user-copy` runs in lint and fails on new uses in rendered copy.
+- **Owner decision (2026-11-30):** legal and disclosure wording keeps the defined term and was strengthened under ISSUE-1755. It covers: the release disclosure step (`ReleaseWizard.tsx`, 11 strings), Creator Protection (`CreatorProtectionCenter.tsx`, 3 strings, plus its notices and clause text), the "I am an AI, not a lawyer" disclaimers (`LegalTools.ts`, `UniversalTools.ts`), the "AI-generated draft" notice (`RoadTools.ts`), contract-risk and training-consent messages, and the official U.S. Copyright Office report titles. The word has a legal or store-defined meaning there.
+- **Not covered by the guard:** text the models write, messages built in `.ts` files, and email bodies.
+- **Acceptance:** Production shows none of the replaced strings, and the owner has decided the held wording.
+
+### ISSUE-1755: Legal notices, contracts and disclosures did not follow the law they cite
+
+- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/legal-wording`; not deployed and not reviewed by an attorney)
+- **Severity:** 🟠 HIGH (a defective copyright notice can be disregarded; overstated perjury and enforceability claims create risk for the artist and the company)
+- **Module:** `services/legal/{takedownNotices,contractEssentials,legalOutputDisclosure}.ts`, `services/creator-protection`, `services/agent/tools/LegalTools.ts`, `modules/legal/components/DMCANoticeGenerator.tsx`, `modules/publishing`, `services/distribution/proprietary-ingestion`
+- **Evidence, fix and open questions:** `docs/legal/COUNSEL_REVIEW_2026-11-30.md`.
+- **Owner or counsel needed:** recorded Terms acceptance at sign-up; unsupported website claims in PrinciplesSection; default "no AI used" answers sent without the artist's statement.
+- **Acceptance:** An attorney has approved the texts, and production shows the new notice, draft and disclosure behavior.
+
+### ISSUE-1756: Every takedown release message fails structural validation
+
+- **Status:** 🔴 OPEN (2026-11-30)
+- **Severity:** 🟡 MEDIUM (the app's takedown request uses a Cloud Function, so this path may be unused; not traced)
+- **Module:** `services/distribution/proprietary-ingestion/IngestionNotificationService.ts` (`validateIngestionNotificationXML`)
+- **Evidence:** `generateIngestionNotification(..., { action: 'Takedown' })` returns "Missing required element: <NewReleaseMessage> root element". Found while testing ISSUE-1755; not caused by it.
+- **Fix:** Not started. Validate a takedown against its own message type.
+- **Acceptance:** A takedown message builds and validates.

@@ -932,7 +932,7 @@ function toGatewayError(error: unknown, context: string): HttpsError {
     (lower.includes('ai studio') && lower.includes('billing'))
   ) {
     code = 'resource-exhausted';
-    publicMessage = 'The Vertex AI billing quota for this project is unavailable. Please try again later.';
+    publicMessage = 'The generation billing quota for this project is unavailable. Please try again later.';
   }
   else if (status === 401 || status === 403 || lower.includes('invalid_grant') || lower.includes('api key') || lower.includes('permission') || lower.includes('auth')) {
     code = 'permission-denied';

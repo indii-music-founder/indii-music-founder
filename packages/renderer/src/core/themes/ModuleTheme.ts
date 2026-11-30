@@ -223,6 +223,11 @@ export const MODULE_THEMES: Record<ModuleId, ModuleTheme> = {
         backgroundGradient: 'radial-gradient(circle at 50% -20%, rgba(245, 158, 11, 0.06), rgba(0, 0, 0, 0))',
         ambientConfig: { type: 'particles', opacity: 0.1 }
     },
+    'sign': {
+        officeName: 'Split Sheet Signing',
+        accent: '#455A64', // Slate, as Legal
+        backgroundGradient: 'none',
+    },
     'video-popout': {
         officeName: 'Video Ext. Display',
         accent: '#0d1117',

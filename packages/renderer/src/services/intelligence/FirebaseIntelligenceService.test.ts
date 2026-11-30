@@ -374,7 +374,7 @@ describe('FirebaseIntelligenceService', () => {
             undefined,
             { timeout: 25 }
         );
-        const assertion = expect(pending).rejects.toThrow('AI Request timed out');
+        const assertion = expect(pending).rejects.toThrow('Request timed out');
         await vi.advanceTimersByTimeAsync(30);
 
         await assertion;
@@ -392,7 +392,7 @@ describe('FirebaseIntelligenceService', () => {
             vi.mocked(fetch).mockImplementationOnce(hungFetch).mockImplementationOnce(hungFetch);
 
             const timedOut = service.generateContent('Hung request', undefined, undefined, undefined, undefined, { timeout: 25 });
-            const timeoutAssertion = expect(timedOut).rejects.toThrow('AI Request timed out');
+            const timeoutAssertion = expect(timedOut).rejects.toThrow('Request timed out');
             await vi.advanceTimersByTimeAsync(30);
             await timeoutAssertion;
 

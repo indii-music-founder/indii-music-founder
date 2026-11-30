@@ -304,7 +304,27 @@ split-lock path.
   - Rules:
     - `users/{uid}/agreements`: owner read, no client writes.
     - `agreementSigningLinks`: no client access.
-  - Not yet: the signing page (links carry a token but no app route reads it).
+  - Signing page delivered (2026-11-30): standalone module `sign`, reached at `/sign#t=<token>`
+    (`modules/legal/signing/AgreementSigningPage.tsx`, client in
+    `services/legal/AgreementSigningService.ts`).
+    - The token travels in the URL fragment, which browsers never send to servers.
+      `buildSigningUrl` / `readSigningToken` live in `modules/legal/signing/signingLink.ts`.
+    - The page needs a signed-in, non-guest account with a verified email; it says so instead
+      of calling the server.
+    - It shows the exact text, the name to type, and a consent box. Server messages (expired,
+      used, replaced, text changed) are shown as written; internal errors are not.
+  - Owner's side delivered (2026-11-30): a "Split sheet" panel on the release detail page
+    (`modules/legal/signing/SplitSheetSigningPanel.tsx`).
+    - It creates the sheet from the release (effective date = the owner's local today) and
+      issues links.
+    - Links are shown once, with copy buttons. Only their hashes are stored.
+    - It shows who has signed, reissues links behind a confirmation (older links stop
+      working), and cancels an unfinished sheet behind a destructive confirmation.
+    - A fully signed sheet offers "Start a new sheet" for changed splits.
+    - Server change: a cancelled sheet with identical content is restarted as a fresh draft
+      under the same id. Its version keeps counting, its earlier signatures are discarded,
+      and its old links are dead. Before this, an owner who cancelled could never recreate
+      the same sheet that day.
 - **Lock + payee binding delivered (2026-11-30):** `evaluateAdminLock` first looks for an
   executed `split_sheet` for the release.
   - It locks only if the release's current splits re-render to the signed `contentHash`,
@@ -649,6 +669,46 @@ math as the payout path (Jev p=0.88).
 
   Next: the signing page (app route that reads the link token, shows the text, collects the
   typed name).
+
+
+- **2026-11-30 (`/go` unit 12):** signing page delivered (see §3.3). PR #1071 (units 6–11) merged
+  to `main` at the owner's request after CI passed on its last commit (merge `547ad5c0`).
+  - Page, client and link tests 9/9. Mutations caught:
+    - loading without the account check fails 1;
+    - enabling Sign without consent fails 1;
+    - showing internal error text fails 1;
+    - putting the token in the query string fails 2.
+  - Built bundle in headless Chromium: `/sign#t=…` signed out shows the sign-in screen, and
+    the URL keeps the token.
+  - Not verified: the signed-in page against real servers. This container has no Firebase
+    keys.
+  - Gates: typecheck, lint (0 errors), file-size budget, test quality, `build:studio`.
+
+  Next: the owner's side (create the sheet from a release, issue and copy links).
+
+
+- **2026-11-30 (`/go` unit 13):** owner's split sheet panel on the release page (see §3.3).
+  - Panel tests 6/6. Mutations caught:
+    - reissuing without confirmation fails 1;
+    - cancelling without the destructive style fails 1;
+    - treating a cancelled sheet as current fails 1;
+    - issuing links for already-signed splits fails 1.
+  - Agreement tests 11/11. Removing the cancelled-sheet restart fails 1.
+  - Rules emulator: a new case shows the owner can run the release page's list query and
+    other accounts and signed-out visitors cannot. Agreement rules cases 5/5.
+  - Local-real Firestore emulator passed 5/5: cancel then recreate gives the same id as a
+    fresh draft (version 5), earlier signatures discarded, old links dead, event ids unique,
+    and the restarted sheet signs fully and executes once.
+  - Gates:
+    - typecheck and firebase build pass;
+    - affected suites 887 passed;
+    - lint 0 errors;
+    - file-size, test-quality and ledger checks pass;
+    - `build:studio` passes.
+  - Not verified: the panel against real servers while signed in (no Firebase keys here).
+
+  Next: P2 is code-complete for split sheets; the first real signature should be tried after
+  deploy. Then the remaining templates, or P1 payout schedules from `payeeUid`.
 
 ---
 

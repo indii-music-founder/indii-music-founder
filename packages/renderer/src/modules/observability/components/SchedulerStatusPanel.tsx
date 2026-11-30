@@ -204,7 +204,7 @@ export function SchedulerStatusPanel() {
             <Card className="bg-linear-to-br from-slate-500/10 to-slate-900/5 border-slate-500/20">
                 <CardContent className="p-6 text-center text-muted-foreground text-sm">
                     <Activity size={24} className="mx-auto mb-2 opacity-40" />
-                    Scheduler only available in Electron context
+                    Scheduled tasks run in the desktop app.
                 </CardContent>
             </Card>
         );

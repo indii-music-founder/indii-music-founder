@@ -12,6 +12,8 @@
 
 # Plan: Boardroom modernization, OPEN_ISSUES_V4, and a plan shared with all agents
 
+**Current State follow-up — 2026-11-30:** Main `547ad5c0d` passed deployment CI (https://github.com/indii-music-founder/indii-music-founder/actions/runs/46473265988). Multi-tab first-send acceptance was attempted with the owner's UI-authenticated production account, but browser control became unavailable before a test send; no stage timings or new autorater result were captured. The bounded 10-day Arcjet log query returned only the three known generation blocks from November 22 and one November 27 `reportbugfn` block with `reasonType: SHIELD`; this does not classify the older generation blocks or establish live acceptance. ISSUE-1710 and ISSUE-1711 remain PARTIAL; dated evidence is in V4. No product or model-facing text changed; Jev 0 calls / 0 tokens, flags not assessed. Concurrent split-sheet signing work remains outside this batch.
+
 ## Context
 
 The founder wants the **Boardroom** (the full-screen multi-agent workspace) to be faster, cleaner, more modern and more reliable, and wants it done first. Every finding goes into a new master ledger, `OPEN_ISSUES_V4.md`, and the plan must be readable by **Gemini and Codex** as well as Claude.

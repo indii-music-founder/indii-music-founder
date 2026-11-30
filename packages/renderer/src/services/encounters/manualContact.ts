@@ -26,6 +26,6 @@ export function manualContactRecord(fields: ManualContactFields) {
         source: 'manual' as const,
         status: 'completed' as const,
         reviewStatus: 'confirmed' as const,
-        analysisCoverage: 'Manually entered and confirmed by the user. No AI extraction was performed.',
+        analysisCoverage: 'Manually entered and confirmed by the user. No automated extraction was performed.',
     };
 }

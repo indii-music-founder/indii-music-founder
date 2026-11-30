@@ -1,3 +1,5 @@
+import { CONTRACT_DRAFTING_RULES, checkContractEssentials } from '@/services/legal/contractEssentials';
+import { CONTRACT_DRAFT_STATUS, LEGAL_OUTPUT_DISCLOSURE } from '@/services/legal/legalOutputDisclosure';
 import { AutonomousIntelligence, getResponseText } from '@/services/intelligence/AutonomousIntelligence';
 import { LegalService } from '@/services/legal/LegalService';
 import { ContractStatus } from '@/modules/legal/types';
@@ -11,6 +13,12 @@ import { navigateToModule, navigationNotCompletedMessage } from '@/services/agen
 // ============================================================================
 // Types for LegalTools
 // ============================================================================
+
+/** What a reader needs beside any draft: what is missing, its status, and who wrote it. */
+function draftReview(content: string, parties: string[]) {
+    const { missing, placeholders, found } = checkContractEssentials(content, parties);
+    return { missingFromDraft: missing, placeholdersToComplete: placeholders, found, draftStatus: CONTRACT_DRAFT_STATUS, disclaimer: LEGAL_OUTPUT_DISCLOSURE };
+}
 
 export const LegalTools: Record<string, AnyToolFunction> = {
     draft_contract: wrapTool('draft_contract', async (args: {
@@ -27,13 +35,14 @@ export const LegalTools: Record<string, AnyToolFunction> = {
         }
 
         const systemPrompt = `
-You are a senior entertainment lawyer.
-Draft a legally binding contract in Markdown format.
+You draft music and entertainment contracts for review by a licensed attorney.
+Draft a complete contract in Markdown format.
 Start the document with a level 1 header "# LEGAL AGREEMENT".
 Use standard legal language but keep it readable.
 Ensure all parties and terms are clearly defined.
 Common types: NDA, Model Release, Location Agreement, Sync License.
 Structure with standard clauses: Definitions, Obligations, Term, Termination, Governing Law.
+${CONTRACT_DRAFTING_RULES}
 `;
         const prompt = `Draft a ${args.type} between ${args.parties.join(' and ')}.
 Key Terms: ${args.terms}`;
@@ -61,12 +70,14 @@ Key Terms: ${args.terms}`;
             return toolSuccess({
                 content,
                 contractId,
-                title
+                title,
+                ...draftReview(content, args.parties)
             }, `Contract draft generated and saved to Legal Dashboard (ID: ${contractId})`);
         } catch (persistError: unknown) {
             logger.warn('[LegalTools] Failed to persist contract:', persistError);
             return toolSuccess({
-                content
+                content,
+                ...draftReview(content, args.parties)
             }, "Contract generated but failed to save to dashboard (Persistence Error).");
         }
     }),
@@ -408,14 +419,14 @@ Signature: ____________________________
             }
 
             const title = gen.title || `${gen.contractType.replace(/_/g, ' ').toUpperCase()} - ${gen.parties.map(p => p.name).join(' & ')}`;
-            const governingLaw = gen.governingLaw || 'California, USA';
-            const termLength = gen.termLength || '2 (two) years from Effective Date';
+            const governingLaw = gen.governingLaw || '[GOVERNING LAW TO BE CHOSEN BY THE PARTIES]';
+            const termLength = gen.termLength || '[TERM]';
             const auditRights = gen.auditRights !== false;
             const reversionClause = gen.reversionClause !== false;
 
             const systemPrompt = `
-You are a senior entertainment and music industry attorney.
-Draft a complete, formal, and legally binding contract in GitHub-flavored Markdown.
+You draft music and entertainment contracts for review by a licensed attorney.
+Draft a complete, formal contract in GitHub-flavored Markdown.
 Enforce standard entertainment legal safeguards to protect independent music creators.
 
 Mandatory Structure:
@@ -425,10 +436,10 @@ Mandatory Structure:
 2. RECITALS
    - Background and business intent of the agreement.
 3. GRANT OF RIGHTS / SCOPE OF WORK
-   - Explicit scope: ${gen.grantOfRights || 'Standard commercial music exploitation with rights reservation.'}
+   - Explicit scope: ${gen.grantOfRights || '[SPECIFIC RIGHTS GRANTED]; all other rights reserved to the creator.'}
    - Emphasize artist ownership retention.
 4. FINANCIAL TERMS, ROYALTIES & ACCOUNTING
-   - Compensation details: ${gen.compensationTerms || 'Standard revenue waterfall with quarterly statements.'}
+   - Compensation details: ${gen.compensationTerms || '[COMPENSATION TERMS]'}
    ${auditRights ? '- AUDIT RIGHTS: Annual inspection of books and records within 30 days notice.' : ''}
 5. WARRANTIES, REPRESENTATIONS & INDEMNIFICATION
    - Representations of original work, non-infringement, authority to contract.
@@ -437,20 +448,21 @@ Mandatory Structure:
    - Term: ${termLength}.
    ${reversionClause ? '- REVERSION OF RIGHTS: All unexploited masters, copyrights, and publishing rights revert to the creator upon contract expiration or uncured breach.' : ''}
 7. GOVERNING LAW & DISPUTE RESOLUTION
-   - Governing jurisdiction: State of ${governingLaw}.
-   - Mandatory mediation followed by binding arbitration (e.g., JAMS/AAA).
+   - Governing jurisdiction: ${governingLaw}.
+   - Dispute resolution: courts of the governing jurisdiction unless the user's special provisions choose arbitration.
 8. MISCELLANEOUS (Severability, Entire Agreement, No Waiver, Counterparts).
 9. SIGNATURE BLOCKS (All parties).
+${CONTRACT_DRAFTING_RULES}
 `;
 
             const prompt = `Generate a legally sound ${gen.contractType} between:
 Parties: ${gen.parties.map(p => `${p.name} (${p.role}${p.entityType ? `, ${p.entityType}` : ''})`).join('; ')}
 Governing Law: ${governingLaw}
 Term: ${termLength}
-Compensation: ${gen.compensationTerms || 'Standard agreed waterfall'}
+Compensation: ${gen.compensationTerms || '[COMPENSATION TERMS]'}
 Grant of Rights: ${gen.grantOfRights || 'Defined in contract'}
 Special Provisions: ${gen.specialProvisions || 'None'}
-Include strict enforceability safeguards.`;
+Follow every drafting rule.`;
 
             try {
                 const response = await AutonomousIntelligence.generateContent(
@@ -460,6 +472,7 @@ Include strict enforceability safeguards.`;
                     systemPrompt
                 );
                 const content = getResponseText(response);
+                const review = draftReview(content, gen.parties.map(p => p.name));
 
                 // Auto-persist contract
                 let savedId = '';
@@ -492,12 +505,12 @@ Include strict enforceability safeguards.`;
                     safeguards: {
                         governingLaw,
                         termLength,
-                        auditRightsIncluded: auditRights,
-                        reversionClauseIncluded: reversionClause,
-                        arbitrationClauseIncluded: true
+                        auditRightsIncluded: review.found.auditRights,
+                        reversionClauseIncluded: review.found.reversion,
+                        arbitrationClauseIncluded: review.found.arbitration
                     },
-                    disclaimer: "I am an AI, not a lawyer. This draft agreement is for informational and workflow purposes and should be reviewed by licensed legal counsel prior to formal execution."
-                }, `Enforceable contract draft generated successfully for "${title}". Auto-saved to Legal Dashboard.`);
+                    ...review
+                }, `Contract draft generated for "${title}". ${savedId ? 'Saved to the Legal Dashboard.' : 'It could not be saved to the Legal Dashboard.'} ${CONTRACT_DRAFT_STATUS}`);
             } catch (err: unknown) {
                 const msg = err instanceof Error ? err.message : String(err);
                 return toolError(`Contract generation failed: ${msg}`, "GENERATION_FAILED");
@@ -519,11 +532,11 @@ Include strict enforceability safeguards.`;
             ];
 
             const systemPrompt = `
-You are a senior entertainment attorney reviewing a music industry contract for an independent creator.
+You review music industry contracts for an independent creator. You are not an attorney and must not say you are.
 Audit the provided agreement against legal precedents and creator protection standards.
 
 Analyze the contract strictly across these dimensions:
-1. Enforceability Score: 1-100 (where 100 is fully balanced, fair, and legally bulletproof).
+1. Review score (enforceabilityScore): 1-100 for how complete, clear, and balanced the drafting is. It is not a prediction that a court would enforce the contract.
 2. Risk Tier: LOW, MEDIUM, HIGH, or CRITICAL.
 3. Essential Clause Audit: Verify presence and strength of:
    - Grant of Rights (Scope, territory, duration)
@@ -576,8 +589,8 @@ ${rev.contractText}
                     parsedReview = JSON.parse(cleanJson);
                 } catch {
                     parsedReview = {
-                        enforceabilityScore: 70,
-                        riskTier: 'MEDIUM',
+                        enforceabilityScore: null,
+                        riskTier: 'UNRATED',
                         summary: rawText,
                         redFlags: [],
                         overallVerdict: 'Manual review required — could not parse JSON schema.'
@@ -588,8 +601,8 @@ ${rev.contractText}
                     mode: 'review',
                     contractTitle: rev.contractTitle || 'Contract Draft',
                     review: parsedReview,
-                    disclaimer: "I am an AI, not a lawyer. This review is for informational purposes only and does not constitute formal legal advice."
-                }, `Contract review completed. Enforceability Score: ${parsedReview.enforceabilityScore ?? 'N/A'}/100. Risk Tier: ${parsedReview.riskTier ?? 'MEDIUM'}.`);
+                    disclaimer: LEGAL_OUTPUT_DISCLOSURE
+                }, `Contract review completed. Drafting score: ${typeof parsedReview.enforceabilityScore === 'number' ? `${parsedReview.enforceabilityScore}/100` : 'not rated'}. Risk tier: ${parsedReview.riskTier ?? 'not rated'}. The score does not predict enforceability.`);
             } catch (err: unknown) {
                 const msg = err instanceof Error ? err.message : String(err);
                 return toolError(`Contract review failed: ${msg}`, "REVIEW_FAILED");

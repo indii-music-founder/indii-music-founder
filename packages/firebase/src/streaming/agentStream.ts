@@ -157,7 +157,7 @@ export const agentStreamResponse = onRequest(
       if (decodedToken.email_verified !== true) {
         throw new HttpsError(
           "permission-denied",
-          "Forbidden: Verify your email before using AI generation."
+          "Forbidden: Verify your email before generating."
         );
       }
 

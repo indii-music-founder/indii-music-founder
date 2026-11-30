@@ -51,7 +51,7 @@ export const SettingRow: React.FC<{
             </div>
             <div className="min-w-0">
                 <p className="text-sm font-medium text-white">{label}</p>
-                {description && <p className="text-xs text-slate-500 mt-0.5 truncate">{description}</p>}
+                {description && <p className="text-xs text-slate-500 mt-0.5">{description}</p>}
             </div>
         </div>
         <div className="flex-shrink-0">{children}</div>

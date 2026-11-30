@@ -18,7 +18,14 @@ Our copy must sound like a human explaining a tool to a friend at a bar. It must
 
 ## The Absolute Rules
 
-1. **NO "AI" MENTIONS:** The word "AI" (Artificial Intelligence) is strictly banned from all user-facing copy. It triggers anxiety about job replacement in the music industry. Use words like "Automated," "Virtual Team," or "Advanced Reasoning Engine" instead.
+1. **NO "AI" MENTIONS:** The word "AI" (Artificial Intelligence) is strictly banned from all user-facing copy. It triggers anxiety about job replacement in the music industry. Use words like "Automated," "Virtual Team," or "Advanced Reasoning Engine" instead. Other approved words, by use:
+   - **Noun in a sentence:** "trained intelligence" (website and prose).
+   - **Button or label:** "with Intelligence" ("Improve with Intelligence", "Refine image with Intelligence").
+   - **Brand mark for shared context across departments:** "Connected Intelligence©".
+   - **Something the product made:** "generated" or "automated" ("Generated video", "Automated analysis").
+   - **Errors:** name what failed ("Request timed out"), not the technology.
+   - `npm run check:user-copy` enforces this for on-screen copy in the app and the website. 
+   - **Exception (owner decision, 2026-11-30):** legal notices, contract and clause text, required disclosures, store disclosure forms, and official titles keep the defined term, because softer words can weaken them. Do not use the exception for marketing, labels, or errors. See `docs/legal/COUNSEL_REVIEW_2026-11-30.md`.
 2. **NO THIRD-PARTY BRANDING:** Never mention the underlying technology models or open-source protocols (e.g., Gemini, VEO, DDEX). This is our proprietary blend. Do not show the plumbing.
 3. **NO "WAR ROOM" AGGRESSION:** Avoid militaristic or aggressive corporate speak (e.g., "Total Operational Supremacy," "Independent Command," "Engagement Swarm"). We are a support network, not a defense contractor.
 4. **NO TECH-SPIRITUALISM:** Avoid mystical jargon applied to software (e.g., "Visual Alchemist," "Sonic DNA," "Life Force," "Soul Certified").

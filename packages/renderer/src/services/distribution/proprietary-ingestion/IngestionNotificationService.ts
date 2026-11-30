@@ -8,6 +8,10 @@ import { INGESTION_CONFIG } from '@/core/config/ingestion';
 import { IdentifierService } from '@/services/identity/IdentifierService';
 import { ddexBuilder } from '@indii/shared';
 
+/** Shown to the artist when a recording they declared as fully AI-generated is submitted. */
+export const FULLY_GENERATED_RECORDING_REFUSED =
+    'indii.music does not distribute fully AI-generated recordings. This release was not created.';
+
 /**
  * IngestionNotification Service
  * Manages creation and parsing of Electronic Release Notification (IngestionNotification) messages
@@ -29,6 +33,12 @@ export class IngestionNotificationService {
         }
     ): Promise<{ success: boolean; xml?: string; error?: string; structuralLintPassed?: boolean; xsdValidated?: boolean }> {
         try {
+            // Every release is built here, so this is where the "human-made music only" rule is enforced.
+            // A takedown must still be possible for anything already delivered.
+            if (metadata.aiGeneratedContent?.isFullyAIGenerated && options?.action !== 'Takedown') {
+                return { success: false, error: FULLY_GENERATED_RECORDING_REFUSED };
+            }
+
             const { DISTRIBUTORS } = await import('@/core/config/distributors');
             const distributor = (DISTRIBUTORS[distributorKey as keyof typeof DISTRIBUTORS] || DISTRIBUTORS.merlin)!;
             const recipientSystemIdentifier = distributor.systemIdentifier;

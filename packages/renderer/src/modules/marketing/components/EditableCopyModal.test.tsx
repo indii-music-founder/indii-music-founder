@@ -21,7 +21,7 @@ describe('EditableCopyModal', () => {
         render(<EditableCopyModal post={post} onClose={vi.fn()} onSave={onSave} />);
 
         fireEvent.change(screen.getByPlaceholderText('Write your post copy here...'), { target: { value: 'Edited draft' } });
-        fireEvent.click(screen.getByRole('button', { name: /Improve with AI/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Improve with Intelligence/ }));
 
         expect(screen.getByTestId('enhance-source')).toHaveTextContent('Edited draft');
         fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
@@ -35,6 +35,6 @@ describe('EditableCopyModal', () => {
 
     it('disables AI improvement for an empty draft', () => {
         render(<EditableCopyModal post={{ ...post, copy: '' }} onClose={vi.fn()} onSave={vi.fn()} />);
-        expect(screen.getByRole('button', { name: /Improve with AI/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Improve with Intelligence/ })).toBeDisabled();
     });
 });

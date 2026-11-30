@@ -51,7 +51,7 @@ export const WORKFLOW_REGISTRY: Record<string, WorkflowDefinition> = {
     },
     'AI_MERCH_DROP': {
         id: 'AI_MERCH_DROP',
-        name: 'AI Merch Drop',
+        name: 'Merch Drop',
         description: 'Generate and plan a merchandise collection drop.',
         steps: [
             {

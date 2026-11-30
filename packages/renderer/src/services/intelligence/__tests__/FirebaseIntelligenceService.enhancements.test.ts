@@ -135,7 +135,7 @@ describe('FirebaseIntelligenceService Enhancements', () => {
                 throw new Error('private provider failure');
             });
             await expect(service.withRetry(operation, 3, 1, controller.signal))
-                .rejects.toMatchObject({ code: AppErrorCode.CANCELLED, message: 'AI Request was cancelled.' });
+                .rejects.toMatchObject({ code: AppErrorCode.CANCELLED, message: 'Request was cancelled.' });
             expect(operation).toHaveBeenCalledTimes(1);
         });
 

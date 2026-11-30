@@ -28,7 +28,7 @@ export const MARKETING_TOOLS = {
             const rawText = typeof res.response.text === 'function' ? res.response.text() : (typeof res.response.text === 'string' ? res.response.text : '');
             return rawText || "Failed to generate strategy.";
         } catch (_e: unknown) {
-            return JSON.stringify({ error: "AI Service Unavailable" });
+            return JSON.stringify({ error: "Intelligence service unavailable" });
         }
     },
 
