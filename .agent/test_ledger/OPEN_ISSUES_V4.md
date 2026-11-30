@@ -4678,3 +4678,14 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** production 2026-11-29, Publishing at 1440 px with both panels open: the title group is 0 px wide and the suggestion button sits on top of "PUBLISHING".
 - **Change (branch):** the title keeps its room, the subtitle fills what is left, and actions wrap. The suggestion chip yields below 768 px of page width; the Journeys menu still marks it. A layout check with compiled Tailwind from 343 to 1400 px finds no overlap; the old markup overlaps at 343, 430 and 560 px.
 - **Acceptance:** title and actions do not touch on production at 1440 px with both panels open.
+
+
+### ISSUE-1748: Split lock accepted owner-set task status as collaborator signatures
+
+- **Status:** 🟡 PARTIAL (2026-11-30 — relabeled and superseded on `claude/nice-planck-zucn3x`; the legacy path still locks until the owner decides to retire it.)
+- **Severity:** 🟠 HIGH (the admin ledger recorded signatures that never happened)
+- **Module:** `packages/firebase/src/functions/audit/masterIngestionRunbook.ts` (`evaluateAdminLock`), `packages/renderer/src/services/agent/tools/CatalogAdminTools.ts` (split invitations), `packages/firebase/firestore.rules` (`administrative_tasks`: owner create/update with any valid status)
+- **Evidence:** `evaluateAdminLock` treated a release as signed when every `SPLIT_SIGNATURE_OUTSTANDING` task had `status: executed`. The owner's client creates these tasks and can update them to `executed`, which the rules allow. The resulting ledger receipt recorded each collaborator as a signatory (`split-invitation@v1`, `signedAt` = lock time), even though no collaborator took any action.
+- **Change:** An executed in-app split sheet (BOS plan §3.3) is now the preferred lock evidence. It locks only if the release's current splits re-render to the signed content hash, and its record carries real signer uid, signature hash, signing time and per-line `payeeUid`. If a signed sheet no longer matches, the lock is refused; it does not fall back to the legacy path. The legacy task path is recorded as `owner-attested@v1` with no claimed signing time, and payouts never route to unbound lines.
+- **Remaining:** Owner decision on retiring the legacy task path once the signing page ships. Existing ledger receipts written before this change still say `split-invitation@v1`; read those as owner-attested.
+- **Acceptance:** After the legacy path is retired or kept by decision, no receipt claims a collaborator signature without that collaborator's in-app signature.

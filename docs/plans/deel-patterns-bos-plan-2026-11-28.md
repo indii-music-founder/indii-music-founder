@@ -304,9 +304,19 @@ split-lock path.
   - Rules:
     - `users/{uid}/agreements`: owner read, no client writes.
     - `agreementSigningLinks`: no client access.
-  - Not yet: the signing page (links carry a token but no app route reads it), payee binding
-    into the admin ledger, and turning executed sheets into the split-lock signatures the
-    runbook reads (next unit).
+  - Not yet: the signing page (links carry a token but no app route reads it).
+- **Lock + payee binding delivered (2026-11-30):** `evaluateAdminLock` first looks for an
+  executed `split_sheet` for the release.
+  - It locks only if the release's current splits re-render to the signed `contentHash`,
+    using the signed effective date.
+  - The receipt records each signer's uid as `payeeUid` on their share lines
+    (`LedgerShareLineSchema.payeeUid`, optional), with method `indii-signature@v1`, the
+    real `signedAt` and the signature hash.
+  - If the splits changed after signing, the lock is refused; it does not fall back to the
+    legacy path.
+  - The legacy owner-writable task path is relabeled `owner-attested@v1` (ISSUE-1748).
+  - Not yet: re-running the lock automatically when an agreement executes. Today the lock is
+    evaluated only when the runbook runs, which is the same as for the legacy path.
 
 ### 3.4 Exit gate
 - Golden-file tests per template (same input → byte-identical text and hash).
@@ -581,6 +591,17 @@ math as the payout path (Jev p=0.88).
 
   Next: wire executed split sheets into the split lock and payee binding, then the signing
   page.
+
+- **2026-11-30 (`/go` unit 10):** split lock now trusts executed in-app split sheets, with
+  payee binding.
+  - Found and logged ISSUE-1748: the legacy lock accepted owner-set task status as
+    collaborator signatures. It is now labeled owner-attested.
+  - Runbook tests 17/17, with 4 new. Mutations caught: dropping the content-match check,
+    falling back to legacy on mismatch, the old method label, and dropping payee binding
+    (each fails 1).
+
+  Next: re-run the lock automatically on `agreement.signed` (relay consumer), then the
+  signing page.
 
 ---
 
