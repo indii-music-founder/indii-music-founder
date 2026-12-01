@@ -159,7 +159,7 @@ export class BaseAgent implements SpecializedAgent {
     private async applyOutputGuardrails(
         rawText: string,
         toolCalls: Array<{ name: string; args: ToolFunctionArgs; result: ToolFunctionResult | string }>,
-        tokenBudget: ReturnType<typeof executionTokenBudget>
+        tokenBudget: ReturnType<typeof executionTokenBudget>, userRequest: string
     ): Promise<string> {
         let finalResponse = rawText;
 
@@ -196,7 +196,7 @@ export class BaseAgent implements SpecializedAgent {
             const { jevGuardrailService } = await importWithRetry(() => import('@/services/agent/guardrails/JevGuardrailService'));
             const guardrailResult = await Promise.race([
                 jevGuardrailService.screen({
-                    text: finalResponse,
+                    text: finalResponse, userRequest,
                     tool_calls: toolCalls,
                     agentId: this.id,
                 }, tokenBudget),
@@ -761,7 +761,7 @@ export class BaseAgent implements SpecializedAgent {
                             const { jevGuardrailService } = await importWithRetry(() => import('@/services/agent/guardrails/JevGuardrailService'));
                             const guardrailResult = await Promise.race([
                                 jevGuardrailService.screen({
-                                    text: fullText,
+                                    text: fullText, userRequest: task,
                                     tool_calls: [],
                                     agentId: this.id,
                                 }, executionTokenBudget(context, 1_500_000)),
@@ -1612,7 +1612,7 @@ The dynamic server snapshot could not be loaded this session. Do not claim any u
                             const rawResponse = modelText ||
                                 lastToolResult?.message?.trim() ||
                                 'Completed the requested lookup.';
-                            const finalResponse = await this.applyOutputGuardrails(rawResponse, toolCalls, tokenBudget);
+                            const finalResponse = await this.applyOutputGuardrails(rawResponse, toolCalls, tokenBudget, task);
                             if (executionContext.hasUncommittedChanges()) {
                                 await executionContext.commit();
                             }
@@ -2039,7 +2039,7 @@ The dynamic server snapshot could not be loaded this session. Do not claim any u
                     // For most tools, we continue to let the Autonomous process the result
                     continue;
                 } else {
-                    const finalResponse = await this.applyOutputGuardrails(response.text?.() || '', toolCalls, tokenBudget);
+                    const finalResponse = await this.applyOutputGuardrails(response.text?.() || '', toolCalls, tokenBudget, task);
 
                     // Phase 3: Commit execution context changes on successful completion
                     if (executionContext.hasUncommittedChanges()) {

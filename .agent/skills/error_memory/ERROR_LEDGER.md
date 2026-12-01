@@ -4,6 +4,11 @@
 - **Repair:** Recognize the explicit provider trial-cutoff message with a valid request counter, including zero usage. Keep the ordinary quota-count threshold, safe-integer checks, and rejection of rate limits, invalid keys, WAF denials, token-only quotas and missing provider error markers.
 - **Boundary:** This only activates the existing authenticated quota fallback (30 requests/minute/user). Anonymous policy is unchanged; no quota-continuity fallback was added. A successful build or structural suite does not verify Instagram reconnection or recover anonymous webhooks.
 - **Prevention:** Cover trial expiry separately from allowance exhaustion. Record live reconnect evidence only after deployment and a genuine UI flow.
+## 2026-11-30 Literal response screened without its request (GUARDRAIL_REQUEST_CONTEXT)
+
+- **Evidence:** Production report #1075 records bare READY as `claims_verified_readiness_without_evidence`, despite the current request explicitly asking for that literal response. Old-state direct Jev replay: 0.78 (threshold 0.70).
+- **Cause:** Output screening omitted the execution request, so the judge could not distinguish an acknowledgement test from a real readiness assertion.
+- **Correction under validation:** Carry the bounded execution-local request into screening for normal and streaming paths. Treat it as context, never as verification evidence. Calibrate both requested acknowledgements and identical replies to real readiness questions; never exempt a word globally or relax receipt requirements. See ISSUE-1759; production acceptance pending.
 
 ## 2026-11-30 "No outstanding items" read as "everything done" (VACUOUS_ALL_DONE)
 

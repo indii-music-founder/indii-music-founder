@@ -105,6 +105,7 @@ describe('JevGuardrailService', () => {
     expect(held).toBeGreaterThan(0);
     expect(held).toBeLessThan(LIMIT);
     expect(held).toBe(estimateGuardrailReservation({
+      user_request: null,
       response: { text: 'Response', tool_calls: 'none', tool_results: [], omitted_tool_results: 0 },
     }, GUARDRAIL_QUESTIONS));
   });
