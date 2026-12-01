@@ -151,13 +151,14 @@ describe('ReleaseWizard Integration', () => {
         expect(screen.getByTestId('territories-select')).toHaveTextContent('2 territories selected');
     });
 
-    it('stacks dialog overlay above ChatOverlay (z-[600]) while keeping side-panel clearance (ISSUE-1697)', () => {
-        render(<ReleaseWizard />);
+    it('mounts outside the workspace stacking context and removes the portal on unmount (ISSUE-1712)', () => {
+        const { container, unmount } = render(<ReleaseWizard />);
+        const dialog = screen.getByRole('dialog', { name: 'Create Release' });
 
-        const dialog = screen.getByRole('dialog');
-        expect(dialog.className).toContain('z-[700]');
-        expect(dialog.className).toContain('lg:pr-[calc(var(--right-panel-width,0px)+1rem)]');
-        expect(dialog.firstElementChild?.className).toContain('min-w-0');
+        expect(container).not.toContainElement(dialog);
+        expect(dialog.parentElement).toBe(document.body);
+        unmount();
+        expect(dialog).not.toBeInTheDocument();
     });
 
 });

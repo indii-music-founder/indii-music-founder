@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
  */
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Music,
   Globe,
@@ -1069,12 +1070,11 @@ export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProp
   // Don't show navigation for terminal states
   const showNavigation = !['submitting', 'complete'].includes(currentStep);
 
-  return (
+  return createPortal(
     <div
       role="dialog"
-      aria-modal="true"
       aria-labelledby="release-wizard-title"
-      className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[700] p-4 lg:pr-[calc(var(--right-panel-width,0px)+1rem)]"
+      className="fixed inset-y-0 left-0 right-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[700] p-4 lg:right-[var(--right-panel-width,0px)]"
     >
       <div className="bg-[#0e0e0e] border border-white/10 rounded-2xl shadow-2xl w-full min-w-0 max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
@@ -1170,6 +1170,6 @@ export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProp
           </div>
         )}
       </div>
-    </div>
+    </div>, document.body,
   );
 }
