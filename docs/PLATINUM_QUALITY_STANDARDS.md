@@ -122,6 +122,8 @@ npm run typecheck && npm run lint && npm test -- --run && npm run build
 
 ## Pitfall Library (Pragmatic Rules)
 
+- **Provider trial expiry differs from allowance exhaustion.** An explicit trial-cutoff error may carry request counters below their limits. Recognize the provider's precise error shape; preserve distributed rate limiting and keep unrelated credential, WAF and rate-limit failures closed. Authenticated fallback coverage does not establish anonymous webhook recovery.
+
 - **Context preparation:** Bound pre-execution reads with a shared deadline and Stop fence. Publish a response row before preparing context, propagate interruption through optional fallbacks, and never execute with a missing required directive.
 
 **Tool prerequisites are part of the public contract.** Update the tool declaration and tests together. Cover both a permitted call and refusal without the required context.

@@ -28,10 +28,26 @@ describe('owner quota continuity boundary', () => {
     it('recognizes the observed provider allowance error', () => {
         expect(isProviderQuotaExhaustion('[resource_exhausted] quota exceeded: log_drains (0/0 bytes), protected_requests (15091/10000 requests), total_requests (15091/10000 requests)')).toBe(true);
     });
+    // Observed in production 2026-11-30: a trial cutoff refuses every request
+    // while the counters still sit far below their caps.
+    it('recognizes a provider trial cutoff', () => {
+        expect(isProviderQuotaExhaustion('[resource_exhausted] trial quota exceeded: bot_detection (0/500000 requests), protected_requests (2532/500000 requests), total_requests (2532/500000 requests)')).toBe(true);
+    });
+    it.each(['protected_requests (0/500000 requests)', 'total_requests (2532/500000 requests)'])(
+        'recognizes trial expiry with either request counter: %s', counter => {
+            expect(isProviderQuotaExhaustion(`[resource_exhausted] trial quota exceeded: ${counter}`)).toBe(true);
+        });
     it.each(['Too many requests', '[resource_exhausted] rate limit exceeded', 'Invalid API key',
         'quota exceeded: protected_requests (15091/10000 requests)', '[resource_exhausted] quota exceeded: tokens (15091/10000 tokens)',
         'Shield denied request', 'deadline_exceeded',
         '[resource_exhausted] quota exceeded: log_drains (1/0 bytes), protected_requests (100/10000 requests)',
+        'trial quota exceeded: protected_requests (2532/500000 requests)',
+        '[resource_exhausted] trial quota exceeded: log_drains (1/0 bytes)',
+        '[resource_exhausted] trial quota exceeded: prompt_scanning (500/1000000 tokens)',
+        '[resource_exhausted] quota exceeded: protected_requests (2532/500000 requests)',
+        '[resource_exhausted] trial quota exceeded: protected_requests (-1/500000 requests)',
+        '[resource_exhausted] trial quota exceeded: protected_requests (1/0 requests)',
+        '[resource_exhausted] trial quota exceeded: protected_requests (1/9007199254740992 requests)',
     ])('never mistakes another protection failure for provider quota: %s', message => {
         expect(isProviderQuotaExhaustion(message)).toBe(false);
     });
