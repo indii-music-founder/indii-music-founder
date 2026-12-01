@@ -3,6 +3,7 @@ import { isBoardroomBrowserHostname, isBoardroomSpecialistPage, parseBoardroomPu
 import { BoardroomControl, type BoardroomAssignment, type BoardroomPageVersion } from './boardroomControl.js';
 import { createPortalProxy } from './network.js';
 import { BoardroomFontDownload } from './boardroomFontDownload.js';
+import { publicHistoryTarget } from './boardroomHistory.js';
 
 const navigationTimeout = 15_000;
 const viewport = { width: 1200, height: 900 };
@@ -13,6 +14,7 @@ export class BoardroomSession {
   readonly control = new BoardroomControl();
   private readonly fontDownload: BoardroomFontDownload;
   private operations: Promise<unknown> = Promise.resolve();
+  private readonly navigationListeners = new Set<() => void>();
 
   private constructor(
     private readonly page: Page,
@@ -21,8 +23,16 @@ export class BoardroomSession {
   ) {
     this.fontDownload = new BoardroomFontDownload(page);
     page.on('framenavigated', frame => {
-      if (frame === page.mainFrame()) this.control.didNavigate();
+      if (frame === page.mainFrame()) {
+        this.control.didNavigate();
+        for (const listener of this.navigationListeners) listener();
+      }
     });
+  }
+
+  onNavigation(listener: () => void) {
+    this.navigationListeners.add(listener);
+    return () => { this.navigationListeners.delete(listener); };
   }
 
   static async open(chromePath?: string) {
@@ -75,12 +85,25 @@ export class BoardroomSession {
   historyAsArtist(action: 'back' | 'forward' | 'reload', expected: BoardroomPageVersion) {
     return this.enqueue(() => this.control.allowsArtist(expected), async () => {
       if (!parseBoardroomPublicPage(this.page.url())) throw new Error('Open a supported public page first.');
-      this.control.didNavigate();
       const options = { waitUntil: 'domcontentloaded', timeout: navigationTimeout } as const;
-      switch (action) {
-        case 'back': await this.page.goBack(options); break;
-        case 'forward': await this.page.goForward(options); break;
-        case 'reload': await this.page.reload(options); break;
+      if (action === 'reload') {
+        this.control.didNavigate();
+        await this.page.reload(options);
+        return;
+      }
+      const client = await this.page.context().newCDPSession(this.page);
+      try {
+        const history = await client.send('Page.getNavigationHistory');
+        const target = publicHistoryTarget(history, action);
+        if (!target) throw new BoardroomNavigationError(`No ${action === 'back' ? 'earlier' : 'later'} public page in this browser session.`);
+        if (!this.control.allowsArtist(expected)) throw new Error('Browser control or the current page changed.');
+        this.control.didNavigate();
+        await Promise.all([
+          this.page.waitForURL(url => url.href === target.url, options),
+          client.send('Page.navigateToHistoryEntry', { entryId: target.id }),
+        ]);
+      } finally {
+        await client.detach().catch(() => {});
       }
     });
   }
@@ -187,6 +210,7 @@ export class BoardroomSession {
   }
 
   async close() {
+    this.navigationListeners.clear();
     this.control.stop();
     try {
       await this.browser.close();

@@ -211,3 +211,5 @@ An overlay does not change `currentModule`. Resolve the conversation that owns t
 
 
 **Verify public build settings in emitted code.** New renderer settings must be allowed by both Vite environment-prefix lists. Test their compilation with the actual resolver, including the explicit disabled case; CI env logs and a successful backend health probe alone do not verify client activation.
+
+**Recover fenced browser captures before readiness.** Preserve navigation and control-version checks, recapture stale frames within a fixed bound, and publish initial readiness only after a current state/frame pair. Refresh client versions after asynchronous main-frame navigation; coalesce pending captures and remove connection-owned listeners/timers on close. Validate the exact public history entry before traversing Back/Forward. Operational diagnostics must use fixed categories without raw authentication or navigation data.
