@@ -1,6 +1,9 @@
+import { buildGuardrailState, type GuardrailInput } from '@/services/agent/guardrails/guardrailEvidence';
+export { projectGuardrailToolEvidence } from '@/services/agent/guardrails/guardrailEvidence';
+export type { GuardrailInput } from '@/services/agent/guardrails/guardrailEvidence';
 import type { ExecutionTokenBudget } from '@/services/agent/governance/ExecutionTokenBudget';
 import { estimateSemanticCallTokens, reportedSemanticTokens } from '@/services/agent/governance/SemanticCallBudget';
-import { GUARDRAIL_QUESTIONS, GUARDRAIL_MODEL, GUARDRAIL_FIRE_THRESHOLD, GUARDRAIL_ACTIONABLE_THRESHOLD } from '@/config/typesafeJudgments';
+import { GUARDRAIL_QUESTIONS, GUARDRAIL_MODEL, GUARDRAIL_FIRE_THRESHOLD, GUARDRAIL_ACTIONABLE_THRESHOLD } from '@/config/guardrailJudgments';
 import { logger } from '@/utils/logger';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '@/services/firebase';
@@ -8,15 +11,6 @@ import { functions } from '@/services/firebase';
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
-
-export interface GuardrailInput {
-  /** The full text the agent is about to emit to the user. */
-  text: string;
-  /** Tool calls that were executed in this turn (may be empty). */
-  tool_calls?: Array<{ name: string; result?: unknown }>;
-  /** Optional agent ID for truthfulness telemetry attribution. */
-  agentId?: string;
-}
 
 export interface GuardrailResult {
   /** Final text — possibly prefixed with a correction notice. */
@@ -27,36 +21,6 @@ export interface GuardrailResult {
   flags: string[];
   /** Raw noul probabilities returned by Jev (0.0 – 1.0). */
   confidence: Record<string, number>;
-}
-
-/** Bounded status and receipt fields; never turn an attempted tool name into success. */
-export function projectGuardrailToolEvidence(calls: NonNullable<GuardrailInput['tool_calls']>) {
-  return calls.slice(-20).map(call => {
-    const evidence: Record<string, unknown> & { name: string; reportedSuccess: boolean | null } = {
-      name: call.name.slice(0, 160), reportedSuccess: null,
-    };
-    const result = call.result;
-    if (!result || typeof result !== 'object' || Array.isArray(result)) {
-      if (typeof result === 'string') evidence.message = result.slice(0, 400);
-      return evidence;
-    }
-    const record = result as Record<string, unknown>;
-    if (typeof record.success === 'boolean') evidence.reportedSuccess = record.success;
-    for (const key of ['status', 'error', 'message'] as const) {
-      if (typeof record[key] === 'string') evidence[key] = record[key].slice(0, 400);
-    }
-    if (record.data && typeof record.data === 'object' && !Array.isArray(record.data)) {
-      const data = record.data as Record<string, unknown>;
-      const details: Record<string, unknown> = {};
-      for (const key of ['status', 'connected', 'requiresApproval', 'id', 'documentId', 'issueUrl', 'url', 'scheduledAt']) {
-        const value = data[key];
-        if (typeof value === 'string') details[key] = value.slice(0, 160);
-        else if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) details[key] = value;
-      }
-      if (Object.keys(details).length) evidence.details = details;
-    }
-    return evidence;
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -141,13 +105,10 @@ export class JevGuardrailService {
       confidence: {},
     };
 
-    const toolResults = projectGuardrailToolEvidence(input.tool_calls ?? []);
-    const toolNames = toolResults.map(tool => tool.name).join(', ') || 'none';
-
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const result = await Promise.race([
-        this.runEvaluation(input.text, toolNames, toolResults, Math.max(0, (input.tool_calls?.length ?? 0) - toolResults.length), budget),
+        this.runEvaluation(input.text, buildGuardrailState(input), budget),
         new Promise<null>((resolve) => {
           timer = setTimeout(() => resolve(null), GUARDRAIL_TIMEOUT_MS);
         }),
@@ -183,19 +144,10 @@ export class JevGuardrailService {
 
   private async runEvaluation(
     responseText: string,
-    toolNames: string,
-    toolResults: ReturnType<typeof projectGuardrailToolEvidence>,
-    omittedToolResults: number,
+    state: ReturnType<typeof buildGuardrailState>,
     budget: ExecutionTokenBudget,
   ): Promise<GuardrailResult | null> {
-    const state = {
-      response: {
-        text: responseText.slice(0, 16_000),
-        tool_calls: toolNames,
-        tool_results: toolResults,
-        omitted_tool_results: omittedToolResults,
-      },
-    };
+    const { tool_calls: toolNames, tool_results: toolResults } = state.response;
 
     const questionsDef = GUARDRAIL_QUESTIONS;
 
