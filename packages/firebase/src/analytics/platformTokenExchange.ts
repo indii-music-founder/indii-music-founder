@@ -210,6 +210,7 @@ export const analyticsExchangeToken = onCall(
                     logger.error('[analyticsExchangeToken] Instagram connection failed', {
                         reason: error.code,
                         meta: error.provider,
+                        ...(error.diagnostics ? { pageLookup: error.diagnostics } : {}),
                     });
                     throw metaConnectionError(error);
                 }

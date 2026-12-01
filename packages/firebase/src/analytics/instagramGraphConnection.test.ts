@@ -80,7 +80,36 @@ describe('exchangeFacebookInstagramConnection', () => {
             .mockResolvedValueOnce(okJson({ data: [{ id: 'page-1', name: 'indii' }] }));
 
         await expect(exchangeFacebookInstagramConnection({ ...input, facebookPageId: 'page-1' }, fetcher))
-            .rejects.toMatchObject({ code: 'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT' } satisfies Partial<MetaInstagramConnectionError>);
+            .rejects.toMatchObject({
+                code: 'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT',
+                diagnostics: { pageCount: 1, pagesWithInstagramId: 0, hasMorePages: false },
+            } satisfies Partial<MetaInstagramConnectionError>);
+    });
+
+    it('distinguishes an empty Page list from a linked-account lookup failure without logging credentials', async () => {
+        const fetcher = vi.fn()
+            .mockResolvedValueOnce(okJson({ access_token: 'short-token' }))
+            .mockResolvedValueOnce(okJson({ access_token: 'long-token' }))
+            .mockResolvedValueOnce(okJson({ data: [], paging: { next: 'https://example.com/?access_token=long-token' } }))
+            .mockResolvedValueOnce(okJson({ data: [
+                { permission: 'pages_show_list', status: 'declined' },
+                { permission: 'pages_read_engagement', status: 'granted' },
+                { permission: 'instagram_basic', status: 'granted' },
+                { permission: 'instagram_content_publish', status: 'granted' },
+            ] }));
+
+        const failure = await resolveFacebookInstagramConnection(input, fetcher).catch((error: unknown) => error);
+
+        expect(failure).toMatchObject({
+            code: 'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT',
+            diagnostics: {
+                pageCount: 0,
+                pagesWithInstagramId: 0,
+                hasMorePages: true,
+                missingScopes: ['pages_show_list'],
+            },
+        });
+        expect(JSON.stringify(failure)).not.toContain('long-token');
     });
 
     it('resolves and links adAccountId when present from /me/adaccounts', async () => {
