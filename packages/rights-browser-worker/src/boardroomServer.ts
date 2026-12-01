@@ -6,6 +6,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { isBoardroomSpecialistPage, parseBoardroomPublicPage } from '@indii/shared';
 import type { BoardroomAssignment } from './boardroomControl.js';
 import { BoardroomNavigationError, BoardroomSession } from './boardroomSession.js';
+import { boardroomStartupDiagnostic, type BoardroomStartupPhase } from './boardroomStartupDiagnostic.js';
 
 const projectId = process.env.BOARDROOM_FIREBASE_PROJECT_ID;
 if (!projectId || process.env.FIREBASE_AUTH_EMULATOR_HOST) {
@@ -66,18 +67,34 @@ server.on('upgrade', (request, socket, head) => {
 });
 
 sockets.on('connection', socket => {
+  const startedAt = Date.now();
+  let startupPhase: BoardroomStartupPhase = 'await_open';
+  const startup = (phase: BoardroomStartupPhase, error?: unknown) => {
+    startupPhase = phase;
+    console.log(JSON.stringify(boardroomStartupDiagnostic(phase, Date.now() - startedAt, error)));
+  };
+  startup('await_open');
   let session: BoardroomSession | undefined;
   let entry: SessionEntry | undefined;
   let owner: string | undefined;
   let busy = false;
   let activeDownload: AbortController | undefined;
-  const authTimeout = setTimeout(() => socket.close(1008, 'Sign-in required'), 8000);
+  let detachNavigation: (() => void) | undefined;
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  const authTimeout = setTimeout(() => {
+    const error = new Error('Startup deadline');
+    error.name = 'TimeoutError';
+    startup(startupPhase, error);
+    socket.close(1008, 'Sign-in required');
+  }, 8000);
   let lifetime: ReturnType<typeof setTimeout> | undefined;
   const send = (event: object) => {
     if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(event));
   };
 
   socket.once('close', code => {
+    clearTimeout(refreshTimer);
+    detachNavigation?.();
     activeDownload?.abort();
     clearTimeout(authTimeout);
     clearTimeout(lifetime);
@@ -106,6 +123,7 @@ sockets.on('connection', socket => {
       }
       const requestedPage = parseBoardroomPublicPage(message.url);
       if (!requestedPage) throw new BoardroomNavigationError('Enter a public HTTPS address.');
+      startup('verify_sign_in');
       const identity = await auth.verifyIdToken(message.token, true);
       if (identity.firebase.sign_in_provider === 'anonymous' || socket.readyState !== WebSocket.OPEN) {
         throw new Error('Signed-in account required');
@@ -148,6 +166,7 @@ sockets.on('connection', socket => {
       lifetime = setTimeout(() => socket.close(1000, 'Session expired'), entry.expiresAt - Date.now());
       clearTimeout(authTimeout);
 
+      startup('launch_browser');
       session = entry.browser ?? await BoardroomSession.open(process.env.CHROME_BIN);
       if (socket.readyState !== WebSocket.OPEN) {
         await session.close();
@@ -156,23 +175,56 @@ sockets.on('connection', socket => {
       entry.browser = session;
 
       const active = session;
-      const sendFrame = async () => {
-        const state = active.control.state;
-        const url = active.url;
-        const frame = await active.frame();
-        if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > 1024 * 1024) return;
-        if (state.navigationGeneration !== active.control.state.navigationGeneration || url !== active.url) return;
-        if (state.controlGeneration !== active.control.state.controlGeneration) return;
-        send({ type: 'state', ...state, url });
-        socket.send(frame, { binary: true });
+      const captureFrame = async () => {
+        // Public pages can redirect while a screenshot waits for fonts. Keep
+        // the version fence, but recapture rather than reporting ready without
+        // ever sending the state the client needs to issue its first operation.
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+          const state = active.control.state;
+          const url = active.url;
+          const frame = await active.frame();
+          if (socket.readyState !== WebSocket.OPEN) return;
+          const current = active.control.state;
+          const outcome = socket.bufferedAmount > 1024 * 1024 ? 'backpressure'
+            : state.navigationGeneration !== current.navigationGeneration || url !== active.url
+              || state.controlGeneration !== current.controlGeneration ? 'page_changed' : 'sent';
+          console.log(JSON.stringify({ ...boardroomStartupDiagnostic('first_frame', Date.now() - startedAt),
+            outcome, attempt, ...(outcome === 'sent' ? { bytes: frame.length } : {}) }));
+          if (outcome !== 'sent') continue;
+          send({ type: 'state', ...state, url });
+          socket.send(frame, { binary: true });
+          return;
+        }
+        throw new BoardroomNavigationError('The page is still changing. Reconnect to retry the live browser.');
+      };
+      let frameDelivery = Promise.resolve();
+      const sendFrame = () => {
+        const delivery = frameDelivery.catch(() => {}).then(captureFrame);
+        frameDelivery = delivery;
+        return delivery;
       };
 
       if (resumed) active.control.reconnect();
       if (!resumed || active.url !== requestedPage.href) {
+        startup('navigate');
         await active.navigateAsArtist(requestedPage.href, active.control.state);
       }
       send({ type: 'session', resumeId: entry.id });
+      startup('first_frame');
       await sendFrame();
+      let navigationRefreshPending = false;
+      // SPA navigation can happen after an input's capture completed. Publish
+      // its new version without requiring the artist's next action to fail.
+      detachNavigation = active.onNavigation(() => {
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => {
+          if (socket.readyState !== WebSocket.OPEN || navigationRefreshPending || busy) return;
+          navigationRefreshPending = true;
+          void sendFrame().catch(error => {
+            console.log(JSON.stringify(boardroomStartupDiagnostic('first_frame', Date.now() - startedAt, error)));
+          }).finally(() => { navigationRefreshPending = false; });
+        }, 200);
+      });
 
       socket.on('message', rawInput => {
         let input;
@@ -234,7 +286,11 @@ sockets.on('connection', socket => {
                 );
                 if (socket.readyState !== WebSocket.OPEN || activeDownload.signal.aborted) return;
                 reply({ type: 'specialist_font', filename: result.filename, size: result.bytes.byteLength });
-                socket.send(result.bytes, { binary: true });
+                // Complete the archive transfer before a screenshot competes
+                // for the socket's bounded outgoing buffer.
+                await new Promise<void>((resolve, reject) => {
+                  socket.send(result.bytes, { binary: true }, error => error ? reject(error) : resolve());
+                });
               } finally {
                 activeDownload = undefined;
               }
@@ -267,8 +323,10 @@ sockets.on('connection', socket => {
           send({ type: 'ready' });
         });
       });
+      startup('ready');
       send({ type: 'ready' });
     })().catch(error => {
+      startup(startupPhase, error);
       const message = error instanceof BoardroomNavigationError
         ? error.message
         : 'Could not start the live browser. Check sign-in and the address.';

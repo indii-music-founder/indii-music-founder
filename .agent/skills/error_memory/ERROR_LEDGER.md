@@ -28,6 +28,12 @@
 - **Fix:** All four use `resolveActiveMeetingRoomId`, which returns null while `conversationMode === 'boardroom'`. `lastDirectSessionId` accepts only sessions without a namespace.
 - **Prevention:** A leak check that only looks for room text in Boardroom passes with this bug present. Send a message from each surface and assert which session received it. Reused views must take host callbacks rather than writing the original surface's store state.
 
+## 2026-11-28 Hosted browser reported ready after discarding its first frame (BOARDROOM_FRAME_VERSION_RACE)
+
+- **Evidence:** Genuine signed-in production showed enabled controls and “Starting live browser…” indefinitely. The worker completed authentication, Chromium launch and navigation, then reported ready without publishing state/frame. Redacted delivery diagnostics reproduced `page_changed` on capture 1; a bounded recapture delivered 66,315 bytes on capture 2. The real UI then displayed Google Fonts, accepted pointer/text search for Roboto, produced Reader content and a pin receipt.
+- **Fix:** Recapture up to three times while preserving control/navigation version fences; fail explicitly if no current capture can be delivered. Serialize frame publication. Subscribe to later main-frame navigation so a delayed SPA route update refreshes the client version without requiring the artist's next operation to fail. Coalesce background refreshes and detach listeners/timers when the connection closes. Validate the exact public history entry before Back/Forward so Chromium’s initial blank page cannot strand the client. Wait for font-archive socket delivery before capturing another frame, and defer background capture while an operation owns the transport; the real 20 MB font receipt reproduced backpressure in the previous implementation.
+- **Prevention:** Initial readiness must follow a current delivered state/frame pair. A stale-frame safety fence needs a bounded recovery path, and a live page can navigate after the input handler returns. Log fixed startup phases and failure categories, never raw tokens, account IDs, request URLs or browser error payloads. Structural tests do not replace genuine hosted-page verification.
+
 ## 2026-11-28 Payout staging trusted a client-writable split source; an exact identifier query would have failed open (PAYOUT_RECIPIENT_TRUST_SOURCE)
 
 - **Bug:** `stageStripePayouts` read recipients and Stripe account ids from `users/{uid}/splits`, which the rules let the owner client write and no product code writes (ISSUE-1725).
