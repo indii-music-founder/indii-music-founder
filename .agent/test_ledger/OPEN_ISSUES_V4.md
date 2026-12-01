@@ -4278,6 +4278,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1712: Right-hand panel covers part of the Create Release dialog
 
+- **Layout correction (2026-12-01, branch `codex/indii-followup-20261201`):** The wizard now mounts under the document body, outside the workspace stacking context. On desktop the backdrop ends at the right panel edge, leaving Project Assets available while the dialog is open. In a local Chrome layout harness using the production utility classes, floating chat intercepted Next on the original layout at 1920 px. With the portal, Next and the asset control received clicks at 1280, 1440 and 1920 px. The collapsed-panel, no-panel and 390 px cases also passed. The portal regression failed before the edit, then the wizard and panel-width suites passed 13/13. Scoped lint reported zero errors and one existing Fast Refresh warning. Production layout and real cover picking remain to be checked after deployment.
 - **Status:** 🟡 PARTIAL — `--right-panel-width` clearance landed on `main` and `min-w-0` narrow-desktop flex-shrink guard added on branch `fix/v4-batch3-direct-timeout-e2e-modal`; awaiting live 1280–1920 px production verification
 - **Severity:** 🟡 MEDIUM (Next is hidden; the user can't see the right side of the form)
 - **Module:** Publishing / `ReleaseWizard` dialog; layout of the right-hand Messages / Project Assets panel
