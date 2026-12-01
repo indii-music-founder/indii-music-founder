@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8S1CM9E7TH6CFDFQ6S76J4M",
+  "strategy": "manual-commit",
+  "branch": "codex/instagram-page-lookup-diagnostics",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "packages/firebase/src/analytics/instagramGraphConnection.test.ts",
+    "packages/firebase/src/analytics/instagramGraphConnection.ts",
+    "packages/firebase/src/analytics/platformTokenExchange.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 290303,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 16736896,
+    "output_tokens": 20391,
+    "api_call_count": 121
+  },
+  "redaction": {
+    "replacements": 72852,
+    "layers": {
+      "betterleaks": 17,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 5,
+      "credentialed_uri": 10,
+      "entropy": 82463,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
