@@ -3,6 +3,7 @@ import { isBoardroomBrowserHostname, isBoardroomSpecialistPage, parseBoardroomPu
 import { BoardroomControl, type BoardroomAssignment, type BoardroomPageVersion } from './boardroomControl.js';
 import { createPortalProxy } from './network.js';
 import { BoardroomFontDownload } from './boardroomFontDownload.js';
+import { boardroomViewportSize } from './boardroomViewport.js';
 import { publicHistoryTarget } from './boardroomHistory.js';
 
 const navigationTimeout = 15_000;
@@ -108,12 +109,23 @@ export class BoardroomSession {
     });
   }
 
+  resizeAsArtist(width: number, height: number, expected: BoardroomPageVersion) {
+    const size = boardroomViewportSize(width, height);
+    if (!size) {
+      return Promise.reject(new Error('Browser viewport is outside the allowed range.'));
+    }
+    return this.enqueue(() => this.control.allowsArtist(expected), async () => {
+      this.control.didNavigate();
+      await this.page.setViewportSize(size);
+    });
+  }
+
   clickAsArtist(x: number, y: number, expected: BoardroomPageVersion) {
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x >= 1 || y < 0 || y >= 1) {
       return Promise.reject(new Error('Browser pointer is outside the page.'));
     }
     return this.enqueue(() => this.control.allowsArtist(expected),
-      () => this.page.mouse.click(x * viewport.width, y * viewport.height));
+      () => this.page.mouse.click(x * (this.page.viewportSize() ?? viewport).width, y * (this.page.viewportSize() ?? viewport).height));
   }
 
   scrollAsArtist(deltaX: number, deltaY: number, expected: BoardroomPageVersion) {

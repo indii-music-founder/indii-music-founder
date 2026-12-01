@@ -130,7 +130,10 @@ sockets.on('connection', socket => {
       }
 
       const existing = sessions.get(identity.uid);
-      if (existing?.closing) {
+      if (existing && message.replaceExisting === true) {
+        existing.socket?.close(1000, 'Browser moved to another window');
+        await releaseSession(identity.uid, existing);
+      } else if (existing?.closing) {
         await existing.closing;
       } else if (existing && !existing.socket && existing.expiresAt <= Date.now()) {
         await releaseSession(identity.uid, existing);
@@ -146,7 +149,7 @@ sockets.on('connection', socket => {
         && previous.expiresAt > Date.now());
 
       if (previous && !resumed) {
-        send({ type: 'error', message: 'A live browser is busy or already open. Close it and retry.' });
+        send({ type: 'error', code: 'session_conflict', message: 'A live browser is open in another window. Start a new session here to disconnect the other window.' });
         socket.close(1008);
         return;
       }
@@ -209,7 +212,7 @@ sockets.on('connection', socket => {
         startup('navigate');
         await active.navigateAsArtist(requestedPage.href, active.control.state);
       }
-      send({ type: 'session', resumeId: entry.id });
+      send({ type: 'session', resumeId: entry.id, supportsViewportResize: true });
       startup('first_frame');
       await sendFrame();
       let navigationRefreshPending = false;
@@ -296,6 +299,7 @@ sockets.on('connection', socket => {
               }
               break;
             }
+            case 'resize': await active.resizeAsArtist(input.width, input.height, version); break;
             case 'navigate': await active.navigateAsArtist(input.url, version); break;
             case 'back':
             case 'forward':

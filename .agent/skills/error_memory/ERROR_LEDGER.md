@@ -1,3 +1,10 @@
+## 2026-12-01 Hosted browser conflict had no same-account recovery (BOARDROOM_WINDOW_RECOVERY)
+
+- **Evidence:** A genuine signed-in production window showed “A live browser is busy or already open” while a second window held the same account session. Retrying could not transfer ownership. Separate Cloud Run requests returned 429 while traffic remained pinned to the one-CPU revision despite a larger ready revision.
+- **Repair under validation:** Add an explicit Start browser here action. Only a freshly verified token for the same account may close and release that account’s previous session; ordinary opens still reject conflicts. Move production traffic explicitly when revision routing is pinned.
+- **Viewport:** Fixed 1200 × 900 captures were enlarged and clipped in the workspace. Bound remote viewport dimensions, resize with the visible pane, contain the screenshot and map pointer input against its actual image rectangle.
+- **Acceptance:** Compilation and pure boundary checks are structural evidence. Multi-window transfer, resized pointer input, archive save and downstream reuse require genuine UI verification before closure.
+
 ## 2026-11-30 Arcjet trial expiry missed request-quota continuity (ARCJET_TRIAL_QUOTA_CLASSIFICATION)
 
 - **Evidence:** `analyticsExchangeToken` logged `[resource_exhausted] trial quota exceeded` on 2026-11-30 at 17:44:44 UTC with `protected_requests (2532/500000 requests)` and `total_requests (2532/500000 requests)`. The quota classifier required usage at or above the cap, so the authenticated exchange returned `SECURITY_UNAVAILABLE` instead of using the existing distributed limiter.
