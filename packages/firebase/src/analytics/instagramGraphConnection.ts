@@ -29,6 +29,20 @@ export interface MetaErrorNumbers {
     subcode?: number;
 }
 
+const INSTAGRAM_CONNECTION_SCOPES = [
+    'instagram_basic',
+    'instagram_content_publish',
+    'pages_show_list',
+    'pages_read_engagement',
+] as const;
+
+interface MetaConnectionDiagnostics {
+    pageCount: number;
+    pagesWithInstagramId: number;
+    hasMorePages: boolean;
+    missingScopes?: Array<(typeof INSTAGRAM_CONNECTION_SCOPES)[number]>;
+}
+
 export class MetaInstagramConnectionError extends Error {
     constructor(
         readonly code: 'META_APP_MISMATCH' | 'META_TOKEN_EXCHANGE_FAILED' | 'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT' | 'PAGE_SELECTION_REQUIRED' | 'INVALID_FACEBOOK_PAGE_SELECTION',
@@ -36,6 +50,7 @@ export class MetaInstagramConnectionError extends Error {
         readonly pages: InstagramPageOption[] = [],
         /** Meta's own error numbers. Never carries a code, token or secret. */
         readonly provider: MetaErrorNumbers = {},
+        readonly diagnostics?: MetaConnectionDiagnostics,
     ) {
         super(message);
         this.name = 'MetaInstagramConnectionError';
@@ -57,6 +72,7 @@ interface GraphTokenResponse {
 }
 
 interface FacebookPageResponse {
+    paging?: { next?: string };
     data?: Array<{
         id?: string;
         name?: string;
@@ -151,6 +167,25 @@ export async function exchangeFacebookInstagramConnection(
     };
 }
 
+/** Read only the known scopes and omit diagnostics when Meta cannot report them. */
+async function readMissingInstagramScopes(
+    fetcher: GraphFetcher,
+    accessToken: string,
+): Promise<MetaConnectionDiagnostics['missingScopes']> {
+    try {
+        const response = await fetcher(graphUrl('/me/permissions', { access_token: accessToken }), {
+            signal: AbortSignal.timeout(2_000),
+        });
+        if (!response.ok) return undefined;
+        const body = await response.json() as { data?: Array<{ permission: string; status: string }> };
+        if (!Array.isArray(body?.data)) return undefined;
+        const granted = new Set(body.data.filter(entry => entry.status === 'granted').map(entry => entry.permission));
+        return INSTAGRAM_CONNECTION_SCOPES.filter(scope => !granted.has(scope));
+    } catch {
+        return undefined;
+    }
+}
+
 /** Resolve the token, Page options, and Ad Account without exposing the token to a client. */
 export async function resolveFacebookInstagramConnection(
     input: { code: string; redirectUri: string; appId: string; appSecret: string },
@@ -173,11 +208,29 @@ export async function resolveFacebookInstagramConnection(
         access_token: longLived.access_token!,
     }), { signal: AbortSignal.timeout(15_000) });
     if (!pagesResponse.ok) {
-        throw new MetaInstagramConnectionError('META_TOKEN_EXCHANGE_FAILED', 'Meta Page lookup failed. Reconnect Instagram and try again.');
+        throw new MetaInstagramConnectionError(
+            'META_TOKEN_EXCHANGE_FAILED',
+            'Meta Page lookup failed. Reconnect Instagram and try again.',
+            [],
+            await readMetaErrorNumbers(pagesResponse),
+        );
     }
-    const pages = linkedPageOptions(await pagesResponse.json() as FacebookPageResponse);
+    const pageResponse = await pagesResponse.json() as FacebookPageResponse;
+    const pages = linkedPageOptions(pageResponse);
     if (pages.length === 0) {
-        throw new MetaInstagramConnectionError('NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT', 'No Facebook Page linked to an Instagram professional account was found.');
+        const missingScopes = await readMissingInstagramScopes(fetcher, longLived.access_token!);
+        throw new MetaInstagramConnectionError(
+            'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT',
+            'No Facebook Page linked to an Instagram professional account was found.',
+            [],
+            {},
+            {
+                pageCount: pageResponse.data?.length ?? 0,
+                pagesWithInstagramId: pageResponse.data?.filter(page => page.instagram_business_account?.id).length ?? 0,
+                hasMorePages: Boolean(pageResponse.paging?.next),
+                ...(missingScopes ? { missingScopes } : {}),
+            },
+        );
     }
 
     let adAccountId: string | undefined;
