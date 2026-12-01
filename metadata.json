@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8S3TTVBJ85DCM02HTB22P3A",
+  "strategy": "manual-commit",
+  "branch": "codex/indii-followup-20261201",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "packages/renderer/src/modules/publishing/components/ReleaseWizard.test.tsx",
+    "packages/renderer/src/modules/publishing/components/ReleaseWizard.tsx"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 15908,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 5207552,
+    "output_tokens": 4464,
+    "api_call_count": 26
+  },
+  "redaction": {
+    "replacements": 72852,
+    "layers": {
+      "betterleaks": 17,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 5,
+      "credentialed_uri": 10,
+      "entropy": 82463,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
