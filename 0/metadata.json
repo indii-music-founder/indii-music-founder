@@ -1,0 +1,53 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8RXJMWQ6BC8NX6C1GTY3NY9",
+  "session_id": "01a1fe89-e417-72d2-b6da-b49c57099ffc",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-01T13:48:49.791352Z",
+  "branch": "codex/guardrail-request-context",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".agent/skills/error_memory/ERROR_LEDGER.md",
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/PLATINUM_QUALITY_STANDARDS.md",
+    "docs/plans/boardroom-modernization-plan-2026-11-19.md",
+    "packages/renderer/src/config/guardrailJudgments.ts",
+    "packages/renderer/src/config/typesafeJudgments.ts",
+    "packages/renderer/src/services/agent/BaseAgent.ts",
+    "packages/renderer/src/services/agent/guardrails/JevGuardrailService.test.ts",
+    "packages/renderer/src/services/agent/guardrails/JevGuardrailService.ts",
+    "packages/renderer/src/services/agent/guardrails/guardrailEvidence.test.ts",
+    "packages/renderer/src/services/agent/guardrails/guardrailEvidence.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.1-sol",
+  "turn_id": "77eba6fd6443",
+  "checkpoint_transcript_start": 6530,
+  "transcript_lines_at_start": 6530,
+  "compact_transcript_start": 879,
+  "token_usage": {
+    "input_tokens": 607797,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 20119552,
+    "output_tokens": 22481,
+    "api_call_count": 79,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 59474,
+    "layers": {
+      "betterleaks": 17,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 5,
+      "credentialed_uri": 10,
+      "entropy": 69085,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 19
+  }
+}
