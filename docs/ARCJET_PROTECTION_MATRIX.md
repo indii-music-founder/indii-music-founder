@@ -18,12 +18,12 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 |---|---|---|---|---|
 | `analytics/aggregateUserDashboardStats.ts:25` | `aggregateUserDashboardStats` | `onCall` | Present | Present |
 | `analytics/platformTokenExchange.ts:140` | `analyticsExchangeToken` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:247` | `analyticsFinalizeInstagramConnection` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:280` | `analyticsGetConnectionStatus` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:331` | `auditInstagramConnectionCallable` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:406` | `instagramAnalyticsProxy` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:516` | `analyticsRefreshToken` | `onCall` | Present | Present |
-| `analytics/platformTokenExchange.ts:636` | `analyticsRevokeToken` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:248` | `analyticsFinalizeInstagramConnection` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:281` | `analyticsGetConnectionStatus` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:332` | `auditInstagramConnectionCallable` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:407` | `instagramAnalyticsProxy` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:517` | `analyticsRefreshToken` | `onCall` | Present | Present |
+| `analytics/platformTokenExchange.ts:637` | `analyticsRevokeToken` | `onCall` | Present | Present |
 | `assets/auditReleaseArtwork.ts:33` | `auditReleaseArtworkForDelivery` | `onCall` | Present | Present |
 | `distribution/ingestion.ts:226` | `processAudioIngestion` | `onCall` | Present | Present |
 | `email/sendEmail.ts:288` | `sendEmail` | `onCall` | Present | Present |
