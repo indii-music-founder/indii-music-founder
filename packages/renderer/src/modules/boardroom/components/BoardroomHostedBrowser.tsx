@@ -42,6 +42,11 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
     const stateRef = useRef<BrowserState>();
     const inFlight = useRef(true);
     const [retry, setRetry] = useState(0);
+    const replaceExisting = useRef(false);
+    const [sessionConflict, setSessionConflict] = useState(false);
+    const viewportPane = useRef<HTMLDivElement>(null);
+    const sentViewport = useRef('');
+    const supportsViewportResize = useRef(false);
     const [closed, setClosed] = useState(false);
     const [pageUrl, setPageUrl] = useState(targetUrl);
     const [ready, setReady] = useState(false);
@@ -198,8 +203,11 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
                 connection = socket;
                 socketRef.current = socket;
                 socket.binaryType = 'blob';
+                sentViewport.current = '';
+                supportsViewportResize.current = false;
                 socket.onopen = () => {
-                    socket.send(JSON.stringify({ type: 'open', token, url: lastPage.current, resumeId: resumeId.current }));
+                    socket.send(JSON.stringify({ type: 'open', token, url: lastPage.current, resumeId: resumeId.current, replaceExisting: replaceExisting.current }));
+                    replaceExisting.current = false;
                 };
                 socket.onmessage = event => {
                     if (!mounted) return;
@@ -229,6 +237,7 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
                     const message = JSON.parse(event.data);
                     switch (message.type) {
                         case 'session':
+                            supportsViewportResize.current = message.supportsViewportResize === true;
                             if (typeof message.resumeId === 'string') resumeId.current = message.resumeId;
                             break;
                         case 'state':
@@ -263,6 +272,7 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
                             if (pendingFont.current?.requestId === message.requestId) {
                                 pendingFont.current?.reject(new Error(message.message));
                             }
+                            setSessionConflict(message.code === 'session_conflict');
                             setError(message.message);
                             break;
                         case 'specialist_result':
@@ -347,13 +357,39 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
         if (targetUrl !== lastPage.current) send('navigate', { url: targetUrl });
     }, [mayOperate, send, targetUrl]);
 
-    const reconnect = () => {
+    const reconnect = (moveHere = false) => {
+        replaceExisting.current = moveHere;
+        setSessionConflict(false);
         setClosed(false);
         setError('');
         setFrame('');
         setReader(undefined);
         setRetry(value => value + 1);
     };
+
+    const showingFrame = Boolean(frame && !reader);
+    useEffect(() => {
+        const pane = viewportPane.current;
+        if (!pane || !showingFrame || !mayOperate || !supportsViewportResize.current) return;
+        let timer: ReturnType<typeof setTimeout>;
+        const update = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                const { width, height } = pane.getBoundingClientRect();
+                const size = { width: Math.max(320, Math.min(1920, Math.round(width))),
+                    height: Math.max(240, Math.min(1440, Math.round(height))) };
+                const key = `${size.width}:${size.height}`;
+                if (width > 0 && height > 0 && key !== sentViewport.current && !inFlight.current) {
+                    sentViewport.current = key;
+                    send('resize', size);
+                }
+            }, 250);
+        };
+        const observer = new ResizeObserver(update);
+        observer.observe(pane);
+        update();
+        return () => { clearTimeout(timer); observer.disconnect(); };
+    }, [mayOperate, send, showingFrame]);
 
     const openAddress = (value: string) => {
         if (isBoardroomWebSearchQuery(value)) {
@@ -463,7 +499,7 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
                 Save {font.filename}
             </a>}
             {error && closed && (
-                <button type="button" className="self-start text-sm underline" onClick={reconnect}>Reconnect</button>
+                <button type="button" className="self-start text-sm underline" onClick={() => reconnect(sessionConflict)}>{sessionConflict ? 'Start browser here' : 'Reconnect'}</button>
             )}
             {!frame && !error && <p role="status">Starting live browser…</p>}
             {reader && (
@@ -475,19 +511,25 @@ export default function BoardroomHostedBrowser({ endpoint, targetUrl, onClose, o
             )}
             {frame && !reader && (
                 <>
-                    <button type="button" className="block w-full text-left focus-visible:ring-2 focus-visible:ring-indigo-400"
-                        aria-label="Live page. Click to interact, or use the page keyboard controls."
-                        onClick={event => {
-                            if (!mayOperate || !event.detail) return;
-                            const rect = event.currentTarget.getBoundingClientRect();
-                            send('click', { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height });
-                        }}
-                        onWheel={event => mayOperate && send('scroll', {
-                            x: Math.max(-2000, Math.min(2000, event.deltaX)),
-                            y: Math.max(-2000, Math.min(2000, event.deltaY)),
-                        })}>
-                        <img src={frame} alt="" draggable={false} className="block aspect-[4/3] w-full" />
-                    </button>
+                    <div ref={viewportPane} className="flex min-h-40 min-w-0 w-full flex-1 items-center justify-center overflow-hidden">
+                        <button type="button" className="flex h-full w-full items-center justify-center text-left focus-visible:ring-2 focus-visible:ring-indigo-400"
+                            aria-label="Live page. Click to interact, or use the page keyboard controls."
+                            onClick={event => {
+                                if (!mayOperate || !event.detail) return;
+                                const image = event.currentTarget.querySelector('img');
+                                if (!image) return;
+                                const rect = image.getBoundingClientRect();
+                                const x = (event.clientX - rect.left) / rect.width;
+                                const y = (event.clientY - rect.top) / rect.height;
+                                if (x >= 0 && x < 1 && y >= 0 && y < 1) send('click', { x, y });
+                            }}
+                            onWheel={event => mayOperate && send('scroll', {
+                                x: Math.max(-2000, Math.min(2000, event.deltaX)),
+                                y: Math.max(-2000, Math.min(2000, event.deltaY)),
+                            })}>
+                            <img src={frame} alt="" draggable={false} className="block max-h-full max-w-full object-contain" />
+                        </button>
+                    </div>
                     <div className="flex gap-3 text-xs">
                         {['Tab', 'Shift+Tab', 'Enter', 'Escape', 'Backspace', 'PageUp', 'PageDown'].map(key => (
                             <button type="button" key={key} disabled={!mayOperate} onClick={() => send('key', { key })}>{key}</button>
