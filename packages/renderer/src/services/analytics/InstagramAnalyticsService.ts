@@ -131,7 +131,7 @@ export class InstagramAnalyticsService {
      * Redirects user to Facebook's OAuth dialog.
      * Optionally request ad scopes (e.g. ads_management, ads_read) for marketing automation.
      */
-    async initiateOAuth(options?: { extraScopes?: string[] }): Promise<void> {
+    async initiateOAuth(options?: { extraScopes?: string[]; businessPage?: boolean }): Promise<void> {
         const appId = import.meta.env.VITE_META_APP_ID;
         if (!appId) {
             throw new Error('Instagram connection is temporarily unavailable. Please contact support.');
@@ -148,9 +148,8 @@ export class InstagramAnalyticsService {
             'pages_show_list',
             'pages_read_engagement',
         ];
-        const allScopes = options?.extraScopes?.length
-            ? Array.from(new Set([...scopes, ...options.extraScopes]))
-            : scopes;
+        if (options?.businessPage) scopes.push('business_management');
+        const allScopes = Array.from(new Set([...scopes, ...(options?.extraScopes ?? [])]));
 
         const params = new URLSearchParams({
             client_id:     appId,
@@ -158,6 +157,7 @@ export class InstagramAnalyticsService {
             scope:         allScopes.join(','),
             response_type: 'code',
             state,
+            ...(options?.businessPage ? { auth_type: 'rerequest' } : {}),
         });
 
         window.location.href = `https://www.facebook.com/v23.0/dialog/oauth?${params.toString()}`;

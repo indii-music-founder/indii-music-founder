@@ -7,6 +7,7 @@ import { InstagramOAuthCallback } from '@/modules/analytics/components/Instagram
 const service = vi.hoisted(() => ({
     beginCallback: vi.fn(),
     finalizePageSelection: vi.fn(),
+    initiateOAuth: vi.fn(),
 }));
 
 vi.mock('@/services/analytics/InstagramAnalyticsService', () => ({
@@ -53,6 +54,19 @@ describe('InstagramOAuthCallback', () => {
         renderCallback('/auth/instagram/callback?state=csrf-state');
         expect(await screen.findByRole('alert')).toHaveTextContent('complete authorization response');
         expect(service.beginCallback).not.toHaveBeenCalled();
+    });
+
+    it('requests broader access only after the user chooses the business Page retry', async () => {
+        service.beginCallback.mockRejectedValue(Object.assign(new Error('No Pages returned'), {
+            details: { code: 'META_BUSINESS_PAGE_PERMISSION_REQUIRED' },
+        }));
+        service.initiateOAuth.mockResolvedValue(undefined);
+        renderCallback();
+
+        const retry = await screen.findByRole('button', { name: 'Connect with Meta business access' });
+        expect(service.initiateOAuth).not.toHaveBeenCalled();
+        fireEvent.click(retry);
+        expect(service.initiateOAuth).toHaveBeenCalledWith({ businessPage: true });
     });
 
     it('offers a way back to Analytics when the connection exchange never settles', async () => {

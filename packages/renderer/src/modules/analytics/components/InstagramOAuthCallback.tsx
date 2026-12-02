@@ -9,7 +9,7 @@ import {
 type CallbackState =
     | { phase: 'connecting' }
     | { phase: 'select_page'; intentId: string; pages: InstagramPageChoice[] }
-    | { phase: 'error'; message: string };
+    | { phase: 'error'; message: string; offerBusinessRetry?: boolean };
 
 const CONNECTION_TIMEOUT_MS = 45_000;
 
@@ -19,6 +19,7 @@ export function InstagramOAuthCallback() {
     const started = useRef(false);
     const [state, setState] = useState<CallbackState>({ phase: 'connecting' });
     const [selectedPageId, setSelectedPageId] = useState('');
+    const [retrying, setRetrying] = useState(false);
     const [finalizing, setFinalizing] = useState(false);
 
     const code = params.get('code');
@@ -52,11 +53,14 @@ export function InstagramOAuthCallback() {
                 setSelectedPageId(result.pages[0]?.facebookPageId ?? '');
                 setState({ phase: 'select_page', intentId: result.intentId, pages: result.pages });
             })
-            .catch(error => {
+            .catch((error: unknown) => {
                 if (!active || timedOut) return;
                 setState({
                     phase: 'error',
                     message: error instanceof Error ? error.message : 'Instagram connection failed. Reconnect and try again.',
+                    offerBusinessRetry: typeof error === 'object' && error !== null && 'details' in error
+                        && typeof error.details === 'object' && error.details !== null && 'code' in error.details
+                        && error.details.code === 'META_BUSINESS_PAGE_PERMISSION_REQUIRED',
                 });
             })
             .finally(() => window.clearTimeout(timeout));
@@ -65,6 +69,21 @@ export function InstagramOAuthCallback() {
             window.clearTimeout(timeout);
         };
     }, [code, navigate, oauthState, providerError]);
+
+    async function retryWithBusinessAccess() {
+        if (retrying) return;
+        setRetrying(true);
+        try {
+            await instagramAnalyticsService.initiateOAuth({ businessPage: true });
+        } catch (error) {
+            setState({
+                phase: 'error',
+                message: error instanceof Error ? error.message : 'Could not start Instagram authorization.',
+                offerBusinessRetry: true,
+            });
+            setRetrying(false);
+        }
+    }
 
     async function finalizeSelection() {
         if (state.phase !== 'select_page' || !selectedPageId || finalizing) return;
@@ -87,6 +106,14 @@ export function InstagramOAuthCallback() {
                 {state.phase === 'error' && (
                     <>
                         <p role="alert" className="mt-3 text-sm text-red-300">{state.message}</p>
+                        {state.offerBusinessRetry && (
+                            <div className="mt-4 space-y-3">
+                                <p className="text-sm text-slate-300">Meta will ask for permission to manage the business portfolio you select. Choose the portfolio that owns your Facebook Page.</p>
+                                <button type="button" disabled={retrying} onClick={() => void retryWithBusinessAccess()} className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black disabled:opacity-50">
+                                    {retrying ? 'Opening Facebook…' : 'Connect with Meta business access'}
+                                </button>
+                            </div>
+                        )}
                         <button type="button" onClick={() => navigate('/analytics', { replace: true })} className="mt-5 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">Return to Analytics</button>
                     </>
                 )}

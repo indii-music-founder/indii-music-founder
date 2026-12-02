@@ -106,10 +106,24 @@ describe('exchangeFacebookInstagramConnection', () => {
                 pageCount: 0,
                 pagesWithInstagramId: 0,
                 hasMorePages: true,
-                missingScopes: ['pages_show_list'],
+                missingScopes: ['pages_show_list', 'business_management'],
             },
         });
         expect(JSON.stringify(failure)).not.toContain('long-token');
+    });
+
+    it.each([false, true])('offers business Page authorization only when that scope is missing (granted: %s)', async (businessScopeGranted) => {
+        const scopes = ['pages_show_list', 'pages_read_engagement', 'instagram_basic', 'instagram_content_publish'];
+        if (businessScopeGranted) scopes.push('business_management');
+        const fetcher = vi.fn()
+            .mockResolvedValueOnce(okJson({ access_token: 'short-token' }))
+            .mockResolvedValueOnce(okJson({ access_token: 'long-token' }))
+            .mockResolvedValueOnce(okJson({ data: [] }))
+            .mockResolvedValueOnce(okJson({ data: scopes.map(permission => ({ permission, status: 'granted' })) }));
+
+        await expect(resolveFacebookInstagramConnection(input, fetcher)).rejects.toMatchObject({
+            code: businessScopeGranted ? 'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT' : 'META_BUSINESS_PAGE_PERMISSION_REQUIRED',
+        });
     });
 
     it('resolves and links adAccountId when present from /me/adaccounts', async () => {
