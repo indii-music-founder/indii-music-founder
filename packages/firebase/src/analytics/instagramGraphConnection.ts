@@ -34,6 +34,7 @@ const INSTAGRAM_CONNECTION_SCOPES = [
     'instagram_content_publish',
     'pages_show_list',
     'pages_read_engagement',
+    'business_management',
 ] as const;
 
 interface MetaConnectionDiagnostics {
@@ -45,7 +46,7 @@ interface MetaConnectionDiagnostics {
 
 export class MetaInstagramConnectionError extends Error {
     constructor(
-        readonly code: 'META_APP_MISMATCH' | 'META_TOKEN_EXCHANGE_FAILED' | 'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT' | 'PAGE_SELECTION_REQUIRED' | 'INVALID_FACEBOOK_PAGE_SELECTION',
+        readonly code: 'META_APP_MISMATCH' | 'META_TOKEN_EXCHANGE_FAILED' | 'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT' | 'META_BUSINESS_PAGE_PERMISSION_REQUIRED' | 'PAGE_SELECTION_REQUIRED' | 'INVALID_FACEBOOK_PAGE_SELECTION',
         message: string,
         readonly pages: InstagramPageOption[] = [],
         /** Meta's own error numbers. Never carries a code, token or secret. */
@@ -219,15 +220,22 @@ export async function resolveFacebookInstagramConnection(
     const pages = linkedPageOptions(pageResponse);
     if (pages.length === 0) {
         const missingScopes = await readMissingInstagramScopes(fetcher, longLived.access_token!);
+        const pageCount = pageResponse.data?.length ?? 0;
+        const hasMorePages = Boolean(pageResponse.paging?.next);
+        // Meta omits business-owned Pages from /me/accounts without this scope.
+        const offerBusinessRetry = pageCount === 0 && !hasMorePages
+            && missingScopes?.length === 1 && missingScopes[0] === 'business_management';
         throw new MetaInstagramConnectionError(
-            'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT',
-            'No Facebook Page linked to an Instagram professional account was found.',
+            offerBusinessRetry ? 'META_BUSINESS_PAGE_PERMISSION_REQUIRED' : 'NO_LINKED_INSTAGRAM_BUSINESS_ACCOUNT',
+            offerBusinessRetry
+                ? 'Meta did not return any Facebook Pages. If your Page belongs to a Meta business portfolio, try connecting with business access.'
+                : 'No Facebook Page linked to an Instagram professional account was found.',
             [],
             {},
             {
-                pageCount: pageResponse.data?.length ?? 0,
+                pageCount,
                 pagesWithInstagramId: pageResponse.data?.filter(page => page.instagram_business_account?.id).length ?? 0,
-                hasMorePages: Boolean(pageResponse.paging?.next),
+                hasMorePages,
                 ...(missingScopes ? { missingScopes } : {}),
             },
         );
