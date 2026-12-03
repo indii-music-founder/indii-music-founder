@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { CheckCircle2, XCircle, AlertCircle, Loader2, RefreshCw } from 'lucide-react';
-import { db } from '@/services/firebase';
-import { collection, getDocs, limit, query } from 'firebase/firestore';
 import { wcpInstance } from '@/services/agent/WebSocketControlPlane';
+import { pingFirestoreHealth } from '@/services/observability/HealthCheckService';
 
 type HealthStatus = 'checking' | 'healthy' | 'degraded' | 'down' | 'unavailable';
 
@@ -28,8 +27,7 @@ const STATUS_CONFIG: Record<HealthStatus, {
 async function checkFirestore(): Promise<ServiceHealth> {
     const start = Date.now();
     try {
-        const q = query(collection(db, '_health_check'), limit(1));
-        await getDocs(q);
+        await pingFirestoreHealth();
         return { name: 'Firestore', status: 'healthy', latencyMs: Date.now() - start };
     } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Unknown error';

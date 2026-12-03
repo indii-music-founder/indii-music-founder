@@ -10,8 +10,8 @@
  * Rendered inside the Profile / Settings area.
  */
 import React, { useState } from 'react';
-import { httpsCallable, getFunctions } from 'firebase/functions';
 import { auth } from '@/services/firebase';
+import { submitAccountDeletionRequest } from '@/services/account/AccountDeletionService';
 import { exportUserData, downloadExport } from '@/services/account/DataExportService';
 import { ShieldCheck, Download, Trash2, AlertTriangle, Loader2, CheckCircle2 } from 'lucide-react';
 
@@ -106,8 +106,7 @@ function AccountDeletionSection() {
         setState('loading');
         setError('');
         try {
-            const fn = httpsCallable(getFunctions(), 'requestAccountDeletion');
-            await fn({});
+            await submitAccountDeletionRequest();
             setState('done');
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : 'Deletion request failed. Please contact support.');

@@ -10,18 +10,10 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { getFirestore, doc, getDoc } from 'firebase/firestore';
 import { useStore, type StoreState } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
 import { logger } from '@/utils/logger';
-
-interface FounderData {
-    seat: number;
-    name: string;
-    joinedAt: string;
-    verificationHash: string;
-    agreementVersion: string;
-}
+import { fetchFounderRecord, type FounderData } from '@/services/founders/FoundersService';
 
 export default function FounderBadge() {
     const { user } = useStore(useShallow((s: StoreState) => ({ user: s.user })));
@@ -31,11 +23,10 @@ export default function FounderBadge() {
 
     useEffect(() => {
         if (!user?.uid) return;
-        const db = getFirestore();
-        getDoc(doc(db, 'founders', user.uid))
-            .then((snap) => {
-                if (snap.exists()) {
-                    setFounder(snap.data() as FounderData);
+        fetchFounderRecord(user.uid)
+            .then((record) => {
+                if (record) {
+                    setFounder(record);
                 }
             })
             .catch(() => { /* non-fatal */ })

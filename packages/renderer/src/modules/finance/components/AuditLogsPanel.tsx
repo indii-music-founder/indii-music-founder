@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { Shield, Download, Radio, Filter, ChevronDown, Loader2, InboxIcon } from 'lucide-react';
-import { db, auth } from '@/services/firebase';
-import { collection, query, where, orderBy, limit, onSnapshot, Timestamp } from 'firebase/firestore';
+import { auth } from '@/services/firebase';
 import { logger } from '@/utils/logger';
 import { safeUnsubscribe } from '@/utils/safeUnsubscribe';
+import { formatCompactAuditTimestamp, subscribeToAuditLogs } from '@/services/security/AuditLogService';
 
 /* ================================================================== */
 /*  Item 158 — Audit Logs GUI                                          */
@@ -42,35 +42,28 @@ export function AuditLogsPanel() {
         const userId = auth.currentUser?.uid;
         if (!userId) return;
 
-        const q = query(
-            collection(db, 'audit_logs'),
-            where('userId', '==', userId),
-            orderBy('timestamp', 'desc'),
-            limit(100)
-        );
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            if (!isMountedRef.current) return;
-            const entries: LogEntry[] = snapshot.docs.map(doc => {
-                const data = doc.data();
-                return {
-                    id: doc.id,
-                    timestamp: data.timestamp instanceof Timestamp
-                        ? data.timestamp.toDate().toISOString().replace('T', ' ').slice(0, 19)
-                        : data.timestamp || '',
-                    user: data.user || 'system',
-                    agent: data.agent || 'none',
-                    action: data.action || '',
-                    resource: data.resource || '',
+        const unsubscribe = subscribeToAuditLogs(
+            userId,
+            { maxEntries: 100 },
+            (docs) => {
+                if (!isMountedRef.current) return;
+                const entries: LogEntry[] = docs.map(({ id, data }) => ({
+                    id,
+                    timestamp: formatCompactAuditTimestamp(data.timestamp),
+                    user: String(data.user || 'system'),
+                    agent: String(data.agent || 'none'),
+                    action: String(data.action || ''),
+                    resource: String(data.resource || ''),
                     status: data.status === 'failure' ? 'failure' : 'success',
-                };
-            });
-            setLogs(entries);
-            setLoading(false);
-        }, (error) => {
-            logger.error('[AuditLogsPanel] Subscription error:', error);
-            setLoading(false);
-        });
+                }));
+                setLogs(entries);
+                setLoading(false);
+            },
+            (error) => {
+                logger.error('[AuditLogsPanel] Subscription error:', error);
+                setLoading(false);
+            },
+        );
 
         return () => safeUnsubscribe(unsubscribe);
     }, []);

@@ -119,3 +119,14 @@ export async function deleteUserAccount(userId: string, userEmail: string): Prom
     logger.info(`[AccountDeletion] Deletion ${result.success ? 'complete' : 'completed with errors'} for ${userId}`);
     return result;
 }
+
+/**
+ * Invoke the server-side GDPR account deletion callable for the active session.
+ */
+export async function submitAccountDeletionRequest(): Promise<void> {
+    const deletionCallable = httpsCallable<Record<string, unknown>, BackendDeletionResponse>(
+        functions,
+        'requestAccountDeletion',
+    );
+    await deletionCallable({});
+}

@@ -1,5 +1,5 @@
 import { db } from '@/services/firebase';
-import { collection, doc, setDoc, updateDoc, arrayUnion, increment, serverTimestamp, query, where, getDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, updateDoc, arrayUnion, increment, serverTimestamp, query, where, getDoc, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { AgentTrace, TraceStep, UsageMetrics } from '@/services/agent/observability/types';
 import { MODEL_PRICING, getModelKey } from '@/core/config/intelligence-models';
 import { cleanFirestoreData } from '@/services/utils/firebase';
@@ -289,6 +289,60 @@ export class TraceService {
         return query(
             collection(db, this.COLLECTION),
             where('swarmId', '==', swarmId)
+        );
+    }
+
+    /**
+     * Subscribe to live traces belonging to a swarm.
+     */
+    static subscribeToSwarm(
+        swarmId: string,
+        onTraces: (traces: AgentTrace[]) => void,
+        onError?: (error: Error) => void,
+    ): () => void {
+        const q = this.getSwarmQuery(swarmId);
+        return onSnapshot(
+            q,
+            (snapshot) => {
+                const data = snapshot.docs.map((snap) => ({
+                    id: snap.id,
+                    ...snap.data(),
+                })) as AgentTrace[];
+                onTraces(data);
+            },
+            (err) => {
+                logger.error('[TraceService] Swarm trace subscription error:', err);
+                onError?.(err);
+            },
+        );
+    }
+
+    /**
+     * Subscribe to the most recent agent execution traces.
+     */
+    static subscribeToRecentTraces(
+        maxTraces: number,
+        onTraces: (traces: AgentTrace[]) => void,
+        onError?: (error: Error) => void,
+    ): () => void {
+        const q = query(
+            collection(db, this.COLLECTION),
+            orderBy('startTime', 'desc'),
+            limit(maxTraces),
+        );
+        return onSnapshot(
+            q,
+            (snapshot) => {
+                const data = snapshot.docs.map((snap) => ({
+                    id: snap.id,
+                    ...snap.data(),
+                })) as AgentTrace[];
+                onTraces(data);
+            },
+            (err) => {
+                logger.error('[TraceService] Recent traces subscription error:', err);
+                onError?.(err);
+            },
         );
     }
 }
