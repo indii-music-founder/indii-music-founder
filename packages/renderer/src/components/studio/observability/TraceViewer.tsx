@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
-import { db } from '@/services/firebase';
+import { TraceService } from '@/services/agent/observability/TraceService';
 import { AgentTrace } from '@/services/agent/observability/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -17,21 +16,7 @@ export const TraceViewer = React.memo(() => {
     const [selectedTrace, setSelectedTrace] = useState<AgentTrace | null>(null);
 
     useEffect(() => {
-        const q = query(
-            collection(db, 'agent_traces'),
-            orderBy('startTime', 'desc'),
-            limit(50)
-        );
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            })) as AgentTrace[];
-            setTraces(data);
-        });
-
-        return () => unsubscribe();
+        return TraceService.subscribeToRecentTraces(50, setTraces);
     }, []);
 
     const getStatusColor = (status: string): "default" | "destructive" | "secondary" | "outline" => {

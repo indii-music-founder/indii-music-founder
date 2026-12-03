@@ -10,7 +10,6 @@ import ReactFlow, {
     ConnectionMode
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-import { onSnapshot } from 'firebase/firestore';
 import { TraceService } from '@/services/agent/observability/TraceService';
 import { AgentTrace } from '@/services/agent/observability/types';
 import { Badge } from '@/components/ui/badge';
@@ -30,14 +29,7 @@ export function SwarmGraph({ swarmId, onNodeClick }: SwarmGraphProps) {
     useEffect(() => {
         if (!swarmId) return;
 
-        const q = TraceService.getSwarmQuery(swarmId);
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            })) as AgentTrace[];
-            setTraces(data);
-        });
+        const unsubscribe = TraceService.subscribeToSwarm(swarmId, setTraces);
 
         return () => unsubscribe();
     }, [swarmId]);

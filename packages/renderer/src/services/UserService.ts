@@ -1,4 +1,10 @@
 import { doc, getDoc, updateDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import {
+    getAuth,
+    updateProfile as firebaseUpdateProfile,
+    sendEmailVerification,
+    type User,
+} from 'firebase/auth';
 import { db } from '@/services/firebase';
 import { UserProfile } from '@/types/User';
 import { BrandKit } from '@/modules/workflow/types';
@@ -134,5 +140,33 @@ export class UserService {
 
         const publicRef = doc(db, this.PUBLIC_COLLECTION, uid);
         await setDoc(publicRef, publicData, { merge: true });
+    }
+
+    /**
+     * Return the currently signed-in Firebase Auth user, if any.
+     */
+    static getCurrentAuthUser(): User | null {
+        return getAuth().currentUser;
+    }
+
+    /**
+     * Update the Firebase Auth display name and/or photo URL for a user.
+     */
+    static async updateAuthProfile(
+        user: User,
+        profile: { displayName?: string | null; photoURL?: string | null },
+    ): Promise<void> {
+        await firebaseUpdateProfile(user, profile);
+    }
+
+    /**
+     * Send an email verification message to the currently signed-in Auth user.
+     * Returns false when no active session is present.
+     */
+    static async sendEmailVerificationForCurrentUser(): Promise<boolean> {
+        const currentUser = getAuth().currentUser;
+        if (!currentUser) return false;
+        await sendEmailVerification(currentUser);
+        return true;
     }
 }

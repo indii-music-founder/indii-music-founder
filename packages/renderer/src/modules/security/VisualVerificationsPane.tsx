@@ -1,26 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Logger } from '@/core/logger/Logger';
-import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
-import { db, auth } from '@/services/firebase';
+import { auth } from '@/services/firebase';
 import { ShieldAlert, ShieldCheck, Camera } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-
-interface VisualVerificationRecord {
-    id: string;
-    traceId: string;
-    passed: boolean;
-    attemptNumber: number;
-    score: {
-        subjectMatch: number;
-        sceneMatch: number;
-        moodMatch: number;
-        technicalAdherence: number;
-        overallPass: boolean;
-        gapsFound: string;
-    } | null;
-    
-    createdAt: { toDate?: () => Date } | string | number | Date;
-}
+import {
+    subscribeToVisualVerifications,
+    type VisualVerificationRecord,
+} from '@/services/security/VisualVerificationService';
 
 export function VisualVerificationsPane() {
     const [records, setRecords] = useState<VisualVerificationRecord[]>([]);
@@ -34,23 +20,18 @@ export function VisualVerificationsPane() {
             return;
         }
 
-        const q = query(
-            collection(db, 'users', uid, 'visualVerifications'),
-            orderBy('createdAt', 'desc'),
-            limit(10)
+        const unsubscribe = subscribeToVisualVerifications(
+            uid,
+            10,
+            (data) => {
+                setRecords(data);
+                setLoading(false);
+            },
+            (error) => {
+                Logger.error('Security', 'Failed to fetch visual verifications', error);
+                setLoading(false);
+            },
         );
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            })) as VisualVerificationRecord[];
-            setRecords(data);
-            setLoading(false);
-        }, (error) => {
-            Logger.error('Security', 'Failed to fetch visual verifications', error);
-            setLoading(false);
-        });
 
         return () => unsubscribe();
     }, []);

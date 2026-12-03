@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ShieldAlert } from 'lucide-react';
-import { collection, query, where, orderBy, limit, onSnapshot, Timestamp } from 'firebase/firestore';
-import { auth, db } from '@/services/firebase';
+import { auth } from '@/services/firebase';
 import { safeUnsubscribe } from '@/utils/safeUnsubscribe';
 import { logger } from '@/utils/logger';
+import { normalizeAuditTimestamp, subscribeToAuditLogs } from '@/services/security/AuditLogService';
 
 interface AuditLogEntry {
     id: string;
@@ -12,16 +12,6 @@ interface AuditLogEntry {
     action: string;
     resource: string;
     status: string;
-}
-
-function normalizeTimestamp(value: unknown): string {
-    if (value instanceof Timestamp) return value.toDate().toISOString();
-    if (value instanceof Date) return value.toISOString();
-    if (typeof value === 'string' || typeof value === 'number') {
-        const date = new Date(value);
-        if (!Number.isNaN(date.getTime())) return date.toISOString();
-    }
-    return '';
 }
 
 export const AuditLogDashboard: React.FC = () => {
@@ -39,34 +29,27 @@ export const AuditLogDashboard: React.FC = () => {
         const userId = auth.currentUser?.uid;
         if (!userId) return;
 
-        // Firestore rules permit account owners to read only their own global
-        // audit records, so the ownership predicate must be part of the query.
-        const q = query(
-            collection(db, 'audit_logs'),
-            where('userId', '==', userId),
-            orderBy('timestamp', 'desc'),
-            limit(100),
-        );
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            if (!isMountedRef.current) return;
-            const entries: AuditLogEntry[] = snapshot.docs.map((doc) => {
-                const data = doc.data();
-                return {
-                    id: doc.id,
-                    timestamp: normalizeTimestamp(data.timestamp),
-                    agent: data.agentId || data.agent || data.source || 'Account',
-                    action: data.action || 'unknown',
-                    resource: data.resourceId || data.resource || '',
+        const unsubscribe = subscribeToAuditLogs(
+            userId,
+            { maxEntries: 100 },
+            (docs) => {
+                if (!isMountedRef.current) return;
+                const entries: AuditLogEntry[] = docs.map(({ id, data }) => ({
+                    id,
+                    timestamp: normalizeAuditTimestamp(data.timestamp),
+                    agent: String(data.agentId || data.agent || data.source || 'Account'),
+                    action: String(data.action || 'unknown'),
+                    resource: String(data.resourceId || data.resource || ''),
                     status: data.status === 'failure' ? 'failure' : 'success',
-                };
-            });
-            setLogs(entries);
-            setLoading(false);
-        }, (error) => {
-            logger.error('[AuditLogDashboard] Firestore listener error:', error);
-            setLoading(false);
-        });
+                }));
+                setLogs(entries);
+                setLoading(false);
+            },
+            (error) => {
+                logger.error('[AuditLogDashboard] Firestore listener error:', error);
+                setLoading(false);
+            },
+        );
 
         return () => safeUnsubscribe(unsubscribe);
     }, []);

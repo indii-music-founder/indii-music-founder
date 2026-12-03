@@ -4,11 +4,9 @@ import { motion } from 'motion/react';
 import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
 import { Download, Monitor, Apple, ArrowLeft, Loader2, Key, Mail } from 'lucide-react';
-import { httpsCallable } from 'firebase/functions';
-import { functions, db } from '@/services/firebase';
-import { doc, getDoc } from 'firebase/firestore';
 import InboxTab from '@/modules/agent/components/InboxTab';
 import { flushFounderFunnelQueue, trackFounderFunnelEvent } from '@/services/founders/founderFunnel';
+import { fetchFoundersSummary, requestReleaseDownloadUrl } from '@/services/founders/FoundersService';
 
 /** Seats per the Founders Agreement (1 internal + 10 paid) — mirrors the landing page. */
 const FOUNDERS_TOTAL_SEATS = 11;
@@ -61,10 +59,9 @@ export default function FoundersPortal() {
 
     useEffect(() => {
         let cancelled = false;
-        getDoc(doc(db, 'founders_meta', 'summary'))
-            .then((snap) => {
-                if (cancelled || !snap.exists()) return;
-                const data = snap.data() as { remainingSeats?: number };
+        fetchFoundersSummary()
+            .then((data) => {
+                if (cancelled || !data) return;
                 if (typeof data.remainingSeats === 'number') {
                     setSeatsClaimed(Math.max(0, Math.min(FOUNDERS_TOTAL_SEATS, FOUNDERS_TOTAL_SEATS - data.remainingSeats)));
                 }
@@ -102,9 +99,7 @@ export default function FoundersPortal() {
         setError(null);
 
         try {
-            const generateDownloadUrl = httpsCallable(functions, 'generateReleaseDownloadUrl');
-            const result = await generateDownloadUrl({ platform });
-            const data = result.data as { success: boolean; url?: string; message?: string };
+            const data = await requestReleaseDownloadUrl(platform);
 
             if (data.success && data.url) {
                 // Trigger download

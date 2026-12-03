@@ -24,8 +24,8 @@ import {
     MessageSquareText,
     HardDrive,
 } from 'lucide-react';
-import { sendEmailVerification, getAuth } from 'firebase/auth';
 import { StoreState, useStore } from '@/core/store';
+import { UserService } from '@/services/UserService';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '@/core/context/ToastContext';
 import { logger } from '@/utils/logger';
@@ -140,14 +140,13 @@ const SecuritySection: React.FC = () => {
     }, [loadBilling]);
 
     const handleResendVerification = async () => {
-        const currentUser = getAuth().currentUser;
-        if (!currentUser) {
+        if (!UserService.getCurrentAuthUser()) {
             showToast('No active session found', 'error');
             return;
         }
         setSendingVerification(true);
         try {
-            await sendEmailVerification(currentUser);
+            await UserService.sendEmailVerificationForCurrentUser();
             showToast('Verification email sent! Check your inbox.', 'success');
         } catch (err: unknown) {
             logger.error('[Settings] Resend email verification failed:', err);
