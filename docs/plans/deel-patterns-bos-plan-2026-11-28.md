@@ -758,6 +758,48 @@ math as the payout path (Jev p=0.88).
   both payeeUid values. The demo invoked the backend operations directly.
   Production browser and genuine-account acceptance remain open.
 
+- **2026-12-03 (P1 unit 1, staging to signed payees):** §4.1/§4.2 staging, on
+  `claude/nice-planck-zucn3x` (draft PR #1100). The owner said the product is still in
+  testing mode; no money moves in this unit.
+  - Shared `allocateMicrosByBasisUnits` (`packages/shared/src/finance/allocateMicros.ts`)
+    splits micros exactly by share basis units using BigInt largest remainder. A seeded
+    property test (2,000 cases) checks that the legs sum to the total, none is negative,
+    each is within one micro of its exact share, and zero-unit lines get nothing.
+  - `stage_stripe_payouts` now routes by each ISRC's latest receipt:
+    - when every recording line carries a `payeeUid`, the net is split per payee;
+    - when several lines exist and any lacks a payee, it is held;
+    - a negative net on a shared split is held;
+    - a sole unbound line, no receipt, or no ISRC stays the owner's.
+  - Recording income only.
+  - **Rule (changeable, in `payeeLegsAfterRecoupment`):** recoupment comes out of the
+    owner's share only, and collaborators get their full signed share.
+  - Each payee's Stripe account is read from their own user record at staging time and
+    verified with Stripe.
+  - Any payee who cannot be paid blocks the batch (`blocked_unpayable_recipient`).
+  - The batch records `recipientSource: ledger_payees`, `payeeBoundReceiptIds` and
+    `recoupmentAppliedMicros`.
+  - Found and fixed ISSUE-1762: staging read `stripeAccountId`, but onboarding writes
+    `stripeConnectAccountId`.
+  - Evidence:
+    - Staging tests 17/17, 5 of them new. Six mutations were each caught: partial
+      binding paid, old field only, recoupment from collaborators, partial block
+      ignored, negative split paid, and a sole signed line paid to the owner.
+    - Local Firestore emulator run with the real Admin SDK and the built function.
+      Only Stripe's account lookup was stubbed (no Stripe key here). All 6 checks
+      passed: 2/3 + 1/3 split with exact micros, a hyphenated ISRC matched, a
+      half-signed split held, recoupment from the owner, one batch event.
+    - The first emulator run held everything because its seed receipt lacked
+      signatories. The schema rejected it and staging failed closed, as intended.
+  - Not done:
+    - tax-form checks (a warning only for now, since tax records are keyed by
+      collaborator, not by account);
+    - `payout_schedules` data and rules;
+    - `approvePayoutBatch`;
+    - transfers;
+    - a Stripe test-mode run.
+
+  Next: §4.1 `payout_schedules` data + rules emulator coverage, then the approve callable.
+
 ---
 
 ## 9. Critical files

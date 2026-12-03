@@ -4842,3 +4842,13 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Fix (2026-12-03):** Replaced the broken generic edit action with Add missing splits on the existing release. The owner can complete missing composition or recording shares before delivery. The transaction rechecks ownership and lifecycle and refuses to replace any saved section, including the legacy recording fallback. It patches only missing split fields, a missing legacy track title if needed, and the update timestamp.
 - **Verification:** Three Firestore emulator cases exercised the real client transaction under repository rules. The owner save preserved the release, assets and legacy recording shares, a second save was refused, an already-delivering release stayed unchanged, and a different owner's release was inaccessible.
 - **Acceptance:** After deployment, supply real agreed shares on an eligible owned release. Confirm the same record retains its metadata, assets and status, and the owner can generate its signing links. Separately verify all genuine signers, the downstream master lock and the ledger payee lines. This unit leaves amendments to existing shares outside the editor.
+
+### ISSUE-1762: Payout staging looked for a Stripe account field that nothing writes
+
+- **Status:** 🟡 PARTIAL (2026-12-03, repaired on `claude/nice-planck-zucn3x`; not deployed)
+- **Severity:** 🟠 HIGH (every real person would be reported as having no Stripe account and blocked from payouts, even after finishing Stripe onboarding)
+- **Module:** `packages/firebase/src/mcp/tools/stageStripePayouts.ts`
+- **Evidence:** Found by reading the code on 2026-12-03. Stripe Connect onboarding (`stripe/connect.ts` `createStripeConnectAccount`) saves the account on `users/{uid}.stripeConnectAccountId`. Staging read `users/{uid}.stripeAccountId`, and no code in `packages/` writes that field. Not observed in production (no production access from this session).
+- **Change:** Staging reads `stripeConnectAccountId` first and keeps `stripeAccountId` only as a fallback. Unit tests and a local Firestore emulator run stage to accounts stored the way onboarding stores them.
+- **Also unverified:** Onboarding sends people back to `https://app.indii.music/finance/stripe/success` and `/finance/stripe/refresh`. No renderer code was found that handles those paths. Check this before anyone real starts onboarding.
+- **Acceptance:** A genuine account that completes Stripe Connect onboarding in test mode appears as `verified` in a staged batch, and the return pages land somewhere useful.

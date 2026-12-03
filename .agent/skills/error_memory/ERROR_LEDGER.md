@@ -3,6 +3,12 @@
 - **Evidence:** In signed-in production the live page measured 1814 CSS pixels wide with desktop Discussion covering roughly the last 450 pixels. Closing Discussion exposed the full frame. Responsive resizing could not compensate for an overlay outside the measured pane.
 - **Repair:** Allocate the visible desktop Discussion drawer a column beside Live Browser so opening and closing it changes the browser pane bounds and triggers the existing resize observer.
 
+## 2026-12-03 Reader and writer used different names for the same field (FIELD_NAME_DRIFT)
+
+- **Bug:** Payout staging read `users/{uid}.stripeAccountId`; Stripe Connect onboarding writes `stripeConnectAccountId` (ISSUE-1762). Each side's tests seeded the name its own code used, so both passed while the real flow could never connect.
+- **Fix:** Staging reads the field onboarding writes, with the old name only as a fallback.
+- **Prevention:** When code reads a stored field, grep for the code that writes it (`grep -rn "<field>\s*:"`). If nothing writes it, the read is dead or the name is wrong. Seed test fixtures through the writer's field name, not the reader's.
+
 ## 2026-12-01 Hosted browser conflict had no same-account recovery (BOARDROOM_WINDOW_RECOVERY)
 
 - **Evidence:** A genuine signed-in production window showed “A live browser is busy or already open” while a second window held the same account session. Retrying could not transfer ownership. Separate Cloud Run requests returned 429 while traffic remained pinned to the one-CPU revision despite a larger ready revision.
