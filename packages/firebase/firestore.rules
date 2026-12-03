@@ -3454,6 +3454,15 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Payout schedules (BOS plan §4.1): the owner's cadence and minimum for a
+    // release, saved by savePayoutSchedule only after every track's split is
+    // locked and signed by indii accounts. Clients read but never write, so a
+    // client cannot point payouts anywhere.
+    match /users/{userId}/payout_schedules/{releaseId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
     // Background-audit task queue carrying pre-filled reconciliation drafts.
     // Owner-scoped and schema-validated; every staged action MUST keep
     // requiresApproval == true — the engine drafts, the human executes.

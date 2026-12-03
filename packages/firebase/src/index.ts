@@ -166,6 +166,7 @@ export { ingestEarningsReport } from './functions/finance/ingestEarningsReport';
 export { parseAndIngestRoyaltyReport } from './functions/finance/parseAndIngestReport';
 export { calculateRoyaltyAllocations } from './functions/finance/calculateRoyaltyAllocations';
 export { setRecoupmentBalance } from './functions/finance/setRecoupmentBalance';
+export { savePayoutSchedule } from './functions/finance/savePayoutSchedule';
 
 // Tax Form Collection (ISSUE-1118 Phase 2: collaborator self-serve upload link)
 export { requestTaxFormUpload } from './functions/finance/requestTaxFormUpload';

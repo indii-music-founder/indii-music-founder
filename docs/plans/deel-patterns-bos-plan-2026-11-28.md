@@ -390,7 +390,12 @@ executable.
 ### 4.1 Data
 - `users/{uid}/payout_schedules/{releaseId}` — `{ cadence: 'on_statement' | 'monthly' |
   'quarterly', minimumPayoutMicros, ledgerReceiptId, recipients: [{ payeeUid,
-  shareBasisUnits, taxFormStatus }] }`. Server-only writes; creatable only from a ledger
+  shareBasisUnits, taxFormStatus }] }`.
+  **As built (2026-12-03):** a release can have several tracks, each with its own receipt
+  and shares, so the schedule stores `receipts: [{ masterHash, ledgerReceiptId, isrc }]`
+  and the sorted `payeeUids`, not a copied share list. Shares stay on the receipts, so a
+  schedule cannot drift from what was signed. `taxFormStatus` waits for payee-keyed tax
+  records. Schema: `packages/shared/src/schemas/payoutSchedule.ts`. Server-only writes; creatable only from a ledger
   receipt whose every recording share line carries a `payeeUid` (§3.3). The payee's Stripe
   account is read from the payee's own user record at staging time, never copied.
 - Staging replaces the §4.0 hold for ISRCs whose receipt is fully payee-bound; receipts
@@ -799,6 +804,37 @@ math as the payout path (Jev p=0.88).
     - a Stripe test-mode run.
 
   Next: §4.1 `payout_schedules` data + rules emulator coverage, then the approve callable.
+
+- **2026-12-03 (P1 unit 2, payout schedules):** §4.1 data, the server save, rules, and the
+  owner panel, on draft PR #1100.
+  - `savePayoutSchedule` callable:
+    - checks App Check, a verified non-guest account, and Arcjet (the Arcjet matrix row
+      is present);
+    - in one transaction, requires every master linked to the release to have a ledger
+      receipt that passes the schema, with every recording line carrying a `payeeUid`;
+    - otherwise refuses with the reason and saves nothing;
+    - keeps `createdAt` on later edits.
+  - Rules: `users/{uid}/payout_schedules` is owner read, no client write. New rules tests
+    also cover `payoutBatches`: the initiator can read it, but no client can change
+    `status` or recipients.
+  - Release page: a "Payout schedule" panel (cadence, smallest payout) under the split
+    sheet panel. Dollars become exact micros with no float math.
+  - Evidence:
+    - save-function unit tests 7/7, with 4 mutations caught;
+    - admission tests 20/20;
+    - rules emulator 401/401, and an owner-write mutation was caught;
+    - local Firestore emulator run with the real Admin SDK passed 5/5: save, a refusal
+      while a new track is unlocked that leaves the saved schedule untouched, and a later
+      save that keeps `createdAt`;
+    - panel and service tests pass (publishing 79/79);
+    - typecheck, lint (0 errors), `build:studio`, file-size, test-quality and ledger
+      checks pass.
+  - **Must land before merge:** staging does not use the schedule yet. Payouts below the
+    minimum don't wait yet, though the panel says they do. Cadence doesn't trigger staging.
+  - Not verified: the panel against real servers while signed in.
+
+  Next: wire the schedule into staging (minimum + carry-forward, cadence), then
+  `approvePayoutBatch`, then execution. Stripe test mode last, per the owner.
 
 ---
 

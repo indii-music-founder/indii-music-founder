@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { ExtendedGoldenMetadata } from '@/services/metadata/types';
 import { SplitSheetSigningPanel } from '@/modules/legal/signing/SplitSheetSigningPanel';
+import { ReleasePayoutSchedulePanel } from '@/modules/publishing/components/ReleasePayoutSchedulePanel';
 import type { ReleaseAssets, DistributorId, ReleaseStatus } from '@/services/distribution/types/distributor';
 import { ReleaseSplitDetailsEditor } from '@/modules/publishing/components/ReleaseSplitDetailsEditor';
 import { canCompleteReleaseSplits, getReleaseSplitSections } from '@/services/legal/ReleaseSplitDetailsService';
@@ -187,6 +188,7 @@ export const ReleaseDetailPage: React.FC<ReleaseDetailPageProps> = ({
                     </div>
 
                     <SplitSheetSigningPanel releaseId={releaseId} />
+                    <ReleasePayoutSchedulePanel releaseId={releaseId} />
                 </div>
 
                 {/* Right Column: Metadata Detail */}
