@@ -1,3 +1,10 @@
+## 2026-12-03 JEV hint text overran its action button on phones (REMOTE_JEV_HINT_OVERFLOW)
+
+- **SEVERITY:** Low-medium (visible on every remote tab that shows a Jev hint with a long sentence).
+- **ERROR:** `JevRemoteHintBar` put `truncate` on an inline `<span>`; `text-overflow` only clips block/inline-block boxes, so the hint never truncated. Measured in Chrome at 390 px: the Capture hint ran 156 px under "Route to Finance", the Vault hint 91 px past the screen edge. jsdom tests and axe could not see it (no layout).
+- **FIX:** clip on the block wrapper (`min-w-0 truncate`) and let the text column flex (`flex-1`); measured overlap and overflow now 0 px.
+- **PREVENTION:** apply `truncate` to a block (or `inline-block`) element with a constrained width, never to an inline span; for layout claims, render with the real Tailwind CSS in a browser and measure (structural evidence: test-rendered markup + app CSS in headless Chrome).
+
 ## 2026-12-03 Remote control /PP pass: dead relay listeners, HTTP errors saved as media, reusable handoff code, unnamed controls (RELAY_FEED_LISTENER_ERROR_SWALLOWED, STUDIO_COMMAND_LISTENER_DEATH_SILENT, REMOTE_MEDIA_HTTP_ERROR_AS_MEDIA, REMOTE_HANDOFF_CODE_LEFT_IN_URL, REMOTE_UI_UNNAMED_CONTROLS)
 
 - **SEVERITY:** High for the listener defect (Studio heartbeat said "online" while phone commands were silently dropped until restart); Medium for the rest.
