@@ -29,7 +29,6 @@ export const ReleaseHarnessTools: Record<string, AnyToolFunction> = {
       labelName: 'indii.music',
       territories: ['Worldwide'],
       distributionChannels: ['streaming', 'download'],
-      aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false },
     };
 
     const result = await releaseHarnessService.compileReleaseHarness({

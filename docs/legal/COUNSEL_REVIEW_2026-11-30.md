@@ -46,3 +46,12 @@ Open, needing the owner or counsel:
 2. Does offering these drafts raise unauthorized practice of law concerns in Michigan and the states served?
 3. Is the AI disclosure sufficient in each market, and must it appear before the first message?
 4. Which terms, governing law and dispute process should the click-through acceptance use?
+
+
+## Continuation implementation — 2026-11-30
+
+- New email-account signup now presents an unchecked agreement checkbox with links to the Studio Terms and Privacy Policy. The auth action refuses missing/outdated acceptance before creating an account, and stores the Terms version (`2026-04-15`), document path, method and server timestamp in the user profile. This is a mutable profile record, not an immutable legal audit trail. Existing-user reacceptance, new third-party account assent, and counsel review remain open.
+- The release wizard starts with no content declaration, offers three exclusive answers, and rejects unanswered/direct submissions. Preparation and export tools no longer invent a negative answer. The shared XML builder also refuses declared fully generated recordings outside takedown actions.
+- Purge messages validate against their own root and round-trip as takedowns. This is structural validation, not XSD/profile approval.
+- PrinciplesSection and Passport copy now describe declaration-based refusal and do not promise detection or protection from platform takedowns. FoundersPortal no longer treats a download as assent.
+- 17 USC 204 and the cited 512, 47 USC 223a, 15 USC 7001 texts were re-read from Cornell LII. No claim of attorney approval or general enforceability follows from these software changes.

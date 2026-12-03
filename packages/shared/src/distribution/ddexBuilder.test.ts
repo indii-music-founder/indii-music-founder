@@ -361,3 +361,16 @@ describe('DDEX ERN 4.3.2 Builder & AI Metadata Compatibility', () => {
     });
   });
 });
+
+describe('recording declaration at the shared serialization boundary', () => {
+  it('refuses a fully generated resource even if release metadata disagrees, and still permits takedown', () => {
+    const message = {
+      messageSchemaVersionId: '4.3',
+      messageHeader: { messageId: 'remove-1', messageSender: { systemIdentifier: 'sender', entityName: 'Artist' }, messageRecipient: { systemIdentifier: 'recipient', entityName: 'Store' }, messageCreatedDateTime: '2026-11-30T18:00:00Z', messageControlType: 'TestMessage' },
+      releaseList: [], dealList: [],
+      resourceList: [{ resourceType: 'SoundRecording', resourceReference: 'A1', resourceId: { isrc: 'USABC2600001' }, resourceTitle: { titleText: 'Signal' }, displayArtistName: 'Artist', contributors: [], duration: 'PT5S', aiGenerationInfo: { isFullyAIGenerated: true, isPartiallyAIGenerated: false } }],
+    } as IngestionNotificationMessage;
+    expect(() => ddexBuilder.buildIngestionNotification(message)).toThrow('does not distribute fully AI-generated');
+    expect(ddexBuilder.buildIngestionNotification({ ...message, action: 'Takedown' })).toContain('PurgeReleaseMessage');
+  });
+});

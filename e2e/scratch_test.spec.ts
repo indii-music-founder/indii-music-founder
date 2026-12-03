@@ -40,7 +40,7 @@ const mockFirestoreUserDoc = async (route: any) => {
     await route.fulfill({ status: 200, headers: corsHeaders, contentType: 'application/json', body: '{}' });
 };
 
-test('Create Account sign-up flow simulation with logout', async ({ page }) => {
+test('Create Account requires affirmative Terms acceptance', async ({ page }) => {
     // Capture browser logs for debugging
     page.on('console', msg => console.log(`[BROWSER LOG] [${msg.type()}] ${msg.text()}`));
     page.on('pageerror', err => console.error(`[BROWSER ERROR] ${err.message}`));
@@ -120,8 +120,7 @@ test('Create Account sign-up flow simulation with logout', async ({ page }) => {
     });
 
     // 1. Navigate to Studio Page
-    console.log('[PLAYWRIGHT] Navigating to http://localhost:4242...');
-    await page.goto('http://localhost:4242', { waitUntil: 'domcontentloaded' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('domcontentloaded');
 
     // Wait for store initialization
@@ -154,16 +153,17 @@ test('Create Account sign-up flow simulation with logout', async ({ page }) => {
     console.log('[PLAYWRIGHT] Clicking submit button...');
     const submitBtn = page.locator('form button[type="submit"]');
     await expect(submitBtn).toBeVisible();
+    const agreement = page.getByRole('checkbox', { name: /I agree to the Terms of Service/ });
+    await expect(agreement).not.toBeChecked();
+    await expect(agreement).toHaveAttribute('required', '');
+    const notice = page.locator('label').filter({ has: agreement });
+    await expect(notice.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
+    await expect(notice.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
+
+    await submitBtn.click();
+    await expect(agreement).toBeFocused();
+    await agreement.check();
     await submitBtn.click();
 
-    // 6. Wait to see if we navigate to dashboard/onboarding or if any errors show
-    console.log('[PLAYWRIGHT] Waiting to verify authentication outcome...');
-    await page.waitForTimeout(5000);
-
-    // Verify user is logged in
-    const isLoggedIn = await page.evaluate(() => {
-        return (window as any).useStore.getState().user !== null;
-    });
-    console.log(`[PLAYWRIGHT] Authentication status after signup: ${isLoggedIn ? 'LOGGED IN' : 'NOT LOGGED IN'}`);
-    expect(isLoggedIn).toBe(true);
+    await expect.poll(() => page.evaluate(() => Boolean((window as any).useStore.getState().user))).toBe(true);
 });

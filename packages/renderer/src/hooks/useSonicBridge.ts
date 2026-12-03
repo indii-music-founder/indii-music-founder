@@ -29,19 +29,23 @@ export function useSonicBridge(options?: { onNewBounce?: (bounce: SonicBridgeBou
     useEffect(() => {
         const bridge = window.electronAPI?.sonicBridge;
         if (!bridge) return;
+        let active = true;
 
         const unsubscribe = bridge.onNewBounce((bounce) => {
+            if (!active) return;
             logger.info('[SonicBridge] New bounce detected:', bounce.name);
-            setBounces(prev => [bounce, ...prev]);
+            setBounces(prev => [bounce, ...prev.filter(item => item.path !== bounce.path)].slice(0, 50));
             onNewBounceRef.current?.(bounce);
         });
 
         return () => {
+            active = false;
             try {
                 unsubscribe?.();
             } catch (err) {
                 logger.warn('[SonicBridge] Failed to remove bounce listener:', err);
             }
+            void bridge.stopWatching().catch(error => logger.warn('[SonicBridge] Could not stop the folder watcher:', error));
         };
     }, []);
 

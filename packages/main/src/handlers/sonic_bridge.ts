@@ -19,8 +19,10 @@ import { validateSender } from '../utils/ipc-security';
 import { accessControlService } from '../security/AccessControlService';
 
 let watcher: ReturnType<typeof chokidar.watch> | null = null;
+let watchRequest = 0;
 
 export const _resetWatcherForTesting = async (): Promise<void> => {
+    watchRequest++;
     if (watcher) {
         await watcher.close();
         watcher = null;
@@ -35,24 +37,27 @@ export function registerSonicBridgeHandlers() {
         validateSender(event);
         const window = BrowserWindow.fromWebContents(event.sender);
         if (!window) return { success: false, error: 'No window found' };
+        const requestId = ++watchRequest;
 
         const result = await dialog.showOpenDialog(window, {
             properties: ['openDirectory', 'createDirectory'],
             title: 'Select your DAW Bounce Folder'
         });
 
-        if (result.canceled || result.filePaths.length === 0) {
+        if (result.canceled || result.filePaths.length === 0 || requestId !== watchRequest || window.isDestroyed()) {
             return { success: false, error: 'Cancelled' };
         }
 
         const watchPath = result.filePaths[0];
-        accessControlService.grantAccess(watchPath);
-        
-        if (watcher) {
-            await watcher.close();
-            watcher = null;
-        }
 
+        if (watcher) {
+            const previous = watcher;
+            watcher = null;
+            await previous.close();
+        }
+        if (requestId !== watchRequest || window.isDestroyed()) return { success: false, error: 'Cancelled' };
+
+        accessControlService.grantAccess(watchPath);
         log.info(`[SonicBridge] Starting watch on: ${watchPath}`);
         
         watcher = chokidar.watch(watchPath, {
@@ -61,17 +66,19 @@ export function registerSonicBridgeHandlers() {
             ignoreInitial: true,
             depth: 0 // only top level for bounces usually
         });
+        const ownedWatcher = watcher;
 
         // Clean up watcher when the renderer window closes
         window.once('closed', async () => {
-            if (watcher) {
-                await watcher.close();
+            if (watcher === ownedWatcher) {
                 watcher = null;
+                await ownedWatcher.close();
                 log.info('[SonicBridge] Watcher cleaned up on window close.');
             }
         });
 
         watcher.on('add', (filePath: string) => {
+            if (watcher !== ownedWatcher) return;
             const ext = path.extname(filePath).toLowerCase();
             if (['.wav', '.mp3', '.aif', '.flac'].includes(ext)) {
                 accessControlService.grantAccess(filePath);
@@ -98,9 +105,11 @@ export function registerSonicBridgeHandlers() {
      */
     ipcMain.handle('sonic-bridge:stop-watching', async (event) => {
         validateSender(event);
+        watchRequest++;
         if (watcher) {
-            await watcher.close();
+            const previous = watcher;
             watcher = null;
+            await previous.close();
             log.info('[SonicBridge] Watcher stopped.');
         }
         return { success: true };

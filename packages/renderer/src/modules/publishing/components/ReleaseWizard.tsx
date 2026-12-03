@@ -1,3 +1,4 @@
+import { ReleaseDisclosureStep } from '@/modules/publishing/components/ReleaseDisclosureStep';
 import { useTranslation } from 'react-i18next';
 /**
  * ReleaseWizard Component
@@ -29,7 +30,6 @@ import {
   DropdownMenuCheckboxItem,
 } from '@/components/ui/DropdownMenu';
 import type { DistributorId } from '@/services/distribution/types/distributor';
-import type { ExtendedGoldenMetadata } from '@/services/metadata/types';
 import { logger } from '@/utils/logger';
 import { readCreativeAssetDrag } from '@/services/creative/CreativeAssetDragService';
 import { useAssetPickRequest } from '@/services/creative/assetPickRequest';
@@ -86,26 +86,7 @@ interface ReleaseWizardProps {
  * space typed after a word vanished ("Flow Music" became "FlowMusic").
  * It keeps what the artist typed and only derives the list from it.
  */
-export function parseAiTools(text: string): string[] {
-  return text.split(',').map(part => part.trim()).filter(Boolean);
-}
-
-function AiToolsField({ tools, placeholder, onChange }: {
-  tools: string[] | undefined;
-  placeholder?: string;
-  onChange: (tools: string[]) => void;
-}) {
-  const [text, setText] = useState(() => (tools ?? []).join(', '));
-  return (
-    <input
-      type="text"
-      value={text}
-      onChange={e => { setText(e.target.value); onChange(parseAiTools(e.target.value)); }}
-      placeholder={placeholder}
-      className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:outline-none focus:border-dept-publishing/50 transition-colors"
-    />
-  );
-}
+export { parseAiTools } from '@/modules/publishing/components/ReleaseDisclosureStep';
 
 export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProps) {
   const { t } = useTranslation();
@@ -588,102 +569,6 @@ export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProp
 };
 
   // Render Autonomous disclosure step
-  const renderAIDisclosureStep = () => (
-    <div className="space-y-4">
-      <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 mb-4">
-        <div className="flex gap-3">
-          <Sparkles className="text-amber-400 flex-shrink-0 mt-0.5" size={16} />
-          <div>
-            <h4 className="text-xs font-black uppercase tracking-widest text-amber-400 mb-1">AI Content Disclosure</h4>
-            <p className="text-xs text-amber-300/80">
-              State accurately how AI was used to make this recording. Your answer is recorded with the release
-              as your statement. Stores may reject or remove a release if it is wrong.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <label className="flex items-center gap-3 p-3 bg-white/[0.03] rounded-xl border border-white/10 cursor-pointer hover:border-white/20 transition-colors">
-          <input
-            type="checkbox"
-            checked={metadata.aiGeneratedContent?.isFullyAIGenerated || false}
-            onChange={e => updateMetadata({
-              aiGeneratedContent: {
-                ...metadata.aiGeneratedContent,
-                isFullyAIGenerated: e.target.checked,
-                isPartiallyAIGenerated: e.target.checked ? false : metadata.aiGeneratedContent?.isPartiallyAIGenerated
-              } as ExtendedGoldenMetadata['aiGeneratedContent']
-            })}
-            className="w-4 h-4 rounded bg-white/5 border-white/20 text-dept-publishing focus:ring-dept-publishing/50"
-          />
-          <div>
-            <span className="text-white text-xs font-bold">Fully AI-Generated</span>
-            <p className="text-xs text-gray-400">AI generated the whole recording. indii.music does not distribute these recordings</p>
-          </div>
-        </label>
-
-        <label className="flex items-center gap-3 p-3 bg-white/[0.03] rounded-xl border border-white/10 cursor-pointer hover:border-white/20 transition-colors">
-          <input
-            type="checkbox"
-            checked={metadata.aiGeneratedContent?.isPartiallyAIGenerated || false}
-            onChange={e => updateMetadata({
-              aiGeneratedContent: {
-                ...metadata.aiGeneratedContent,
-                isPartiallyAIGenerated: e.target.checked,
-                isFullyAIGenerated: e.target.checked ? false : metadata.aiGeneratedContent?.isFullyAIGenerated
-              } as ExtendedGoldenMetadata['aiGeneratedContent']
-            })}
-            className="w-4 h-4 rounded bg-white/5 border-white/20 text-dept-publishing focus:ring-dept-publishing/50"
-          />
-          <div>
-            <span className="text-white text-xs font-bold">Partially AI-Generated</span>
-            <p className="text-xs text-gray-400">AI generated part of the vocals, instruments, lyrics, or composition, and people made the rest</p>
-          </div>
-        </label>
-      </div>
-
-      {(metadata.aiGeneratedContent?.isFullyAIGenerated || metadata.aiGeneratedContent?.isPartiallyAIGenerated) && (
-        <div className="space-y-4 mt-6">
-          <div>
-            <label className="block text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1.5">
-              AI Tools Used
-            </label>
-            <AiToolsField
-              tools={metadata.aiGeneratedContent?.aiToolsUsed}
-              placeholder={t('publishing.hints.ai_tools_example')}
-              onChange={aiToolsUsed => updateMetadata({
-                aiGeneratedContent: {
-                  ...metadata.aiGeneratedContent,
-                  aiToolsUsed
-                } as ExtendedGoldenMetadata['aiGeneratedContent']
-              })}
-            />
-            <p className="text-xs text-gray-500 mt-1">Separate multiple tools with commas</p>
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1.5">
-              Human Contribution Description
-            </label>
-            <textarea
-              value={metadata.aiGeneratedContent?.humanContribution || ''}
-              onChange={e => updateMetadata({
-                aiGeneratedContent: {
-                  ...metadata.aiGeneratedContent,
-                  humanContribution: e.target.value
-                } as ExtendedGoldenMetadata['aiGeneratedContent']
-              })}
-              placeholder={t('publishing.hints.human_input_desc')}
-              rows={3}
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:outline-none focus:border-dept-publishing/50 transition-colors resize-none"
-            />
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
   // Render assets step
   const renderAssetsStep = () => (
     <div className="space-y-4">
@@ -1051,7 +936,7 @@ export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProp
       case 'distribution':
         return renderDistributionStep();
       case 'ai_disclosure':
-        return renderAIDisclosureStep();
+        return <ReleaseDisclosureStep metadata={metadata} updateMetadata={updateMetadata} />;
       case 'assets':
         return renderAssetsStep();
       case 'harness':

@@ -13,20 +13,23 @@ export function usePowerMonitor() {
         // Safe check for Electron environment using the typed ElectronAPI
         if (typeof window !== 'undefined' && window.electronAPI) {
             const api = window.electronAPI;
+            let active = true;
+            let observedChange = false;
 
             // Get initial state
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            api.power?.getState().then((state: any) => {
-                setIsOnBattery(state === 'battery');
+            api.power?.getState().then((state: unknown) => {
+                if (active && !observedChange) setIsOnBattery(state === 'battery');
             }).catch((e: Error) => logger.warn('[usePowerMonitor] Failed to get initial power state', e));
 
             // Listen for changes
             const handleBattery = () => {
+                observedChange = true;
                 logger.info('[usePowerMonitor] Switching to Battery Mode: Throttling heavy UI.');
                 setIsOnBattery(true);
             };
 
             const handleAC = () => {
+                observedChange = true;
                 logger.info('[usePowerMonitor] Switching to AC Mode: Restoring full UI performance.');
                 setIsOnBattery(false);
             };
@@ -35,6 +38,7 @@ export function usePowerMonitor() {
             const unsubAC = api.power?.onAC(handleAC);
 
             return () => {
+                active = false;
                 // Cleanup IPC listeners
                 unsubBattery?.();
                 unsubAC?.();

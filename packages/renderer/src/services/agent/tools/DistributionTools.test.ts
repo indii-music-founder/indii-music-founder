@@ -400,6 +400,14 @@ describe('DistributionTools', () => {
     });
 
     describe('prepare_release', () => {
+        it('refuses an unanswered disclosure before invoking desktop or web generation', async () => {
+            const { DistributionTools } = await importWithRetry(() => import('@/services/agent/tools/DistributionTools'));
+            const { ingestionNotificationService } = await import('@/services/distribution/proprietary-ingestion/IngestionNotificationService');
+            vi.mocked(ingestionNotificationService.generateERN).mockClear();
+            const result = await DistributionTools.prepare_release({ title: 'Signal', artist: 'Artist', upc: '012345678905', isrc: 'USIND2600001', label: 'Label', genre: 'Soul', language: 'eng', releaseDate: '2026-12-10' });
+            expect(result.success).toBe(false); expect(result.error).toContain('Choose how this recording was made');
+            expect(ingestionNotificationService.generateERN).not.toHaveBeenCalled();
+        });
         it('should reject invalid ISRC', async () => {
             const { DistributionTools } = await importWithRetry(() => import('@/services/agent/tools/DistributionTools'));
             const { IdentifierService } = await importWithRetry(() => import('@/services/identity/IdentifierService'));
@@ -413,7 +421,8 @@ describe('DistributionTools', () => {
                 label: 'Test Label',
                 genre: 'Rock',
                 language: 'eng',
-                releaseDate: '2026-01-01'
+                releaseDate: '2026-01-01',
+                aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false }
             });
 
             const parsed = result;
@@ -434,7 +443,8 @@ describe('DistributionTools', () => {
                 label: 'Test Label',
                 genre: 'Rock',
                 language: 'eng',
-                releaseDate: '2026-01-01'
+                releaseDate: '2026-01-01',
+                aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false }
             });
 
             const parsed = result;

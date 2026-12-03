@@ -68,8 +68,10 @@ describe('IngestionNotificationService', () => {
         expect(release.error).toContain('does not distribute fully AI-generated recordings');
 
         const takedown = await ingestionNotificationService.generateIngestionNotification(declared, undefined, undefined, undefined, { action: 'Takedown' });
-        // ISSUE-1756: takedown messages fail a separate structural check; this rule must not be the reason.
-        expect(takedown.error ?? '').not.toContain('does not distribute');
+        expect(takedown.success).toBe(true);
+        expect(takedown.xml).toContain('<ern:PurgeReleaseMessage');
+        const parsed = ingestionNotificationService.parseIngestionNotification(takedown.xml!);
+        expect(parsed.success).toBe(true); expect(parsed.data?.action).toBe('Takedown');
     });
 });
 

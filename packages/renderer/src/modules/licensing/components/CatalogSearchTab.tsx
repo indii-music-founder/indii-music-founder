@@ -1,26 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import { useLicensingCatalog } from '@/modules/licensing/hooks/useLicensingCatalog';
+import type { LicensingCatalogTrack } from '@/services/licensing/LicensingCatalogService';
+import { filterCatalogWithStatus } from '@/services/catalog/SemanticCatalogFilterService';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Search, Filter, Music, Play } from 'lucide-react';
 
-interface CatalogTrack {
-    id: string;
-    title: string;
-    artist: string;
-    genre: string;
-    mood: string;
-    bpm: number;
-    duration: string;
-    isCleared: boolean;
-}
-
-// No hardcoded catalog — tracks are fetched from Firestore licensing collection.
-// In production, populate via LicensingService.getCatalog().
-
 interface CatalogSearchTabProps {
-    catalog?: CatalogTrack[];
+    catalog?: LicensingCatalogTrack[];
 }
 
-export function CatalogSearchTab({ catalog = [] }: CatalogSearchTabProps) {
+export function CatalogSearchTab({ catalog: suppliedCatalog }: CatalogSearchTabProps) {
+    const source = useLicensingCatalog(suppliedCatalog === undefined);
+    const catalog = suppliedCatalog ?? source.tracks;
+    const request = useRef<AbortController | null>(null);
+    const [semantic, setSemantic] = useState<{ query: string; catalog: LicensingCatalogTrack[]; ids: Set<string>; usedFallback: boolean }>();
+    const [findingCatalog, setFindingCatalog] = useState<LicensingCatalogTrack[]>();
+    const isFinding = findingCatalog === catalog;
+    useEffect(() => () => request.current?.abort(), [catalog]);
     const [searchQuery, setSearchQuery] = useState('');
     const [debouncedQuery, setDebouncedQuery] = useState('');
     const [activeGenre, setActiveGenre] = useState<string>('All');
@@ -38,7 +34,9 @@ export function CatalogSearchTab({ catalog = [] }: CatalogSearchTabProps) {
     // Derived filtered generic data
     const filteredTracks = React.useMemo(() => {
         let results = catalog;
-        if (debouncedQuery) {
+        if (semantic?.query === debouncedQuery.trim() && semantic.catalog === catalog) {
+            results = results.filter(track => semantic.ids.has(track.id));
+        } else if (debouncedQuery) {
             const lowerQuery = debouncedQuery.toLowerCase();
             results = results.filter(
                 (track) =>
@@ -51,9 +49,27 @@ export function CatalogSearchTab({ catalog = [] }: CatalogSearchTabProps) {
             results = results.filter((track) => track.genre === activeGenre);
         }
         return results;
-    }, [debouncedQuery, activeGenre, catalog]);
+    }, [debouncedQuery, activeGenre, catalog, semantic]);
 
-    const genres = ['All', ...Array.from(new Set(catalog.map(t => t.genre)))];
+    const findByMeaning = async () => {
+        request.current?.abort();
+        const controller = new AbortController(); request.current = controller;
+        const query = searchQuery.trim();
+        setFindingCatalog(catalog);
+        try {
+            const result = await filterCatalogWithStatus(query, catalog.map(track => ({
+                id: track.id, title: `${track.title} ${track.artist}`, genre: track.genre,
+                moodTags: track.mood.split(',').map(mood => mood.trim()).filter(Boolean),
+                ...(track.bpm ? { bpm: track.bpm } : {}),
+            })), controller.signal);
+            if (controller.signal.aborted) return;
+            setDebouncedQuery(query);
+            setSemantic({ query, catalog, ids: new Set(result.items.map(item => item.id)), usedFallback: result.usedFallback });
+        } catch { /* Changing the query, catalog, or account cancels this result. */ }
+        finally { if (request.current === controller) setFindingCatalog(undefined); }
+    };
+
+    const genres = ['All', ...Array.from(new Set(catalog.map(t => t.genre).filter(Boolean)))];
 
     return (
         <div className="flex flex-col h-full gap-6">
@@ -67,6 +83,9 @@ export function CatalogSearchTab({ catalog = [] }: CatalogSearchTabProps) {
                             placeholder="Search by track, artist, mood, keywords..."
                             value={searchQuery}
                             onChange={(e) => {
+                                request.current?.abort();
+                                setFindingCatalog(undefined);
+                                setSemantic(undefined);
                                 setIsLoading(true);
                                 setSearchQuery(e.target.value);
                             }}
@@ -78,6 +97,15 @@ export function CatalogSearchTab({ catalog = [] }: CatalogSearchTabProps) {
                     </div>
                 </div>
 
+                <div className="flex flex-wrap items-center gap-3 text-xs text-gray-400">
+                    <button type="button" onClick={() => void findByMeaning()} disabled={!searchQuery.trim() || isFinding || catalog.length === 0} className="rounded-lg border border-white/20 px-3 py-2 text-white disabled:opacity-40">
+                        {isFinding ? 'Finding matches…' : 'Find by mood or style'}
+                    </button>
+                    {semantic?.catalog === catalog && semantic.usedFallback && <span role="status">Meaning search is unavailable. Showing text matches.</span>}
+                    {suppliedCatalog === undefined && <span>Searches up to 50 of your releases. Rights need separate review.</span>}
+                </div>
+                {source.loading && <p role="status">Loading your catalog…</p>}
+                {source.error && <div role="alert">{source.error} <button type="button" onClick={source.retry} className="underline">Retry</button></div>}
                 {/* Genre Pills */}
                 <div className="flex items-center gap-2 overflow-x-auto pb-2 custom-scrollbar">
                     {genres.map(genre => (
@@ -105,7 +133,7 @@ export function CatalogSearchTab({ catalog = [] }: CatalogSearchTabProps) {
             {/* Results Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-4 pb-12">
                 <AnimatePresence mode="popLayout">
-                    {filteredTracks.length === 0 ? (
+                    {filteredTracks.length === 0 && !source.loading && !source.error ? (
                         <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
@@ -155,10 +183,10 @@ export function CatalogSearchTab({ catalog = [] }: CatalogSearchTabProps) {
                                             {track.isCleared ? (
                                                 <span className="px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] uppercase font-bold tracking-wider rounded">Pre-Cleared</span>
                                             ) : (
-                                                <span className="px-2 py-0.5 bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 text-[10px] uppercase font-bold tracking-wider rounded">Needs Clearance</span>
+                                                <span className="px-2 py-0.5 bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 text-[10px] uppercase font-bold tracking-wider rounded">Rights review required</span>
                                             )}
                                             <span className="px-2 py-0.5 bg-white/5 text-gray-300 text-[10px] font-medium rounded">{track.genre}</span>
-                                            <span className="px-2 py-0.5 bg-white/5 text-gray-300 text-[10px] font-medium rounded">{track.bpm} BPM</span>
+                                            <span className="px-2 py-0.5 bg-white/5 text-gray-300 text-[10px] font-medium rounded">{track.bpm ? `${track.bpm} BPM` : 'Tempo not measured'}</span>
                                         </div>
                                     </div>
                                 </div>

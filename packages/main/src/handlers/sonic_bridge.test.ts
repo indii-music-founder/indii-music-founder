@@ -157,6 +157,47 @@ describe('Sonic Bridge IPC Handlers', () => {
         expect(mockWatcher.close).toHaveBeenCalled();
     });
 
+    it('does not start a watcher when Stop arrived while the folder picker was open', async () => {
+        const win = createMockWindow(); mocks.fromWebContents.mockReturnValue(win);
+        let choose!: (result: unknown) => void;
+        mocks.showOpenDialog.mockReturnValue(new Promise(resolve => { choose = resolve; }));
+        const pending = handlers['sonic-bridge:watch-folder']({ sender: {} });
+        await handlers['sonic-bridge:stop-watching']({ sender: {} });
+        choose({ canceled: false, filePaths: ['/Users/artist/Bounces'] });
+        expect(await pending).toEqual({ success: false, error: 'Cancelled' });
+        expect(mocks.watch).not.toHaveBeenCalled(); expect(mocks.grantAccess).not.toHaveBeenCalled();
+    });
+
+    it('keeps delivering bounces when a replacement folder picker is cancelled', async () => {
+        const win = createMockWindow();
+        mocks.fromWebContents.mockReturnValue(win);
+        mocks.showOpenDialog
+            .mockResolvedValueOnce({ canceled: false, filePaths: ['/Users/artist/Bounces'] })
+            .mockResolvedValueOnce({ canceled: true, filePaths: [] });
+
+        await handlers['sonic-bridge:watch-folder']({ sender: {} });
+        const cancelled = await handlers['sonic-bridge:watch-folder']({ sender: {} });
+        watcherCallbacks.add('/Users/artist/Bounces/Take.wav');
+
+        expect(cancelled).toEqual({ success: false, error: 'Cancelled' });
+        expect(mockWatcher.close).not.toHaveBeenCalled();
+        expect(win.webContents.send).toHaveBeenCalledWith('sonic-bridge:new-bounce', expect.objectContaining({ name: 'Take.wav' }));
+    });
+
+    it('does not close a replacement watcher when an older window closes', async () => {
+        const first = createMockWindow(); const second = createMockWindow();
+        mocks.fromWebContents.mockReturnValueOnce(first).mockReturnValueOnce(second);
+        mocks.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/Users/artist/Bounces'] });
+        const replacement = { on: vi.fn(), close: vi.fn().mockResolvedValue(undefined) };
+        mocks.watch.mockReturnValueOnce(mockWatcher).mockReturnValueOnce(replacement);
+        await handlers['sonic-bridge:watch-folder']({ sender: {} });
+        await handlers['sonic-bridge:watch-folder']({ sender: {} });
+        first.emit('closed');
+        expect(replacement.close).not.toHaveBeenCalled();
+        await handlers['sonic-bridge:stop-watching']({ sender: {} });
+        expect(replacement.close).toHaveBeenCalledOnce();
+    });
+
     it('stops watching cleanly via sonic-bridge:stop-watching', async () => {
         const win = createMockWindow();
         mocks.fromWebContents.mockReturnValue(win);

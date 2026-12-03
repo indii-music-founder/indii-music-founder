@@ -1,3 +1,11 @@
+# Claude rebase/refactor continuation — 2026-12-03
+
+The five pending Claude commits landed on `main` in `97538ebb4`. The continuation branch `codex/finish-rebase-refactor-20261130` incorporates the meeting-room merge through `6952865bc`.
+
+The continuation adds explicit Terms acceptance for email signup, required artist release disclosures, a shared rejection rule for recordings declared fully generated, and structural DDEX takedown validation. It wires artist-owned licensing search, measured video scene import, DAW bounce folder notifications, Data Saver video previews, and reduced-motion and battery-aware graphics. The [wire-in map](../docs/plans/wire-in-map-2026-11-28.md#continuation-audit--2026-11-30) records all 129 candidate dispositions and identifies 60 that still need implementation.
+
+The [counsel record](../docs/legal/COUNSEL_REVIEW_2026-11-30.md#continuation-implementation--2026-11-30) tracks attorney review, account assent beyond email signup, and production acceptance. Production workflows were not exercised during this continuation.
+
 # Refactor Phase 1 (A1/A2/B) — 2026-11-26
 
 - **Baseline (`main` @ `6cbd26ec26`):** `npm run lint` exit 0 (0 errors, 271 warnings), `npm run typecheck` exit 0, `check-test-quality.js` exit 0, renderer Vitest 1245 passed / 1 pre-existing failed (`packages/renderer/src/services/share/milestones.test.ts`, 2 Node 25.9.0 localStorage assertions).

@@ -1163,7 +1163,7 @@ export const stitchVideoFn = (inngestClient: Inngest) => inngestClient.createFun
                 const eventData = event.data as Record<string, unknown>;
                 await admin.firestore().collection("videoJobs").doc(jobId).set({
                     status: "completed",
-                    videoUrl: finalVideoUrl,
+                    videoUrl: finalVideoUrl, segmentUrls,
                     output: {
                         url: finalVideoUrl,
                         metadata: (eventData.metadata as Record<string, unknown>) || {

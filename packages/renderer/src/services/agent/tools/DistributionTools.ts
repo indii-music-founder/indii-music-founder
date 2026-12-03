@@ -1,3 +1,4 @@
+import { validateReleaseDisclosure } from '@/services/distribution/releaseDisclosure';
 /* eslint-disable @typescript-eslint/no-explicit-any -- Service with dynamic external data */
 /**
  * DistributionTools.ts
@@ -33,14 +34,18 @@ const prepare_release = wrapTool('prepare_release', async (args: {
 	    language: string;
 	    releaseDate: string;
 	    releaseType?: string;
+    aiGeneratedContent?: ExtendedGoldenMetadata['aiGeneratedContent'];
 	}) => {
 	    const { title, artist, upc, isrc, label, genre, language, releaseDate, releaseType = 'Single' } = args;
 	    if (!label || !genre || !language || !releaseDate) {
 	        return toolError('Distribution preparation requires label, genre, language, and release date. No placeholder metadata was generated.', 'MISSING_RELEASE_METADATA');
 	    }
 
+    const disclosureError = validateReleaseDisclosure(args.aiGeneratedContent);
+    if (disclosureError) return toolError(disclosureError, 'RELEASE_DISCLOSURE_REQUIRED');
+
     // 1. Try Industrial Engine (Electron)
-    if (typeof window !== 'undefined' && window.electronAPI) {
+    if (typeof window !== 'undefined' && window.electronAPI && !args.aiGeneratedContent?.isPartiallyAIGenerated) {
         try {
             const rawDdex = await window.electronAPI.distribution.generateDDEX({
                 releaseId: `rel-${isrc}`,
@@ -99,7 +104,7 @@ const prepare_release = wrapTool('prepare_release', async (args: {
             isGolden: false, // Not golden: empty splits and default publisher (ISSUE-795)
             territories: ['Worldwide'],
             distributionChannels: ['streaming', 'download'],
-            aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false }
+            aiGeneratedContent: args.aiGeneratedContent!
         };
 
         const ernResult = await ingestionNotificationService.generateERN(metadata, undefined, 'generic', undefined, { isTestMode: false });
@@ -649,6 +654,9 @@ export const DistributionTools = {
             return toolError('ERN export requires track title, artist name, ISRC, UPC, label name, genre, release date, and language. No placeholder metadata was generated.', 'MISSING_RELEASE_METADATA');
         }
 
+        const disclosureError = validateReleaseDisclosure(args.metadata?.aiGeneratedContent);
+        if (disclosureError) return toolError(disclosureError, 'RELEASE_DISCLOSURE_REQUIRED');
+
         // Build ExtendedGoldenMetadata from the provided metadata
         const meta: ExtendedGoldenMetadata = {
             id: args.releaseId,
@@ -672,7 +680,7 @@ export const DistributionTools = {
             publisher: args.metadata?.publisher || 'Self-Published',
             containsSamples: args.metadata?.containsSamples ?? false,
             samples: args.metadata?.samples || [],
-            aiGeneratedContent: args.metadata?.aiGeneratedContent || { isFullyAIGenerated: false, isPartiallyAIGenerated: false },
+            aiGeneratedContent: args.metadata.aiGeneratedContent,
         };
 
         // Compute golden status based on actual requirements (ISSUE-795)

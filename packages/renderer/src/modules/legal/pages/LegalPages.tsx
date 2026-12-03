@@ -1,3 +1,4 @@
+import { STUDIO_TERMS_VERSION } from '@/services/legal/termsAcceptance';
 import { Scale, FileText, Shield } from 'lucide-react';
 
 /**
@@ -19,7 +20,7 @@ export function TermsOfService() {
                 <h1 className="text-lg font-bold text-white">Terms of Service</h1>
             </div>
             <p className="text-xs text-gray-500 mb-8 font-mono">
-                Last updated: March 2026 · Effective date: April 15, 2026
+                Last updated: March 2026 · Effective date: April 15, 2026 · Version: {STUDIO_TERMS_VERSION}
             </p>
 
             <div className="space-y-5 text-sm leading-relaxed">

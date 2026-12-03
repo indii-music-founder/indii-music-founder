@@ -120,9 +120,12 @@ export const DistributionAgent: AgentConfig = {
                         genre: { type: "STRING", description: "Primary release genre" },
                         language: { type: "STRING", description: "ISO language code for lyrics or zxx for instrumental" },
                         releaseDate: { type: "STRING", description: "Release date in YYYY-MM-DD format" },
+                        aiGeneratedContent: { type: "OBJECT", description: "The artist's explicit answer about how the recording was made. Ask if unknown; never assume no generated content.", properties: {
+                            isFullyAIGenerated: { type: "BOOLEAN" }, isPartiallyAIGenerated: { type: "BOOLEAN" }
+                        }, required: ["isFullyAIGenerated", "isPartiallyAIGenerated"] },
                         releaseType: { type: "STRING", enum: ["Single", "EP", "Album"], description: "Single, EP, or Album" }
                     },
-                    required: ["title", "artist", "upc", "isrc", "label", "genre", "language", "releaseDate"]
+                    required: ["title", "artist", "upc", "isrc", "label", "genre", "language", "releaseDate", "aiGeneratedContent"]
                 }
             },
             {

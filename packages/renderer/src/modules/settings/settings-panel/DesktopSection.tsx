@@ -44,6 +44,7 @@ import { logger } from '@/utils/logger';
 import { useTranslation } from 'react-i18next';
 import { getColorForModule } from '@/core/theme/moduleColors';
 import DownloadHub from '@/modules/settings/components/DownloadHub';
+import { SonicBridgePanel } from '@/modules/settings/components/SonicBridgePanel';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -396,6 +397,8 @@ const DesktopSection: React.FC = () => {
                     />
                 </SettingRow>
             </div>
+
+            <SonicBridgePanel />
 
             {/* Auto-update info */}
             <div className="mt-6 flex items-start gap-3 p-3.5 rounded-xl bg-slate-800/30 border border-slate-700/30">

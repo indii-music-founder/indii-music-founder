@@ -3,7 +3,7 @@
  * Manages state for DDEX release creation workflow
  */
 
-import { FULLY_GENERATED_RECORDING_REFUSED } from '@/services/distribution/proprietary-ingestion/IngestionNotificationService';
+import { validateReleaseDisclosure } from '@/services/distribution/releaseDisclosure';
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { collection, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
@@ -75,12 +75,6 @@ const createInitialExtendedMetadata = (): Partial<ExtendedGoldenMetadata> => ({
   distributionChannels: ['streaming', 'download'],
   labelName: INGESTION_CONFIG.ENTITY_NAME,
   dpid: INGESTION_CONFIG.SYSTEM_IDENTIFIER,
-  aiGeneratedContent: {
-    isFullyAIGenerated: false,
-    isPartiallyAIGenerated: false,
-    aiToolsUsed: [],
-    humanContribution: ''
-  }
 });
 
 // Initial assets
@@ -424,7 +418,7 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
         break;
 
       case 'ai_disclosure':
-        if (metadata.aiGeneratedContent?.isFullyAIGenerated) errors.push(FULLY_GENERATED_RECORDING_REFUSED);
+        { const error = validateReleaseDisclosure(metadata.aiGeneratedContent); if (error) errors.push(error); }
         break;
 
       case 'assets':
@@ -449,6 +443,7 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
         return [
           ...getValidationErrors('metadata'),
           ...getValidationErrors('distribution'),
+          ...getValidationErrors('ai_disclosure'),
           ...getValidationErrors('assets')
         ];
     }

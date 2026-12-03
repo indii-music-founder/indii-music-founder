@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useResolvedStorageUrl } from '@/hooks/useResolvedStorageUrl';
+import { useNetworkQuality } from '@/hooks/useNetworkQuality';
 
 interface StorageMediaProps {
     url: string;
@@ -16,5 +17,6 @@ export function StorageImage({ url, className, fallback, alt }: StorageMediaProp
 
 export function StorageVideo({ url, className, fallback }: StorageMediaProps) {
     const { url: src } = useResolvedStorageUrl(url);
-    return src ? <video src={src} controls className={className} /> : <>{fallback}</>;
+    const { isLowBandwidth } = useNetworkQuality();
+    return src ? <video src={src} controls preload={isLowBandwidth ? 'none' : 'metadata'} className={className} /> : <>{fallback}</>;
 }
