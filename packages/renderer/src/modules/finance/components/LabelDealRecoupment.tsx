@@ -14,10 +14,11 @@
  */
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-    collection, query, where, orderBy, onSnapshot,
-    addDoc, serverTimestamp, doc, updateDoc,
-} from 'firebase/firestore';
-import { db, auth } from '@/services/firebase';
+    createLabelDeal,
+    getAuthenticatedFinanceUserId,
+    subscribeToLabelDeals,
+    updateLabelDealRecouped,
+} from '@/services/finance/FinanceFirestoreService';
 import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
 import { formatCurrency, formatDate, formatPercent } from '@/lib/format';
 import { TrendingUp, Plus, CheckCircle2, Clock, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
@@ -310,7 +311,7 @@ function DealRow({ deal, onUpdateRecouped }: { deal: LabelDeal; onUpdateRecouped
 
 export function LabelDealRecoupment() {
     const [deals, setDeals] = useState<LabelDeal[]>([]);
-    const uid = auth.currentUser?.uid;
+    const uid = getAuthenticatedFinanceUserId();
     const [loading, setLoading] = useState(!!uid);
     const [showAddForm, setShowAddForm] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -318,31 +319,23 @@ export function LabelDealRecoupment() {
     // Subscribe to label_deals for this user
     useEffect(() => {
         if (!uid) return;
-        const q = query(
-            collection(db, 'label_deals'),
-            where('userId', '==', uid),
-            orderBy('createdAt', 'desc'),
+        return subscribeToLabelDeals(
+            uid,
+            nextDeals => {
+                setDeals(nextDeals);
+                setLoading(false);
+                setError(null);
+            },
+            () => {
+                setLoading(false);
+                setError('Label deals could not be loaded. Check your connection and try again.');
+            },
         );
-        const unsub = onSnapshot(q, snap => {
-            setDeals(snap.docs.map(d => ({ id: d.id, ...d.data() } as LabelDeal)));
-            setLoading(false);
-            setError(null);
-        }, () => {
-            setLoading(false);
-            setError('Label deals could not be loaded. Check your connection and try again.');
-        });
-        return unsub;
     }, [uid]);
 
     const handleAddDeal = useCallback(async (data: Omit<LabelDeal, 'id' | 'userId' | 'createdAt'>) => {
         if (!uid) throw new Error('Sign in is required to save a label deal.');
-        const { notes, ...requiredData } = data;
-        await addDoc(collection(db, 'label_deals'), {
-            ...requiredData,
-            ...(notes ? { notes } : {}),
-            userId: uid,
-            createdAt: serverTimestamp(),
-        });
+        await createLabelDeal(uid, data);
         setError(null);
         setShowAddForm(false);
     }, [uid]);
@@ -353,9 +346,7 @@ export function LabelDealRecoupment() {
             return;
         }
         try {
-            await updateDoc(doc(db, 'label_deals', dealId), {
-                recoupedAmount: Math.round(amount * 100) / 100,
-            });
+            await updateLabelDealRecouped(dealId, amount);
             setError(null);
         } catch {
             setError('The recouped amount could not be updated. Check your connection and try again.');

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
-import { db, functions } from '@/services/firebase';
 import { parseCatalogVisibilityState, type CatalogVisibilityState } from '@/modules/registration/services/CatalogVisibilityState';
+import {
+    subscribeCatalogVisibilityRecords,
+    updateCatalogVisibilitySetting,
+} from '@/modules/registration/services/RightsSubscriptionService';
 
 export function CatalogVisibilityPanel({ userId }: { userId: string }) {
     const [records, setRecords] = useState<CatalogVisibilityState[]>([]);
@@ -19,23 +20,26 @@ export function CatalogVisibilityPanel({ userId }: { userId: string }) {
             setLoading(false);
             return;
         }
-        return onSnapshot(query(collection(db, 'users', userId, 'master_admin'),
-            where('lifecycle', 'in', ['ADMIN_LOCKED', 'DISTRIBUTION_READY']), limit(51)), snapshot => {
-            try {
-                const next = snapshot.docs.slice(0, 50).map(doc => parseCatalogVisibilityState(userId, doc.id, doc.data()));
-                setRecords(next);
-                setTruncated(snapshot.size > 50);
-                setReadError(null);
-            } catch {
+        return subscribeCatalogVisibilityRecords(
+            userId,
+            entries => {
+                try {
+                    const next = entries.slice(0, 50).map(entry => parseCatalogVisibilityState(userId, entry.id, entry.data));
+                    setRecords(next);
+                    setTruncated(entries.length > 50);
+                    setReadError(null);
+                } catch {
+                    setRecords([]);
+                    setReadError('Catalog visibility data is unavailable because a record could not be verified.');
+                }
+                setLoading(false);
+            },
+            () => {
                 setRecords([]);
-                setReadError('Catalog visibility data is unavailable because a record could not be verified.');
-            }
-            setLoading(false);
-        }, () => {
-            setRecords([]);
-            setLoading(false);
-            setReadError('Catalog visibility could not be loaded. Check your connection and sign-in.');
-        });
+                setLoading(false);
+                setReadError('Catalog visibility could not be loaded. Check your connection and sign-in.');
+            },
+        );
     }, [userId]);
 
     async function changeVisibility(masterHash: string, visibility: 'private' | 'public') {
@@ -43,9 +47,7 @@ export function CatalogVisibilityPanel({ userId }: { userId: string }) {
         setPending(masterHash);
         setActionMessage(null);
         try {
-            if (!functions) throw new Error('Catalog visibility is unavailable.');
-            const change = httpsCallable<{ masterHash: string; visibility: 'private' | 'public' }, unknown>(functions, 'setCatalogVisibility');
-            await change({ masterHash, visibility });
+            await updateCatalogVisibilitySetting(masterHash, visibility);
             setActionMessage('Visibility change saved. The catalog list shows the persisted status.');
             setConfirmPublic(null);
         } catch (error) {

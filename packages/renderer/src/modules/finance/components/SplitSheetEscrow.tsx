@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2, Clock, Lock, Unlock, DollarSign, Users, AlertTriangle, CreditCard, Loader2, Download, ShieldCheck } from 'lucide-react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { onSnapshot, collection, query, where, getFirestore } from 'firebase/firestore';
+import {
+    exportSplitSheetDocument,
+    releaseSplitEscrow,
+    signSplitEscrow,
+    subscribeToUserSplitEscrows,
+} from '@/services/finance/SplitEscrowService';
 import { useStore } from '@/core/store';
 import { logger } from '@/utils/logger';
 import { normalizeExternalHttpUrl } from '@/utils/safeExternalUrl';
@@ -67,49 +71,42 @@ export function SplitSheetEscrow() {
 
     useEffect(() => {
         if (!user) return;
-        const db = getFirestore();
-        const q = query(collection(db, 'split_escrows'), where('parties', 'array-contains', user.uid));
+        const unsubscribe = subscribeToUserSplitEscrows(
+            user.uid,
+            (escrowDoc) => {
+                if (!escrowDoc) {
+                    setEscrowDocId(null);
+                    setEscrowAmount(0);
+                    setReleased(false);
+                    setCollaborators([]);
+                    return;
+                }
 
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            if (snapshot.empty) {
-                setEscrowDocId(null);
-                setEscrowAmount(0);
-                setReleased(false);
-                setCollaborators([]);
-                return;
-            }
-            
-            // Just grab the first one for the dashboard
-            const docSnap = snapshot.docs[0];
-            const data = docSnap.data();
-            
-            setEscrowDocId(docSnap.id);
-            setEscrowAmount((data.holdAmountCents || 0) / 100);
-            
-            if (data.status === 'RELEASED') {
-                setReleased(true);
-            } else {
-                setReleased(false);
-            }
-            
-            // Hydrate collaborators from data.parties, data.splits, data.signoffs
-            const newCollaborators: Collaborator[] = (data.parties || []).map((uid: string) => ({
-                id: uid,
-                name: uid === user.uid ? 'You' : `User ${uid.slice(0, 4)}`, // Fallback names without full profiles
-                role: 'Collaborator',
-                splitPct: data.splits?.[uid] || 0,
-                signed: data.signoffs?.[uid] || false,
-                accountId: data.stripeAccountIds?.[uid]
-            }));
-            
-            setCollaborators(newCollaborators);
-            
-            if (data.trackId) {
-                setReleaseTitle(`Track: ${data.trackId}`);
-            }
-        }, (err) => {
-            logger.error('[SplitSheetEscrow] Escrow listener failed:', err);
-        });
+                const { id, data } = escrowDoc;
+                setEscrowDocId(id);
+                setEscrowAmount((data.holdAmountCents || 0) / 100);
+                setReleased(data.status === 'RELEASED');
+
+                // Hydrate collaborators from data.parties, data.splits, data.signoffs
+                const newCollaborators: Collaborator[] = (data.parties || []).map((uid: string) => ({
+                    id: uid,
+                    name: uid === user.uid ? 'You' : `User ${uid.slice(0, 4)}`, // Fallback names without full profiles
+                    role: 'Collaborator',
+                    splitPct: data.splits?.[uid] || 0,
+                    signed: data.signoffs?.[uid] || false,
+                    accountId: data.stripeAccountIds?.[uid]
+                }));
+
+                setCollaborators(newCollaborators);
+
+                if (data.trackId) {
+                    setReleaseTitle(`Track: ${data.trackId}`);
+                }
+            },
+            (err) => {
+                logger.error('[SplitSheetEscrow] Escrow listener failed:', err);
+            },
+        );
 
         return () => unsubscribe();
     }, [user]);
@@ -140,10 +137,8 @@ export function SplitSheetEscrow() {
         setReleaseError(null);
 
         try {
-            const functions = getFunctions();
-            const signEscrowFn = httpsCallable<{ escrowDocId: string }, { success: boolean; message: string }>(functions, 'signEscrow');
-            const result = await signEscrowFn({ escrowDocId });
-            logger.info('[SplitSheetEscrow] Sign-off recorded:', result.data.message);
+            const result = await signSplitEscrow(escrowDocId);
+            logger.info('[SplitSheetEscrow] Sign-off recorded:', result.message);
         } catch (err: unknown) {
             logger.error('[SplitSheetEscrow] Sign-off failed:', err);
             setReleaseError(`Sign-off failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -164,10 +159,7 @@ export function SplitSheetEscrow() {
         setReleaseError(null);
         
         try {
-            const functions = getFunctions();
-            const releaseEscrowFn = httpsCallable<{ escrowDocId: string }, { success: boolean, message: string }>(functions, 'releaseEscrow');
-            
-            await releaseEscrowFn({ escrowDocId });
+            await releaseSplitEscrow(escrowDocId);
             // Firestore onSnapshot will pick up the 'RELEASED' status change
         } catch (err: unknown) {
             logger.error('[SplitSheetEscrow] Release failed:', err);
@@ -191,18 +183,13 @@ export function SplitSheetEscrow() {
         setExporting(true);
         setExportUrl(null);
         try {
-            const functions = getFunctions();
-            const exportFn = httpsCallable<
-                { splitSheetId: string; releaseTitle: string; collaborators: typeof collaborators; totalEscrowAmount?: number },
-                { url: string; storagePath: string }
-            >(functions, 'exportSplitSheet');
-            const result = await exportFn({
+            const result = await exportSplitSheetDocument({
                 splitSheetId: escrowDocId || `ss_${Date.now()}`,
                 releaseTitle: trimmedReleaseTitle,
                 collaborators,
                 totalEscrowAmount: escrowAmount || undefined,
             });
-            const exportUrl = normalizeExternalHttpUrl(result.data.url);
+            const exportUrl = normalizeExternalHttpUrl(result.url);
             if (!exportUrl) throw new Error('The export service returned an invalid download URL.');
             setExportUrl(exportUrl);
             window.open(exportUrl, '_blank', 'noopener,noreferrer');

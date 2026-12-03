@@ -11,8 +11,7 @@ import {
   Lock,
   FileCheck
 } from 'lucide-react';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { db, auth } from '@/services/firebase';
+import { persistBookedEarningsReport } from '@/services/finance/FinanceFirestoreService';
 import { FormatForensicsEngine } from '@/services/foundry/FormatForensicsEngine';
 import { HypothesisLedger } from '@/services/foundry/HypothesisLedger';
 import { AdapterConstructor } from '@/services/foundry/AdapterConstructor';
@@ -169,29 +168,10 @@ export const FormatFoundryModule: React.FC = () => {
         });
       }
 
-      const user = auth.currentUser;
-      if (user && db) {
-        try {
-          const docRef = doc(db, 'earnings_reports', statementId);
-          await setDoc(docRef, {
-            userId: user.uid,
-            statementId,
-            formatId: report.formatId,
-            reportingEntity: report.reportingEntity,
-            currency: report.currency,
-            totalGrossRevenue: report.totalGrossRevenue,
-            totalNetRevenue: report.totalNetRevenue,
-            totalDistributorFees: report.totalDistributorFees,
-            totalTransactions: report.transactions.length,
-            periodStart: report.periodStart ?? null,
-            periodEnd: report.periodEnd ?? null,
-            provenance: report.provenance,
-            bookedAt: serverTimestamp(),
-            status: 'booked',
-          }, { merge: true });
-        } catch (firestoreErr) {
-          console.warn('[FormatFoundryModule] Firestore persistence failed (local booking preserved):', firestoreErr);
-        }
+      try {
+        await persistBookedEarningsReport(statementId, report);
+      } catch (firestoreErr) {
+        console.warn('[FormatFoundryModule] Firestore persistence failed (local booking preserved):', firestoreErr);
       }
 
       setIsBooked(true);
