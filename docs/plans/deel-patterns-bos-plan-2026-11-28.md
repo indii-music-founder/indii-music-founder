@@ -420,6 +420,11 @@ executable.
    `partially_settled` and never re-pays a settled line.
 - Out of scope: FX, non-Stripe rails, withholding computation (forms are collected, not
   calculated).
+- **As built (step 2, 2026-12-03):** one batch per owner per month (`pb_` + hash of owner
+  and month), restaged until final. Carried amounts are per release and payee in
+  `users/{uid}/payout_carry`. Recoupment comes from the owner's share only, using the
+  amount the earnings upload already withheld. Tax readiness is read from Stripe's
+  outstanding requirements, not from a separate form record. See §8.
 
 ### 4.3 Exit gate
 - Property test: allocations sum to input micros for random share sets; never negative.
@@ -835,6 +840,58 @@ math as the payout path (Jev p=0.88).
 
   Next: wire the schedule into staging (minimum + carry-forward, cadence), then
   `approvePayoutBatch`, then execution. Stripe test mode last, per the owner.
+
+- **2026-12-03 (P1 unit 3, staging follows schedules):** §4.2 step 2, local only until pushed.
+  - Staging moved out of the MCP tool into `functions/finance/payouts/`. The pure rules
+    are in `payoutPlan.ts`; reads and writes are in `stagePayoutBatch.ts`. The MCP tool now
+    only checks the caller and the period. Scheduled and statement triggers (unit 5) will
+    call the same function.
+  - One batch per owner per month, with a fixed id (`pb_…`). It can be staged again until
+    it is approved; each restage bumps `revision` and records its own
+    `payout.batch_staged` event. A final batch (approved, executing, settled, partly
+    settled, or carried forward) is never restaged.
+  - Each batch lists the earnings it uses. Earnings already in a final batch are skipped;
+    a statement that arrives late goes into the next month's batch.
+  - Routing per track:
+    - a fully signed split pays its payees, but only if the release has a payout schedule
+      naming that exact receipt; otherwise it is held (no schedule, or schedule out of
+      date);
+    - a split that is only partly signed, or a shared split with a negative net, is held;
+    - a sole unsigned line, no receipt, or no ISRC goes to the owner.
+  - Schedule terms: quarterly releases wait until March, June, September and December.
+    Only whole cents are paid. Amounts under the smallest payout wait, and the sub-cent
+    remainder always carries. Carried balances are kept per release and payee in
+    `users/{uid}/payout_carry`, and are written only when a batch is final (for now, only
+    when nothing was payable).
+  - **Recoupment double count fixed.** Staging used to subtract the whole remaining
+    `recoupment_balances` every month, although the earnings upload had already withheld
+    it. It now uses the amount withheld for each earnings record
+    (`royalty_report_claims`). That amount comes from the owner's share only;
+    collaborators get their full signed share. If the owner's share can't cover it, the
+    batch records a shortfall warning.
+  - The batch stores a content hash over the legs, recipients, carries and earnings ids,
+    for approval to bind to. Staging re-checks carries and final batches inside its
+    transaction and refuses (`STAGING_RACE`) if either changed.
+  - Payee readiness: the Stripe account must accept transfers and have nothing past due or
+    currently due. That is assumed to include tax details (Stripe collects the TIN during
+    onboarding); confirm in the Stripe test-mode run. Any unpayable payee blocks the batch.
+  - Evidence:
+    - plan rules 9/9, including 500 random rounds where no micro is lost or created;
+    - staging 9/9 against an in-memory Firestore; MCP wrapper 9/9; Stripe account readiness
+      and the ISSUE-1762 field fallback 8/8;
+    - 7/7 rule mutations caught;
+    - local Firestore emulator run with the real Admin SDK: March below the minimum
+      carried 80.00 after 20.00 recoupment; April paid owner 100.00 and payee 80.00, used
+      only April's earnings, recorded its event, restaged to revision 2 with the same
+      hash, and refused March as final;
+    - firebase + shared 3,498 passed; typecheck, lint (0 errors), file-size, test-quality
+      and ledger checks pass.
+  - New error-ledger entry: VITEST_HOOK_RETURNS_FUNCTION.
+  - Not done: approval and transfers (unit 4), scheduled and statement triggers (unit 5),
+    the owner review screen (unit 6), the Stripe test-mode run (last, per the owner).
+    `payout_carry` has no rules entry yet (default deny); unit 4 adds owner read.
+
+  Next: `approvePayoutBatch` bound to the content hash, then idempotent transfers.
 
 ---
 
