@@ -90,6 +90,7 @@ export function BoardroomModule() {
 
     const showTableOverlay = workspaceOpen && !dockSidePanels && !isAnyPhone && isTableOpen;
     const isSplitDrawerOpen = dockSidePanels && !isDiscussionDocked && isSplitDiscussionOpen;
+    const reserveBrowserDrawerSpace = isSplitDrawerOpen && boardroomWorkspaceTab === 'browser';
     const showDiscussionOverlay = workspaceOpen && (dockSidePanels ? isSplitDrawerOpen : isStageDiscussionOpen);
     const showTable = !isAnyPhone && (!workspaceOpen || (dockSidePanels ? isTableDocked : showTableOverlay));
     const showDiscussion = !workspaceOpen
@@ -384,7 +385,7 @@ export function BoardroomModule() {
                         className={cn(
                             "flex-col min-h-0 min-w-0 bg-bg-dark overflow-hidden border-l border-white/10 z-30",
                             showDiscussion ? "flex" : "hidden",
-                            showDiscussionOverlay
+                            showDiscussionOverlay && !reserveBrowserDrawerSpace
                                 ? cn("absolute inset-y-0 w-full max-w-md shadow-2xl", isAnyPhone ? "right-0" : "right-14")
                                 : dockSidePanels ? "relative w-[28%] max-w-md shrink-0" : "relative flex-1"
                         )}
