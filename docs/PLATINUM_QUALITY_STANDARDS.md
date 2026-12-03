@@ -132,6 +132,8 @@ npm run typecheck && npm run lint && npm test -- --run && npm run build
 
 **Document readers need explicit outcomes.** Show pending, failed, and empty results separately. Scope content to the current selection and ignore results from earlier requests.
 
+**Creation rules cover the preceding read.** Exercise the client's complete create transaction against the rules, including reads of missing documents. Subscribe to child messages after the parent is saved; a direct write test alone cannot prove conversation creation.
+
 **Automatic imports respect removals.** Read the current scope after deferred work and merge against the current collection. Preserve a user's dismissal for the applicable session or workspace.
 
 **Editor property commits participate in history.** Preserve the state before an explicit property edit and notify the editor's change listeners after it. Give the committed edit its own undo step.

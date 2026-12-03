@@ -2606,6 +2606,39 @@ describe('Firestore Security Rules', () => {
     // ROOT OWNER-FIELD INTEGRITY
     // ──────────────────────────────────────────────────────────────────────
 
+    // Regression: ISSUE-1760 — SessionService.createSession reads the new id inside its
+    // transaction, and reading a missing document was denied, so nothing new was saved.
+    it.each([undefined, 'boardroom', 'meeting-room'])('creates a new conversation in a transaction that first checks the id is free (namespace %s)', async namespace => {
+        if (requireEmulator()) return;
+        const create = (uid: string, id: string) => {
+            const db = verifiedCtx(uid).firestore();
+            const ref = doc(db, 'sessions', id);
+            return runTransaction(db, async transaction => {
+                const existing = await transaction.get(ref);
+                if (existing.exists()) return;
+                transaction.set(ref, {
+                    id, userId: uid, orgId: 'personal', title: 'New Conversation', participants: ['generalist'],
+                    messages: [], createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+                    ...(namespace ? { namespace } : {}),
+                });
+            });
+        };
+        const id = `new-${namespace ?? 'direct'}`;
+        await assertSucceeds(create(ALICE_UID, id));
+        await assertSucceeds(create(ALICE_UID, id));
+        // Another account can neither read, adopt nor overwrite it.
+        await assertFails(create(BOB_UID, id));
+        await assertFails(getDoc(doc(verifiedCtx(BOB_UID).firestore(), 'sessions', id)));
+        await assertFails(setDoc(doc(verifiedCtx(BOB_UID).firestore(), 'sessions', id), { userId: BOB_UID, orgId: 'personal' }));
+    });
+
+    it('does not open conversations to signed-out readers or to unscoped listing', async () => {
+        if (requireEmulator()) return;
+        const anonymous = testEnv.unauthenticatedContext().firestore();
+        await assertFails(getDoc(doc(anonymous, 'sessions', 'missing')));
+        await assertFails(getDocs(query(collection(verifiedCtx(BOB_UID).firestore(), 'sessions'), limit(1))));
+    });
+
     it('keeps session messages deletable while fencing new writes during session deletion', async () => {
         if (requireEmulator()) return;
         const sessionPath = 'sessions/deleting-session';

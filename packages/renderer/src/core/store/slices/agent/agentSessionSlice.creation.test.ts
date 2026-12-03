@@ -1,7 +1,12 @@
+// Structural store checks with an injected service; these do not prove live persistence.
+// Acceptance requires a genuine account creating and reopening each conversation type.
 import { describe, expect, it, vi } from 'vitest';
 import { createStore } from 'zustand';
+import { toast } from '@/core/context/ToastContext';
 import { SessionPersistenceConflict } from '@/services/agent/SessionPersistenceConflict';
 import { buildAgentSessionState, type AgentMessage, type AgentSessionSlice } from '@/core/store/slices/agent/agentSessionSlice';
+
+vi.mock('@/core/context/ToastContext', () => ({ toast: { error: vi.fn() } }));
 
 describe('new session persistence ordering', () => {
     it('waits for creation and the first message before deleting the conversation', async () => {
@@ -23,6 +28,45 @@ describe('new session persistence ordering', () => {
         await vi.waitFor(() => expect(service.deleteSession).toHaveBeenCalledWith(id));
         expect(service.appendMessage).toHaveBeenCalledWith(id, expect.objectContaining({ id: 'first' }));
         expect(service.appendMessage.mock.invocationCallOrder[0]).toBeLessThan(service.deleteSession.mock.invocationCallOrder[0]!);
+    });
+
+    // Regression: ISSUE-1760 — a new room listened before its document existed, was denied
+    // once, and showed "Chat history could not be loaded" without ever listening again.
+    it('listens for messages only after a new room exists on the server', async () => {
+        let finish!: () => void;
+        const service = {
+            createSession: vi.fn(() => new Promise<string>(resolve => { finish = () => resolve('created'); })),
+            appendMessage: vi.fn().mockResolvedValue(undefined),
+            deleteSession: vi.fn().mockResolvedValue(undefined),
+            subscribeToMessages: vi.fn(() => () => {}),
+        };
+        const store = createStore<AgentSessionSlice>()((set, get) => buildAgentSessionState(set, get, async () => service));
+        const id = store.getState().createSession('Room', ['creative'], 'meeting-room');
+        store.getState().setActiveSession(id);
+
+        await vi.waitFor(() => expect(service.createSession).toHaveBeenCalledTimes(1));
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(service.subscribeToMessages).not.toHaveBeenCalled();
+
+        finish();
+        await vi.waitFor(() => expect(service.subscribeToMessages).toHaveBeenCalledTimes(1));
+        expect(service.subscribeToMessages).toHaveBeenCalledWith(id, expect.any(Function), expect.any(Function));
+    });
+
+    it('tells the artist when the open conversation could not be created', async () => {
+        const error = vi.mocked(toast.error).mockClear();
+        const service = {
+            createSession: vi.fn().mockRejectedValue(new Error('Missing or insufficient permissions.')),
+            appendMessage: vi.fn().mockResolvedValue(undefined),
+            deleteSession: vi.fn().mockResolvedValue(undefined),
+            subscribeToMessages: vi.fn(() => () => {}),
+        };
+        const store = createStore<AgentSessionSlice>()((set, get) => buildAgentSessionState(set, get, async () => service));
+        const id = store.getState().createSession('Room', ['creative'], 'meeting-room');
+        store.getState().setActiveSession(id);
+
+        await vi.waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining('could not be saved')));
+        expect(service.subscribeToMessages).not.toHaveBeenCalled();
     });
 
     it('does not automatically resubmit an append invalidated by a conversation clear', async () => {

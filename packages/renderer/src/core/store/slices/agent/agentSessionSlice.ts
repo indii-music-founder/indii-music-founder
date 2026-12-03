@@ -367,7 +367,11 @@ export function buildAgentSessionState(
         const revision = ++agentMessagesSubscriptionRevision;
         if (agentMessagesUnsubscribe) agentMessagesUnsubscribe();
         agentMessagesUnsubscribe = null;
-        loadSessionService().then(sessionService => {
+        loadSessionService().then(async sessionService => {
+            // Message rules read the parent document, so listening before it exists is
+            // denied and never retried. A failed create is reported by createSession.
+            const created = await (sessionCreationChains.get(sessionId) ?? Promise.resolve()).then(() => true, () => false);
+            if (!created) return;
             if (revision !== agentMessagesSubscriptionRevision || get().activeSessionId !== sessionId) return;
             agentMessagesUnsubscribe = sessionService.subscribeToMessages(sessionId, (messages) => {
                 if (revision !== agentMessagesSubscriptionRevision || get().activeSessionId !== sessionId) return;
@@ -458,7 +462,12 @@ export function buildAgentSessionState(
             sessionCreationChains.set(id, creation);
             void creation.then(() => {
                 if (sessionCreationChains.get(id) === creation) sessionCreationChains.delete(id);
-            }, e => logger.error('[AgentSlice] Session sync failed:', e));
+            }, e => {
+                logger.error('[AgentSlice] Session sync failed:', e);
+                if (get().activeSessionId === id) {
+                    toast.error('This conversation could not be saved. Copy anything you need before you reload or leave.');
+                }
+            });
 
             return id;
         },
