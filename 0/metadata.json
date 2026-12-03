@@ -1,0 +1,50 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8XZYNPQQW6EHG10H5K9PD2K",
+  "session_id": "01a1fe89-e417-72d2-b6da-b49c57099ffc",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-03T13:02:05.629468Z",
+  "branch": "codex/meeting-room-persistence",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".agent/skills/error_memory/ERROR_LEDGER.md",
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/PLATINUM_QUALITY_STANDARDS.md",
+    "docs/plans/boardroom-modernization-plan-2026-11-19.md",
+    "packages/firebase/firestore.rules",
+    "packages/firebase/src/test/security/firestore.rules.test.ts",
+    "packages/renderer/src/core/store/slices/agent/agentSessionSlice.creation.test.ts",
+    "packages/renderer/src/core/store/slices/agent/agentSessionSlice.ts",
+    "packages/renderer/src/test/setup.ts"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "30acbc7bf480",
+  "checkpoint_transcript_start": 8183,
+  "transcript_lines_at_start": 8183,
+  "compact_transcript_start": 1113,
+  "token_usage": {
+    "input_tokens": 0,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 0,
+    "output_tokens": 0,
+    "api_call_count": 1
+  },
+  "redaction": {
+    "replacements": 72852,
+    "layers": {
+      "betterleaks": 17,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 5,
+      "credentialed_uri": 10,
+      "entropy": 82463,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 19
+  }
+}
