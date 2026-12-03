@@ -168,6 +168,7 @@ export default function PublishingDashboard() {
                                     className="p-4 md:p-6"
                                 >
                                     <ReleaseDetailPage
+                                        key={selectedRelease.id}
                                         releaseId={selectedReleaseId}
                                         metadata={selectedRelease.metadata}
                                         assets={{
@@ -193,11 +194,13 @@ export default function PublishingDashboard() {
                                             distributorReleaseId: d.releaseId,
                                         })) || []}
                                         onBack={() => setSelectedReleaseId(null)}
-                                        onEdit={() => {
-                                            setSelectedReleaseId(null);
-                                            setIsWizardOpen(true);
-                                            toast.info('Release editing will open in wizard mode');
-                                        }}
+                                        canEditSplits={Boolean(
+                                            releaseWorkspace
+                                            && selectedRelease.userId === releaseWorkspace.userId
+                                            && !selectedRelease.submittedAt
+                                            && !selectedRelease.publishedAt
+                                        )}
+                                        releaseStatus={selectedRelease.status}
                                     />
                                 </motion.div>
                             ) : (

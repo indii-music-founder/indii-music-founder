@@ -710,6 +710,54 @@ math as the payout path (Jev p=0.88).
   Next: P2 is code-complete for split sheets; the first real signature should be tried after
   deploy. Then the remaining templates, or P1 payout schedules from `payeeUid`.
 
+- **2026-11-30 (`/go` acceptance follow-up):** signing units 12–13 reached `main`
+  through consolidation PR #1080, commit `97538ebb476848a34ff2a5e9892ce55aa49e970e`.
+  PR #1074 was closed as superseded, rather than merged separately.
+  - The signing page, owner panel, signing service, agreement server implementation,
+    and route/release-page wiring match #1074 head `9363d8ee1` byte-for-byte.
+  - #1074's exact-head Build and Test run `46477983633` and Docs and Policy Gate run
+    `46477983619` passed. Local focused signing checks passed 4 files / 26 tests;
+    these are structural checks, not real-user acceptance.
+  - On consolidation commit `97538ebb4`, deploy run `46491210529` passed all 20 unit
+    shards, rules tests, build, staging smoke, and production deployment. The production
+    job reports successful Studio Hosting, Firestore rules/indexes, and Cloud Functions
+    deployment. This is deployment evidence, not proof that signing works for a customer.
+  - Production UI was reached through `https://indii.music/` → its Log in destination,
+    `https://app.indii.music/`, using the existing signed-in `wiil` account. No account
+    was created during this run; the account's plan/tier was not established. Browser-tab
+    control was unavailable, but native Chrome control worked in an isolated window.
+    The existing installed Studio app showed Page Unresponsive; it was not terminated.
+  - Publishing showed one release, "Assembly Line Halo". Its deployed owner panel was
+    present. Clicking "Create split sheet and links" returned "The release is missing
+    split details." No successful sheet creation or signing links were observed.
+  - "Edit Release" opened an empty CREATE RELEASE wizard, with no existing title,
+    artist or genre loaded (ISSUE-1761). It was dismissed without entering or submitting
+    data. No rights-holder details, percentages, signatures, or entitlements were fabricated.
+  - Genuine-account acceptance remains **BLOCKED** on the owner's actual rights-holder
+    names, roles, composition and recording shares, effective date, and collaborator
+    accounts (or another real release with valid splits), plus a functioning edit path
+    if the chosen release needs correction. No signature, master transition, or ledger
+    result was observed. The owner has been asked for the real release and split details.
+  - Next: complete the release's agreed split details through the real UI, create its
+    sheet, and have every holder sign through their own account (including the owner
+    if named). Verify the master reaches `ADMIN_LOCKED` and its receipt carries the
+    expected `payeeUid` lines. Then proceed to P1 ledger-sourced payout schedules.
+
+- **2026-12-03 (ISSUE-1761, local):** Publishing now opens Add missing splits on the
+  selected release. The release owner can complete empty share sections before
+  delivery; existing sections, including legacy recording shares, are preserved.
+  The save checks both sections with the signing resolver and updates the same
+  release. Three local Firestore emulator cases verified persistence, repeat-save and
+  lifecycle refusal, and cross-owner denial. Production acceptance still requires deployment, the genuine agreed
+  shares and signer accounts, and evidence of the master lock and payee lines.
+
+- **2026-12-03 (sandbox demo):** The Firestore emulator ran agreement creation,
+  two signatures, the relay, and the master lock with demo terms and test signer
+  IDs. The first signature left the master in SPLITS_PENDING with no receipt.
+  The second executed the agreement and produced one ADMIN_LOCKED receipt with
+  both payeeUid values. The demo invoked the backend operations directly.
+  Production browser and genuine-account acceptance remain open.
+
 ---
 
 ## 9. Critical files
