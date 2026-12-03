@@ -1,0 +1,49 @@
+<pasted_content id="d2fa">
+Finish publishing one small, already-verified follow-up branch for the indii-music-founder repo.
+
+Context:
+- Repo: /Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder (origin = Entire remote).
+- The remote-control /PP work is already merged to main as #1101 (66a8645a).
+- A follow-up commit is ready as a patch: it makes JevRemoteHintBar truncate long JEV hints instead of
+  running under the action button on phones, updates two handoff flowcharts, and adds the matching
+  ERROR_LEDGER (REMOTE_JEV_HINT_OVERFLOW) and HANDOFF_STATE notes. It was verified on main 66a8645a:
+  236 mobile-remote/touring tests pass, eslint, tsc and check:file-size are clean; expected tree 41734ae1.
+- Patch: /Volumes/X SSD 2025/Users/narrowchannel/indii.music-claude-cowork/0003-fix-remote-truncate-JEV-hint-text-instead-of-overrun.patch
+- Script: /Volumes/X SSD 2025/Users/narrowchannel/indii.music-claude-cowork/publish-jev-hint-followup.sh
+
+Do this:
+1. Read .agent/workflows/branch-safety.md and follow it (publish a claude/ task branch through origin;
+   never push to main, never force-push).
+2. Read the script, then run it:
+   bash "/Volumes/X SSD 2025/Users/narrowchannel/indii.music-claude-cowork/publish-jev-hint-followup.sh"
+   It builds the branch claude/remote-jev-hint-truncate in a separate worktree, checks the tree matches
+   41734ae1, and pushes it. It does not touch the current checkout.
+3. If it prints "PUBLISHED", confirm with:
+   git ls-remote origin refs/heads/claude/remote-jev-hint-truncate
+   then remove the worktree it created:
+   git worktree remove "/Volumes/X SSD 2025/Users/narrowchannel/indii.music-claude-cowork/remote-jev-hint-truncate"
+4. If it STOPs because origin/main moved: create the branch from the new origin/main in a separate
+   worktree, apply the patch with git am, resolve any conflicts (keep main's content plus this change),
+   run `npx vitest run packages/renderer/src/modules/mobile-remote`, `npm run check:file-size`, and
+   eslint on JevRemoteHintBar.tsx, then push the branch to origin. Report the commit SHA.
+
+Rules: do not modify, stash, commit or switch the main checkout. Another agent may be working in it
+on its own branch with staged files. Do not touch .env, keys or lock files you did not create.
+Report the result in a few lines.
+</pasted_content id="d2fa">
+
+---
+
+If you have stuff that are pushed to branches, I have an agent that's going to do all that work. Where are you at? I need you to worry about getting finished.
+
+---
+
+@.agent/workflows/middle.md
+
+---
+
+new branch if needed
+
+---
+
+/end.md

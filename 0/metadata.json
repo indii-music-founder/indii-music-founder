@@ -1,0 +1,65 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8Z4ZS98DNK9130B8H495BGA",
+  "session_id": "07c191e5-19e8-4ccb-8a1f-b50cd757fc9e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-03T23:49:17.871269Z",
+  "branch": "claude/issue-1757-closure-evidence",
+  "checkpoints_count": 5,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "7ca9140261e9",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 72,
+    "cache_creation_tokens": 210327,
+    "cache_read_tokens": 4595996,
+    "output_tokens": 17519,
+    "api_call_count": 36
+  },
+  "redaction": {
+    "replacements": 24,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 18,
+      "key_context": 6,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-end.md-2026-12-03T22:21:41.259112Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "end.md"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "7e7714a95f1f",
+      "timestamp": "2026-12-03T22:21:41.259112Z",
+      "native": {
+        "command": "/end.md"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/end.md",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 5
+  }
+}
