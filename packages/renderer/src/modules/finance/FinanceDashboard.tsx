@@ -10,6 +10,7 @@ import { AnomalyDetector } from '@/modules/finance/components/AnomalyDetector';
 import { AuditLogsPanel } from '@/modules/finance/components/AuditLogsPanel';
 import { BudgetVsActuals } from '@/modules/finance/components/BudgetVsActuals';
 import { SplitSheetEscrow } from '@/modules/finance/components/SplitSheetEscrow';
+import { PayoutBatchesPanel } from '@/modules/finance/components/PayoutBatchesPanel';
 import { ReceiptOCR } from '@/modules/finance/components/ReceiptOCR';
 import { LabelDealRecoupment } from '@/modules/finance/components/LabelDealRecoupment';
 import { RevenueView } from '@/modules/finance/components/RevenueView';
@@ -94,6 +95,7 @@ export default function FinanceDashboard() {
                 { value: 'forensics', label: 'Royalty Statement Forensics', icon: <Search size={12} /> },
                 { value: 'recoupment', label: t('finance.tabs.recoupment'), icon: <Landmark size={12} /> },
                 { value: 'splits', label: t('finance.tabs.splits'), icon: <GitMerge size={12} /> },
+                { value: 'payouts', label: t('finance.tabs.payouts'), icon: <Wallet size={12} /> },
             ],
         },
         {
@@ -258,6 +260,11 @@ export default function FinanceDashboard() {
                         <TabsContent value="splits" className="mt-0 outline-none">
                             <ModuleErrorBoundary moduleName="Finance / Splits">
                                 <SplitSheetEscrow />
+                            </ModuleErrorBoundary>
+                        </TabsContent>
+                        <TabsContent value="payouts" className="mt-0 outline-none">
+                            <ModuleErrorBoundary moduleName="Finance / Payouts">
+                                <PayoutBatchesPanel />
                             </ModuleErrorBoundary>
                         </TabsContent>
                         <TabsContent value="onboarding" className="mt-0 outline-none">

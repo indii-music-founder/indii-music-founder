@@ -996,6 +996,40 @@ math as the payout path (Jev p=0.88).
 
   Next: unit 6, the owner's payout review and approve screen in Finance.
 
+- **2026-12-03 (P1 unit 6, owner review and approve screen):** §4.2 steps 2–3 in the UI.
+  P1 code is complete; only the Stripe test-mode run remains.
+  - **Finance → Royalties → Payouts.** `PayoutBatchesPanel` lists the owner's batches,
+    newest month first. Each shows who gets what this time, why anything waits (quarter
+    end, below the minimum, under a cent, negative balance), what is held and why, the
+    costs that came out of the owner's share, and earnings still waiting on allocation.
+  - **Approve** appears only on a staged batch. It confirms the total, the number of
+    people and the month, then calls `approvePayoutBatch` with the content hash of the
+    figures on screen. A batch that changed in between is refused, and the server's
+    reason is shown. **Send unpaid payments** appears on approved, executing and partly
+    paid batches. It reuses the approved hash, so settled payees are never paid again.
+    Each payee shows its transfer state and any Stripe error.
+  - Staging now stores `payeeNames` on the batch (payee to signed collaborator name)
+    for display only. It is not part of the content hash.
+  - Reads go through `services/finance/PayoutBatchService.ts`, never Firestore in the
+    component. Internal error text is never shown. Owners read their batches through
+    the existing `artistId` rule.
+  - Evidence:
+    - service parser tests 13/13; panel tests 8/8; payout functions 49/49;
+    - finance + i18n renderer tests 137 passed;
+    - firebase + shared 3,531 passed;
+    - typecheck, lint (0 errors), file-size, test-quality and ledger checks pass;
+    - `build:studio` succeeds.
+  - Not verified:
+    - the screen in a browser with a real signed-in owner and real batches;
+    - real Stripe transfers;
+    - Stripe error types and wording;
+    - whether Stripe's requirements cover tax details;
+    - `transfers.list` filtering by transfer group;
+    - funding the platform balance (not built).
+    All of this needs the Stripe test-mode run.
+
+  Next: the Stripe test-mode run, when the owner has the Stripe test keys. Then P3.
+
 ---
 
 ## 9. Critical files

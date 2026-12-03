@@ -82,6 +82,7 @@
             "royalties": "Regalías",
             "currency": "Múltiples Monedas",
             "splits": "Gestión de Divisiones",
+            "payouts": "Pagos",
             "onboarding": "Stripe Connect",
             "tax": "Formularios de Impuestos",
             "anomaly": "Anomalías",

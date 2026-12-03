@@ -46,6 +46,7 @@ describe('stagePayoutBatch', () => {
 
         const batch = fake.docs.get(`payoutBatches/${batchId}`)!;
         expect(batch).toMatchObject({ schemaVersion: 'payout-batch.v2', revision: 1, status: 'staged_pending_approval', recipientSource: 'ledger_payees', earningsDocIds: ['e1', 'e2'], contentHash: result.data.contentHash });
+        expect(batch.payeeNames).toEqual({ [OWNER]: 'Ada', 'u-ben': 'Ben' });
         expect(fake.docs.has(`users/${OWNER}/musicCatalogEvents/payout.batch_staged:${batchId}:1`)).toBe(true);
         // Carry is only committed when a batch becomes final.
         expect([...fake.docs.keys()].some(key => key.includes('/payout_carry/'))).toBe(false);

@@ -356,6 +356,12 @@ export async function stagePayoutBatch(
     if (noIsrc.ids.length > 0) warnings.push(`${noIsrc.ids.length} earnings document(s) carry no ISRC, so no split receipt could be checked; they were staged to the artist as sole recipient. Confirm before approving.`);
 
     const receipts = await readLatestLedgerReceiptsByIsrc(userRef, new Set(byIsrc.keys()));
+    // The name each payee signed the split sheet under, for the owner's review
+    // screen. Display only: not part of the approval hash.
+    const payeeNames: Record<string, string> = {};
+    receipts.forEach(entry => entry.receipt?.splits.recording.forEach(line => {
+        if (line.payeeUid && !payeeNames[line.payeeUid]) payeeNames[line.payeeUid] = line.collaboratorId.slice(0, 200);
+    }));
     const schedules = await readSchedules(userRef, warnings);
     const routed = routeEarnings({ artistId, byIsrc, noIsrc, receipts, scheduleByIsrc: schedules.byIsrc });
     const recoupment = applyOwnerRecoupment(artistId, routed.buckets);
@@ -467,6 +473,7 @@ export async function stagePayoutBatch(
             heldNetMicros,
             heldEarnings: recordedHeld,
             awaitingAllocationNetMicros,
+            payeeNames,
             recipientSource: routed.payeeBoundReceiptIds.length > 0 ? 'ledger_payees' : 'artist_sole',
             ledgerReceiptIds: [...routed.soleLineReceiptIds, ...routed.payeeBoundReceiptIds],
             payeeBoundReceiptIds: routed.payeeBoundReceiptIds,
