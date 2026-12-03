@@ -38,13 +38,13 @@ const firestoreFn = vi.fn(() => ({
         if (name === 'users/user-1/musicCatalogEvents') return { doc: (id: string) => ({ id, __col: 'events' }) };
         if (name === 'users') {
             return {
-                doc: () => ({
+                doc: (uid: string) => ({
                     collection: (sub: string) => {
                         if (sub === 'splits') return { limit: () => ({ get: splitsGetMock }) };
                         if (sub === 'admin_ledger') return { limit: ledgerLimitMock };
                         throw new Error(`unexpected subcollection ${sub}`);
                     },
-                    get: userGetMock,
+                    get: () => userGetMock(uid),
                 }),
             };
         }
@@ -78,7 +78,7 @@ vi.mocked(admin.firestore).FieldValue = firestoreFn.FieldValue;
 const context = (uid: string, isAdmin = false): McpContext => ({ user: { uid, admin: isAdmin } as never });
 
 /** A schema-valid, create-only admin ledger receipt as masterIngestionRunbook writes it. */
-function ledgerReceipt(input: { id: string; isrc: string; recording: [string, number][]; lockedAt?: string }) {
+function ledgerReceipt(input: { id: string; isrc: string; recording: ([string, number] | [string, number, string])[]; lockedAt?: string }) {
     const holders = new Set(input.recording.map(([name]) => name));
     return {
         id: input.id,
@@ -87,7 +87,7 @@ function ledgerReceipt(input: { id: string; isrc: string; recording: [string, nu
         masterHash: 'a'.repeat(64),
         storageGeneration: '1700000000000000',
         splits: {
-            recording: input.recording.map(([collaboratorId, shareBasisUnits]) => ({ collaboratorId, shareBasisUnits })),
+            recording: input.recording.map(([collaboratorId, shareBasisUnits, payeeUid]) => ({ collaboratorId, shareBasisUnits, ...(payeeUid ? { payeeUid } : {}) })),
             publishing: [{ collaboratorId: input.recording[0][0], shareBasisUnits: 1_000_000 }],
         },
         signatories: [...holders].map((collaboratorId) => ({
@@ -189,7 +189,7 @@ describe('stageStripePayouts MCP tool', () => {
         expect(payload.data.status).toBe('staged_pending_approval');
         expect(payload.data.stagedNetMicros).toBe(10_000_000);
         expect(payload.data.recipients).toEqual([
-            { uid: 'user-1', percentage: 100, amountMicros: 10_000_000, stripeAccountId: 'acct_artist', accountStatus: 'verified' },
+            { uid: 'user-1', role: 'owner', amountMicros: 10_000_000, stripeAccountId: 'acct_artist', accountStatus: 'verified' },
         ]);
 
         // Stripe was actually called to verify the account
@@ -255,7 +255,7 @@ describe('stageStripePayouts MCP tool', () => {
         expect(payload.data.stagedNetMicros).toBe(40_000_000);
         expect(payload.data.heldNetMicros).toBe(60_000_000);
         expect(payload.data.recipients).toEqual([
-            { uid: 'user-1', percentage: 100, amountMicros: 40_000_000, stripeAccountId: 'acct_artist', accountStatus: 'verified' },
+            { uid: 'user-1', role: 'owner', amountMicros: 40_000_000, stripeAccountId: 'acct_artist', accountStatus: 'verified' },
         ]);
         expect(warnings).toContain('HELD: 60000000 micros for ISRC USABC2600001');
         expect(warnings).toContain('No locked split receipt exists for 1 ISRC(s) (USABC2600003)');
@@ -343,8 +343,8 @@ describe('stageStripePayouts MCP tool', () => {
         expect(result.isError).toBeUndefined();
         expect(payload.data.status).toBe('blocked_no_verified_recipients');
         expect(payload.data.recipients[0].accountStatus).toBe('missing');
-        expect(payload.warnings.join(' ')).toContain('BLOCKING: recipient user-1');
-        expect(payload.warnings.join(' ')).toContain('No stripeAccountId on file');
+        expect(payload.warnings.join(' ')).toContain('BLOCKING: owner user-1');
+        expect(payload.warnings.join(' ')).toContain('No Stripe Connect account on file for user-1');
         expect(accountsRetrieveMock).not.toHaveBeenCalled();
     });
 
@@ -377,6 +377,135 @@ describe('stageStripePayouts MCP tool', () => {
 
         // Only accounts.retrieve was ever called on the stripe mock — no transfers/payouts methods exist on it.
         expect(accountsRetrieveMock).toHaveBeenCalled();
+    });
+
+    describe('payee-bound split receipts (BOS plan §4)', () => {
+        const users: Record<string, Record<string, unknown>> = {};
+        const accounts: Record<string, typeof verifiedAccount | { payouts_enabled: boolean; charges_enabled: boolean; capabilities: { transfers: string } }> = {};
+        beforeEach(() => {
+            for (const key of Object.keys(users)) delete users[key];
+            for (const key of Object.keys(accounts)) delete accounts[key];
+            userGetMock.mockImplementation(async (uid: string) => ({ exists: uid in users, data: () => users[uid] }));
+            accountsRetrieveMock.mockImplementation(async (id: string) => {
+                if (!(id in accounts)) throw new Error(`No such account: ${id}`);
+                return accounts[id];
+            });
+        });
+
+        it('splits a fully signed receipt per payee, takes recoupment from the owner only, and reads the account Connect onboarding writes', async () => {
+            earningsGetMock.mockResolvedValue({ docs: [marchEarning('e1', 100_000_001, 'USABC2600001')] });
+            ledgerGetMock.mockResolvedValue(ledgerDocs(
+                ledgerReceipt({ id: 'led_v1_bbbbbbbb01', isrc: 'USABC2600001', recording: [['Ada Writer', 600_000, 'user-1'], ['Ben Producer', 400_000, 'user-ben']] }),
+            ));
+            balancesGetMock.mockResolvedValue({ docs: [{ data: () => ({ balanceMicros: 10_000_000 }) }] });
+            users['user-1'] = { stripeConnectAccountId: 'acct_owner' };
+            users['user-ben'] = { stripeConnectAccountId: 'acct_ben' };
+            accounts.acct_owner = verifiedAccount;
+            accounts.acct_ben = verifiedAccount;
+
+            const result = await stageStripePayouts.handler({ artistId: 'user-1', payoutPeriod: '2026-03' }, context('user-1'));
+            const payload = JSON.parse(textContent(result));
+
+            // 100,000,001 × 60% = 60,000,000.6 and × 40% = 40,000,000.4: the extra micro goes to the larger remainder.
+            expect(payload.data.recipients).toEqual([
+                { uid: 'user-1', role: 'owner', amountMicros: 50_000_001, stripeAccountId: 'acct_owner', accountStatus: 'verified' },
+                { uid: 'user-ben', role: 'collaborator', amountMicros: 40_000_000, stripeAccountId: 'acct_ben', accountStatus: 'verified' },
+            ]);
+            expect(payload.data.stagedNetMicros).toBe(90_000_001);
+            expect(payload.data.recoupmentAppliedMicros).toBe(10_000_000);
+            expect(payload.data.status).toBe('staged_pending_approval');
+            expect(payload.data.heldNetMicros).toBe(0);
+            const warnings = payload.warnings.join(' ');
+            expect(warnings).toContain("taken from the owner's share only");
+            expect(warnings).toContain('Collaborator tax forms are not checked');
+
+            const batchWritten = payoutBatchesAddMock.mock.calls[0][0];
+            expect(batchWritten.recipientSource).toBe('ledger_payees');
+            expect(batchWritten.payeeBoundReceiptIds).toEqual(['led_v1_bbbbbbbb01']);
+            expect(batchWritten.ledgerReceiptIds).toEqual(['led_v1_bbbbbbbb01']);
+            expect(batchWritten.recoupmentAppliedMicros).toBe(10_000_000);
+            expect(accountsRetrieveMock.mock.calls.map(([id]) => id)).toEqual(['acct_owner', 'acct_ben']);
+        });
+
+        it('pays collaborators in full even when recoupment swallows the whole owner share', async () => {
+            earningsGetMock.mockResolvedValue({ docs: [marchEarning('e1', 10_000_000, 'USABC2600001'), marchEarning('e2', 5_000_000)] });
+            ledgerGetMock.mockResolvedValue(ledgerDocs(
+                ledgerReceipt({ id: 'led_v1_bbbbbbbb02', isrc: 'USABC2600001', recording: [['Ada Writer', 500_000, 'user-1'], ['Ben Producer', 500_000, 'user-ben']] }),
+            ));
+            balancesGetMock.mockResolvedValue({ docs: [{ data: () => ({ balanceMicros: 999_000_000 }) }] });
+            users['user-ben'] = { stripeConnectAccountId: 'acct_ben' };
+            accounts.acct_ben = verifiedAccount;
+
+            const result = await stageStripePayouts.handler({ artistId: 'user-1', payoutPeriod: '2026-03' }, context('user-1'));
+            const payload = JSON.parse(textContent(result));
+
+            expect(payload.data.recipients).toEqual([
+                { uid: 'user-ben', role: 'collaborator', amountMicros: 5_000_000, stripeAccountId: 'acct_ben', accountStatus: 'verified' },
+            ]);
+            expect(payload.data.recoupmentAppliedMicros).toBe(10_000_000);
+            expect(payload.data.stagedNetMicros).toBe(5_000_000);
+        });
+
+        it('blocks the whole batch when any one payee cannot be paid', async () => {
+            earningsGetMock.mockResolvedValue({ docs: [marchEarning('e1', 20_000_000, 'USABC2600001')] });
+            ledgerGetMock.mockResolvedValue(ledgerDocs(
+                ledgerReceipt({ id: 'led_v1_bbbbbbbb03', isrc: 'USABC2600001', recording: [['Ada Writer', 500_000, 'user-1'], ['Ben Producer', 500_000, 'user-ben']] }),
+            ));
+            users['user-1'] = { stripeConnectAccountId: 'acct_owner' };
+            users['user-ben'] = {};
+            accounts.acct_owner = verifiedAccount;
+
+            const result = await stageStripePayouts.handler({ artistId: 'user-1', payoutPeriod: '2026-03' }, context('user-1'));
+            const payload = JSON.parse(textContent(result));
+
+            expect(payload.data.status).toBe('blocked_unpayable_recipient');
+            expect(payoutBatchesAddMock.mock.calls[0][0].status).toBe('blocked_unpayable_recipient');
+            expect(payload.warnings.join(' ')).toContain('BLOCKING: collaborator user-ben (10000000 micros)');
+            expect(payload.warnings.join(' ')).toContain('cannot proceed to approval until every payee can be paid');
+        });
+
+        it('pays a sole signed line to its payee, not to the owner', async () => {
+            earningsGetMock.mockResolvedValue({ docs: [marchEarning('e1', 7_000_000, 'USABC2600001')] });
+            ledgerGetMock.mockResolvedValue(ledgerDocs(
+                ledgerReceipt({ id: 'led_v1_bbbbbbbb04', isrc: 'USABC2600001', recording: [['Ben Producer', 1_000_000, 'user-ben']] }),
+            ));
+            users['user-ben'] = { stripeConnectAccountId: 'acct_ben' };
+            accounts.acct_ben = verifiedAccount;
+
+            const result = await stageStripePayouts.handler({ artistId: 'user-1', payoutPeriod: '2026-03' }, context('user-1'));
+            const payload = JSON.parse(textContent(result));
+
+            expect(payload.data.recipients).toEqual([
+                { uid: 'user-ben', role: 'collaborator', amountMicros: 7_000_000, stripeAccountId: 'acct_ben', accountStatus: 'verified' },
+            ]);
+        });
+
+        it('holds a shared split when even one line lacks a signed payee, and holds a negative net on a signed split', async () => {
+            earningsGetMock.mockResolvedValue({ docs: [
+                marchEarning('e1', 30_000_000, 'USABC2600001'),
+                marchEarning('e2', -4_000_000, 'USABC2600002'),
+                marchEarning('e3', 2_000_000),
+            ] });
+            ledgerGetMock.mockResolvedValue(ledgerDocs(
+                ledgerReceipt({ id: 'led_v1_bbbbbbbb05', isrc: 'USABC2600001', recording: [['Ada Writer', 500_000, 'user-1'], ['Ben Producer', 500_000]] }),
+                ledgerReceipt({ id: 'led_v1_bbbbbbbb06', isrc: 'USABC2600002', recording: [['Ada Writer', 500_000, 'user-1'], ['Ben Producer', 500_000, 'user-ben']] }),
+            ));
+            users['user-1'] = { stripeConnectAccountId: 'acct_owner' };
+            accounts.acct_owner = verifiedAccount;
+
+            const result = await stageStripePayouts.handler({ artistId: 'user-1', payoutPeriod: '2026-03' }, context('user-1'));
+            const payload = JSON.parse(textContent(result));
+
+            expect(payload.data.heldEarnings).toEqual([
+                { isrc: 'USABC2600001', netMicros: 30_000_000, reason: 'multi_party_locked_split', ledgerReceiptId: 'led_v1_bbbbbbbb05' },
+                { isrc: 'USABC2600002', netMicros: -4_000_000, reason: 'negative_split_net', ledgerReceiptId: 'led_v1_bbbbbbbb06' },
+            ]);
+            expect(payload.data.recipients).toEqual([
+                { uid: 'user-1', role: 'owner', amountMicros: 2_000_000, stripeAccountId: 'acct_owner', accountStatus: 'verified' },
+            ]);
+            expect(payoutBatchesAddMock.mock.calls[0][0].recipientSource).toBe('artist_sole');
+            expect(payload.warnings.join(' ')).toContain('Reconcile it by hand');
+        });
     });
 
     it('still fails closed with FORBIDDEN for cross-tenant artistId', async () => {

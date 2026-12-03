@@ -1,6 +1,6 @@
 import * as admin from 'firebase-admin';
 
-import { AdminLedgerReceiptSchema, type AdminLedgerReceipt } from '@indii/shared';
+import { AdminLedgerReceiptSchema, allocateMicrosByBasisUnits, type AdminLedgerReceipt } from '@indii/shared';
 
 import { failedOperationResult, operationResult, requireString, toolResponse } from '../helpers.js';
 import { IndiiMcpTool } from '../types.js';
@@ -17,14 +17,14 @@ const MAX_HELD_EARNINGS_RECORDED = 100;
 const NO_MONEY_MOVED_WARNING =
     'Figures were staged and Stripe Connect accounts were verified as payout-capable. NO Stripe transfer, payout, or money movement was created or scheduled — a separate, explicitly human-approved action is required before any funds move.';
 
-interface PayoutRecipient {
-    uid: string;
-    percentage: number;
-    stripeAccountId?: string;
-}
+/** `owner` is the artist whose earnings these are; `collaborator` is any other signed payee. */
+type RecipientRole = 'owner' | 'collaborator';
 
-interface ResolvedRecipient extends PayoutRecipient {
+interface ResolvedRecipient {
+    uid: string;
+    role: RecipientRole;
     amountMicros: number;
+    stripeAccountId?: string;
     accountStatus: 'verified' | 'blocked' | 'missing';
     blockReason?: string;
 }
@@ -32,14 +32,19 @@ interface ResolvedRecipient extends PayoutRecipient {
 interface HeldEarnings {
     isrc: string;
     netMicros: number;
-    reason: 'multi_party_locked_split' | 'invalid_ledger_receipt';
+    reason: 'multi_party_locked_split' | 'invalid_ledger_receipt' | 'negative_split_net';
     ledgerReceiptId: string;
 }
 
 interface SplitReceiptClassification {
+    /** Earnings with no receipt, no ISRC, or a sole unbound line: the owner's alone. */
+    ownerSoleNetMicros: number;
+    /** payeeUid → micros from receipts whose every recording line names a signed payee. */
+    payeeAllocations: Map<string, number>;
     payableNetMicros: number;
     held: HeldEarnings[];
     soleLineReceiptIds: string[];
+    payeeBoundReceiptIds: string[];
     isrcsWithoutReceipt: string[];
     earningsWithoutIsrcCount: number;
 }
@@ -55,14 +60,20 @@ async function hasLegacySplitDocuments(firestore: FirebaseFirestore.Firestore, a
     return !snapshot.empty;
 }
 
-/** The artist is the only payee this tool can stage until signed share lines carry payee account bindings. */
-async function readArtistRecipient(firestore: FirebaseFirestore.Firestore, artistId: string): Promise<PayoutRecipient> {
-    const userSnap = await firestore.collection('users').doc(artistId).get();
+/**
+ * A payee's Stripe Connect account, read from the payee's own user record at
+ * staging time (never from the receipt or the caller). `stripeConnectAccountId`
+ * is what Connect onboarding (stripe/connect.ts) writes; `stripeAccountId` is
+ * the older field name, read only as a fallback.
+ */
+async function readStripeAccountId(firestore: FirebaseFirestore.Firestore, uid: string): Promise<string | undefined> {
+    const userSnap = await firestore.collection('users').doc(uid).get();
     const userData = userSnap.exists ? userSnap.data() || {} : {};
-    const stripeAccountId = typeof userData.stripeAccountId === 'string' && userData.stripeAccountId.trim()
-        ? userData.stripeAccountId.trim()
-        : undefined;
-    return { uid: artistId, percentage: 100, stripeAccountId };
+    for (const field of ['stripeConnectAccountId', 'stripeAccountId'] as const) {
+        const value = userData[field];
+        if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    return undefined;
 }
 
 /** Earnings ISRCs are stored hyphen-free and upper-case; receipt ISRCs keep release metadata's spelling. */
@@ -113,10 +124,13 @@ async function readLatestLedgerReceiptsByIsrc(
 }
 
 /**
- * Holds earnings whose locked split names more than one recording rights
- * holder: receipt share lines identify holders by legal name, not by payee
- * account, so paying them is impossible to do correctly yet. Earnings with no
- * receipt (or a sole-holder receipt) stay payable to the artist.
+ * Routes each ISRC's net earnings by its latest locked split receipt:
+ * - every recording line carries a signed `payeeUid` (an executed in-app split
+ *   sheet): split exactly by share basis units to those payees;
+ * - several lines and any of them unbound: held, since a legal name is not an
+ *   account that can be paid;
+ * - one unbound line, or no receipt, or no ISRC: the owner's.
+ * Recording income only (BOS plan §4.1, v1).
  */
 async function classifyEarningsBySplitReceipt(
     firestore: FirebaseFirestore.Firestore,
@@ -124,12 +138,12 @@ async function classifyEarningsBySplitReceipt(
     earnings: { isrc?: string; netMicros: number }[],
 ): Promise<SplitReceiptClassification> {
     const netByIsrc = new Map<string, number>();
-    let payableNetMicros = 0;
+    let ownerSoleNetMicros = 0;
     let earningsWithoutIsrcCount = 0;
     earnings.forEach(entry => {
         if (!entry.isrc) {
             earningsWithoutIsrcCount += 1;
-            payableNetMicros += entry.netMicros;
+            ownerSoleNetMicros += entry.netMicros;
             return;
         }
         netByIsrc.set(entry.isrc, (netByIsrc.get(entry.isrc) ?? 0) + entry.netMicros);
@@ -138,26 +152,57 @@ async function classifyEarningsBySplitReceipt(
     const receipts = await readLatestLedgerReceiptsByIsrc(firestore, artistId, new Set(netByIsrc.keys()));
     const held: HeldEarnings[] = [];
     const soleLineReceiptIds: string[] = [];
+    const payeeBoundReceiptIds: string[] = [];
     const isrcsWithoutReceipt: string[] = [];
+    const payeeAllocations = new Map<string, number>();
     [...netByIsrc.entries()].sort(([a], [b]) => a.localeCompare(b)).forEach(([isrc, netMicros]) => {
         const match = receipts.get(isrc);
         if (!match) {
             isrcsWithoutReceipt.push(isrc);
-            payableNetMicros += netMicros;
+            ownerSoleNetMicros += netMicros;
             return;
         }
         if (match.receipt === null) {
             held.push({ isrc, netMicros, reason: 'invalid_ledger_receipt', ledgerReceiptId: match.id });
             return;
         }
-        if (match.receipt.splits.recording.length > 1) {
+        const recording = match.receipt.splits.recording;
+        if (recording.every(line => line.payeeUid)) {
+            // A negative net (returns, chargebacks) cannot be pushed onto
+            // collaborators' shares; hold it for manual reconciliation.
+            if (netMicros < 0) {
+                held.push({ isrc, netMicros, reason: 'negative_split_net', ledgerReceiptId: match.id });
+                return;
+            }
+            const legs = allocateMicrosByBasisUnits(netMicros, recording.map((line, index) => ({
+                key: `${line.payeeUid}\0${line.collaboratorId}\0${index}`,
+                shareBasisUnits: line.shareBasisUnits,
+            })));
+            legs.forEach((leg, index) => {
+                const payeeUid = recording[index]!.payeeUid!;
+                payeeAllocations.set(payeeUid, (payeeAllocations.get(payeeUid) ?? 0) + leg.amountMicros);
+            });
+            payeeBoundReceiptIds.push(match.id);
+            return;
+        }
+        if (recording.length > 1) {
             held.push({ isrc, netMicros, reason: 'multi_party_locked_split', ledgerReceiptId: match.id });
             return;
         }
         soleLineReceiptIds.push(match.id);
-        payableNetMicros += netMicros;
+        ownerSoleNetMicros += netMicros;
     });
-    return { payableNetMicros, held, soleLineReceiptIds, isrcsWithoutReceipt, earningsWithoutIsrcCount };
+    const payeeTotal = [...payeeAllocations.values()].reduce((total, amount) => total + amount, 0);
+    return {
+        ownerSoleNetMicros,
+        payeeAllocations,
+        payableNetMicros: ownerSoleNetMicros + payeeTotal,
+        held,
+        soleLineReceiptIds,
+        payeeBoundReceiptIds,
+        isrcsWithoutReceipt,
+        earningsWithoutIsrcCount,
+    };
 }
 
 /** Confirms a Stripe Connect account is actually payout-capable. Never assumes — always calls Stripe. */
@@ -176,17 +221,42 @@ async function verifyStripeAccount(accountId: string): Promise<{ verified: boole
     }
 }
 
-/** Verifies the artist's Stripe account; the artist is the sole 100% recipient of the staged amount. */
-async function resolveRecipient(recipient: PayoutRecipient, stagedNetMicros: number): Promise<ResolvedRecipient> {
-    const amountMicros = stagedNetMicros;
-    if (!recipient.stripeAccountId) {
-        return { ...recipient, amountMicros, accountStatus: 'missing', blockReason: `No stripeAccountId on file for ${recipient.uid}.` };
+/** Reads the payee's own Stripe Connect account and asks Stripe whether it can receive transfers. */
+async function resolveRecipient(
+    firestore: FirebaseFirestore.Firestore,
+    leg: { uid: string; role: RecipientRole; amountMicros: number },
+): Promise<ResolvedRecipient> {
+    const stripeAccountId = await readStripeAccountId(firestore, leg.uid);
+    if (!stripeAccountId) {
+        return { ...leg, accountStatus: 'missing', blockReason: `No Stripe Connect account on file for ${leg.uid}; they need to finish Stripe onboarding.` };
     }
-    const verification = await verifyStripeAccount(recipient.stripeAccountId);
+    const verification = await verifyStripeAccount(stripeAccountId);
     if (!verification.verified) {
-        return { ...recipient, amountMicros, accountStatus: 'blocked', blockReason: verification.reason };
+        return { ...leg, stripeAccountId, accountStatus: 'blocked', blockReason: verification.reason };
     }
-    return { ...recipient, amountMicros, accountStatus: 'verified' };
+    return { ...leg, stripeAccountId, accountStatus: 'verified' };
+}
+
+/**
+ * Per-payee amounts after recoupment. Recoupment (the owner's recoupable
+ * costs) comes out of the OWNER's share only; collaborators receive their full
+ * signed share. This is a product rule, kept in one place so it can change.
+ * A negative owner total is not taken from collaborators either.
+ */
+function payeeLegsAfterRecoupment(
+    artistId: string,
+    classification: SplitReceiptClassification,
+    outstandingRecoupmentMicros: number,
+): { legs: { uid: string; role: RecipientRole; amountMicros: number }[]; ownerGrossMicros: number; recoupmentAppliedMicros: number } {
+    const ownerGrossMicros = classification.ownerSoleNetMicros + (classification.payeeAllocations.get(artistId) ?? 0);
+    const recoupmentAppliedMicros = Math.min(Math.max(0, ownerGrossMicros), outstandingRecoupmentMicros);
+    const ownerNetMicros = Math.max(0, ownerGrossMicros - recoupmentAppliedMicros);
+    const collaborators = [...classification.payeeAllocations.entries()]
+        .filter(([uid, amountMicros]) => uid !== artistId && amountMicros > 0)
+        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+        .map(([uid, amountMicros]) => ({ uid, role: 'collaborator' as const, amountMicros }));
+    const legs = ownerNetMicros > 0 ? [{ uid: artistId, role: 'owner' as const, amountMicros: ownerNetMicros }, ...collaborators] : collaborators;
+    return { legs, ownerGrossMicros, recoupmentAppliedMicros };
 }
 
 /** Micros-first ledger read, mirroring calculateRecoupment conventions. */
@@ -328,8 +398,10 @@ export const stageStripePayouts: IndiiMcpTool = {
             const heldNetMicros = classification.held.reduce((total, entry) => total + entry.netMicros, 0);
             classification.held.forEach(entry => {
                 warnings.push(entry.reason === 'multi_party_locked_split'
-                    ? `HELD: ${entry.netMicros} micros for ISRC ${entry.isrc} — its locked split (${entry.ledgerReceiptId}) has more than one recording rights holder, and share lines are not yet bound to payee accounts. These earnings were not staged.`
-                    : `HELD: ${entry.netMicros} micros for ISRC ${entry.isrc} — its admin ledger receipt ${entry.ledgerReceiptId} failed validation. These earnings were not staged.`);
+                    ? `HELD: ${entry.netMicros} micros for ISRC ${entry.isrc} — its locked split (${entry.ledgerReceiptId}) has more than one recording rights holder and not every share line was signed by an indii account. Have everyone sign the split sheet in indii; these earnings were not staged.`
+                    : entry.reason === 'negative_split_net'
+                        ? `HELD: ${entry.netMicros} micros for ISRC ${entry.isrc} — its net is negative and its split (${entry.ledgerReceiptId}) is shared, so it cannot be charged to anyone's share automatically. Reconcile it by hand; it was not staged.`
+                        : `HELD: ${entry.netMicros} micros for ISRC ${entry.isrc} — its admin ledger receipt ${entry.ledgerReceiptId} failed validation. These earnings were not staged.`);
             });
             if (classification.isrcsWithoutReceipt.length > 0) {
                 warnings.push(`No locked split receipt exists for ${classification.isrcsWithoutReceipt.length} ISRC(s) (${classification.isrcsWithoutReceipt.slice(0, 10).join(', ')}${classification.isrcsWithoutReceipt.length > 10 ? ', …' : ''}); their earnings were staged to the artist as sole recipient. Confirm no collaborator is owed a share before approving.`);
@@ -344,7 +416,14 @@ export const stageStripePayouts: IndiiMcpTool = {
                 outstandingRecoupmentMicros += Math.max(0, ledgerMicros(data.balanceMicros, data.balance));
             });
 
-            const stagedNetMicros = Math.max(0, classification.payableNetMicros - outstandingRecoupmentMicros);
+            const { legs, ownerGrossMicros, recoupmentAppliedMicros } = payeeLegsAfterRecoupment(artistId, classification, outstandingRecoupmentMicros);
+            const stagedNetMicros = legs.reduce((total, leg) => total + leg.amountMicros, 0);
+            if (ownerGrossMicros < 0) {
+                warnings.push(`The owner's own net for this period is negative (${ownerGrossMicros} micros). It was not deducted from collaborators' shares; reconcile it by hand.`);
+            }
+            if (outstandingRecoupmentMicros > 0) {
+                warnings.push(`Recoupment of ${recoupmentAppliedMicros} micros (of ${outstandingRecoupmentMicros} outstanding) was taken from the owner's share only; collaborators receive their full signed share.`);
+            }
 
             if (matchedDocs.length === 0 || stagedNetMicros <= 0) {
                 warnings.push(
@@ -352,7 +431,7 @@ export const stageStripePayouts: IndiiMcpTool = {
                         ? `No earnings documents matched artist ${artistId} for period ${payoutPeriod}; there is nothing to stage and no payout job was written.`
                         : classification.payableNetMicros <= 0
                             ? `All ${earningsNetMicros} micros of net earnings are held pending payee-bound splits; nothing to stage and no payout job was written.`
-                            : `Payable net earnings (${classification.payableNetMicros} micros) do not exceed outstanding recoupment (${outstandingRecoupmentMicros} micros); nothing to stage and no payout job was written.`,
+                            : `The owner's share (${ownerGrossMicros} micros) does not exceed outstanding recoupment (${outstandingRecoupmentMicros} micros) and no collaborator is owed anything; nothing to stage and no payout job was written.`,
                 );
                 return toolResponse(operationResult({
                     tool: TOOL_NAME,
@@ -369,6 +448,7 @@ export const stageStripePayouts: IndiiMcpTool = {
                         earningsNetMicros,
                         heldNetMicros,
                         outstandingRecoupmentMicros,
+                        recoupmentAppliedMicros,
                     },
                 }));
             }
@@ -379,16 +459,23 @@ export const stageStripePayouts: IndiiMcpTool = {
                 warnings.push(`earningsDocIds truncated to ${MAX_EARNINGS_DOC_IDS} of ${earningsDocIds.length} contributing earnings documents on the payout job record.`);
             }
 
-            // The artist is the sole recipient of every staged micro (held
-            // multi-party earnings were excluded above). Verify the Stripe
-            // Connect account is actually payout-capable. A missing or blocked
-            // account is a BLOCKING warning, never a silent skip.
-            const resolvedRecipients = [await resolveRecipient(await readArtistRecipient(firestore, artistId), stagedNetMicros)];
+            // Verify every payee's own Stripe Connect account, one at a time
+            // (Stripe rate limits). Any payee who cannot be paid blocks the
+            // whole batch: a partial batch would pay some people and silently
+            // owe others.
+            const resolvedRecipients: ResolvedRecipient[] = [];
+            for (const leg of legs) resolvedRecipients.push(await resolveRecipient(firestore, leg));
             const blockedRecipients = resolvedRecipients.filter((r) => r.accountStatus !== 'verified');
             blockedRecipients.forEach((r) => {
-                warnings.push(`BLOCKING: recipient ${r.uid} (${r.percentage}%) cannot receive funds — ${r.blockReason}`);
+                warnings.push(`BLOCKING: ${r.role} ${r.uid} (${r.amountMicros} micros) cannot receive funds — ${r.blockReason}`);
             });
             const allBlocked = blockedRecipients.length === resolvedRecipients.length;
+            const batchStatus = allBlocked
+                ? 'blocked_no_verified_recipients'
+                : blockedRecipients.length > 0 ? 'blocked_unpayable_recipient' : 'staged_pending_approval';
+            if (resolvedRecipients.some((r) => r.role === 'collaborator')) {
+                warnings.push('Collaborator tax forms are not checked at staging yet. Confirm each collaborator has a valid W-9/W-8 on file before approving.');
+            }
             const recordedHeld = classification.held.slice(0, MAX_HELD_EARNINGS_RECORDED);
             if (classification.held.length > MAX_HELD_EARNINGS_RECORDED) {
                 warnings.push(`heldEarnings truncated to ${MAX_HELD_EARNINGS_RECORDED} of ${classification.held.length} held ISRCs on the payout batch record.`);
@@ -413,13 +500,12 @@ export const stageStripePayouts: IndiiMcpTool = {
             const transferGroupId = `payout_${artistId}_${payoutPeriod}_${docRef.id}`;
             const batchRecipients = resolvedRecipients.map((r) => ({
                 uid: r.uid,
-                percentage: r.percentage,
+                role: r.role,
                 amountMicros: r.amountMicros,
                 stripeAccountId: r.stripeAccountId ?? null,
                 accountStatus: r.accountStatus,
                 ...(r.blockReason ? { blockReason: r.blockReason } : {}),
             }));
-            const batchStatus = allBlocked ? 'blocked_no_verified_recipients' : 'staged_pending_approval';
             stagingWrite.set(batchRef, {
                 artistId,
                 payoutPeriod,
@@ -428,8 +514,11 @@ export const stageStripePayouts: IndiiMcpTool = {
                 stagedNetMicros,
                 heldNetMicros,
                 heldEarnings: recordedHeld,
-                recipientSource: 'artist_sole',
-                ledgerReceiptIds: classification.soleLineReceiptIds,
+                recipientSource: classification.payeeBoundReceiptIds.length > 0 ? 'ledger_payees' : 'artist_sole',
+                ledgerReceiptIds: [...classification.soleLineReceiptIds, ...classification.payeeBoundReceiptIds],
+                payeeBoundReceiptIds: classification.payeeBoundReceiptIds,
+                outstandingRecoupmentMicros,
+                recoupmentAppliedMicros,
                 recipients: batchRecipients,
                 status: batchStatus,
                 initiatorUid: actorUid,
@@ -463,8 +552,8 @@ export const stageStripePayouts: IndiiMcpTool = {
             });
             await stagingWrite.commit();
 
-            if (allBlocked) {
-                warnings.push('No recipient has a verified, payout-capable Stripe Connect account. This batch cannot proceed to approval until at least one account is fixed.');
+            if (batchStatus !== 'staged_pending_approval') {
+                warnings.push('At least one payee has no verified, payout-capable Stripe Connect account. This batch cannot proceed to approval until every payee can be paid.');
             }
             warnings.push('No approval endpoint exists yet to execute this staged batch — createTransfer is intentionally not wired to this tool ([[Explicit permission required]]: money movement stays a separate human-approved action).');
 
@@ -492,8 +581,9 @@ export const stageStripePayouts: IndiiMcpTool = {
                     heldNetMicros,
                     heldEarnings: recordedHeld,
                     outstandingRecoupmentMicros,
+                    recoupmentAppliedMicros,
                     recipients: batchRecipients,
-                    status: allBlocked ? 'blocked_no_verified_recipients' : 'staged_pending_approval',
+                    status: batchStatus,
                 },
             }));
         } catch (error) {

@@ -390,7 +390,12 @@ executable.
 ### 4.1 Data
 - `users/{uid}/payout_schedules/{releaseId}` — `{ cadence: 'on_statement' | 'monthly' |
   'quarterly', minimumPayoutMicros, ledgerReceiptId, recipients: [{ payeeUid,
-  shareBasisUnits, taxFormStatus }] }`. Server-only writes; creatable only from a ledger
+  shareBasisUnits, taxFormStatus }] }`.
+  **As built (2026-12-03):** a release can have several tracks, each with its own receipt
+  and shares, so the schedule stores `receipts: [{ masterHash, ledgerReceiptId, isrc }]`
+  and the sorted `payeeUids`, not a copied share list. Shares stay on the receipts, so a
+  schedule cannot drift from what was signed. `taxFormStatus` waits for payee-keyed tax
+  records. Schema: `packages/shared/src/schemas/payoutSchedule.ts`. Server-only writes; creatable only from a ledger
   receipt whose every recording share line carries a `payeeUid` (§3.3). The payee's Stripe
   account is read from the payee's own user record at staging time, never copied.
 - Staging replaces the §4.0 hold for ISRCs whose receipt is fully payee-bound; receipts
@@ -709,6 +714,127 @@ math as the payout path (Jev p=0.88).
 
   Next: P2 is code-complete for split sheets; the first real signature should be tried after
   deploy. Then the remaining templates, or P1 payout schedules from `payeeUid`.
+
+- **2026-11-30 (`/go` acceptance follow-up):** signing units 12–13 reached `main`
+  through consolidation PR #1080, commit `97538ebb476848a34ff2a5e9892ce55aa49e970e`.
+  PR #1074 was closed as superseded, rather than merged separately.
+  - The signing page, owner panel, signing service, agreement server implementation,
+    and route/release-page wiring match #1074 head `9363d8ee1` byte-for-byte.
+  - #1074's exact-head Build and Test run `46477983633` and Docs and Policy Gate run
+    `46477983619` passed. Local focused signing checks passed 4 files / 26 tests;
+    these are structural checks, not real-user acceptance.
+  - On consolidation commit `97538ebb4`, deploy run `46491210529` passed all 20 unit
+    shards, rules tests, build, staging smoke, and production deployment. The production
+    job reports successful Studio Hosting, Firestore rules/indexes, and Cloud Functions
+    deployment. This is deployment evidence, not proof that signing works for a customer.
+  - Production UI was reached through `https://indii.music/` → its Log in destination,
+    `https://app.indii.music/`, using the existing signed-in `wiil` account. No account
+    was created during this run; the account's plan/tier was not established. Browser-tab
+    control was unavailable, but native Chrome control worked in an isolated window.
+    The existing installed Studio app showed Page Unresponsive; it was not terminated.
+  - Publishing showed one release, "Assembly Line Halo". Its deployed owner panel was
+    present. Clicking "Create split sheet and links" returned "The release is missing
+    split details." No successful sheet creation or signing links were observed.
+  - "Edit Release" opened an empty CREATE RELEASE wizard, with no existing title,
+    artist or genre loaded (ISSUE-1761). It was dismissed without entering or submitting
+    data. No rights-holder details, percentages, signatures, or entitlements were fabricated.
+  - Genuine-account acceptance remains **BLOCKED** on the owner's actual rights-holder
+    names, roles, composition and recording shares, effective date, and collaborator
+    accounts (or another real release with valid splits), plus a functioning edit path
+    if the chosen release needs correction. No signature, master transition, or ledger
+    result was observed. The owner has been asked for the real release and split details.
+  - Next: complete the release's agreed split details through the real UI, create its
+    sheet, and have every holder sign through their own account (including the owner
+    if named). Verify the master reaches `ADMIN_LOCKED` and its receipt carries the
+    expected `payeeUid` lines. Then proceed to P1 ledger-sourced payout schedules.
+
+- **2026-12-03 (ISSUE-1761, local):** Publishing now opens Add missing splits on the
+  selected release. The release owner can complete empty share sections before
+  delivery; existing sections, including legacy recording shares, are preserved.
+  The save checks both sections with the signing resolver and updates the same
+  release. Three local Firestore emulator cases verified persistence, repeat-save and
+  lifecycle refusal, and cross-owner denial. Production acceptance still requires deployment, the genuine agreed
+  shares and signer accounts, and evidence of the master lock and payee lines.
+
+- **2026-12-03 (sandbox demo):** The Firestore emulator ran agreement creation,
+  two signatures, the relay, and the master lock with demo terms and test signer
+  IDs. The first signature left the master in SPLITS_PENDING with no receipt.
+  The second executed the agreement and produced one ADMIN_LOCKED receipt with
+  both payeeUid values. The demo invoked the backend operations directly.
+  Production browser and genuine-account acceptance remain open.
+
+- **2026-12-03 (P1 unit 1, staging to signed payees):** §4.1/§4.2 staging, on
+  `claude/nice-planck-zucn3x` (draft PR #1100). The owner said the product is still in
+  testing mode; no money moves in this unit.
+  - Shared `allocateMicrosByBasisUnits` (`packages/shared/src/finance/allocateMicros.ts`)
+    splits micros exactly by share basis units using BigInt largest remainder. A seeded
+    property test (2,000 cases) checks that the legs sum to the total, none is negative,
+    each is within one micro of its exact share, and zero-unit lines get nothing.
+  - `stage_stripe_payouts` now routes by each ISRC's latest receipt:
+    - when every recording line carries a `payeeUid`, the net is split per payee;
+    - when several lines exist and any lacks a payee, it is held;
+    - a negative net on a shared split is held;
+    - a sole unbound line, no receipt, or no ISRC stays the owner's.
+  - Recording income only.
+  - **Rule (changeable, in `payeeLegsAfterRecoupment`):** recoupment comes out of the
+    owner's share only, and collaborators get their full signed share.
+  - Each payee's Stripe account is read from their own user record at staging time and
+    verified with Stripe.
+  - Any payee who cannot be paid blocks the batch (`blocked_unpayable_recipient`).
+  - The batch records `recipientSource: ledger_payees`, `payeeBoundReceiptIds` and
+    `recoupmentAppliedMicros`.
+  - Found and fixed ISSUE-1762: staging read `stripeAccountId`, but onboarding writes
+    `stripeConnectAccountId`.
+  - Evidence:
+    - Staging tests 17/17, 5 of them new. Six mutations were each caught: partial
+      binding paid, old field only, recoupment from collaborators, partial block
+      ignored, negative split paid, and a sole signed line paid to the owner.
+    - Local Firestore emulator run with the real Admin SDK and the built function.
+      Only Stripe's account lookup was stubbed (no Stripe key here). All 6 checks
+      passed: 2/3 + 1/3 split with exact micros, a hyphenated ISRC matched, a
+      half-signed split held, recoupment from the owner, one batch event.
+    - The first emulator run held everything because its seed receipt lacked
+      signatories. The schema rejected it and staging failed closed, as intended.
+  - Not done:
+    - tax-form checks (a warning only for now, since tax records are keyed by
+      collaborator, not by account);
+    - `payout_schedules` data and rules;
+    - `approvePayoutBatch`;
+    - transfers;
+    - a Stripe test-mode run.
+
+  Next: §4.1 `payout_schedules` data + rules emulator coverage, then the approve callable.
+
+- **2026-12-03 (P1 unit 2, payout schedules):** §4.1 data, the server save, rules, and the
+  owner panel, on draft PR #1100.
+  - `savePayoutSchedule` callable:
+    - checks App Check, a verified non-guest account, and Arcjet (the Arcjet matrix row
+      is present);
+    - in one transaction, requires every master linked to the release to have a ledger
+      receipt that passes the schema, with every recording line carrying a `payeeUid`;
+    - otherwise refuses with the reason and saves nothing;
+    - keeps `createdAt` on later edits.
+  - Rules: `users/{uid}/payout_schedules` is owner read, no client write. New rules tests
+    also cover `payoutBatches`: the initiator can read it, but no client can change
+    `status` or recipients.
+  - Release page: a "Payout schedule" panel (cadence, smallest payout) under the split
+    sheet panel. Dollars become exact micros with no float math.
+  - Evidence:
+    - save-function unit tests 7/7, with 4 mutations caught;
+    - admission tests 20/20;
+    - rules emulator 401/401, and an owner-write mutation was caught;
+    - local Firestore emulator run with the real Admin SDK passed 5/5: save, a refusal
+      while a new track is unlocked that leaves the saved schedule untouched, and a later
+      save that keeps `createdAt`;
+    - panel and service tests pass (publishing 79/79);
+    - typecheck, lint (0 errors), `build:studio`, file-size, test-quality and ledger
+      checks pass.
+  - **Must land before merge:** staging does not use the schedule yet. Payouts below the
+    minimum don't wait yet, though the panel says they do. Cadence doesn't trigger staging.
+  - Not verified: the panel against real servers while signed in.
+
+  Next: wire the schedule into staging (minimum + carry-forward, cadence), then
+  `approvePayoutBatch`, then execution. Stripe test mode last, per the owner.
 
 ---
 

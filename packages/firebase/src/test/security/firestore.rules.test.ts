@@ -4263,6 +4263,75 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('users/{userId}/payout_schedules/{releaseId} (BOS P1 server-owned schedules)', () => {
+        const schedulePath = ['users', ALICE_UID, 'payout_schedules', 'release-1'] as const;
+
+        beforeEach(async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), ...schedulePath), {
+                    schemaVersion: 'payout-schedule.v1',
+                    ownerUid: ALICE_UID,
+                    releaseId: 'release-1',
+                    cadence: 'monthly',
+                    minimumPayoutMicros: 0,
+                    payeeUids: [ALICE_UID, BOB_UID],
+                });
+            });
+        });
+
+        it('owner can read but cannot create, change, or delete a schedule', async () => {
+            if (requireEmulator()) return;
+            const aliceDb = verifiedCtx(ALICE_UID).firestore();
+            await assertSucceeds(getDoc(doc(aliceDb, ...schedulePath)));
+            await assertFails(updateDoc(doc(aliceDb, ...schedulePath), { payeeUids: [ALICE_UID] }));
+            await assertFails(setDoc(doc(aliceDb, 'users', ALICE_UID, 'payout_schedules', 'release-2'), { cadence: 'monthly', payeeUids: [ALICE_UID] }));
+            await assertFails(deleteDoc(doc(aliceDb, ...schedulePath)));
+        });
+
+        it('a payee named on the schedule, other users, and signed-out callers cannot read or write it', async () => {
+            if (requireEmulator()) return;
+            for (const db of [verifiedCtx(BOB_UID).firestore(), unauthCtx().firestore()]) {
+                await assertFails(getDoc(doc(db, ...schedulePath)));
+                await assertFails(setDoc(doc(db, ...schedulePath), { payeeUids: [BOB_UID] }));
+            }
+        });
+    });
+
+    describe('payoutBatches/{batchId} (BOS P1 staged batches)', () => {
+        const batchPath = ['payoutBatches', 'batch-1'] as const;
+
+        beforeEach(async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), ...batchPath), {
+                    artistId: ALICE_UID,
+                    initiatorUid: ALICE_UID,
+                    status: 'staged_pending_approval',
+                    recipients: [{ uid: BOB_UID, role: 'collaborator', amountMicros: 1_000_000 }],
+                });
+            });
+        });
+
+        it('the initiator can read the batch but cannot approve it, change it, or create one', async () => {
+            if (requireEmulator()) return;
+            const aliceDb = verifiedCtx(ALICE_UID).firestore();
+            await assertSucceeds(getDoc(doc(aliceDb, ...batchPath)));
+            await assertFails(updateDoc(doc(aliceDb, ...batchPath), { status: 'approved' }));
+            await assertFails(updateDoc(doc(aliceDb, ...batchPath), { recipients: [] }));
+            await assertFails(setDoc(doc(aliceDb, 'payoutBatches', 'batch-2'), { initiatorUid: ALICE_UID, status: 'approved' }));
+            await assertFails(deleteDoc(doc(aliceDb, ...batchPath)));
+        });
+
+        it('anyone else cannot read or write the batch', async () => {
+            if (requireEmulator()) return;
+            for (const db of [verifiedCtx(BOB_UID).firestore(), unauthCtx().firestore()]) {
+                await assertFails(getDoc(doc(db, ...batchPath)));
+                await assertFails(updateDoc(doc(db, ...batchPath), { status: 'approved' }));
+            }
+        });
+    });
+
     describe('users/{userId}/administrative_tasks/{taskId} (P1 task queue)', () => {
         const TASK_ID = `IDENTIFIER_ISRC_WITHOUT_ISWC_${'a'.repeat(24)}`;
         const taskPath = ['users', ALICE_UID, 'administrative_tasks', TASK_ID] as const;

@@ -17,7 +17,10 @@ import {
 } from 'lucide-react';
 import type { ExtendedGoldenMetadata } from '@/services/metadata/types';
 import { SplitSheetSigningPanel } from '@/modules/legal/signing/SplitSheetSigningPanel';
+import { ReleasePayoutSchedulePanel } from '@/modules/publishing/components/ReleasePayoutSchedulePanel';
 import type { ReleaseAssets, DistributorId, ReleaseStatus } from '@/services/distribution/types/distributor';
+import { ReleaseSplitDetailsEditor } from '@/modules/publishing/components/ReleaseSplitDetailsEditor';
+import { canCompleteReleaseSplits, getReleaseSplitSections } from '@/services/legal/ReleaseSplitDetailsService';
 
 interface ReleaseDetailPageProps {
     releaseId: string;
@@ -29,7 +32,8 @@ interface ReleaseDetailPageProps {
         distributorReleaseId?: string;
         liveUrl?: string;
     }[];
-    onEdit?: () => void;
+    canEditSplits: boolean;
+    releaseStatus: string;
     onTakedown?: (distributorId: DistributorId) => void;
     onBack?: () => void;
     className?: string;
@@ -40,11 +44,17 @@ export const ReleaseDetailPage: React.FC<ReleaseDetailPageProps> = ({
     metadata,
     assets,
     deployments,
-    onEdit,
+    canEditSplits,
+    releaseStatus,
     onTakedown,
     onBack,
     className = ''
 }) => {
+    const [editingSplits, setEditingSplits] = React.useState(false);
+    const sections = getReleaseSplitSections({ ...metadata });
+    const missingSplits = Object.values(sections).some(rows => rows.length === 0);
+    const showSplitEditor = canEditSplits && canCompleteReleaseSplits(releaseStatus);
+
     const statusMap: Record<ReleaseStatus, { label: string; color: string; icon: React.ReactNode }> = {
         'draft': { label: 'Draft', color: 'gray', icon: <Edit2 size={12} /> },
         'ready_for_manual_submission': { label: 'Ready for Submission', color: 'blue', icon: <CheckCircle2 size={12} /> },
@@ -77,14 +87,21 @@ export const ReleaseDetailPage: React.FC<ReleaseDetailPageProps> = ({
                     <ChevronLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
                     Back to Catalog
                 </button>
-                <button
-                    onClick={onEdit}
-                    className="flex items-center gap-2 px-6 py-2.5 bg-white text-black rounded-xl font-bold text-sm hover:bg-gray-200 transition-all active:scale-95 shadow-lg"
-                >
-                    <Edit2 size={16} />
-                    Edit Release
-                </button>
+                {showSplitEditor && missingSplits && !editingSplits && (
+                    <button
+                        type="button"
+                        onClick={() => setEditingSplits(true)}
+                        className="flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-black"
+                    >
+                        <Edit2 size={16} aria-hidden="true" />
+                        Add missing splits
+                    </button>
+                )}
             </div>
+
+            {showSplitEditor && editingSplits && (
+                <ReleaseSplitDetailsEditor releaseId={releaseId} metadata={metadata} onClose={() => setEditingSplits(false)} />
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                 {/* Left Column: Artwork & Deployment Status */}
@@ -171,6 +188,7 @@ export const ReleaseDetailPage: React.FC<ReleaseDetailPageProps> = ({
                     </div>
 
                     <SplitSheetSigningPanel releaseId={releaseId} />
+                    <ReleasePayoutSchedulePanel releaseId={releaseId} />
                 </div>
 
                 {/* Right Column: Metadata Detail */}
