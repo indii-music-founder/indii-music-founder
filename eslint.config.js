@@ -420,10 +420,13 @@ export default tseslint.config(
     {
         // Refactor P1-B guardrail: flag direct Firebase SDK imports inside
         // renderer React components so P2 can migrate them to services/hooks.
+        // Uses the @typescript-eslint rule ID (not core no-restricted-imports)
+        // because the P1-C alias block below configures the core rule for the
+        // same files; flat config would otherwise replace these options.
         files: ['packages/renderer/src/**/*.tsx'],
         ignores: ['**/*.test.tsx', '**/*.spec.tsx', '**/__tests__/**'],
         rules: {
-            'no-restricted-imports': [
+            '@typescript-eslint/no-restricted-imports': [
                 'warn',
                 {
                     paths: [
