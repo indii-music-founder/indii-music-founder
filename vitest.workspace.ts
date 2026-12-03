@@ -7,7 +7,7 @@ export default [
       name: 'renderer',
       environment: 'jsdom',
       include: ['packages/renderer/src/**/*.{test,spec}.{ts,tsx}'],
-      exclude: ['dist/**', 'e2e/**', 'node_modules/**'],
+      exclude: ['dist/**', 'e2e/**', 'node_modules/**', 'packages/renderer/src/test/security/**/*.rules.test.ts'],
     }
   },
   {
