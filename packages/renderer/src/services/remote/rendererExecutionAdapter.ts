@@ -153,8 +153,14 @@ export async function resolveCommandAttachments(
         } else if (att.url && isImage) {
             try {
                 const res = await fetch(att.url);
-                if (typeof res?.blob === 'function') {
+                // An expired or forbidden Storage URL answers with an XML/HTML error
+                // body; never encode that as the image the agent is asked to look at.
+                if (!res?.ok) throw new Error(`attachment fetch failed (HTTP ${res?.status ?? 'unknown'})`);
+                if (typeof res.blob === 'function') {
                     const blob = await res.blob();
+                    if (blob.type && !blob.type.startsWith('image/')) {
+                        throw new Error(`attachment is ${blob.type}, not an image`);
+                    }
                     const dataUrl = await readBlobAsDataUrl(blob);
                     const clean = dataUrl.replace(/^data:[^;]+;base64,/, '');
                     resolved.push({
@@ -164,7 +170,7 @@ export async function resolveCommandAttachments(
                         base64: clean,
                         dataUrl,
                     });
-                } else if (res?.ok && typeof res.arrayBuffer === 'function') {
+                } else if (typeof res.arrayBuffer === 'function') {
                     const buf = await res.arrayBuffer();
                     const clean = Buffer.from(buf).toString('base64');
                     const dataUrl = `data:${mimeType};base64,${clean}`;

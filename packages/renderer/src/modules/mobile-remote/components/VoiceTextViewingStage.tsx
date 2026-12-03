@@ -220,6 +220,7 @@ export default function VoiceTextViewingStage({
                             onKeyDown={handleKeyDown}
                             rows={Math.min(5, Math.max(1, value.split('\n').length))}
                             placeholder={isListening ? 'Listening… speak now' : placeholder}
+                            aria-label={`Message to ${targetLabel}`}
                             disabled={isWaiting || !isPaired}
                             className="w-full bg-transparent border-none p-2 text-sm text-stone-100 placeholder:text-stone-500 focus:ring-0 focus:outline-none resize-none max-h-36 custom-scrollbar leading-snug"
                         />

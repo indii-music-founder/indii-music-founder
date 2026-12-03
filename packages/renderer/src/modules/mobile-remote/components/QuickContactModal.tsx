@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { User, Phone, Mail, Building, FileText, Camera, Check, X, Loader2, Mic, Play, Pause, RotateCcw, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { EncounterService } from '@/services/encounters/EncounterService';
@@ -58,6 +58,8 @@ function audioExtensionForMimeType(mimeType: string): string {
 }
 
 export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickContactModalProps) {
+    // Ties each visible label to its field, so screen readers announce "Name", not the placeholder.
+    const fieldId = useId();
     const toast = useToast();
     const prefersReducedMotion = useReducedMotion();
     const isMountedRef = useRef(true);
@@ -716,10 +718,12 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                                     alt="Contact Avatar / Card"
                                                     className={`w-12 h-12 rounded-xl object-cover border ${generatedAvatarUrl ? 'border-[#00ff66] ring-2 ring-[#00ff66]/30' : 'border-white/20'}`}
                                                 />
+                                                {/* 24px visual; the ::before extends the tap area to 44px. */}
                                                 <button
                                                     type="button"
                                                     onClick={removePhoto}
-                                                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center text-xs shadow-md"
+                                                    aria-label={generatedAvatarUrl ? 'Remove avatar and photo' : 'Remove photo'}
+                                                    className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center text-xs shadow-md before:absolute before:-inset-2.5 before:content-['']"
                                                 >
                                                     <X className="w-3 h-3" />
                                                 </button>
@@ -814,12 +818,13 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                             <fieldset disabled={isSaving} className="min-w-0 space-y-4">
                             {/* Name */}
                             <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
+                                <label htmlFor={`${fieldId}-name`} className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
                                     Name *
                                 </label>
                                 <div className="relative">
                                     <User className="w-4 h-4 absolute left-3.5 top-3.5 text-stone-500" />
                                     <input
+                                        id={`${fieldId}-name`}
                                         type="text"
                                         required
                                         value={name}
@@ -833,12 +838,13 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                             {/* Phone & Email */}
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
+                                    <label htmlFor={`${fieldId}-phone`} className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
                                         Phone
                                     </label>
                                     <div className="relative">
                                         <Phone className="w-4 h-4 absolute left-3.5 top-3.5 text-stone-500" />
                                         <input
+                                            id={`${fieldId}-phone`}
                                             type="tel"
                                             value={phone}
                                             onChange={(e) => setPhone(e.target.value)}
@@ -848,12 +854,13 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
+                                    <label htmlFor={`${fieldId}-email`} className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
                                         Email
                                     </label>
                                     <div className="relative">
                                         <Mail className="w-4 h-4 absolute left-3.5 top-3.5 text-stone-500" />
                                         <input
+                                            id={`${fieldId}-email`}
                                             type="email"
                                             value={email}
                                             onChange={(e) => setEmail(e.target.value)}
@@ -867,12 +874,13 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                             {/* Organization & Role */}
                             <div className="space-y-2">
                                 <div>
-                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
+                                    <label htmlFor={`${fieldId}-organization`} className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
                                         Company / Label / Handle
                                     </label>
                                     <div className="relative">
                                         <Building className="w-4 h-4 absolute left-3.5 top-3.5 text-stone-500" />
                                         <input
+                                            id={`${fieldId}-organization`}
                                             type="text"
                                             value={organization}
                                             onChange={(e) => setOrganization(e.target.value)}
@@ -883,7 +891,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                 </div>
 
                                 {/* Role Chips */}
-                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Contact role">
                                     {ROLES.map((r) => (
                                         <button
                                             type="button"
@@ -892,7 +900,8 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                                 triggerHaptic(20);
                                                 setRole(r.id);
                                             }}
-                                            className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-medium transition-all ${
+                                            aria-pressed={role === r.id}
+                                            className={`px-2.5 py-1.5 rounded-lg text-[10px] font-mono font-medium transition-all ${
                                                 role === r.id
                                                     ? 'bg-[#00ff66] text-[#061806] font-bold shadow-xs'
                                                     : 'bg-white/5 border border-white/10 text-stone-400 hover:text-white'
@@ -906,12 +915,13 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
 
                             {/* Quick Notes */}
                             <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
+                                <label htmlFor={`${fieldId}-note`} className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
                                     Quick Note
                                 </label>
                                 <div className="relative">
                                     <FileText className="w-4 h-4 absolute left-3.5 top-3 text-stone-500" />
                                     <textarea
+                                        id={`${fieldId}-note`}
                                         rows={2}
                                         value={notes}
                                         onChange={(e) => setNotes(e.target.value)}

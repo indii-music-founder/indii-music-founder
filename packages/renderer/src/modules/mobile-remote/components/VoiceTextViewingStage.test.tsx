@@ -110,4 +110,17 @@ describe('VoiceTextViewingStage', () => {
         fireEvent.click(clearBtn);
         expect(onChange).toHaveBeenCalledWith('');
     });
+
+    it('keeps a stable accessible name naming the recipient while dictating (REMOTE_UI_UNNAMED_CONTROLS)', () => {
+        render(
+            <VoiceTextViewingStage
+                value=""
+                onChange={vi.fn()}
+                onSubmit={vi.fn()}
+                targetLabel="Creative Agent"
+                isListening
+            />
+        );
+        expect(screen.getByRole('textbox', { name: 'Message to Creative Agent' })).toHaveAttribute('placeholder', 'Listening… speak now');
+    });
 });

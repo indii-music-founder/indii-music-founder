@@ -99,8 +99,9 @@ export interface StudioExecutionAdapter {
 
 /** Transport subset of RemoteRelayService the Core is allowed to touch. */
 export interface RelayTransport {
-    onCommand(cb: (command: RemoteCommand & { id: string }) => void): () => void;
-    onDispatchTask(cb: (task: AgentDispatchTask & { id: string }) => void): () => void;
+    /** `onError` fires when Firestore ends the listener; it delivers nothing afterwards. */
+    onCommand(cb: (command: RemoteCommand & { id: string }) => void, onError?: (error: unknown) => void): () => void;
+    onDispatchTask(cb: (task: AgentDispatchTask & { id: string }) => void, onError?: (error: unknown) => void): () => void;
     sendResponse(commandId: string, text: string, agentId?: string, isStreaming?: boolean, imageUrls?: string[], boardroomMessageId?: string, videoUrls?: string[]): Promise<void>;
     markCommandCompleted(commandId: string): Promise<void>;
     claimDispatchTask(taskId: string): Promise<boolean>;
@@ -141,3 +142,6 @@ export const PROCESSING_TIMEOUT_MS = 120_000;
 export const PROCESSING_RECHECK_MS = 30_000;
 // Stay below the 120s freshness window without spending 720 protected calls/hour.
 export const HEARTBEAT_INTERVAL_MS = 60_000;
+/** Backoff for re-arming a command/dispatch listener that Firestore ended with an error. */
+export const RELAY_LISTENER_RETRY_BASE_MS = 5_000;
+export const RELAY_LISTENER_RETRY_MAX_MS = 5 * 60 * 1000;

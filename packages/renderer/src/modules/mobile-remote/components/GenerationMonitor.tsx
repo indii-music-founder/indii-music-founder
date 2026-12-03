@@ -19,6 +19,8 @@ import {
     Wand2, LayoutGrid, AlertCircle, RefreshCw, Activity
 } from 'lucide-react';
 import { remoteRelayService, type RemoteCommand, type RemoteResponse } from '@/services/agent/RemoteRelayService';
+import RelayFeedAlert from '@/modules/mobile-remote/components/RelayFeedAlert';
+import { useRelayFeed } from '@/modules/mobile-remote/useRelayFeed';
 import type { Unsubscribe } from 'firebase/firestore';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { cn } from '@/lib/utils';
@@ -104,6 +106,20 @@ export function buildGeneratedImagesGallery(
         .slice(0, 24);
 }
 
+/** What the phone tells the user when it stops tracking a generation it sent. */
+const ABANDON_COPY = {
+    timeout: {
+        cancelled: 'Generation timed out and was cancelled — no cost incurred.',
+        alreadyStarted: 'Generation timed out, but the desktop had already started — check desktop studio before retrying to avoid duplicate cost.',
+        unconfirmed: 'Generation timed out and cancellation could not be confirmed — check desktop studio before retrying.',
+    },
+    listener: {
+        cancelled: 'Lost the connection to Studio results, so this generation was cancelled before it started — no cost incurred.',
+        alreadyStarted: 'Lost the connection to Studio results. The desktop already started this generation — check desktop studio for the image before retrying.',
+        unconfirmed: 'Lost the connection to Studio results and cancellation could not be confirmed — check desktop studio before retrying.',
+    },
+} as const;
+
 export default function GenerationMonitor({ isPaired = true }: { isPaired?: boolean }) {
     const {
         isGenerating,
@@ -125,8 +141,7 @@ export default function GenerationMonitor({ isPaired = true }: { isPaired?: bool
     const [isSending, setIsSending] = useState(false);
     const [activeCommandId, setActiveCommandId] = useState<string | null>(null);
     const [localGeneratedImages, setLocalGeneratedImages] = useState<GeneratedImage[]>([]);
-    const [relayCommands, setRelayCommands] = useState<RemoteCommand[]>([]);
-    const [relayResponses, setRelayResponses] = useState<RemoteResponse[]>([]);
+    const { commands: relayCommands, responses: relayResponses, feedError, retryFeed } = useRelayFeed(true);
     const [error, setError] = useState<string | null>(null);
     const [activeStylePreset, setActiveStylePreset] = useState<string | null>(null);
     const activeListenerRef = useRef<Unsubscribe | null>(null);
@@ -195,42 +210,48 @@ export default function GenerationMonitor({ isPaired = true }: { isPaired?: bool
             activeCommandIdRef.current = commandId;
             setActiveCommandId(commandId);
 
-            activeTimeoutRef.current = setTimeout(() => {
-                void (async () => {
+            // Stop tracking this command (timeout, or its result listener died) and cancel it
+            // if the desktop has not claimed it, so the phone never leaves unseen paid work queued.
+            const abandonTracking = async (reason: 'timeout' | 'listener') => {
+                if (activeCommandIdRef.current !== commandId) return;
+                if (activeTimeoutRef.current) {
+                    clearTimeout(activeTimeoutRef.current);
                     activeTimeoutRef.current = null;
-                    if (activeListenerRef.current) {
-                        activeListenerRef.current();
-                        activeListenerRef.current = null;
-                    }
-                    if (activeCommandIdRef.current === commandId) {
-                        sendingRef.current = false;
-                        if (isMountedRef.current) setIsSending(false);
-                    }
-                    // ISSUE-989: actively cancel in Firestore, not just detach the
-                    // listener — otherwise a pending command survives and a later
-                    // desktop recovery/backlog scan can still execute (and pay
-                    // for) a generation the phone already gave up on.
-                    try {
-                        const cancelled = await remoteRelayService.cancelCommand(commandId);
-                        // The user can start another generation while the cancellation
-                        // transaction is in flight. Never let the older completion
-                        // clear or annotate the newer command.
-                        if (activeCommandIdRef.current !== commandId) return;
-                        activeCommandIdRef.current = null;
-                        if (!isMountedRef.current) return;
-                        setActiveCommandId(null);
-                        setError(cancelled
-                            ? 'Generation timed out and was cancelled — no cost incurred.'
-                            : 'Generation timed out, but the desktop had already started — check desktop studio before retrying to avoid duplicate cost.');
-                    } catch (timeoutCancelErr) {
-                        logger.warn('[GenerationMonitor] Failed to cancel timed-out command:', timeoutCancelErr);
-                        if (activeCommandIdRef.current !== commandId) return;
-                        activeCommandIdRef.current = null;
-                        if (!isMountedRef.current) return;
-                        setActiveCommandId(null);
-                        setError('Generation timed out and cancellation could not be confirmed — check desktop studio before retrying.');
-                    }
-                })();
+                }
+                if (activeListenerRef.current) {
+                    activeListenerRef.current();
+                    activeListenerRef.current = null;
+                }
+                sendingRef.current = false;
+                if (isMountedRef.current) setIsSending(false);
+                const copy = ABANDON_COPY[reason];
+                // ISSUE-989: actively cancel in Firestore, not just detach the
+                // listener — otherwise a pending command survives and a later
+                // desktop recovery/backlog scan can still execute (and pay
+                // for) a generation the phone already gave up on.
+                try {
+                    const cancelled = await remoteRelayService.cancelCommand(commandId);
+                    // The user can start another generation while the cancellation
+                    // transaction is in flight. Never let the older completion
+                    // clear or annotate the newer command.
+                    if (activeCommandIdRef.current !== commandId) return;
+                    activeCommandIdRef.current = null;
+                    if (!isMountedRef.current) return;
+                    setActiveCommandId(null);
+                    setError(cancelled ? copy.cancelled : copy.alreadyStarted);
+                } catch (cancelErr) {
+                    logger.warn(`[GenerationMonitor] Failed to cancel command after ${reason}:`, cancelErr);
+                    if (activeCommandIdRef.current !== commandId) return;
+                    activeCommandIdRef.current = null;
+                    if (!isMountedRef.current) return;
+                    setActiveCommandId(null);
+                    setError(copy.unconfirmed);
+                }
+            };
+
+            activeTimeoutRef.current = setTimeout(() => {
+                activeTimeoutRef.current = null;
+                void abandonTracking('timeout');
             }, 90000);
 
             activeListenerRef.current = remoteRelayService.onResponse(commandId, (response: RemoteResponse) => {
@@ -264,6 +285,9 @@ export default function GenerationMonitor({ isPaired = true }: { isPaired?: bool
                         setError(response.text);
                     }
                 }
+            }, () => {
+                // Firestore ended this listener, so the result can no longer arrive here.
+                void abandonTracking('listener');
             });
         } catch (err: unknown) {
             sendingRef.current = false;
@@ -312,16 +336,6 @@ export default function GenerationMonitor({ isPaired = true }: { isPaired?: bool
             if (!isMountedRef.current || requestSeqRef.current !== cancelSeq) return;
             setError('Cancellation could not be confirmed — check desktop before retrying.');
         }
-    }, []);
-
-    useEffect(() => {
-        const unsubCommands = remoteRelayService.onAllCommands(setRelayCommands);
-        const unsubResponses = remoteRelayService.onAllResponses(setRelayResponses);
-
-        return () => {
-            unsubCommands();
-            unsubResponses();
-        };
     }, []);
 
     const generatedImages = useMemo(
@@ -452,8 +466,10 @@ export default function GenerationMonitor({ isPaired = true }: { isPaired?: bool
                 )}
             </AnimatePresence>
 
+            {feedError && <RelayFeedAlert message={feedError} onRetry={retryFeed} />}
+
             {/* Empty State */}
-            {!isGenerating && !isSending && !isAgentProcessing && generatedImages.length === 0 && (
+            {!feedError && !isGenerating && !isSending && !isAgentProcessing && generatedImages.length === 0 && (
                 <motion.div 
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}

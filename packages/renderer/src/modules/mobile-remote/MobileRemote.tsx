@@ -204,6 +204,10 @@ export default function MobileRemote() {
     const code = urlParams.get('code');
     if (!code) return;
 
+    // Single-use credential: drop it from the URL/history now so no reload or second effect run replays it.
+    urlParams.delete('code');
+    const rest = urlParams.toString();
+    window.history.replaceState(window.history.state, document.title, `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
     // Validate 64-hex format for security (ISSUE-376)
     if (!/^[a-fA-F0-9]{64}$/.test(code)) {
       logger.warn('[MobileRemote] Invalid handoff code format');
@@ -239,10 +243,6 @@ export default function MobileRemote() {
         } else {
           throw new Error('No customToken returned');
         }
-
-        // Clean up URL query parameters
-        const cleanUrl = window.location.pathname;
-        window.history.replaceState({}, document.title, cleanUrl);
       } catch (err) {
         logger.error('[MobileRemote] Failed to redeem handoff code:', err);
         setHandoffError('This pairing link expired or could not be redeemed. Generate a new link from Desktop Studio → Settings → Mobile Remote.');

@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AgentChat from '@/modules/mobile-remote/components/AgentChat';
 
 beforeAll(() => {
@@ -11,8 +11,10 @@ beforeAll(() => {
 
 const mocks = vi.hoisted(() => ({
     sendCommand: vi.fn().mockResolvedValue('command-1'),
-    onResponse: vi.fn(() => vi.fn()),
+    onResponse: vi.fn((..._args: unknown[]) => vi.fn()),
     uploadFile: vi.fn(),
+    feedErrorHandlers: [] as Array<(error: unknown) => void>,
+    commandSubscriptions: 0,
 }));
 
 vi.mock('@/services/StorageService', () => ({ StorageService: { uploadFile: mocks.uploadFile } }));
@@ -52,11 +54,14 @@ vi.mock('@/services/agent/RemoteRelayService', () => ({
     DESKTOP_HEARTBEAT_STALE_MS: 120_000,
     isFreshStudioState: vi.fn((state: { online?: boolean } | null | undefined) => Boolean(state?.online)),
     remoteRelayService: {
-        onAllCommands: vi.fn((callback: (commands: unknown[]) => void) => {
+        onAllCommands: vi.fn((callback: (commands: unknown[]) => void, onError?: (error: unknown) => void) => {
+            mocks.commandSubscriptions++;
+            if (onError) mocks.feedErrorHandlers.push(onError);
             callback([]);
             return vi.fn();
         }),
-        onAllResponses: vi.fn((callback: (responses: unknown[]) => void) => {
+        onAllResponses: vi.fn((callback: (responses: unknown[]) => void, onError?: (error: unknown) => void) => {
+            if (onError) mocks.feedErrorHandlers.push(onError);
             callback([]);
             return vi.fn();
         }),
@@ -257,6 +262,44 @@ describe('AgentChat Standby dispatch', () => {
         await waitFor(() => {
             expect(sessionService.updateMessage).toHaveBeenCalledWith('session-remote-1', 'msg-rated-1', { rating: 5 });
         });
+        view.unmount();
+    });
+});
+
+describe('AgentChat relay listener failures (structural)', () => {
+    it('tells the user when Studio history stops syncing and resubscribes on Retry', async () => {
+        mocks.feedErrorHandlers = [];
+        mocks.commandSubscriptions = 0;
+        const view = render(<AgentChat onSendCommand={vi.fn()} isPaired />);
+        await screen.findByPlaceholderText('Broadcast to Boardroom…');
+        await waitFor(() => expect(mocks.commandSubscriptions).toBe(1));
+
+        act(() => mocks.feedErrorHandlers[0]!(Object.assign(new Error('denied'), { code: 'permission-denied' })));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Studio history stopped syncing');
+        fireEvent.click(screen.getByRole('button', { name: 'Retry sync' }));
+
+        await waitFor(() => expect(mocks.commandSubscriptions).toBe(2));
+        expect(screen.queryByText(/Studio history stopped syncing/)).toBeNull();
+        view.unmount();
+    });
+
+    it('stops "thinking" and explains when the reply listener for a sent message dies', async () => {
+        mocks.sendCommand.mockResolvedValueOnce('command-77');
+        const view = render(<AgentChat onSendCommand={vi.fn()} isPaired />);
+        const text = await screen.findByPlaceholderText('Broadcast to Boardroom…');
+        fireEvent.change(text, { target: { value: 'Draft the press release' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+        expect(await screen.findByText('Thinking…')).toBeInTheDocument();
+
+        const call = mocks.onResponse.mock.calls.find(args => args[0] === 'command-77');
+        expect(call).toBeDefined();
+        const onError = call![2] as ((error: unknown) => void) | undefined;
+        expect(onError).toBeTypeOf('function');
+        act(() => onError!(Object.assign(new Error('unavailable'), { code: 'unavailable' })));
+
+        await waitFor(() => expect(screen.queryByText('Thinking…')).toBeNull());
+        expect(screen.getByText(/lost the live connection to Studio replies/i)).toBeInTheDocument();
         view.unmount();
     });
 });
