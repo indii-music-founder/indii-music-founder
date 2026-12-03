@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
     addDoc: vi.fn(),
     runTransaction: vi.fn(),
     updateDoc: vi.fn(),
+    onSnapshot: vi.fn(),
 }));
 
 vi.mock('@/utils/e2eMode', () => ({
@@ -29,6 +30,8 @@ vi.mock('firebase/firestore', async (importOriginal) => {
         addDoc: mocks.addDoc,
         runTransaction: mocks.runTransaction,
         updateDoc: mocks.updateDoc,
+        onSnapshot: mocks.onSnapshot,
+        query: vi.fn(() => ({ __query: true })),
         serverTimestamp: vi.fn(() => 'server-timestamp'),
     };
 });
@@ -497,5 +500,39 @@ describe('RemoteRelayService - updateDispatchTaskStatus (dispatch receipt contra
         mocks.currentUser = null;
         await remoteRelayService.updateDispatchTaskStatus('task-4', 'completed');
         expect(mocks.updateDoc).not.toHaveBeenCalled();
+    });
+});
+
+describe('RemoteRelayService - feed listener errors reach the caller (RELAY_FEED_LISTENER_ERROR_SWALLOWED)', () => {
+    beforeEach(() => {
+        mocks.currentUser = { uid: 'user-1' };
+        mocks.onSnapshot.mockReset();
+        mocks.onSnapshot.mockReturnValue(vi.fn());
+    });
+
+    // Firestore terminates a listener after its error callback fires; a caller that
+    // is never told keeps rendering an empty or frozen feed with no way to recover.
+    const listenerErrorCallback = () => {
+        const call = mocks.onSnapshot.mock.calls.at(-1) as unknown[];
+        return call[2] as (error: unknown) => void;
+    };
+
+    it.each([
+        ['onAllCommands', (onError: (e: unknown) => void) => remoteRelayService.onAllCommands(vi.fn(), onError)],
+        ['onAllResponses', (onError: (e: unknown) => void) => remoteRelayService.onAllResponses(vi.fn(), onError)],
+        ['onResponse', (onError: (e: unknown) => void) => remoteRelayService.onResponse('command-1', vi.fn(), onError)],
+    ])('%s forwards a listener error to onError', (_name, subscribe) => {
+        const onError = vi.fn();
+        subscribe(onError);
+        const error = Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+
+        listenerErrorCallback()(error);
+
+        expect(onError).toHaveBeenCalledWith(error);
+    });
+
+    it('still tolerates callers that pass no onError', () => {
+        remoteRelayService.onAllCommands(vi.fn());
+        expect(() => listenerErrorCallback()(new Error('offline'))).not.toThrow();
     });
 });

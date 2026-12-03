@@ -84,7 +84,7 @@ describe('GenerationMonitor lifecycle primitives', () => {
         await act(async () => {
             await Promise.resolve();
         });
-        expect(mockOnResponse).toHaveBeenCalledWith('cmd-timeout', expect.any(Function));
+        expect(mockOnResponse).toHaveBeenCalledWith('cmd-timeout', expect.any(Function), expect.any(Function));
 
         // Trigger the 90s timeout
         await act(async () => {

@@ -4,7 +4,7 @@
  * Records miles with a date-bounded optional business-rate estimate for review.
  */
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { Car, X, MapPin, DollarSign, ArrowRightLeft, Check, Receipt, Sparkles } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -39,6 +39,8 @@ export default function MobileMileageModal({
   isPaired,
   onOpenReceiptCapture,
 }: MobileMileageModalProps) {
+  // Ties each visible label to its field for screen readers.
+  const fieldId = useId();
   const toast = useToast();
   const prefersReducedMotion = useReducedMotion();
   const isMountedRef = useRef(true);
@@ -202,11 +204,12 @@ export default function MobileMileageModal({
 
           {/* Destination */}
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-white/70 uppercase tracking-wider flex items-center gap-1.5">
+            <label htmlFor={`${fieldId}-destination`} className="text-xs font-semibold text-white/70 uppercase tracking-wider flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-amber-400" />
               Where are you heading?
             </label>
             <input
+              id={`${fieldId}-destination`}
               type="text"
               value={destination}
               onChange={(e) => setDestination(e.target.value)}
@@ -239,10 +242,11 @@ export default function MobileMileageModal({
           {/* Distance & Round-trip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-white/70 uppercase tracking-wider">
+              <label htmlFor={`${fieldId}-distance`} className="text-xs font-semibold text-white/70 uppercase tracking-wider">
                 Distance (Miles)
               </label>
               <input
+                id={`${fieldId}-distance`}
                 type="number"
                 step="0.1"
                 min="0"
@@ -300,10 +304,11 @@ export default function MobileMileageModal({
 
           {/* Purpose / Gear Note */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-white/70 uppercase tracking-wider">
+            <label htmlFor={`${fieldId}-purpose`} className="text-xs font-semibold text-white/70 uppercase tracking-wider">
               Purchase Note / Gear Purpose (Optional)
             </label>
             <input
+              id={`${fieldId}-purpose`}
               type="text"
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}

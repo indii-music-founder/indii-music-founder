@@ -63,4 +63,10 @@ describe('StreamView desktop handoff', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
         expect(await screen.findByText('New Master')).toBeInTheDocument();
     });
+
+    it('keeps track titles in heading order under the Cloud Vault heading (REMOTE_UI_UNNAMED_CONTROLS)', async () => {
+        render(<StreamView desktopState={{ activeTrackId: 'track-1', activeTrackTitle: 'New Master' } as DesktopState} />);
+        expect(await screen.findAllByRole('heading', { level: 3 })).not.toHaveLength(0);
+        expect(screen.queryAllByRole('heading', { level: 4 })).toHaveLength(0);
+    });
 });

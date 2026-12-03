@@ -22,6 +22,8 @@ describe('Remote Media Attachment Bridge (ISSUE-1528)', () => {
         // Stub global fetch returning mock blob
         const mockBlob = new Blob(['mock-image-bytes'], { type: 'image/jpeg' });
         global.fetch = vi.fn().mockResolvedValue({
+            ok: true,
+            status: 200,
             blob: () => Promise.resolve(mockBlob),
         } as unknown as Response);
 
@@ -108,5 +110,26 @@ describe('Remote Media Attachment Bridge (ISSUE-1528)', () => {
         expect(text).toContain('not yet analyzed');
         expect(() => formatRemoteMediaReferences([{ url, mimeType: 'video/mp4', base64: '' }], 'user-2'))
             .toThrow(/not an owned Firebase Storage object/);
+    });
+
+    // REMOTE_MEDIA_HTTP_ERROR_AS_MEDIA: an expired/forbidden Storage URL answers with an
+    // XML/HTML error body. Encoding that as the "photo" sends garbage to the agent.
+    it.each([
+        ['an HTTP error status', { ok: false, status: 403, type: 'application/xml' }],
+        ['a 200 response that is not an image', { ok: true, status: 200, type: 'text/html' }],
+    ])('does not hand the agent %s as image bytes', async (_label, response) => {
+        const errorBody = new Blob(['<Error><Code>AccessDenied</Code></Error>'], { type: response.type });
+        const blob = vi.fn(() => Promise.resolve(errorBody));
+        global.fetch = vi.fn().mockResolvedValue({ ok: response.ok, status: response.status, blob } as unknown as Response);
+
+        const resolved = await resolveCommandAttachments([
+            { url: 'https://firebasestorage.googleapis.com/v0/b/x/o/expired.jpg?alt=media', mimeType: 'image/jpeg', name: 'expired.jpg' },
+        ]);
+
+        expect(resolved).toHaveLength(1);
+        expect(resolved[0]!.base64).toBe('');
+        expect(resolved[0]!.dataUrl).toBeUndefined();
+        // The hosted URL stays available so the agent can still reference it.
+        expect(resolved[0]!.url).toContain('expired.jpg');
     });
 });
