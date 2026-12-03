@@ -4723,7 +4723,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1757: A real worker change can still be refused for Cloud Run CPU quota after a Functions rollout
 
-- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/worker-deploy-quota-retry`; needs a main deploy that actually deploys a worker.)
+- **Status:** ✅ FIXED (2026-12-03, merged in #1080; CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358)
 - **Merge reconciliation (2026-11-30):** Renumbered from ISSUE-1748 because the split-lock fix independently used that ID; both findings are retained.
 - **Severity:** 🟡 MEDIUM (red main deploy needing a manual rerun; the previous revision keeps serving)
 - **Module:** `scripts/deploy-cloud-run-worker.sh`, `.github/workflows/deploy.yml` (Deploy authenticated print preparation worker)
@@ -4731,6 +4731,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Fix:** A shared script deploys each worker. It retries up to 3 times, 180 seconds apart, only when the revision created by that attempt was refused for regional CPU quota. Any other failure stops at once with the revision's message. The step now waits for both workers before reporting a failure.
 - **Verification (structural):** `node --test scripts/deploy-cloud-run-worker.test.mjs` 5/5 with a local `gcloud` stand-in; removing the revision check and retrying every failure each turn tests red. The refusal text is read with the same query from the real refused revision. Runs in `check:deploy-guards`.
 - **Acceptance:** A main deploy in which a worker's source changed shows "deployed on attempt N" for it; record the run URL here.
+- **Acceptance evidence (2026-12-03):** Run 46965322358 changed both workers and logged "print-prep deployed on attempt 1." and "engine-dsp deployed on attempt 1." through `scripts/deploy-cloud-run-worker.sh`. The quota retry itself has not been needed in production yet; its tests cover it.
+
 
 ### ISSUE-1758: Campaign posts are unreachable when the campaign description is long
 
@@ -4772,12 +4774,14 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1753: Files takes more than 10 seconds to show project files on a cold load
 
-- **Status:** 🔴 OPEN (2026-11-30)
+- **Status:** 🟡 PARTIAL (2026-12-03, index added on `claude/files-index`; cold-load time not yet re-measured)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `core/store/slices/fileSystemSlice.ts` (fetchFileNodes), `services/FileSystemService.ts` (getProjectNodes)
 - **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. A cold load still showed "Loading project files…" after 10 seconds and had finished by about 20. The project holds about 400 files. Cause not investigated.
 - **Fix:** Not started. Measure whether the time goes to auth or App Check startup, the query, or reading every file at once.
 - **Acceptance:** A cold load of the same project shows files within 3 seconds.
+- **Cause found (2026-12-03):** `getProjectNodes` sorts by `createdAt` after filtering on `userId` and `projectId`, which needs a composite index. Neither the repo nor production had one (production lists 107 composite indexes, none for `file_nodes`), so every load failed with `failed-precondition` and ran a second, unsorted query. Added `file_nodes (userId, projectId, createdAt)` to `firestore.indexes.json`, which the deploy publishes. Whether this explains the whole 10–20 seconds is unmeasured.
+
 
 ### ISSUE-1754: On-screen copy uses the banned word "AI"
 

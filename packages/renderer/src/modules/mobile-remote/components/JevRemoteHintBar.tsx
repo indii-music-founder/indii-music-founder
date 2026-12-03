@@ -24,13 +24,14 @@ export function JevRemoteHintBar({ judgment, onAction, className }: JevRemoteHin
                 className
             )}
         >
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex flex-1 items-center gap-2 min-w-0">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <div className="min-w-0">
+                {/* Clip on the block: `truncate` on an inline span never clips, so long hints ran under the action button. */}
+                <div className="min-w-0 truncate">
                     <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-300 mr-1.5">
                         Jev · {judgment.recommendedDepartment}
                     </span>
-                    <span className="text-stone-300 truncate">{judgment.hint}</span>
+                    <span className="text-stone-300">{judgment.hint}</span>
                 </div>
             </div>
             {onAction && (
