@@ -13,6 +13,12 @@
 - **Evidence:** In signed-in production the live page measured 1814 CSS pixels wide with desktop Discussion covering roughly the last 450 pixels. Closing Discussion exposed the full frame. Responsive resizing could not compensate for an overlay outside the measured pane.
 - **Repair:** Allocate the visible desktop Discussion drawer a column beside Live Browser so opening and closing it changes the browser pane bounds and triggers the existing resize observer.
 
+## 2026-12-03 A hook returned a function and Vitest ran it as cleanup (VITEST_HOOK_RETURNS_FUNCTION)
+
+- **Bug:** `beforeEach(() => stageMock.mockReset())` returns the mock itself (`mockReset()` returns `this`). Vitest treats any function returned from `beforeEach` as that test's teardown and calls it. Tests that set the mock to reject then failed with the mock's own error, although the code under test had caught it and returned the right result.
+- **Fix:** Use a block body: `beforeEach(() => { stageMock.mockReset(); })`.
+- **Prevention:** Never use an expression-bodied arrow in `beforeEach`/`beforeAll` unless it returns a cleanup on purpose. If a test fails with an error the code under test plainly caught, look at what the hooks return.
+
 ## 2026-12-03 Reader and writer used different names for the same field (FIELD_NAME_DRIFT)
 
 - **Bug:** Payout staging read `users/{uid}.stripeAccountId`; Stripe Connect onboarding writes `stripeConnectAccountId` (ISSUE-1762). Each side's tests seeded the name its own code used, so both passed while the real flow could never connect.

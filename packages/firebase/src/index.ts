@@ -167,6 +167,9 @@ export { parseAndIngestRoyaltyReport } from './functions/finance/parseAndIngestR
 export { calculateRoyaltyAllocations } from './functions/finance/calculateRoyaltyAllocations';
 export { setRecoupmentBalance } from './functions/finance/setRecoupmentBalance';
 export { savePayoutSchedule } from './functions/finance/savePayoutSchedule';
+export { approvePayoutBatch } from './functions/finance/approvePayoutBatch';
+export { onPayoutStageRequestCreated } from './functions/finance/payouts/stagingRequests';
+export { stageMonthlyPayouts } from './functions/finance/payouts/payoutTriggers';
 
 // Tax Form Collection (ISSUE-1118 Phase 2: collaborator self-serve upload link)
 export { requestTaxFormUpload } from './functions/finance/requestTaxFormUpload';

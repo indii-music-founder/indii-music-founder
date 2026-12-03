@@ -6,6 +6,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { arcjetKey } from '../../config/secrets';
 import { validateAppCheckV2 } from '../../middleware/appCheck';
 import { protectAuthenticatedApiRequest } from '../security/arcjet';
+import { recordDomainEventInTransaction } from '../music/canonicalMusicCatalogStore';
 
 const SHARE_UNITS_PER_PERCENT = 10_000;
 const TOTAL_SHARE_UNITS = 100 * SHARE_UNITS_PER_PERCENT;
@@ -326,16 +327,42 @@ export async function processRoyaltyAllocations(
         });
     }
 
-    await receiptRef.set({
-        allocationSummary: {
-            status: blockedEarnings > 0 ? 'attention_required' : 'held_for_reconciliation',
-            processedEarnings,
-            alreadyProcessedEarnings,
-            heldPayouts,
-            blockedEarnings,
-        },
-        allocationUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    }, { merge: true });
+    // The summary and the "allocated" ledger event commit together. The event
+    // is recorded once per statement (a rerun finds it and skips it); payout
+    // staging listens for it, because only now has recoupment been withheld
+    // from these earnings (BOS plan §4.2 step 1).
+    const allocatedEventId = `royalty_ledger.updated:${batchId}:2`;
+    const allocatedEventRef = firestore.collection('users').doc(userId).collection('musicCatalogEvents').doc(allocatedEventId);
+    await firestore.runTransaction(async transaction => {
+        const existingEvent = await transaction.get(allocatedEventRef);
+        transaction.set(receiptRef, {
+            allocationSummary: {
+                status: blockedEarnings > 0 ? 'attention_required' : 'held_for_reconciliation',
+                processedEarnings,
+                alreadyProcessedEarnings,
+                heldPayouts,
+                blockedEarnings,
+            },
+            allocationUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+        if (existingEvent.exists) return;
+        const nowIso = new Date().toISOString();
+        recordDomainEventInTransaction(transaction, firestore, { kind: 'user', id: userId }, {
+            schemaVersion: 'music-domain-event.v1',
+            eventId: allocatedEventId,
+            eventType: 'royalty_ledger.updated',
+            subject: { entityId: `royalty_report:${batchId}`, entityType: 'usage' },
+            relatedEntities: [],
+            occurredAt: nowIso,
+            recordedAt: nowIso,
+            details: {
+                stage: 'allocated',
+                allocatedEarnings: processedEarnings + alreadyProcessedEarnings,
+                blockedEarnings,
+            },
+            provenance: { state: 'DOCUMENTED', sourceType: 'SYSTEM', sourceId: 'calculate_royalty_allocations', evidence: [], observedAt: nowIso },
+        });
+    });
 
     return {
         success: true,

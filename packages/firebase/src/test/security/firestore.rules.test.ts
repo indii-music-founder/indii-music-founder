@@ -4298,6 +4298,58 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('users/{userId}/payout_carry/{carryId} (BOS P1 carried balances)', () => {
+        const carryPath = ['users', ALICE_UID, 'payout_carry', 'pc_1'] as const;
+
+        beforeEach(async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), ...carryPath), { bucketId: 'release:r1', payeeUid: BOB_UID, amountMicros: 4_000_000 });
+            });
+        });
+
+        it('owner can read but never write a carried balance', async () => {
+            if (requireEmulator()) return;
+            const aliceDb = verifiedCtx(ALICE_UID).firestore();
+            await assertSucceeds(getDoc(doc(aliceDb, ...carryPath)));
+            await assertSucceeds(getDocs(collection(aliceDb, 'users', ALICE_UID, 'payout_carry')));
+            await assertFails(updateDoc(doc(aliceDb, ...carryPath), { amountMicros: 0 }));
+            await assertFails(setDoc(doc(aliceDb, 'users', ALICE_UID, 'payout_carry', 'pc_2'), { bucketId: 'owner_sole', payeeUid: ALICE_UID, amountMicros: 1 }));
+            await assertFails(deleteDoc(doc(aliceDb, ...carryPath)));
+        });
+
+        it('the payee and other users cannot read or write it', async () => {
+            if (requireEmulator()) return;
+            for (const db of [verifiedCtx(BOB_UID).firestore(), unauthCtx().firestore()]) {
+                await assertFails(getDoc(doc(db, ...carryPath)));
+                await assertFails(setDoc(doc(db, ...carryPath), { amountMicros: 99_000_000 }));
+            }
+        });
+    });
+
+    describe('users/{userId}/payout_stage_requests/{requestId} (BOS P1 staging requests)', () => {
+        const requestPath = ['users', ALICE_UID, 'payout_stage_requests', 'psr_1'] as const;
+
+        beforeEach(async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), ...requestPath), { artistId: ALICE_UID, payoutPeriod: '2026-03', trigger: 'statement', status: 'staged' });
+            });
+        });
+
+        it('owner can read a request but no client can create, change or delete one', async () => {
+            if (requireEmulator()) return;
+            const aliceDb = verifiedCtx(ALICE_UID).firestore();
+            await assertSucceeds(getDoc(doc(aliceDb, ...requestPath)));
+            await assertFails(setDoc(doc(aliceDb, 'users', ALICE_UID, 'payout_stage_requests', 'psr_2'), { artistId: ALICE_UID, payoutPeriod: '2026-03', trigger: 'mcp', actorUid: ALICE_UID }));
+            await assertFails(updateDoc(doc(aliceDb, ...requestPath), { status: 'queued' }));
+            await assertFails(deleteDoc(doc(aliceDb, ...requestPath)));
+            for (const db of [verifiedCtx(BOB_UID).firestore(), unauthCtx().firestore()]) {
+                await assertFails(getDoc(doc(db, ...requestPath)));
+            }
+        });
+    });
+
     describe('payoutBatches/{batchId} (BOS P1 staged batches)', () => {
         const batchPath = ['payoutBatches', 'batch-1'] as const;
 
@@ -4321,6 +4373,18 @@ describe('Firestore Security Rules', () => {
             await assertFails(updateDoc(doc(aliceDb, ...batchPath), { recipients: [] }));
             await assertFails(setDoc(doc(aliceDb, 'payoutBatches', 'batch-2'), { initiatorUid: ALICE_UID, status: 'approved' }));
             await assertFails(deleteDoc(doc(aliceDb, ...batchPath)));
+        });
+
+        it('the owner can read and list a batch an admin staged for them, but not approve it', async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), 'payoutBatches', 'batch-admin'), { artistId: ALICE_UID, initiatorUid: 'admin-1', status: 'staged_pending_approval' });
+            });
+            const aliceDb = verifiedCtx(ALICE_UID).firestore();
+            await assertSucceeds(getDoc(doc(aliceDb, 'payoutBatches', 'batch-admin')));
+            await assertSucceeds(getDocs(query(collection(aliceDb, 'payoutBatches'), where('artistId', '==', ALICE_UID))));
+            await assertFails(getDocs(collection(aliceDb, 'payoutBatches')));
+            await assertFails(updateDoc(doc(aliceDb, 'payoutBatches', 'batch-admin'), { status: 'approved', approvedContentHash: 'x' }));
         });
 
         it('anyone else cannot read or write the batch', async () => {

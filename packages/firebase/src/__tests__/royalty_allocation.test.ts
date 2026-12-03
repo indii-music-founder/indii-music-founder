@@ -45,6 +45,10 @@ function makeFirestore(seed: Record<string, Record<string, unknown>>) {
             set: (ref: any, data: Record<string, unknown>, options?: { merge?: boolean }) => {
                 store.set(ref.path, options?.merge ? { ...store.get(ref.path), ...data } : data);
             },
+            create: (ref: any, data: Record<string, unknown>) => {
+                if (store.has(ref.path)) throw new Error(`ALREADY_EXISTS: ${ref.path}`);
+                store.set(ref.path, data);
+            },
         }),
     };
     return { firestore, store };
@@ -180,6 +184,14 @@ describe('processRoyaltyAllocations', () => {
             heldPayouts: 0,
         }));
         expect([...store.keys()].filter(path => path.startsWith('payouts/'))).toHaveLength(1);
+
+        // One "allocated" ledger event per statement, for payout staging; the rerun did not add another.
+        const events = [...store.entries()].filter(([path]) => path.startsWith('users/owner-1/musicCatalogEvents/'));
+        expect(events.map(([path]) => path)).toEqual(['users/owner-1/musicCatalogEvents/royalty_ledger.updated:dsr-1:2']);
+        expect(events[0]?.[1]).toEqual(expect.objectContaining({
+            eventType: 'royalty_ledger.updated',
+            details: { stage: 'allocated', allocatedEarnings: 1, blockedEarnings: 0 },
+        }));
     });
 
     it('does not expose another owner receipt through the callable processor', async () => {

@@ -420,6 +420,14 @@ executable.
    `partially_settled` and never re-pays a settled line.
 - Out of scope: FX, non-Stripe rails, withholding computation (forms are collected, not
   calculated).
+- **As built (steps 3 and 4, 2026-12-03):** the idempotency key is
+  `${batchId}:${payeeUid}:${attempt}`, not `${batchId}:${collaboratorId}`: payees are indii
+  accounts, and the attempt changes only after Stripe definitely refused. See §8.
+- **As built (step 2, 2026-12-03):** one batch per owner per month (`pb_` + hash of owner
+  and month), restaged until final. Carried amounts are per release and payee in
+  `users/{uid}/payout_carry`. Recoupment comes from the owner's share only, using the
+  amount the earnings upload already withheld. Tax readiness is read from Stripe's
+  outstanding requirements, not from a separate form record. See §8.
 
 ### 4.3 Exit gate
 - Property test: allocations sum to input micros for random share sets; never negative.
@@ -835,6 +843,192 @@ math as the payout path (Jev p=0.88).
 
   Next: wire the schedule into staging (minimum + carry-forward, cadence), then
   `approvePayoutBatch`, then execution. Stripe test mode last, per the owner.
+
+- **2026-12-03 (P1 unit 3, staging follows schedules):** §4.2 step 2, local only until pushed.
+  - Staging moved out of the MCP tool into `functions/finance/payouts/`. The pure rules
+    are in `payoutPlan.ts`; reads and writes are in `stagePayoutBatch.ts`. The MCP tool now
+    only checks the caller and the period. Scheduled and statement triggers (unit 5) will
+    call the same function.
+  - One batch per owner per month, with a fixed id (`pb_…`). It can be staged again until
+    it is approved; each restage bumps `revision` and records its own
+    `payout.batch_staged` event. A final batch (approved, executing, settled, partly
+    settled, or carried forward) is never restaged.
+  - Each batch lists the earnings it uses. Earnings already in a final batch are skipped;
+    a statement that arrives late goes into the next month's batch.
+  - Routing per track:
+    - a fully signed split pays its payees, but only if the release has a payout schedule
+      naming that exact receipt; otherwise it is held (no schedule, or schedule out of
+      date);
+    - a split that is only partly signed, or a shared split with a negative net, is held;
+    - a sole unsigned line, no receipt, or no ISRC goes to the owner.
+  - Schedule terms: quarterly releases wait until March, June, September and December.
+    Only whole cents are paid. Amounts under the smallest payout wait, and the sub-cent
+    remainder always carries. Carried balances are kept per release and payee in
+    `users/{uid}/payout_carry`, and are written only when a batch is final (for now, only
+    when nothing was payable).
+  - **Recoupment double count fixed.** Staging used to subtract the whole remaining
+    `recoupment_balances` every month, although the earnings upload had already withheld
+    it. It now uses the amount withheld for each earnings record
+    (`royalty_report_claims`). That amount comes from the owner's share only;
+    collaborators get their full signed share. If the owner's share can't cover it, the
+    batch records a shortfall warning.
+  - The batch stores a content hash over the legs, recipients, carries and earnings ids,
+    for approval to bind to. Staging re-checks carries and final batches inside its
+    transaction and refuses (`STAGING_RACE`) if either changed.
+  - Payee readiness: the Stripe account must accept transfers and have nothing past due or
+    currently due. That is assumed to include tax details (Stripe collects the TIN during
+    onboarding); confirm in the Stripe test-mode run. Any unpayable payee blocks the batch.
+  - Evidence:
+    - plan rules 9/9, including 500 random rounds where no micro is lost or created;
+    - staging 9/9 against an in-memory Firestore; MCP wrapper 9/9; Stripe account readiness
+      and the ISSUE-1762 field fallback 8/8;
+    - 7/7 rule mutations caught;
+    - local Firestore emulator run with the real Admin SDK: March below the minimum
+      carried 80.00 after 20.00 recoupment; April paid owner 100.00 and payee 80.00, used
+      only April's earnings, recorded its event, restaged to revision 2 with the same
+      hash, and refused March as final;
+    - firebase + shared 3,498 passed; typecheck, lint (0 errors), file-size, test-quality
+      and ledger checks pass.
+  - New error-ledger entry: VITEST_HOOK_RETURNS_FUNCTION.
+  - Not done: approval and transfers (unit 4), scheduled and statement triggers (unit 5),
+    the owner review screen (unit 6), the Stripe test-mode run (last, per the owner).
+    `payout_carry` has no rules entry yet (default deny); unit 4 adds owner read.
+
+  Next: `approvePayoutBatch` bound to the content hash, then idempotent transfers.
+
+- **2026-12-03 (P1 unit 4, approval and transfers):** §4.2 steps 3 and 4. Server only; no
+  screen yet.
+  - `approvePayoutBatch` callable (App Check, verified non-guest account, Arcjet; matrix
+    row added). The owner sends the batch id and the content hash they reviewed.
+  - Approval refuses, changing nothing, when:
+    - the hash differs from the staged one, or the stored batch no longer matches its
+      own hash;
+    - the batch isn't `staged_pending_approval` (blocked, or nothing was due);
+    - Stripe, asked again, says a payee can't be paid now, or a payee's account changed
+      since staging;
+    - carried balances changed since staging;
+    - another final batch already paid one of its earnings.
+  - On approval, in one transaction: status `approved`, each payee's transfer recorded in
+    cents, carry-outs committed, `payout.batch_approved` recorded. Someone else's batch
+    reads as missing.
+  - Transfers (`executePayoutBatch`), owner first, one payee at a time:
+    - each payee is claimed in a transaction first; a claim expires after 2 minutes;
+    - Stripe idempotency key `${batchId}:${payeeUid}:${attempt}`. The attempt goes up
+      only after Stripe definitely refused, when no transfer exists;
+    - after an unknown outcome (timeout, network, Stripe 5xx), the next run looks the
+      transfer up by transfer group and metadata before sending, because Stripe keeps
+      idempotency keys for only 24 hours;
+    - `payout.transfer_settled` / `payout.transfer_failed` per payee; batch status
+      `executing`, `partially_settled` or `settled`;
+    - calling approve again with the approved hash retries anyone not yet paid. A paid
+      payee is never paid twice.
+  - Rules:
+    - `payoutBatches` is readable by the owner it pays (`artistId`) as well as its
+      initiator, so a batch an admin staged is visible to its owner;
+    - `users/{uid}/payout_carry` is owner read, no client write.
+  - Evidence:
+    - approval and transfer tests 14/14, with 11/12 mutations caught. The survivor is a
+      duplicate hash check that the transaction repeats;
+    - admission 23/23;
+    - rules emulator 404/404, and a carry-write mutation was caught;
+    - local Firestore emulator run with the real Admin SDK passed 11/11, with Stripe
+      replaced by a stand-in. It covered:
+      - a wrong hash refused;
+      - approval, with sub-cent remainders carried;
+      - a lost Stripe response recovered by lookup, with exactly two transfers;
+      - a third run that sent nothing;
+      - a paid month refused for restaging;
+    - firebase + shared 3,523 passed; typecheck, lint (0 errors), file-size, test-quality
+      and ledger checks pass.
+  - Not verified, needs the Stripe test-mode run:
+    - real transfers;
+    - Stripe's error types for a refused transfer (for example insufficient platform
+      balance);
+    - whether a Connect account with nothing due really has its tax details;
+    - `transfers.list` filtering by transfer group.
+  - The platform's Stripe balance must hold the money before transfers. Funding it is not
+    built.
+
+  Next: unit 5, monthly and on-statement staging triggers.
+
+- **2026-12-03 (P1 unit 5, staging triggers):** §4.2 step 1.
+  - **One staging function holds the Stripe key.** Every trigger records a request at
+    `users/{uid}/payout_stage_requests/{id}` (one per source; a repeat adds nothing).
+    `onPayoutStageRequestCreated`, the only staging function that binds
+    `STRIPE_SECRET_KEY`, stages the batch and writes the outcome on the request: staged,
+    nothing to stage, refused (with the code), or failed. Rules: owner read, no client
+    write.
+  - **ISSUE-1763 found and repaired.** `mcpEndpoint` never had the Stripe key, so every
+    MCP-staged batch came out blocked. The MCP tool now queues a request and returns
+    `queued`, with the request and batch paths. The Finance agent's declaration matches
+    (it gained the optional `idempotencyKey`).
+  - **On statement:** a relay consumer on `royalty_ledger.updated` requests staging of the
+    current month for owners with at least one release paid on each statement. Allocation
+    (`calculateRoyaltyAllocations`) now records a second `royalty_ledger.updated` event
+    (`:2`, `stage: allocated`), once per statement. Staging therefore runs again once
+    recoupment has been withheld.
+  - **Monthly:** `stageMonthlyPayouts` runs at 05:23 UTC on the 3rd. It requests staging of
+    the month that just ended for every owner with a payout schedule, found from the
+    schedules' document paths and paged 500 at a time. Quarterly releases still wait
+    inside staging.
+  - **Earnings that allocation hasn't seen yet wait** while the owner still has a positive
+    recoupment balance. Otherwise the owner would be paid before costs are withheld.
+    Waiting earnings stay unpaid and are picked up later; the batch records
+    `awaitingAllocationNetMicros`. With nothing left to recoup they are paid.
+  - Evidence:
+    - request and trigger tests 8/8; staging 10/10; MCP wrapper 8/8;
+    - allocation event once per statement (tests);
+    - 10/10 mutations caught, after adding the second-statement test that a survivor
+      showed was missing;
+    - rules emulator 405/405;
+    - local Firestore emulator runs with the real Admin SDK:
+      - 601 owners found across three pages of 1,203 schedules; a monthly rerun requested
+        nothing new (real `ALREADY_EXISTS`);
+      - before allocation, with costs owed, statement staging staged nothing;
+      - allocation run twice recorded one event;
+      - the request after allocation staged the batch with recoupment taken once;
+    - firebase + shared 3,531 passed; renderer agent tests 2,465 passed; typecheck, lint
+      (0 errors), file-size, test-quality and ledger checks pass.
+  - Not verified:
+    - the deployed triggers;
+    - the relay delivering to the new consumer in production;
+    - Cloud Scheduler firing.
+
+  Next: unit 6, the owner's payout review and approve screen in Finance.
+
+- **2026-12-03 (P1 unit 6, owner review and approve screen):** §4.2 steps 2–3 in the UI.
+  P1 code is complete; only the Stripe test-mode run remains.
+  - **Finance → Royalties → Payouts.** `PayoutBatchesPanel` lists the owner's batches,
+    newest month first. Each shows who gets what this time, why anything waits (quarter
+    end, below the minimum, under a cent, negative balance), what is held and why, the
+    costs that came out of the owner's share, and earnings still waiting on allocation.
+  - **Approve** appears only on a staged batch. It confirms the total, the number of
+    people and the month, then calls `approvePayoutBatch` with the content hash of the
+    figures on screen. A batch that changed in between is refused, and the server's
+    reason is shown. **Send unpaid payments** appears on approved, executing and partly
+    paid batches. It reuses the approved hash, so settled payees are never paid again.
+    Each payee shows its transfer state and any Stripe error.
+  - Staging now stores `payeeNames` on the batch (payee to signed collaborator name)
+    for display only. It is not part of the content hash.
+  - Reads go through `services/finance/PayoutBatchService.ts`, never Firestore in the
+    component. Internal error text is never shown. Owners read their batches through
+    the existing `artistId` rule.
+  - Evidence:
+    - service parser tests 13/13; panel tests 8/8; payout functions 49/49;
+    - finance + i18n renderer tests 137 passed;
+    - firebase + shared 3,531 passed;
+    - typecheck, lint (0 errors), file-size, test-quality and ledger checks pass;
+    - `build:studio` succeeds.
+  - Not verified:
+    - the screen in a browser with a real signed-in owner and real batches;
+    - real Stripe transfers;
+    - Stripe error types and wording;
+    - whether Stripe's requirements cover tax details;
+    - `transfers.list` filtering by transfer group;
+    - funding the platform balance (not built).
+    All of this needs the Stripe test-mode run.
+
+  Next: the Stripe test-mode run, when the owner has the Stripe test keys. Then P3.
 
 ---
 

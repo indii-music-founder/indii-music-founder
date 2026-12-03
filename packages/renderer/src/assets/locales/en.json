@@ -86,6 +86,7 @@
             "royalties": "Royalties",
             "currency": "Multi-Currency",
             "splits": "Split Escrow",
+            "payouts": "Payouts",
             "onboarding": "Stripe Connect",
             "tax": "Tax Forms",
             "anomaly": "Anomaly",

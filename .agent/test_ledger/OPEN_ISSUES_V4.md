@@ -4852,3 +4852,12 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Change:** Staging reads `stripeConnectAccountId` first and keeps `stripeAccountId` only as a fallback. Unit tests and a local Firestore emulator run stage to accounts stored the way onboarding stores them.
 - **Also unverified:** Onboarding sends people back to `https://app.indii.music/finance/stripe/success` and `/finance/stripe/refresh`. No renderer code was found that handles those paths. Check this before anyone real starts onboarding.
 - **Acceptance:** A genuine account that completes Stripe Connect onboarding in test mode appears as `verified` in a staged batch, and the return pages land somewhere useful.
+
+### ISSUE-1763: MCP payout staging could never verify a payee, because its function has no Stripe key
+
+- **Status:** 🟡 PARTIAL (2026-12-03, repaired on `claude/nice-planck-zucn3x`; not deployed)
+- **Severity:** 🟠 HIGH (fails closed: no money could move, but every batch staged through MCP came out blocked)
+- **Module:** `packages/firebase/src/mcp/tools/stageStripePayouts.ts`, `packages/firebase/src/mcp/index.ts`
+- **Evidence:** Found by reading the code on 2026-12-03. `mcpEndpoint` binds only `ARCJET_KEY`. Staging asks Stripe about every payee (`stripe.accounts.retrieve`), and `getStripeSecretKey()` throws "Stripe Secret Key not found." without the secret. The account check catches that, so every payee was reported as blocked and every batch was `blocked_no_verified_recipients`. Not observed in production (no production access from this session).
+- **Change:** Staging no longer runs inside the MCP or Inngest functions. The MCP tool, the statement trigger and the monthly schedule record a request at `users/{uid}/payout_stage_requests/{id}`. `onPayoutStageRequestCreated`, the only staging function that binds `STRIPE_SECRET_KEY`, stages the batch and writes the outcome on the request. The MCP tool now returns `queued` with the request and batch paths.
+- **Acceptance:** After deploy, an MCP staging request for a genuine test-mode account ends `staged` with that payee `verified`.
