@@ -1,10 +1,9 @@
 import React from 'react';
-import { onSnapshot } from 'firebase/firestore';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SwarmGraph } from '@/components/studio/observability/SwarmGraph';
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { TraceService } from '@/services/agent/observability/TraceService';
+import type { AgentTrace } from '@/services/agent/observability/types';
 import { ReactFlowProvider } from 'reactflow';
 
 // Mock dependencies
@@ -13,6 +12,7 @@ import { ReactFlowProvider } from 'reactflow';
 vi.mock('@/services/agent/observability/TraceService', () => ({
     TraceService: {
         getSwarmQuery: vi.fn(),
+        subscribeToSwarm: vi.fn(),
     },
 }));
 
@@ -96,22 +96,15 @@ describe('Visual Regression & Performance Verification', () => {
                 }
             }));
 
-            // 2. Mock onSnapshot to return these traces
+            // 2. Mock the service-layer subscription to emit these traces
             const mockUnsubscribe = vi.fn();
-            const mockOnSnapshot = vi.mocked(onSnapshot);
-
-            // Note: We avoid running the callback synchronously to prevent loops if any
-            mockOnSnapshot.mockImplementation((query: any, callback: any) => {
-                const snapshot = {
-                    docs: mockTraces.map(t => ({
-                        id: t.id,
-                        data: () => t
-                    }))
-                };
-                // Simulate async callback to avoid render loops in tests
-                setTimeout(() => callback(snapshot), 0);
-                return mockUnsubscribe;
-            });
+            vi.mocked(TraceService.subscribeToSwarm).mockImplementation(
+                (_swarmId: string, onTraces: (traces: AgentTrace[]) => void) => {
+                    // Emit asynchronously to mirror a live snapshot listener
+                    setTimeout(() => onTraces(mockTraces as unknown as AgentTrace[]), 0);
+                    return mockUnsubscribe;
+                },
+            );
 
             render(
                 <ReactFlowProvider>
