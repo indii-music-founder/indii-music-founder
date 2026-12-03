@@ -185,7 +185,7 @@ async function readSchedules(userRef: FirebaseFirestore.DocumentReference, warni
     return { byIsrc, byRelease };
 }
 
-function parseCarries(docs: FirebaseFirestore.QueryDocumentSnapshot[]): CarryBalance[] {
+export function parseCarries(docs: FirebaseFirestore.QueryDocumentSnapshot[]): CarryBalance[] {
     return docs.map(doc => {
         const data = doc.data() || {};
         return {
@@ -210,7 +210,7 @@ export function consumedEarningsIds(batchDocs: FirebaseFirestore.QueryDocumentSn
     return consumed;
 }
 
-const carryFingerprint = (carries: readonly CarryBalance[]) =>
+export const carryFingerprint = (carries: readonly CarryBalance[]) =>
     carries.map(carry => `${carry.carryId}=${carry.amountMicros}`).sort().join('|');
 const finalBatchFingerprint = (docs: FirebaseFirestore.QueryDocumentSnapshot[], exceptBatchId: string) =>
     docs.filter(doc => doc.id !== exceptBatchId && FINAL_BATCH_STATUSES.has(String(doc.get('status'))))

@@ -3020,8 +3020,12 @@ service cloud.firestore {
       allow read: if isAuthenticated() && resource.data.get('initiatorUid', null) == request.auth.uid;
       allow create, update, delete: if false;
     }
+    // The owner whose earnings a batch pays reads it (an admin may have staged
+    // it for them); the initiator keeps read access. Only the server writes:
+    // approval and transfers go through the approvePayoutBatch callable.
     match /payoutBatches/{batchId} {
-      allow read: if isAuthenticated() && resource.data.get('initiatorUid', null) == request.auth.uid;
+      allow read: if isAuthenticated() && (resource.data.get('artistId', null) == request.auth.uid
+        || resource.data.get('initiatorUid', null) == request.auth.uid);
       allow create, update, delete: if false;
     }
     match /mcpRenderJobs/{jobId} {
@@ -3459,6 +3463,13 @@ service cloud.firestore {
     // locked and signed by indii accounts. Clients read but never write, so a
     // client cannot point payouts anywhere.
     match /users/{userId}/payout_schedules/{releaseId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
+    // Amounts carried to the next payout, per release and payee. Written only
+    // by the server when a payout batch becomes final.
+    match /users/{userId}/payout_carry/{carryId} {
       allow read: if isOwner(userId);
       allow write: if false;
     }

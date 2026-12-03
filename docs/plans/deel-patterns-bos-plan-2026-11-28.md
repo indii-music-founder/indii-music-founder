@@ -420,6 +420,9 @@ executable.
    `partially_settled` and never re-pays a settled line.
 - Out of scope: FX, non-Stripe rails, withholding computation (forms are collected, not
   calculated).
+- **As built (steps 3 and 4, 2026-12-03):** the idempotency key is
+  `${batchId}:${payeeUid}:${attempt}`, not `${batchId}:${collaboratorId}`: payees are indii
+  accounts, and the attempt changes only after Stripe definitely refused. See §8.
 - **As built (step 2, 2026-12-03):** one batch per owner per month (`pb_` + hash of owner
   and month), restaged until final. Carried amounts are per release and payee in
   `users/{uid}/payout_carry`. Recoupment comes from the owner's share only, using the
@@ -892,6 +895,61 @@ math as the payout path (Jev p=0.88).
     `payout_carry` has no rules entry yet (default deny); unit 4 adds owner read.
 
   Next: `approvePayoutBatch` bound to the content hash, then idempotent transfers.
+
+- **2026-12-03 (P1 unit 4, approval and transfers):** §4.2 steps 3 and 4. Server only; no
+  screen yet.
+  - `approvePayoutBatch` callable (App Check, verified non-guest account, Arcjet; matrix
+    row added). The owner sends the batch id and the content hash they reviewed.
+  - Approval refuses, changing nothing, when:
+    - the hash differs from the staged one, or the stored batch no longer matches its
+      own hash;
+    - the batch isn't `staged_pending_approval` (blocked, or nothing was due);
+    - Stripe, asked again, says a payee can't be paid now, or a payee's account changed
+      since staging;
+    - carried balances changed since staging;
+    - another final batch already paid one of its earnings.
+  - On approval, in one transaction: status `approved`, each payee's transfer recorded in
+    cents, carry-outs committed, `payout.batch_approved` recorded. Someone else's batch
+    reads as missing.
+  - Transfers (`executePayoutBatch`), owner first, one payee at a time:
+    - each payee is claimed in a transaction first; a claim expires after 2 minutes;
+    - Stripe idempotency key `${batchId}:${payeeUid}:${attempt}`. The attempt goes up
+      only after Stripe definitely refused, when no transfer exists;
+    - after an unknown outcome (timeout, network, Stripe 5xx), the next run looks the
+      transfer up by transfer group and metadata before sending, because Stripe keeps
+      idempotency keys for only 24 hours;
+    - `payout.transfer_settled` / `payout.transfer_failed` per payee; batch status
+      `executing`, `partially_settled` or `settled`;
+    - calling approve again with the approved hash retries anyone not yet paid. A paid
+      payee is never paid twice.
+  - Rules:
+    - `payoutBatches` is readable by the owner it pays (`artistId`) as well as its
+      initiator, so a batch an admin staged is visible to its owner;
+    - `users/{uid}/payout_carry` is owner read, no client write.
+  - Evidence:
+    - approval and transfer tests 14/14, with 11/12 mutations caught. The survivor is a
+      duplicate hash check that the transaction repeats;
+    - admission 23/23;
+    - rules emulator 404/404, and a carry-write mutation was caught;
+    - local Firestore emulator run with the real Admin SDK passed 11/11, with Stripe
+      replaced by a stand-in. It covered:
+      - a wrong hash refused;
+      - approval, with sub-cent remainders carried;
+      - a lost Stripe response recovered by lookup, with exactly two transfers;
+      - a third run that sent nothing;
+      - a paid month refused for restaging;
+    - firebase + shared 3,523 passed; typecheck, lint (0 errors), file-size, test-quality
+      and ledger checks pass.
+  - Not verified, needs the Stripe test-mode run:
+    - real transfers;
+    - Stripe's error types for a refused transfer (for example insufficient platform
+      balance);
+    - whether a Connect account with nothing due really has its tax details;
+    - `transfers.list` filtering by transfer group.
+  - The platform's Stripe balance must hold the money before transfers. Funding it is not
+    built.
+
+  Next: unit 5, monthly and on-statement staging triggers.
 
 ---
 

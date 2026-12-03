@@ -33,6 +33,7 @@ vi.mock('firebase-functions/v2/https', () => ({
 
 vi.mock('../../config/secrets', () => ({
   arcjetKey: { name: 'ARCJET_KEY' },
+  stripeSecretKey: { name: 'STRIPE_SECRET_KEY' },
 }));
 
 vi.mock('../security/arcjet', () => ({
@@ -49,6 +50,7 @@ vi.mock('../../lib/rateLimit', () => ({
   RATE_LIMITS: { sensitive: 10 },
 }));
 
+import { approvePayoutBatch } from './approvePayoutBatch';
 import { calculateRoyaltyAllocations } from './calculateRoyaltyAllocations';
 import { ingestEarningsReport } from './ingestEarningsReport';
 import { parseAndIngestRoyaltyReport } from './parseAndIngestReport';
@@ -279,6 +281,33 @@ describe('Finance Callables Admission & Arcjet Protection', () => {
       await expect(invoke(baseRequest())).rejects.toMatchObject({ code: 'resource-exhausted' });
       expect(mocks.validateAppCheck).toHaveBeenCalled();
       expect(mocks.firestore).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('approvePayoutBatch admission', () => {
+    const invoke = approvePayoutBatch as unknown as (req: unknown) => Promise<unknown>;
+
+    it('rejects unauthenticated, anonymous and unverified callers before touching Firestore', async () => {
+      await expect(invoke(baseRequest({ auth: null }))).rejects.toMatchObject({ code: 'unauthenticated' });
+      await expect(invoke(baseRequest({
+        auth: { uid: 'anon_1', token: { firebase: { sign_in_provider: 'anonymous' }, email_verified: true } },
+      }))).rejects.toMatchObject({ code: 'permission-denied' });
+      await expect(invoke(baseRequest({
+        auth: { uid: 'artist_1', token: { firebase: { sign_in_provider: 'password' }, email_verified: false } },
+      }))).rejects.toMatchObject({ code: 'permission-denied' });
+      expect(mocks.firestore).not.toHaveBeenCalled();
+    });
+
+    it('checks App Check and enforces an Arcjet denial', async () => {
+      mocks.protectAuthenticated.mockResolvedValueOnce({ allowed: false, status: 403, message: 'Blocked.' });
+      await expect(invoke(baseRequest())).rejects.toMatchObject({ code: 'permission-denied' });
+      expect(mocks.validateAppCheck).toHaveBeenCalled();
+      expect(mocks.firestore).not.toHaveBeenCalled();
+    });
+
+    it('needs a batch id and the reviewed hash, and maps refusals to callable errors', async () => {
+      await expect(invoke(baseRequest({ data: {} }))).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(invoke(baseRequest({ data: { payoutBatchId: 'pb_x', contentHash: 'a'.repeat(64) } }))).rejects.toMatchObject({ code: 'invalid-argument', message: 'payoutBatchId is invalid.' });
     });
   });
 
