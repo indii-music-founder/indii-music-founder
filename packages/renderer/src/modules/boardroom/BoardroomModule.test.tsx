@@ -204,7 +204,7 @@ describe('BoardroomModule', () => {
         expect(workspace).not.toBeVisible();
     });
 
-    it.each(['browser', 'module', 'workbench', 'agent-feed'])('opens %s with discussion as a right drawer by default and supports docking (Spec L2/L3)', tab => {
+    it.each(['browser', 'module', 'workbench', 'agent-feed'])('opens %s with discussion and supports docking (Spec L2/L3)', tab => {
         mockStoreState.boardroomWorkspaceLayout = 'split';
         mockStoreState.boardroomWorkspaceTab = tab;
 
@@ -219,7 +219,12 @@ describe('BoardroomModule', () => {
         expect(table).not.toHaveClass('absolute');
         expect(discussion).toBeVisible();
         expect(discussion).toHaveAttribute('role', 'dialog');
-        expect(discussion).toHaveClass('absolute', 'right-14');
+        if (tab === 'browser') {
+            expect(discussion).toHaveClass('relative', 'shrink-0');
+            expect(discussion).not.toHaveClass('absolute');
+        } else {
+            expect(discussion).toHaveClass('absolute', 'right-14');
+        }
 
         fireEvent.click(screen.getByRole('button', { name: 'Dock discussion' }));
         expect(discussion).not.toHaveClass('absolute');

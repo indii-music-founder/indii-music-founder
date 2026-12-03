@@ -220,3 +220,5 @@ An overlay does not change `currentModule`. Resolve the conversation that owns t
 **Output truth judgments need request context.** Pass the current execution's bounded request alongside the response and tool receipts. A requested literal acknowledgement and the same word answering a real readiness question have different meanings. Test both; request text never substitutes for verification evidence (ERROR_LEDGER: `GUARDRAIL_REQUEST_CONTEXT`).
 
 - Hosted browser session conflicts must offer an explicit, authenticated same-account transfer, never silent takeover or account-wide bypass. Fit the remote viewport to its pane and map clicks against the rendered image. Confirm the serving traffic revision, not only the latest ready template, after capacity changes.
+
+- Responsive hosted viewports must measure the unobstructed workspace. Place adjacent controls in layout flow when the page must stay usable alongside them.
