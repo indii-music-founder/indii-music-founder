@@ -4732,6 +4732,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Verification (structural):** `node --test scripts/deploy-cloud-run-worker.test.mjs` 5/5 with a local `gcloud` stand-in; removing the revision check and retrying every failure each turn tests red. The refusal text is read with the same query from the real refused revision. Runs in `check:deploy-guards`.
 - **Acceptance:** A main deploy in which a worker's source changed shows "deployed on attempt N" for it; record the run URL here.
 - **Acceptance evidence (2026-12-03):** Run 46965322358 changed both workers and logged "print-prep deployed on attempt 1." and "engine-dsp deployed on attempt 1." through `scripts/deploy-cloud-run-worker.sh`. The quota retry itself has not been needed in production yet; its tests cover it.
+- **Closure evidence:** Fix landed in commit 97538ebb4 (#1080, `scripts/deploy-cloud-run-worker.sh`). Main deploy of commit 195c1aa91, which contains it, deployed both workers through that script on attempt 1: CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358
 
 
 ### ISSUE-1758: Campaign posts are unreachable when the campaign description is long
