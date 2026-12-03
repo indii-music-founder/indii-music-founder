@@ -4,8 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useToast } from '@/core/context/ToastContext';
 import { useStore } from '@/core/store';
-import { functions } from '@/services/firebase';
-import { httpsCallable } from 'firebase/functions';
+import {
+    checkTourLogisticsSchedule,
+    compileTourRouteDraft,
+    findNearbyTourPlaces,
+} from '@/modules/touring/services/TourLogisticsService';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PlanningTab } from '@/modules/touring/components/PlanningTab';
 import { OnTheRoadTab } from '@/modules/touring/components/OnTheRoadTab';
@@ -398,13 +401,12 @@ const RoadManager: React.FC = () => {
         setScheduleReview(null);
 
         try {
-            const compileRouteDraft = httpsCallable(functions, 'generateItinerary');
-            const response = await compileRouteDraft({ locations, dates: { start: startDate, end: endDate } });
-            if (!isRouteDraftResponse(response.data)) {
+            const responseData = await compileTourRouteDraft({ locations, dates: { start: startDate, end: endDate } });
+            if (!isRouteDraftResponse(responseData)) {
                 throw new Error('Route draft service returned an unsupported response');
             }
-            const draftMatchesInputs = response.data.stops.length === locations.length
-                && response.data.stops.every((stop, index) => (
+            const draftMatchesInputs = responseData.stops.length === locations.length
+                && responseData.stops.every((stop, index) => (
                     stop.city === locations[index]
                     && stop.date >= startDate
                     && stop.date <= endDate
@@ -413,7 +415,7 @@ const RoadManager: React.FC = () => {
                 throw new Error('Route draft service changed the submitted waypoints or date range');
             }
 
-            const mappedStops: ItineraryStop[] = response.data.stops.map((stop) => ({
+            const mappedStops: ItineraryStop[] = responseData.stops.map((stop) => ({
                 id: createTouringStopId(),
                 city: stop.city,
                 date: stop.date,
@@ -443,12 +445,11 @@ const RoadManager: React.FC = () => {
 
         setIsCheckingSchedule(true);
         try {
-            const checkSchedule = httpsCallable(functions, 'checkLogistics');
-            const response = await checkSchedule({ itinerary });
-            if (!isScheduleReview(response.data)) {
+            const responseData = await checkTourLogisticsSchedule(itinerary);
+            if (!isScheduleReview(responseData)) {
                 throw new Error('Schedule check service returned an unsupported response');
             }
-            setScheduleReview(response.data);
+            setScheduleReview(responseData);
             toast.success("Schedule check complete");
         } catch (error: unknown) {
             logger.error("Schedule Check Failed:", error);
@@ -465,10 +466,8 @@ const RoadManager: React.FC = () => {
         }
         setIsFindingPlaces(true);
         try {
-            const findPlaces = httpsCallable(functions, 'findPlaces');
-            const response = await findPlaces({ location: currentLocation, type: placeType });
-            const result = response.data as { places: NearbyPlace[] };
-            setNearbyPlaces(result.places);
+            const places = await findNearbyTourPlaces(currentLocation, placeType);
+            setNearbyPlaces(places);
             const typeLabel = placeType.replace('_', ' ');
             toast.success(`Found ${typeLabel} nearby`);
         } catch (error: unknown) {

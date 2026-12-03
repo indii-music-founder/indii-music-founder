@@ -9,15 +9,16 @@ import { trackLibrary } from '@/services/metadata/TrackLibraryService';
 import { canonicalCoverArtService } from '@/services/distribution/CanonicalCoverArtService';
 import type { ExtendedGoldenMetadata } from '@/services/metadata/types';
 import type { BrandAsset } from '@/types/User';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
-import { db, functions } from '@/services/firebase';
+import {
+    auditReleaseArtworkForDelivery,
+    savePendingReleaseRecord,
+    updateReleaseIngestionStatus,
+} from '@/services/distribution/ReleaseIngestionService';
 import { useModalAccessibility } from '@/hooks/useModalAccessibility';
 import { PREREQUISITE_STORAGE_KEY, parsePrerequisiteReports } from '@/modules/registration/prerequisiteReports';
 import { CelebrationMoment } from '@/components/share/CelebrationMoment';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { claimMilestone } from '@/services/share/milestones';
-import { buildReleaseCatalogRecord } from '@/modules/distribution/releaseCatalogRecord';
 
 interface PipelineStep {
     id: string;
@@ -227,42 +228,29 @@ export const SubmitReleaseModal: React.FC<Props> = ({ open, onClose, onSubmitted
             // credentials or mutable download URLs—are persisted here, in the
             // wizard's metadata/assets shape so Distribution lists the release
             // and the Publicist's tools can use it (ISSUE-1692).
-            const releaseRef = doc(db, 'proprietaryIngestionReleases', releaseData.releaseId);
-            await setDoc(releaseRef, {
-                ...buildReleaseCatalogRecord({
-                    ownerId,
-                    orgId: currentOrganizationId,
-                    title: releaseData.title,
-                    artist: releaseData.artist,
-                    trackTitle: trackTitle.trim(),
-                    label: releaseData.label,
-                    genre: releaseData.genre,
-                    releaseDate: releaseDate || undefined,
-                    isrc: isrc.trim() || undefined,
-                    masterAsset,
-                    durationSeconds: selectedTrack.durationSeconds,
-                    coverAsset,
-                }),
-                status: 'cover_art_audit_pending',
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
+            await savePendingReleaseRecord(releaseData.releaseId, {
+                ownerId,
+                orgId: currentOrganizationId,
+                title: releaseData.title,
+                artist: releaseData.artist,
+                trackTitle: trackTitle.trim(),
+                label: releaseData.label,
+                genre: releaseData.genre,
+                releaseDate: releaseDate || undefined,
+                isrc: isrc.trim() || undefined,
+                masterAsset,
+                durationSeconds: selectedTrack.durationSeconds,
+                coverAsset,
             });
-            const audit = httpsCallable<{ releaseId: string }, { status: 'compliant' | 'non_compliant' | 'unknown' }>(functions, 'auditReleaseArtworkForDelivery');
-            const audited = await audit({ releaseId: releaseData.releaseId });
-            if (audited.data.status !== 'compliant') {
-                await setDoc(releaseRef, {
-                    status: 'cover_art_audit_failed',
-                    updatedAt: serverTimestamp(),
-                }, { merge: true });
-                throw new Error(`Cover art needs repair: server conformance status is ${audited.data.status}. Replace or re-export the artwork before delivery.`);
+            const audited = await auditReleaseArtworkForDelivery(releaseData.releaseId);
+            if (audited.status !== 'compliant') {
+                await updateReleaseIngestionStatus(releaseData.releaseId, 'cover_art_audit_failed');
+                throw new Error(`Cover art needs repair: server conformance status is ${audited.status}. Replace or re-export the artwork before delivery.`);
             }
             if (!deliversHere) {
                 // Web: the release is saved with verified artwork; no
                 // identifiers are assigned and nothing is sent from here.
-                await setDoc(releaseRef, {
-                    status: 'ready_for_desktop_delivery',
-                    updatedAt: serverTimestamp(),
-                }, { merge: true });
+                await updateReleaseIngestionStatus(releaseData.releaseId, 'ready_for_desktop_delivery');
                 setDone(true);
                 setOverallProgress(100);
                 setDeliveryState('saved_for_desktop');

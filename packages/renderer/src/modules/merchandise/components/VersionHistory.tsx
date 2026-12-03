@@ -1,21 +1,17 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { X, History, Clock, RotateCcw, Eye, Trash2, ChevronDown, ChevronUp, Calendar, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
-import { collection, query, where, orderBy, getDocs, doc, deleteDoc, Timestamp } from 'firebase/firestore';
-import { db } from '@/services/firebase';
+import {
+    deleteUserDesignVersion,
+    fetchUserDesignVersions,
+    type MerchDesignVersion,
+} from '@/modules/merchandise/services/DesignVersionService';
 import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
 import { cn } from '@/lib/utils';
 import { logger } from '@/utils/logger';
 import { useModalAccessibility } from '@/hooks/useModalAccessibility';
 
-interface DesignVersion {
-    id: string;
-    name: string;
-    canvasJSON: string;
-    thumbnail: string;
-    lastModified: Date;
-    createdAt: Date;
-}
+type DesignVersion = MerchDesignVersion;
 
 interface VersionHistoryProps {
     isOpen: boolean;
@@ -49,32 +45,7 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
         setLoading(true);
         setFetchError(null);
         try {
-            const q = query(
-                collection(db, 'designs'),
-                where('userId', '==', userProfile.id),
-                orderBy('lastModified', 'desc')
-            );
-
-            const snapshot = await getDocs(q);
-            const fetchedVersions: DesignVersion[] = [];
-
-            snapshot.forEach(docSnap => {
-                const data = docSnap.data();
-                fetchedVersions.push({
-                    id: docSnap.id,
-                    name: data.name || 'Untitled Design',
-                    canvasJSON: data.canvasJSON || '{}',
-                    thumbnail: data.thumbnail || '',
-                    lastModified: data.lastModified instanceof Timestamp
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        ? (typeof data.lastModified.toDate === 'function' ? data.lastModified.toDate() : new Date(data.lastModified as any))
-                        : new Date(data.lastModified),
-                    createdAt: data.createdAt instanceof Timestamp
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        ? (typeof data.createdAt.toDate === 'function' ? data.createdAt.toDate() : new Date(data.createdAt as any))
-                        : new Date(data.createdAt || data.lastModified)
-                });
-            });
+            const fetchedVersions = await fetchUserDesignVersions(userProfile.id);
 
             setVersions(fetchedVersions);
 
@@ -120,7 +91,7 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
 
     const handleDelete = async (version: DesignVersion) => {
         try {
-            await deleteDoc(doc(db, 'designs', version.id));
+            await deleteUserDesignVersion(version.id);
             setVersions(prev => prev.filter(v => v.id !== version.id));
         } catch (error: unknown) {
             logger.error('Failed to delete version:', error);

@@ -1,7 +1,7 @@
 import React from 'react';
 import { MerchProduct } from '@/modules/merchandise/types';
 import { ArrowRight, Palette } from 'lucide-react';
-import { Timestamp } from 'firebase/firestore';
+import { toDesignTimestampMillis } from '@/modules/merchandise/services/DesignVersionService';
 import { cn } from '@/lib/utils';
 
 interface RecentDesignItemProps {
@@ -67,8 +67,10 @@ function areRecentDesignPropsEqual(prevProps: RecentDesignItemProps, nextProps: 
     if (!prev.createdAt || !next.createdAt) return false;
 
     // Handle Firestore Timestamp
-    if ('seconds' in prev.createdAt && 'seconds' in next.createdAt) {
-        return (prev.createdAt as Timestamp).toMillis() === (next.createdAt as Timestamp).toMillis();
+    const prevCreatedMs = toDesignTimestampMillis(prev.createdAt);
+    const nextCreatedMs = toDesignTimestampMillis(next.createdAt);
+    if (prevCreatedMs !== null && nextCreatedMs !== null) {
+        return prevCreatedMs === nextCreatedMs;
     }
 
     // Handle Date objects

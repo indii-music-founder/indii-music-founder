@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { collection, onSnapshot, query, where, limit, orderBy } from 'firebase/firestore';
 import { Compass, Sparkles } from 'lucide-react';
 import { buildCwrBatch, CwrBatchInputSchema, cwrPercentageUnits, cwrUnitsPercentage, societyPreparationCopy, SOCIETY_ONBOARDING, societyOnboardingChecklist, type CanonicalMusicEntity, type CwrBatchInput, type SocietyRecipient, type CwrWorkOutcome } from '@indii/shared';
 import { SocietyTransportAdmin } from '@/modules/registration/components/SocietyTransportAdmin';
 import { SocietyDeliveryPanel } from '@/modules/registration/components/SocietyDeliveryPanel';
-import { db } from '@/services/firebase';
+import {
+  subscribeRightsCwrBatches,
+  subscribeSocietyCwrBatchDetails,
+} from '@/modules/registration/services/RightsSubscriptionService';
 import { downloadRightsFile, exportRightsCwr, rightsOperation } from '@/services/rights/HostedRightsService';
 import { RightsRegistrationWalkthroughModal } from '@/modules/registration/components/RightsRegistrationWalkthroughModal';
 
@@ -79,16 +81,24 @@ export function SocietyRegistrationWorkspace({ userId }: { userId: string }) {
       do { const page = await rightsOperation<{ entities: CanonicalMusicEntity[]; next: string | null }>('catalog_entities', after ? { after } : {}); all.push(...page.entities); after = page.next ?? undefined; } while (after && !cancelled);
       if (!cancelled) setEntities(all);
     })().catch(() => { if (!cancelled) setMessage('Catalog compositions could not be loaded.'); });
-    const stop = onSnapshot(collection(db, 'users', userId, 'rightsCwrBatches'), snapshot => setBatches(snapshot.docs.map(doc => ({ id: doc.id, filename: String(doc.data().filename), checksum: String(doc.data().checksum), state: String(doc.data().state) }))), () => setMessage('Saved exports could not be loaded.'));
+    const stop = subscribeRightsCwrBatches(
+      userId,
+      setBatches,
+      () => setMessage('Saved exports could not be loaded.'),
+    );
     return () => { cancelled = true; stop(); };
   }, [userId]);
   useEffect(() => {
     setDecisions([]); setOutcomes([]); setAckEvidence([]);
     if (!activeBatchId || !activeRecipient) return;
-    const stopOutcomes = onSnapshot(query(collection(db, 'users', userId, 'rightsSocietyOutcomes'), where('recipient', '==', activeRecipient), limit(500)), snapshot => setOutcomes(snapshot.docs.map(doc => doc.data() as CwrWorkOutcome)), () => setMessage('Reconciled work outcomes could not be loaded.'));
-    const stopEvidence = onSnapshot(query(collection(db, 'users', userId, 'rightsCwrBatches', activeBatchId, 'acknowledgments'), limit(100)), snapshot => setAckEvidence(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as AckEvidence))), () => setMessage('Saved ACK evidence could not be loaded.'));
-    const stopDecisions = onSnapshot(query(collection(db, 'users', userId, 'rightsCwrBatches', activeBatchId, 'decisions'), orderBy('importedAt', 'desc'), limit(100)), snapshot => setDecisions(snapshot.docs.map(doc => ({ id: doc.id, workId: String(doc.data().workId), status: String(doc.data().status), outcome: String(doc.data().outcome ?? 'review_required'), source: String(doc.data().source), revision: Number(doc.data().revision), sender: String(doc.data().sender), messages: Array.isArray(doc.data().messages) ? doc.data().messages : [] }))), () => setMessage('Imported acknowledgments could not be loaded.'));
-    return () => { stopOutcomes(); stopDecisions(); stopEvidence(); };
+    return subscribeSocietyCwrBatchDetails<AckEvidence>(userId, activeRecipient, activeBatchId, {
+      onOutcomes: setOutcomes,
+      onAckEvidence: setAckEvidence,
+      onDecisions: setDecisions,
+      onOutcomesError: () => setMessage('Reconciled work outcomes could not be loaded.'),
+      onAckEvidenceError: () => setMessage('Saved ACK evidence could not be loaded.'),
+      onDecisionsError: () => setMessage('Imported acknowledgments could not be loaded.'),
+    });
   }, [userId, activeBatchId, activeRecipient]);
   const addWork = async (entityId: string) => {
     if (works.some(work => work.entityId === entityId)) throw new Error('This composition is already in the batch.');

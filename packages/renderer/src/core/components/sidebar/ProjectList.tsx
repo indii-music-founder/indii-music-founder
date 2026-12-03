@@ -5,7 +5,7 @@ import { navigateToModule } from '@/services/agent/tools/navigationOutcome';
 import { FolderGit2, Plus, ChevronDown, Pencil, Check, X, Archive, ArchiveRestore } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
-import { getAuth } from 'firebase/auth';
+import { UserService } from '@/services/UserService';
 import { useProjectSync } from '@/hooks/useProjectSync';
 import { Logger } from '@/core/logger/Logger';
 import { ProjectMetadata } from '@/services/dashboard/DashboardService';
@@ -34,8 +34,7 @@ export function ProjectList({ isSidebarOpen }: ProjectListProps) {
 
   useEffect(() => {
     async function initProjects() {
-      const auth = getAuth();
-      const user = auth.currentUser;
+      const user = UserService.getCurrentAuthUser();
       if (!user) return;
 
       try {

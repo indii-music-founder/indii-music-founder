@@ -13,7 +13,6 @@ import { StoreState, useStore } from '@/core/store';
 import { UserProfile } from '@/types/User';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '@/core/context/ToastContext';
-import { updateProfile } from 'firebase/auth';
 import { auth } from '@/services/firebase';
 import { logger } from '@/utils/logger';
 import FounderBadge from '@/modules/settings/components/FounderBadge';
@@ -53,7 +52,7 @@ const ProfileSection: React.FC = () => {
         try {
             // Update Firebase Auth profile
             if (displayName !== user.displayName) {
-                await updateProfile(user, { displayName });
+                await UserService.updateAuthProfile(user, { displayName });
             }
             
             // Await both private persistence and its public identity projection.
@@ -97,7 +96,7 @@ const ProfileSection: React.FC = () => {
             const path = `avatars/${user.uid}/${Date.now()}_${file.name}`;
             const photoURL = await StorageService.uploadFile(file, path);
             
-            await updateProfile(user, { photoURL });
+            await UserService.updateAuthProfile(user, { photoURL });
             await UserService.updateProfile(user.uid, { photoURL, displayName: user.displayName || '', bio: userProfile?.bio || '' });
             if (auth.currentUser?.uid !== user.uid) throw new Error('Account changed while saving avatar');
             setUserProfile({ ...userProfile, photoURL } as unknown as UserProfile);

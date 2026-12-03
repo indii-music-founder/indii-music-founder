@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import type { WorkflowExecution } from '@indii/shared';
-import { auth, db } from '@/services/firebase';
 import { workflowStateService } from '@/services/agent/WorkflowStateService';
-import { getWorkflowHistorySummary, parseWorkflowHistoryRecord } from '@/services/agent/WorkflowHistory';
+import { getWorkflowHistorySummary } from '@/services/agent/WorkflowHistory';
+import { subscribeToWorkflowExecutions } from '@/services/agent/WorkflowExecutionSubscriptionService';
 
 export function WorkflowExecutionHistory({ userId, projectId }: { userId: string; projectId: string }) {
     const [executions, setExecutions] = useState<WorkflowExecution[]>([]);
@@ -26,22 +25,19 @@ export function WorkflowExecutionHistory({ userId, projectId }: { userId: string
             setServerConfirmed(false);
             setReadError('Saved workflow results could not be loaded. Check your connection and sign-in.');
         };
-        if (auth.currentUser?.uid !== userId) {
-            failed();
-            return;
-        }
-        return onSnapshot(query(collection(db, 'users', userId, 'workflowExecutions'),
-            where('sessionId', '==', projectId), orderBy('updatedAt', 'desc'), limit(51)), { includeMetadataChanges: true }, snapshot => {
-            try {
-                if (auth.currentUser?.uid !== userId) throw new Error('Workflow owner changed.');
-                const records = snapshot.docs.slice(0, 50).map(doc => parseWorkflowHistoryRecord(userId, projectId, doc.id, doc.data()));
-                setExecutions(records.sort((a, b) => b.updatedAt - a.updatedAt));
-                setTruncated(snapshot.size > 50);
-                setServerConfirmed(!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites);
+        return subscribeToWorkflowExecutions(
+            userId,
+            projectId,
+            50,
+            (result) => {
+                setExecutions(result.records);
+                setTruncated(result.truncated);
+                setServerConfirmed(result.serverConfirmed);
                 setReadError(null);
                 setLoading(false);
-            } catch { failed(); }
-        }, failed);
+            },
+            failed,
+        );
     }, [userId, projectId, reload]);
 
     async function manage(id: string, action: 'cancel' | 'resume') {
