@@ -3,7 +3,7 @@ import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
 import { ShoppingCart, Store, X, Trash2 } from 'lucide-react';
 import MarketplaceStorefront from '@/modules/marketplace/components/MarketplaceStorefront';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { createMarketplaceCheckoutSession } from '@/services/marketplace/MarketplaceCheckoutService';
 
 const CartSidebar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     const { cart, removeFromCart, clearCart, cartTotal } = useStore(
@@ -23,18 +23,13 @@ const CartSidebar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         setCheckingOut(true);
         setCheckoutError(null);
         try {
-            const functions = getFunctions();
-            const createCheckoutSession = httpsCallable<
-                { items: typeof cart; successUrl: string; cancelUrl: string },
-                { url: string }
-            >(functions, 'createCheckoutSession');
-            const result = await createCheckoutSession({
+            const result = await createMarketplaceCheckoutSession({
                 items: cart,
                 successUrl: window.location.href + '?checkout=success',
                 cancelUrl: window.location.href + '?checkout=cancel',
             });
-            if (result.data?.url) {
-                window.location.href = result.data.url;
+            if (result?.url) {
+                window.location.href = result.url;
             }
         } catch (err: unknown) {
             setCheckoutError(err instanceof Error ? err.message : 'Checkout failed. Please try again.');

@@ -43,13 +43,10 @@ import { FileTree } from '@/modules/files/components/FileTree';
 import { normalizeExternalHttpUrl } from '@/utils/safeExternalUrl';
 import { trashService } from '@/services/trash/TrashService';
 import { TrashItem } from '@indii/shared';
-import { auth } from '@/services/firebase';
 import {
-    EmailAuthProvider,
-    GoogleAuthProvider,
-    reauthenticateWithCredential,
-    reauthenticateWithPopup,
-} from 'firebase/auth';
+    hasPasswordSignInProvider,
+    reauthenticateCurrentUser,
+} from '@/services/auth/ReauthenticationService';
 
 type TrashSourceFilter = 'all' | 'user' | 'agent';
 
@@ -238,18 +235,7 @@ export default function FileDashboard() {
         const errors: string[] = [];
 
         try {
-            const user = auth.currentUser;
-            if (!user) throw new Error('Sign in before permanently deleting Trash items.');
-            const providerIds = new Set(user.providerData.map(provider => provider.providerId));
-            if (providerIds.has('password')) {
-                if (!user.email || !purgePassword) throw new Error('Enter your password to reauthenticate.');
-                await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, purgePassword));
-            } else if (providerIds.has('google.com')) {
-                await reauthenticateWithPopup(user, new GoogleAuthProvider());
-            } else {
-                throw new Error('This account must add a supported sign-in method before permanent deletion.');
-            }
-            await user.getIdToken(true);
+            await reauthenticateCurrentUser(purgePassword);
         } catch (err: unknown) {
             const message = err instanceof Error ? err.message : String(err);
             setIsPurging(false);
@@ -797,7 +783,7 @@ export default function FileDashboard() {
                         </p>
 
                         <div className="space-y-2">
-                            {auth.currentUser?.providerData.some(provider => provider.providerId === 'password') && (
+                            {hasPasswordSignInProvider() && (
                                 <>
                                     <label className="text-xs text-gray-400 font-medium">Re-enter your password:</label>
                                     <input

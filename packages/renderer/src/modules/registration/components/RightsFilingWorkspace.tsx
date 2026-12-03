@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { RightsCaseSchema, validateCopyrightCase, type RightsCase, type CopyrightWork, type CanonicalMusicEntity, restoreRightsCase, restoreRightsReceiptReport, RightsReceiptReportSchema, type PublicRightsSession } from '@indii/shared';
-import { db } from '@/services/firebase';
+import { subscribeRightsFilingWorkspaces } from '@/modules/registration/services/RightsSubscriptionService';
 import { downloadRightsFile, rightsOperation, saveRightsCase, uploadRightsDeposit } from '@/services/rights/HostedRightsService';
 import { HostedRightsViewport } from '@/modules/registration/components/HostedRightsViewport';
 import type { CatalogTrack } from '@/modules/registration/types';
@@ -45,17 +44,21 @@ export function RightsFilingWorkspace({ userId, tracks }: { userId: string; trac
     return receiptReport.current.evidence;
   };
   useEffect(() => {
-    const a = onSnapshot(collection(db, 'users', userId, 'rightsCases'), snap => setCases(snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))), () => setMessage('Saved filing cases could not be loaded.'));
-    const b = onSnapshot(collection(db, 'users', userId, 'rightsFilings'), snap => setFilings(snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))), () => setMessage('Filing evidence could not be loaded.'));
     let consentExpiry: ReturnType<typeof setTimeout> | undefined;
     setRemember(false);
-    const consent = onSnapshot(doc(db, 'users', userId, 'rightsPortalConsents', 'loc_copyright'), snapshot => {
-      clearTimeout(consentExpiry);
-      const value = snapshot.data();
-      const remaining = Number(value?.expiresAtMs ?? 0) - Date.now();
-      setRemember(value?.enabled === true && remaining > 0);
-      if (value?.enabled === true && remaining > 0) consentExpiry = setTimeout(() => setRemember(false), Math.min(remaining, 7 * 86400_000));
-    }, () => { setRemember(false); setMessage('Remembered-login consent could not be loaded.'); });
+    const stopSubscriptions = subscribeRightsFilingWorkspaces<Record<string, unknown>, Record<string, unknown>>(userId, {
+      onCases: setCases,
+      onFilings: setFilings,
+      onConsent: ({ data: value }) => {
+        clearTimeout(consentExpiry);
+        const remaining = Number(value?.expiresAtMs ?? 0) - Date.now();
+        setRemember(value?.enabled === true && remaining > 0);
+        if (value?.enabled === true && remaining > 0) consentExpiry = setTimeout(() => setRemember(false), Math.min(remaining, 7 * 86400_000));
+      },
+      onCasesError: () => setMessage('Saved filing cases could not be loaded.'),
+      onFilingsError: () => setMessage('Filing evidence could not be loaded.'),
+      onConsentError: () => { setRemember(false); setMessage('Remembered-login consent could not be loaded.'); },
+    });
     let cancelled = false;
     void (async () => {
       let after: string | undefined; const all: CanonicalMusicEntity[] = [];
@@ -64,7 +67,7 @@ export function RightsFilingWorkspace({ userId, tracks }: { userId: string; trac
     })().catch(() => setMessage('Canonical catalog identities could not be loaded.'));
     void rightsOperation<{ sessions: PublicRightsSession[] }>('list_sessions').then(value => { if (!cancelled) setSessions(value.sessions); }).catch(() => setMessage('Running sessions could not be loaded. Refresh before starting another browser.'));
     void rightsOperation<typeof capabilities>('capabilities').then(setCapabilities).catch(() => {});
-    return () => { cancelled = true; clearTimeout(consentExpiry); consent(); a(); b(); };
+    return () => { cancelled = true; clearTimeout(consentExpiry); stopSubscriptions(); };
   }, [userId]);
   const changeWork = (id: string, update: Partial<DraftWork>) => { setSavedHash(''); setWorks(prev => prev.map(w => w.entityId === id ? { ...w, ...update } : w)); };
   const linkWork = (oldId: string, nextId: string) => {

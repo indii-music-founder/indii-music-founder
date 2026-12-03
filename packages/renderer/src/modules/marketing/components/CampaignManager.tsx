@@ -5,11 +5,12 @@ import CampaignDetail from '@/modules/marketing/components/CampaignDetail';
 import EditableCopyModal from '@/modules/marketing/components/EditableCopyModal';
 import IntelligenceImageBatchModal from '@/modules/marketing/components/IntelligenceImageBatchModal';
 import { useToast } from '@/core/context/ToastContext';
-import { functions } from '@/services/firebase';
-import { httpsCallable } from 'firebase/functions';
+import {
+    executeMarketingCampaign,
+    isCampaignExecutionAvailable,
+} from '@/services/marketing/CampaignExecutionService';
 import {
     CampaignExecutionRequest,
-    CampaignExecutionResponse,
     CampaignExecutionResponseSchema,
 } from '@/modules/marketing/schemas';
 import { logger } from '@/utils/logger';
@@ -58,7 +59,7 @@ const CampaignManager: React.FC<CampaignManagerProps> = ({
             return;
         }
 
-        if (!functions) {
+        if (!isCampaignExecutionAvailable()) {
             toast.error("Cloud Functions not initialized. Cannot execute campaign.");
             return;
         }
@@ -85,9 +86,8 @@ const CampaignManager: React.FC<CampaignManagerProps> = ({
                 dryRun: false,
             };
 
-            const executeCampaign = httpsCallable<CampaignExecutionRequest, CampaignExecutionResponse>(functions, 'executeCampaign');
-            const result = await executeCampaign(payload);
-            const responseData = CampaignExecutionResponseSchema.parse(result.data);
+            const executionResult = await executeMarketingCampaign(payload);
+            const responseData = CampaignExecutionResponseSchema.parse(executionResult);
 
             // The callable atomically persists these exact posts and status
             // with the queue. Update selected UI state without issuing a
