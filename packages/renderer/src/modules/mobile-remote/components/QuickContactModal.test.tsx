@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import QuickContactModal from '@/modules/mobile-remote/components/QuickContactModal';
 
 const mockToast = vi.hoisted(() => ({
@@ -309,5 +309,31 @@ describe('QuickContactModal Component', () => {
 
         fireEvent.click(screen.getByRole('dialog'));
         expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    describe('accessible names (REMOTE_UI_UNNAMED_CONTROLS)', () => {
+        it('ties each visible manual-entry label to its field and exposes the role choice state', () => {
+            render(<QuickContactModal isOpen={true} onClose={vi.fn()} />);
+            fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
+
+            expect(screen.getByLabelText('Name *')).toHaveAttribute('placeholder', 'Jane Doe / DJ Shadow');
+            expect(screen.getByLabelText('Phone').tagName).toBe('INPUT');
+            expect(screen.getByLabelText('Email').tagName).toBe('INPUT');
+            expect(screen.getByLabelText('Company / Label / Handle').tagName).toBe('INPUT');
+            expect(screen.getByLabelText('Quick Note').tagName).toBe('TEXTAREA');
+
+            const roles = within(screen.getByRole('group', { name: 'Contact role' })).getAllByRole('button');
+            expect(roles.filter(button => button.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+            fireEvent.click(roles[roles.length - 1]!);
+            expect(roles[roles.length - 1]).toHaveAttribute('aria-pressed', 'true');
+        });
+
+        it('names the remove-photo control', async () => {
+            render(<QuickContactModal isOpen={true} onClose={vi.fn()} />);
+            const file = new File(['fake-image-bytes'], 'portrait.jpg', { type: 'image/jpeg' });
+            fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+
+            expect(await screen.findByRole('button', { name: 'Remove photo' })).toBeDefined();
+        });
     });
 });

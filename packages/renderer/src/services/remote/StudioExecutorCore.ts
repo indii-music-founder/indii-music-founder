@@ -21,17 +21,21 @@
 
 import { logger } from '@/utils/logger';
 import { PresencePublishGate } from '@/services/remote/relayRequestControl';
-import type { RemoteCommand } from '@/services/agent/RemoteRelayService';
+import type { AgentDispatchTask, RemoteCommand } from '@/services/agent/RemoteRelayService';
 import {
     HEARTBEAT_INTERVAL_MS,
     PROCESSING_RECHECK_MS,
     PROCESSING_TIMEOUT_MS,
+    RELAY_LISTENER_RETRY_BASE_MS,
+    RELAY_LISTENER_RETRY_MAX_MS,
     type ExecutorCoreDeps,
     type ParsedRemoteCommand,
 } from '@/services/remote/studioExecutorContracts';
 
 const QUEUED_NOTICE =
     '⏳ Queued — your desktop Studio was mid-task. This message will run there when the current task finishes; its reply will appear in the desktop app.';
+
+type RelayListenerKind = 'command' | 'dispatch';
 
 export class StudioExecutorCore {
     private deps: ExecutorCoreDeps;
@@ -44,6 +48,12 @@ export class StudioExecutorCore {
     private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
     private unsubscribers: Array<() => void> = [];
     private watchdogTimers = new Set<ReturnType<typeof setTimeout>>();
+    /** Live relay listeners, replaceable when Firestore ends one with an error. */
+    private relayListeners: Record<RelayListenerKind, (() => void) | null> = { command: null, dispatch: null };
+    private relayListenerFailures: Record<RelayListenerKind, number> = { command: 0, dispatch: 0 };
+    private relayListenerRetryTimers = new Set<ReturnType<typeof setTimeout>>();
+    /** Bumped on every start(); a retry scheduled in an earlier run must not re-arm a later one. */
+    private lifecycle = 0;
 
     constructor(deps: ExecutorCoreDeps) {
         this.deps = deps;
@@ -323,61 +333,106 @@ export class StudioExecutorCore {
         }
     }
 
+    private readonly handleRemoteCommand = async (command: RemoteCommand & { id: string }): Promise<void> => {
+        this.relayListenerFailures.command = 0;
+        if (!this.running) return;
+        if (!command.text) {
+            logger.info(`[ExecutorCore] ⏭️ Ignoring empty command ${command.id}`);
+            return;
+        }
+        if (!this.deps.shouldProcess(command)) {
+            logger.info(`[ExecutorCore] ⏭️ Ignoring cloud-owned command ${command.id}`);
+            return;
+        }
+        if (this.processing) {
+            void this.writeDiagnostic('command_skipped_busy', { commandId: command.id });
+            return;
+        }
+        await this.processSingleCommand(command);
+    };
+
+    private readonly handleDispatchTask = async (task: AgentDispatchTask & { id: string }): Promise<void> => {
+        this.relayListenerFailures.dispatch = 0;
+        if (!this.running) return;
+        logger.info(`[ExecutorCore] 📱→🖥️ Processing Dispatch Task: [${task.type}] ${task.id}`);
+
+        // Atomic claim — first listener to win processes; others bail.
+        const claimed = await this.deps.relay.claimDispatchTask(task.id);
+        if (!claimed) {
+            logger.info(`[ExecutorCore] ⏭️ Dispatch task ${task.id} already claimed elsewhere`);
+            return;
+        }
+
+        // Automatic wake: surface a sleeping desktop before processing.
+        this.deps.adapter.wakeStudio();
+
+        try {
+            await this.deps.adapter.executeDispatchTask({
+                task,
+                respond: async () => { /* dispatch tasks carry no chat channel */ },
+            });
+            void this.writeDiagnostic('dispatch_task_done', { taskId: task.id, type: task.type });
+        } catch (error: unknown) {
+            logger.error('[ExecutorCore] Dispatch task failed:', error);
+            await this.deps.relay.updateDispatchTaskStatus(task.id, 'failed', {
+                code: 'EXECUTION_ERROR',
+                message: error instanceof Error ? error.message : 'Processing failed',
+            });
+        }
+    };
+
+    /**
+     * Subscribe (or re-subscribe) one relay listener. Firestore ends a snapshot
+     * listener permanently after its error callback, while the heartbeat keeps
+     * telling the phone Studio is online — so a dead listener would silently drop
+     * every phone command until restart. Re-arming replays still-pending docs
+     * through the fresh listener's initial snapshot.
+     */
+    private armRelayListener(kind: RelayListenerKind): void {
+        this.relayListeners[kind]?.();
+        const lifecycle = this.lifecycle;
+        const onError = (error: unknown) => this.handleRelayListenerFailure(kind, error, lifecycle);
+        this.relayListeners[kind] = kind === 'command'
+            ? this.deps.relay.onCommand(this.handleRemoteCommand, onError)
+            : this.deps.relay.onDispatchTask(this.handleDispatchTask, onError);
+    }
+
+    private handleRelayListenerFailure(kind: RelayListenerKind, error: unknown, lifecycle: number): void {
+        if (!this.running || lifecycle !== this.lifecycle) return;
+        this.relayListeners[kind] = null;
+        const attempt = ++this.relayListenerFailures[kind];
+        const retryInMs = Math.min(RELAY_LISTENER_RETRY_BASE_MS * 2 ** (attempt - 1), RELAY_LISTENER_RETRY_MAX_MS);
+        const code = typeof error === 'object' && error !== null && typeof (error as { code?: unknown }).code === 'string'
+            ? (error as { code: string }).code
+            : 'unknown';
+        logger.warn(`[ExecutorCore] ${kind} listener ended (${code}); re-arming in ${retryInMs}ms`, error);
+        void this.writeDiagnostic('relay_listener_failed', { listener: kind, code, attempt, retryInMs });
+        const timer = setTimeout(() => {
+            this.relayListenerRetryTimers.delete(timer);
+            if (!this.running || lifecycle !== this.lifecycle) return;
+            this.armRelayListener(kind);
+        }, retryInMs);
+        this.relayListenerRetryTimers.add(timer);
+    }
+
     private wireCommandListener(): void {
-        this.unsubscribers.push(
-            this.deps.relay.onCommand(async (command) => {
-                if (!this.running) return;
-                if (!command.text) {
-                    logger.info(`[ExecutorCore] ⏭️ Ignoring empty command ${command.id}`);
-                    return;
-                }
-                if (!this.deps.shouldProcess(command)) {
-                    logger.info(`[ExecutorCore] ⏭️ Ignoring cloud-owned command ${command.id}`);
-                    return;
-                }
-                if (this.processing) {
-                    void this.writeDiagnostic('command_skipped_busy', { commandId: command.id });
-                    return;
-                }
-                await this.processSingleCommand(command);
-            })
-        );
-
-        this.unsubscribers.push(
-            this.deps.relay.onDispatchTask(async (task) => {
-                if (!this.running) return;
-                logger.info(`[ExecutorCore] 📱→🖥️ Processing Dispatch Task: [${task.type}] ${task.id}`);
-
-                // Atomic claim — first listener to win processes; others bail.
-                const claimed = await this.deps.relay.claimDispatchTask(task.id);
-                if (!claimed) {
-                    logger.info(`[ExecutorCore] ⏭️ Dispatch task ${task.id} already claimed elsewhere`);
-                    return;
-                }
-
-                // Automatic wake: surface a sleeping desktop before processing.
-                this.deps.adapter.wakeStudio();
-
-                try {
-                    await this.deps.adapter.executeDispatchTask({
-                        task,
-                        respond: async () => { /* dispatch tasks carry no chat channel */ },
-                    });
-                    void this.writeDiagnostic('dispatch_task_done', { taskId: task.id, type: task.type });
-                } catch (error: unknown) {
-                    logger.error('[ExecutorCore] Dispatch task failed:', error);
-                    await this.deps.relay.updateDispatchTaskStatus(task.id, 'failed', {
-                        code: 'EXECUTION_ERROR',
-                        message: error instanceof Error ? error.message : 'Processing failed',
-                    });
-                }
-            })
-        );
+        this.relayListenerFailures = { command: 0, dispatch: 0 };
+        this.armRelayListener('command');
+        this.armRelayListener('dispatch');
+        this.unsubscribers.push(() => {
+            for (const timer of this.relayListenerRetryTimers) clearTimeout(timer);
+            this.relayListenerRetryTimers.clear();
+            for (const kind of ['command', 'dispatch'] as const) {
+                this.relayListeners[kind]?.();
+                this.relayListeners[kind] = null;
+            }
+        });
     }
 
     start(): void {
         if (this.running) return;
         this.running = true;
+        this.lifecycle += 1;
 
         logger.info('[ExecutorCore] 🚀 Studio Executor Core starting...');
         void this.writeDiagnostic('listener_registering', { enabled: true });

@@ -26,6 +26,7 @@ vi.mock('@/modules/mobile-remote/components/CommandPad', () => ({
 }));
 
 let mockResponsesCallback: ((resps: unknown[]) => void) | null = null;
+let mockResponsesError: ((error: unknown) => void) | null = null;
 
 vi.mock('@/services/agent/RemoteRelayService', () => ({
     remoteRelayService: {
@@ -33,8 +34,9 @@ vi.mock('@/services/agent/RemoteRelayService', () => ({
             cb([]);
             return () => {};
         }),
-        onAllResponses: vi.fn((cb) => {
+        onAllResponses: vi.fn((cb, onError) => {
             mockResponsesCallback = cb;
+            mockResponsesError = onError ?? null;
             cb([]);
             return () => {};
         }),
@@ -46,6 +48,7 @@ describe('StudioWorkView Component', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mockResponsesCallback = null;
+        mockResponsesError = null;
     });
 
     it('renders subtabs and shows empty state when no outputs exist', () => {
@@ -151,5 +154,56 @@ describe('StudioWorkView Component', () => {
 
         const hintBar = await screen.findByTestId('jev-remote-hint-bar');
         expect(hintBar).toHaveTextContent(/Jev · creative/i);
+    });
+
+    it('reports a dead outputs feed instead of claiming there are no outputs, and retries (structural)', async () => {
+        render(<StudioWorkView isPaired={true} />);
+        expect(mockResponsesError).toBeTypeOf('function');
+
+        act(() => mockResponsesError!(Object.assign(new Error('denied'), { code: 'permission-denied' })));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Studio history stopped syncing');
+        expect(screen.queryByText('No Studio Outputs Yet')).toBeNull();
+
+        const subscriptionsBefore = vi.mocked(remoteRelayService.onAllResponses).mock.calls.length;
+        fireEvent.click(screen.getByRole('button', { name: 'Retry sync' }));
+        await waitFor(() => {
+            expect(vi.mocked(remoteRelayService.onAllResponses).mock.calls.length).toBe(subscriptionsBefore + 1);
+        });
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByText('No Studio Outputs Yet')).toBeDefined();
+    });
+
+    it('does not report a flyer as downloaded when the image request fails (structural)', async () => {
+        const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: false,
+            status: 403,
+            blob: () => Promise.resolve(new Blob(['<Error>AccessDenied</Error>'], { type: 'application/xml' })),
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        try {
+            render(<StudioWorkView isPaired={true} />);
+            act(() => {
+                mockResponsesCallback?.([{
+                    id: 'resp-1', commandId: 'cmd-1', text: 'Here is your flyer', agentId: 'creative',
+                    isFinal: true, imageUrls: ['https://cdn.test/flyer.png'], timestamp: Date.now(),
+                }]);
+            });
+            fireEvent.click(await screen.findByRole('button', { name: /download flyer 1/i }));
+
+            await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('https://cdn.test/flyer.png'));
+            await waitFor(() => expect(open).toHaveBeenCalledWith('https://cdn.test/flyer.png', '_blank'));
+            expect(toastMocks.success).not.toHaveBeenCalledWith('Downloaded to phone.');
+        } finally {
+            vi.unstubAllGlobals();
+            open.mockRestore();
+        }
+    });
+
+    it('names the flyer prompt and its send control (REMOTE_UI_UNNAMED_CONTROLS)', () => {
+        render(<StudioWorkView isPaired={true} />);
+        expect(screen.getByRole('textbox', { name: 'Flyer prompt' })).toBeDefined();
+        expect(screen.getByRole('button', { name: 'Send flyer request' })).toBeDefined();
     });
 });

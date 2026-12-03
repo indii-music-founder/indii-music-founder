@@ -23,7 +23,6 @@ import {
     isFreshStudioState,
     remoteRelayService,
     type RemoteResponse,
-    type RemoteCommand,
     type DesktopState
 } from '@/services/agent/RemoteRelayService';
 import { AgentModePicker } from '@/components/AgentModePicker';
@@ -39,6 +38,8 @@ import { resolveEntryCommand } from '@/services/commands/EntryCommandRegistry';
 import { resolveAgentVisualIdentity } from '@/services/agent/AgentVisualIdentity';
 import { liveConversationService, type LiveConversationStartOptions } from '@/services/intelligence/LiveConversationService';
 import VoiceTextViewingStage from '@/modules/mobile-remote/components/VoiceTextViewingStage';
+import RelayFeedAlert from '@/modules/mobile-remote/components/RelayFeedAlert';
+import { useRelayFeed } from '@/modules/mobile-remote/useRelayFeed';
 
 interface ChatMessage {
     id: string;
@@ -136,10 +137,9 @@ export default function AgentChat({
     const [attachmentError, setAttachmentError] = useState<string | null>(null);
     const [pendingUploads, setPendingUploads] = useState(0);
     const pendingUploadsRef = useRef(0);
-    const [rawCommands, setRawCommands] = useState<RemoteCommand[]>([]);
-    const [rawResponses, setRawResponses] = useState<RemoteResponse[]>([]);
     const [isWaiting, setIsWaiting] = useState(false);
     const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const { commands: rawCommands, responses: rawResponses, feedError, retryFeed } = useRelayFeed(isAuthenticated);
     const [desktopState, setDesktopState] = useState<DesktopState | null>(null);
     const isStudioOnline = isFreshStudioState(desktopState);
 
@@ -233,6 +233,23 @@ export default function AgentChat({
                     logger.warn('[AgentChat] Live conversation response notification failed:', err);
                 });
             }
+        }, () => {
+            // Firestore ended this listener: the reply can no longer arrive here, so stop
+            // the spinner now instead of waiting out the timeout and misreporting it.
+            // The command itself was accepted; Studio may still complete it.
+            teardownResponseWatch();
+            if (!isMountedRef.current) return;
+            setIsWaiting(false);
+            setSystemNotices(prev => [
+                ...prev,
+                {
+                    id: `notice-${commandId}-listener`,
+                    commandId,
+                    role: 'model',
+                    text: 'Lost the live connection to Studio replies. Your message was sent; check the desktop studio for the reply before resending.',
+                    timestamp: Date.now(),
+                },
+            ]);
         });
 
         // Explicit, user-visible timeout instead of a silent spinner death.
@@ -321,14 +338,6 @@ export default function AgentChat({
     useEffect(() => {
         if (!isAuthenticated) return;
 
-        const unsubCmds = remoteRelayService.onAllCommands((cmds) => {
-            setRawCommands(cmds);
-        });
-
-        const unsubResps = remoteRelayService.onAllResponses((resps) => {
-            setRawResponses(resps);
-        });
-
         const unsubState = remoteRelayService.onDesktopState((state) => {
             if (stalePresenceTimeoutRef.current) {
                 clearTimeout(stalePresenceTimeoutRef.current);
@@ -347,8 +356,6 @@ export default function AgentChat({
         });
 
         return () => {
-            unsubCmds();
-            unsubResps();
             unsubState();
             if (stalePresenceTimeoutRef.current) {
                 clearTimeout(stalePresenceTimeoutRef.current);
@@ -760,6 +767,7 @@ export default function AgentChat({
 
             {/* Input Bar & Live Viewing Stage */}
             <div className="mt-auto pt-3 relative z-40 bg-transparent">
+                {feedError && <RelayFeedAlert message={feedError} onRetry={retryFeed} />}
                 {attachmentError && <p role="alert" className="mb-2 text-sm text-amber-300">{attachmentError}</p>}
                 {pendingUploads > 0 && <p role="status" className="mb-2 text-sm text-stone-300">Uploading attachment…</p>}
                 <VoiceTextViewingStage

@@ -1,13 +1,15 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Sparkles, MessageSquare, Image as ImageIcon, Download, Maximize2, X, Send, Loader2, LayoutGrid, Wand2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { remoteRelayService, type RemoteCommand, type RemoteResponse } from '@/services/agent/RemoteRelayService';
+import { remoteRelayService } from '@/services/agent/RemoteRelayService';
 import { buildGeneratedImagesGallery } from '@/modules/mobile-remote/components/GenerationMonitor';
 import { triggerHaptic } from '@/modules/mobile-remote/haptics';
 import { useToast } from '@/core/context/ToastContext';
 import { downloadCapturedMedia } from '@/modules/mobile-remote/components/QuickCaptureView';
 import { judgeMobileRemoteIntent, type MobileRemoteIntentJudgment } from '@/config/typesafeJudgments';
 import { JevRemoteHintBar } from '@/modules/mobile-remote/components/JevRemoteHintBar';
+import RelayFeedAlert from '@/modules/mobile-remote/components/RelayFeedAlert';
+import { useRelayFeed } from '@/modules/mobile-remote/useRelayFeed';
 
 const AgentChat = lazy(() => import('@/modules/mobile-remote/components/AgentChat'));
 const GenerationMonitor = lazy(() => import('@/modules/mobile-remote/components/GenerationMonitor'));
@@ -45,8 +47,7 @@ export default function StudioWorkView({
     const [subTab, setSubTab] = useState<StudioSubTab>(
         pendingChatAttachment || pendingChatCommandId ? 'chat' : initialSubTab
     );
-    const [relayCommands, setRelayCommands] = useState<RemoteCommand[]>([]);
-    const [relayResponses, setRelayResponses] = useState<RemoteResponse[]>([]);
+    const { commands: relayCommands, responses: relayResponses, feedError, retryFeed } = useRelayFeed(true);
     const [selectedImage, setSelectedImage] = useState<{ url: string; prompt: string } | null>(null);
     const [flyerPrompt, setFlyerPrompt] = useState('');
     const [isGenerating, setIsGenerating] = useState(false);
@@ -80,20 +81,6 @@ export default function StudioWorkView({
         }
         setSubTab(initialSubTab);
     }, [initialSubTab, pendingChatAttachment, pendingChatCommandId]);
-
-    useEffect(() => {
-        const unsubCmds = remoteRelayService.onAllCommands((cmds) => {
-            setRelayCommands(cmds);
-        });
-        const unsubResps = remoteRelayService.onAllResponses((resps) => {
-            setRelayResponses(resps);
-        });
-
-        return () => {
-            unsubCmds();
-            unsubResps();
-        };
-    }, []);
 
     // Combine all image URLs returned by relay responses
     const allImages = React.useMemo(() => {
@@ -155,7 +142,13 @@ export default function StudioWorkView({
         triggerHaptic(40);
         try {
             const res = await fetch(url);
+            // A failed or expired image URL returns an error page; saving that as
+            // a .png and reporting success would hand the user a broken file.
+            if (!res.ok) throw new Error(`Flyer download failed (HTTP ${res.status})`);
             const blob = await res.blob();
+            if (blob.type && !blob.type.startsWith('image/')) {
+                throw new Error(`Flyer download returned ${blob.type}, not an image`);
+            }
             downloadCapturedMedia(blob, filename);
             toast.success('Downloaded to phone.');
         } catch {
@@ -279,12 +272,14 @@ export default function StudioWorkView({
                                 value={flyerPrompt}
                                 onChange={(e) => setFlyerPrompt(e.target.value)}
                                 placeholder="Create a flyer for Friday night show..."
+                                aria-label="Flyer prompt"
                                 className="w-full h-11 pl-10 pr-12 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-[#00ff66]/50 transition-all font-sans"
                             />
                             <button
                                 type="submit"
+                                aria-label={isGenerating ? 'Sending flyer request' : 'Send flyer request'}
                                 disabled={!flyerPrompt.trim() || isGenerating}
-                                className="absolute right-1.5 w-8 h-8 rounded-xl bg-[#00ff66] text-[#061806] flex items-center justify-center disabled:opacity-30 disabled:bg-white/10 disabled:text-stone-500 hover:bg-[#36D96F] transition-all cursor-pointer"
+                                className="absolute right-1 w-9 h-9 rounded-xl bg-[#00ff66] text-[#061806] flex items-center justify-center disabled:opacity-30 disabled:bg-white/10 disabled:text-stone-500 hover:bg-[#36D96F] transition-all cursor-pointer"
                             >
                                 {isGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                             </button>
@@ -293,7 +288,8 @@ export default function StudioWorkView({
 
                     {/* Outputs Grid */}
                     <div className="flex-1 overflow-y-auto px-4 pb-28 custom-scrollbar">
-                        {allImages.length === 0 ? (
+                        {feedError && <RelayFeedAlert message={feedError} onRetry={retryFeed} />}
+                        {allImages.length === 0 ? (feedError ? null : (
                             <div className="flex flex-col items-center justify-center py-16 text-center text-stone-400 space-y-3 bg-[#181411]/60 border border-white/5 rounded-3xl p-6">
                                 <div className="w-12 h-12 rounded-2xl bg-[#00ff66]/10 border border-[#00ff66]/20 flex items-center justify-center text-[#00ff66]">
                                     <ImageIcon className="w-6 h-6" />
@@ -303,7 +299,7 @@ export default function StudioWorkView({
                                     Tell your desktop team to make a flyer or generate artwork, and the high-res results will appear here.
                                 </p>
                             </div>
-                        ) : (
+                        )) : (
                             <div className="grid grid-cols-2 gap-3">
                                 {allImages.map((img, idx) => (
                                     <motion.div
@@ -329,7 +325,8 @@ export default function StudioWorkView({
                                                 <button
                                                     type="button"
                                                     onClick={() => setSelectedImage(img)}
-                                                    className="w-7 h-7 rounded-lg bg-black/60 backdrop-blur-md border border-white/20 text-white flex items-center justify-center hover:bg-black/80 transition-all cursor-pointer"
+                                                    aria-label={`View flyer ${idx + 1} fullscreen`}
+                                                    className="w-9 h-9 rounded-lg bg-black/60 backdrop-blur-md border border-white/20 text-white flex items-center justify-center hover:bg-black/80 transition-all cursor-pointer"
                                                     title="View Fullscreen"
                                                 >
                                                     <Maximize2 className="w-3.5 h-3.5" />
@@ -337,7 +334,8 @@ export default function StudioWorkView({
                                                 <button
                                                     type="button"
                                                     onClick={() => handleDownload(img.url, `flyer-${idx + 1}.png`)}
-                                                    className="w-7 h-7 rounded-lg bg-[#00ff66] text-[#061806] flex items-center justify-center hover:bg-[#36D96F] transition-all cursor-pointer"
+                                                    aria-label={`Download flyer ${idx + 1}`}
+                                                    className="w-9 h-9 rounded-lg bg-[#00ff66] text-[#061806] flex items-center justify-center hover:bg-[#36D96F] transition-all cursor-pointer"
                                                     title="Download"
                                                 >
                                                     <Download className="w-3.5 h-3.5" />

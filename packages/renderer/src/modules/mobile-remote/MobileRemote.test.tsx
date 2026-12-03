@@ -327,6 +327,57 @@ describe('MobileRemote', () => {
         expect(window.location.search).toBe('');
     });
 
+    describe('single-use handoff code (REMOTE_HANDOFF_CODE_LEFT_IN_URL)', () => {
+        const signedOut = () => {
+            vi.mocked(remoteRelayService.isAuthenticated).mockReturnValue(false);
+            mockOnAuthStateChanged.mockImplementation((_auth: unknown, callback: (user: unknown | null) => void) => {
+                callback(null);
+                return vi.fn();
+            });
+        };
+
+        it('removes a failed code from the address bar and keeps other parameters', async () => {
+            signedOut();
+            vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 410, text: async () => 'expired' }));
+            window.history.replaceState({}, '', `/mobile-remote?room=studio&code=${'b'.repeat(64)}#top`);
+
+            renderController();
+
+            expect(await screen.findByText('Pairing Failed')).toBeInTheDocument();
+            expect(window.location.search).toBe('?room=studio');
+            expect(window.location.hash).toBe('#top');
+        });
+
+        it('removes a malformed code too', async () => {
+            signedOut();
+            window.history.replaceState({}, '', '/mobile-remote?code=not-a-valid-code');
+
+            renderController();
+
+            expect(await screen.findByText('Pairing Failed')).toBeInTheDocument();
+            expect(window.location.search).toBe('');
+        });
+
+        it('redeems the code once even when effects run twice (React StrictMode in development)', async () => {
+            signedOut();
+            const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ customToken: 'phone-custom-token' }) });
+            vi.stubGlobal('fetch', fetchMock);
+            window.history.replaceState({}, '', `/mobile-remote?code=${'c'.repeat(64)}`);
+
+            render(
+                <React.StrictMode>
+                    <MobileRemoteProviders>
+                        <MobileRemote />
+                    </MobileRemoteProviders>
+                </React.StrictMode>
+            );
+
+            await waitFor(() => expect(relayMocks.signInWithCustomToken).toHaveBeenCalledTimes(1));
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(screen.queryByText('Pairing Failed')).not.toBeInTheDocument();
+        });
+    });
+
     it('keeps every supported room renderable in a connected Controller session', async () => {
         renderController();
 

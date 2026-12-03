@@ -32,6 +32,9 @@ function makeRelay() {
 
     let commandHandler: CommandHandler | null = null;
     let dispatchHandler: DispatchHandler | null = null;
+    let commandListenerError: ((error: unknown) => void) | null = null;
+    let dispatchListenerError: ((error: unknown) => void) | null = null;
+    const subscriptions = { command: 0, dispatch: 0 };
 
     return {
         pushes,
@@ -42,15 +45,31 @@ function makeRelay() {
         released,
         emitCommand: (cmd: RemoteCommand & { id: string }) => commandHandler?.(cmd),
         emitDispatch: (task: any) => dispatchHandler?.(task),
+        /** Simulates Firestore ending a listener: the handler is dead after its error callback. */
+        failCommandListener: (error: unknown) => {
+            const onError = commandListenerError;
+            commandHandler = null;
+            onError?.(error);
+        },
+        failDispatchListener: (error: unknown) => {
+            const onError = dispatchListenerError;
+            dispatchHandler = null;
+            onError?.(error);
+        },
+        subscriptions,
         relay: {
-            onCommand: (cb: CommandHandler) => {
+            onCommand: (cb: CommandHandler, onError?: (error: unknown) => void) => {
+                subscriptions.command++;
                 commandHandler = cb;
+                commandListenerError = onError ?? null;
                 return () => {
                     commandHandler = null;
                 };
             },
-            onDispatchTask: (cb: DispatchHandler) => {
+            onDispatchTask: (cb: DispatchHandler, onError?: (error: unknown) => void) => {
+                subscriptions.dispatch++;
                 dispatchHandler = cb;
+                dispatchListenerError = onError ?? null;
                 return () => {
                     dispatchHandler = null;
                 };
@@ -577,5 +596,100 @@ describe('StudioExecutorCore lifecycle (G1 sweep)', () => {
         expect(deps.lease.claim).not.toHaveBeenCalledWith('second', expect.anything());
         await relay.emitCommand(cmd({ id: 'late-cmd', text: 'late' }));
         expect(vi.mocked(adapter.executeCommand)).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('StudioExecutorCore relay listener recovery (STUDIO_COMMAND_LISTENER_DEATH_SILENT)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-11-18T21:00:00Z'));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    function build() {
+        const relay = makeRelay();
+        const { adapter } = makeAdapter();
+        const deps = makeDeps(relay, adapter);
+        const core = new StudioExecutorCore(deps);
+        return { core, relay, adapter, deps };
+    }
+
+    const denied = () => Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+
+    it('re-arms a dead command listener so phone commands are processed again', async () => {
+        const { core, relay, adapter, deps } = build();
+        core.start();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(relay.subscriptions.command).toBe(1);
+
+        relay.failCommandListener(denied());
+        // Heartbeat keeps saying "online" while the listener is dead; the gap must be closed.
+        await relay.emitCommand(cmd({ id: 'lost-during-outage' }));
+        expect(adapter.executeCommand).not.toHaveBeenCalled();
+        expect(deps.writeDiagnostic).toHaveBeenCalledWith(
+            'relay_listener_failed',
+            expect.objectContaining({ listener: 'command', code: 'permission-denied', attempt: 1 }),
+        );
+
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(relay.subscriptions.command).toBe(2);
+
+        await relay.emitCommand(cmd({ id: 'after-recovery' }));
+        expect(adapter.executeCommand).toHaveBeenCalledTimes(1);
+        await core.stop();
+    });
+
+    it('re-arms a dead dispatch-task listener', async () => {
+        const { core, relay, adapter } = build();
+        core.start();
+        relay.failDispatchListener(new Error('unavailable'));
+
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(relay.subscriptions.dispatch).toBe(2);
+
+        await relay.emitDispatch({ id: 'task-1', type: 'live_moment', payload: {}, status: 'pending' });
+        expect(adapter.executeDispatchTask).toHaveBeenCalledTimes(1);
+        await core.stop();
+    });
+
+    it('backs off between repeated failures instead of hammering Firestore', async () => {
+        const { core, relay } = build();
+        core.start();
+
+        relay.failCommandListener(denied());
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(relay.subscriptions.command).toBe(2);
+        relay.failCommandListener(denied());
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(relay.subscriptions.command).toBe(2);
+        await vi.advanceTimersByTimeAsync(5 * 60_000);
+        expect(relay.subscriptions.command).toBe(3);
+        await core.stop();
+    });
+
+    it('does not resubscribe after stop()', async () => {
+        const { core, relay } = build();
+        core.start();
+        relay.failCommandListener(denied());
+        await core.stop();
+
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(relay.subscriptions.command).toBe(1);
+    });
+
+    it('a stop→start cycle starts fresh and does not double-subscribe from an old retry', async () => {
+        const { core, relay } = build();
+        core.start();
+        relay.failCommandListener(denied());
+        await core.stop();
+        core.start();
+        expect(relay.subscriptions.command).toBe(2);
+
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(relay.subscriptions.command).toBe(2);
+        await core.stop();
     });
 });

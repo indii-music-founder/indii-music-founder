@@ -80,4 +80,11 @@ describe('MobileMileageModal primitives', () => {
         expect(mocks.addNote).toHaveBeenCalledTimes(1);
         expect(onClose).toHaveBeenCalledTimes(1);
     });
+
+    it('ties each visible label to its field (REMOTE_UI_UNNAMED_CONTROLS)', () => {
+        render(<MobileMileageModal isOpen={true} onClose={vi.fn()} isPaired={true} />);
+        expect(screen.getByLabelText('Where are you heading?').tagName).toBe('INPUT');
+        expect(screen.getByLabelText('Distance (Miles)').tagName).toBe('INPUT');
+        expect(screen.getByLabelText(/Purchase Note \/ Gear Purpose/).tagName).toBe('INPUT');
+    });
 });

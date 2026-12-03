@@ -551,7 +551,9 @@ class RemoteRelayService {
      */
     onResponse(
         commandId: string,
-        callback: (response: RemoteResponse) => void
+        callback: (response: RemoteResponse) => void,
+        // onError (here and on the other listeners): Firestore ends a listener after its error callback.
+        onError?: (error: unknown) => void,
     ): Unsubscribe {
         const ref = getResponsesRef();
         if (!ref) return () => {};
@@ -571,13 +573,14 @@ class RemoteRelayService {
             });
         }, (error) => {
             logger.error('[RemoteRelay] Response listener error:', error);
+            onError?.(error);
         });
     }
 
     /**
      * Listen for ALL responses (phone side — for the full conversation feed).
      */
-    onAllResponses(callback: (responses: RemoteResponse[]) => void): Unsubscribe {
+    onAllResponses(callback: (responses: RemoteResponse[]) => void, onError?: (error: unknown) => void): Unsubscribe {
         const ref = getResponsesRef();
         if (!ref) return () => { };
 
@@ -603,13 +606,14 @@ class RemoteRelayService {
             callback(responses);
         }, (error) => {
             logger.error('[RemoteRelay] onAllResponses listener error:', error);
+            onError?.(error);
         });
     }
 
     /**
      * Listen for ALL commands (phone side — for the full conversation feed).
      */
-    onAllCommands(callback: (commands: RemoteCommand[]) => void): Unsubscribe {
+    onAllCommands(callback: (commands: RemoteCommand[]) => void, onError?: (error: unknown) => void): Unsubscribe {
         const ref = getCommandsRef();
         if (!ref) return () => { };
 
@@ -635,6 +639,7 @@ class RemoteRelayService {
             callback(commands);
         }, (error) => {
             logger.error('[RemoteRelay] onAllCommands listener error:', error);
+            onError?.(error);
         });
     }
 
@@ -689,7 +694,8 @@ class RemoteRelayService {
      * Fires callback whenever the phone sends a new command.
      */
     onCommand(
-        callback: (command: RemoteCommand & { id: string }) => void
+        callback: (command: RemoteCommand & { id: string }) => void,
+        onError?: (error: unknown) => void,
     ): Unsubscribe {
         let unsubFirestore: Unsubscribe = () => {};
         const ref = getCommandsRef();
@@ -709,6 +715,7 @@ class RemoteRelayService {
                 });
             }, (error) => {
                 logger.error('[RemoteRelay] Command listener error:', error);
+                onError?.(error);
             });
         }
 
@@ -770,7 +777,8 @@ class RemoteRelayService {
      * Listen for pending dispatch tasks (desktop side).
      */
     onDispatchTask(
-        callback: (task: AgentDispatchTask & { id: string }) => void
+        callback: (task: AgentDispatchTask & { id: string }) => void,
+        onError?: (error: unknown) => void,
     ): Unsubscribe {
         let unsubFirestore: Unsubscribe = () => {};
         const ref = getDispatchQueueRef();
@@ -790,6 +798,7 @@ class RemoteRelayService {
                 });
             }, (error) => {
                 logger.error('[RemoteRelay] Dispatch task listener error:', error);
+                onError?.(error);
             });
         }
         return unsubFirestore;

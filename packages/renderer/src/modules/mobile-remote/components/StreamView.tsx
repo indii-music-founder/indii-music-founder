@@ -188,12 +188,12 @@ export default function StreamView({
                                         )}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <h4 className={cn(
+                                        <h3 className={cn(
                                             "text-sm font-bold truncate font-sans",
                                             isPlaying ? "text-[#00ff66]" : "text-white"
                                         )}>
                                             {title}
-                                        </h4>
+                                        </h3>
                                         <p className="text-[10px] text-[#8e8e93] font-bold font-mono uppercase tracking-wider mt-0.5">
                                             {new Date(track.timestamp).toLocaleDateString('en-US')}
                                         </p>

@@ -882,7 +882,7 @@ export default function QuickCaptureView({
                         type="submit"
                         aria-label="Save live moment"
                         disabled={!momentText.trim() || isDispatching}
-                        className="absolute right-1.5 w-8 h-8 rounded-xl flex items-center justify-center bg-[#00ff66] text-[#061806] disabled:opacity-40 disabled:bg-white/10 disabled:text-stone-500 transition-all hover:bg-[#36D96F] cursor-pointer"
+                        className="absolute right-1 w-9 h-9 rounded-xl flex items-center justify-center bg-[#00ff66] text-[#061806] disabled:opacity-40 disabled:bg-white/10 disabled:text-stone-500 transition-all hover:bg-[#36D96F] cursor-pointer"
                     >
                         {isDispatching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                     </button>
