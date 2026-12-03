@@ -7,6 +7,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Itinerary, ItineraryStop, ScheduleReview } from '@/modules/touring/types';
 import { formatTouringDate } from '@/modules/touring/itinerary';
 import { TourMap } from '@/modules/touring/components/TourMap';
+import { straightLineLegMiles } from '@/modules/touring/services/TourGeoService';
 
 interface PlanningTabProps {
     startDate: string;
@@ -54,6 +55,8 @@ export const PlanningTab: React.FC<PlanningTabProps> = ({
     const [selectedStop, setSelectedStop] = useState<ItineraryStop | null>(null);
 
 
+    const legMiles = straightLineLegMiles(itinerary?.stops ?? []);
+    const hasGeometry = legMiles.some(miles => miles !== null);
     const hasScheduleConflict = scheduleReview?.hasConflicts === true;
 
     return (
@@ -281,6 +284,7 @@ export const PlanningTab: React.FC<PlanningTabProps> = ({
                                         <th className="p-4 font-semibold">Venue</th>
                                         <th className="p-4 font-semibold">Activity</th>
                                         <th className="p-4 font-semibold">Road Distance</th>
+                                        {hasGeometry && <th className="p-4 font-semibold">Straight Line to Next Stop</th>}
                                         <th className="p-4 font-semibold text-right">Actions</th>
                                     </tr>
                                 </thead>
@@ -305,6 +309,13 @@ export const PlanningTab: React.FC<PlanningTabProps> = ({
                                             <td className="p-4 text-gray-500">
                                                 {stop.distance != null ? `${stop.distance} mi` : 'Not checked'}
                                             </td>
+                                            {hasGeometry && (
+                                                <td className="p-4 text-gray-500">
+                                                    {index === legMiles.length ? 'Last stop' : legMiles[index] == null
+                                                        ? 'Coordinates unavailable'
+                                                        : `${Math.round(legMiles[index]).toLocaleString('en-US')} mi`}
+                                                </td>
+                                            )}
                                             <td className="p-4 text-right">
                                                 <button
                                                     className="text-gray-500 hover:text-white p-1.5 rounded-md hover:bg-gray-700 transition-colors"

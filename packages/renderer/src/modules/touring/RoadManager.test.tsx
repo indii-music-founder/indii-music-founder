@@ -355,6 +355,26 @@ describe('RoadManager', () => {
         expect(screen.getByLabelText('Remove Cleveland, OH')).toBeInTheDocument();
     });
 
+    it('shows coordinate-based distance separately from road mileage and leaves missing legs unknown', () => {
+        setupTouringMock({
+            currentItinerary: {
+                ...savedDraftItinerary,
+                stops: [
+                    { ...savedDraftItinerary.stops[0]!, coordinates: { lat: 42.3314, lng: -83.0458 } },
+                    { ...savedDraftItinerary.stops[1]!, coordinates: { lat: 41.4993, lng: -81.6944 } },
+                    { ...savedDraftItinerary.stops[1]!, id: 'stop-3', city: 'Erie, PA' },
+                ],
+            },
+        });
+        render(<RoadManager />);
+
+        expect(screen.getByRole('columnheader', { name: 'Road Distance' })).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Straight Line to Next Stop' })).toBeInTheDocument();
+        expect(screen.getByRole('cell', { name: '90 mi' })).toBeInTheDocument();
+        expect(screen.getByRole('cell', { name: 'Coordinates unavailable' })).toBeInTheDocument();
+        expect(screen.getAllByRole('cell', { name: 'Not checked' })).toHaveLength(3);
+    });
+
     it('renders newly added waypoints on the map immediately instead of the stale saved stops', () => {
         setupTouringMock({ currentItinerary: savedDraftItinerary });
         render(<RoadManager />);

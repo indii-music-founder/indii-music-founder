@@ -23,6 +23,31 @@ interface RouteMetrics {
     segmentDistances: Array<{ from: string; to: string; distance: number }>;
 }
 
+type Coordinates = NonNullable<ItineraryStop['coordinates']>;
+
+function hasValidCoordinates(value: Coordinates | undefined): value is Coordinates {
+    return Boolean(value && Number.isFinite(value.lat) && Number.isFinite(value.lng)
+        && Math.abs(value.lat) <= 90 && Math.abs(value.lng) <= 180);
+}
+
+export function straightLineMiles(a: Coordinates, b: Coordinates): number {
+    const radians = Math.PI / 180;
+    const halfLatDiff = (b.lat - a.lat) * radians / 2;
+    const halfLngDiff = (b.lng - a.lng) * radians / 2;
+    const haversine = Math.sin(halfLatDiff) ** 2
+        + Math.cos(a.lat * radians) * Math.cos(b.lat * radians) * Math.sin(halfLngDiff) ** 2;
+    return 2 * 3958.8 * Math.asin(Math.sqrt(Math.min(1, haversine)));
+}
+
+export function straightLineLegMiles(stops: ItineraryStop[]): Array<number | null> {
+    return stops.slice(0, -1).map((stop, index) => {
+        const next = stops[index + 1]?.coordinates;
+        return hasValidCoordinates(stop.coordinates) && hasValidCoordinates(next)
+            ? straightLineMiles(stop.coordinates, next)
+            : null;
+    });
+}
+
 export class TourGeoService {
     private state: GeoState = {
         currentLocation: '',
