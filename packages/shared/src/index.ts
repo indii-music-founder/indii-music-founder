@@ -103,6 +103,7 @@ export * from './schemas/administrativeTask.js';
 export * from './schemas/adminLedger.js';
 export * from './schemas/semanticCatalog.js';
 export * from './finance/shareUnits.js';
+export * from './finance/allocateMicros.js';
 export * from './legal/index.js';
 export * from './distribution/mandatoryMetadata.js';
 
