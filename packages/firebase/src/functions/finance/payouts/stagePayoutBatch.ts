@@ -46,6 +46,8 @@ const MAX_PRIOR_BATCHES = 1000;
 const MAX_EARNINGS_PER_BATCH = 5000;
 const MAX_HELD_EARNINGS_RECORDED = 100;
 const CLAIM_READ_CHUNK = 200;
+/** Reading this many balances without finding the end counts as costs still owed. */
+const MAX_RECOUPMENT_BALANCES = 500;
 
 export const NO_MONEY_MOVED_WARNING =
     'Staging moves no money: no Stripe transfer or payout was created or scheduled. Nothing is paid until the owner approves this exact batch.';
@@ -92,6 +94,8 @@ export interface StagePayoutBatchResult {
         carriedForwardMicros: number;
         earningsCount: number;
         earningsNetMicros: number;
+        /** Earnings left for later because allocation has not withheld recoupment from them yet. */
+        awaitingAllocationNetMicros: number;
         heldNetMicros: number;
         heldEarnings: HeldEarnings[];
         recoupmentAppliedMicros: number;
@@ -304,24 +308,42 @@ export async function stagePayoutBatch(
         return typeof source === 'string' && source ? firestore.collection('royalty_report_claims').doc(allocationClaimIdFor(artistId, source, doc.id)) : null;
     });
     const recoupedById = new Map<string, number>();
-    let unallocated = 0;
+    const unallocatedIds = new Set(candidates.filter((_doc, index) => claimRefs[index] === null).map(doc => doc.id));
     const presentRefs = claimRefs.map((ref, index) => ({ ref, id: candidates[index]!.id })).filter((entry): entry is { ref: FirebaseFirestore.DocumentReference; id: string } => entry.ref !== null);
     for (let index = 0; index < presentRefs.length; index += CLAIM_READ_CHUNK) {
         const chunk = presentRefs.slice(index, index + CLAIM_READ_CHUNK);
         const snaps = await firestore.getAll(...chunk.map(entry => entry.ref));
         snaps.forEach((snap, offset) => {
             const amount = snap.exists ? snap.get('recoupmentAppliedMicros') : undefined;
-            if (!snap.exists) unallocated += 1;
+            if (!snap.exists) unallocatedIds.add(chunk[offset]!.id);
             recoupedById.set(chunk[offset]!.id, Number.isSafeInteger(amount) && amount > 0 ? Number(amount) : 0);
         });
     }
-    unallocated += claimRefs.filter(ref => ref === null).length;
-    if (unallocated > 0) warnings.push(`${unallocated} earnings document(s) were never run through royalty allocation, so no recoupment was taken from them.`);
+    // Recoupment is withheld by the allocation step. Paying earnings it has
+    // not seen yet would overpay the owner while costs are still owed, so
+    // those wait (they stay unpaid and are picked up once allocated). With
+    // nothing left to recoup there is nothing to withhold, and they are paid.
+    let payable = candidates;
+    let awaitingAllocationNetMicros = 0;
+    if (unallocatedIds.size > 0) {
+        const balances = await firestore.collection('recoupment_balances').where('userId', '==', artistId).limit(MAX_RECOUPMENT_BALANCES).get();
+        const owesCosts = balances.docs.some(doc => Number.isSafeInteger(doc.get('balanceMicros')) && Number(doc.get('balanceMicros')) > 0)
+            || balances.size >= MAX_RECOUPMENT_BALANCES;
+        if (owesCosts) {
+            payable = candidates.filter(doc => !unallocatedIds.has(doc.id));
+            awaitingAllocationNetMicros = candidates
+                .filter(doc => unallocatedIds.has(doc.id))
+                .reduce((total, doc) => total + ledgerMicros(doc.get('netRevenueMicros'), doc.get('netRevenue')), 0);
+            warnings.push(`WAITING: ${unallocatedIds.size} earnings document(s) (${awaitingAllocationNetMicros} micros) have not been through royalty allocation yet, and costs are still being recouped. They are left for a later payout, after allocation.`);
+        } else {
+            warnings.push(`${unallocatedIds.size} earnings document(s) were never run through royalty allocation; no costs are left to recoup, so they are paid in full.`);
+        }
+    }
 
     const byIsrc = new Map<string, IsrcEarnings & { ids: string[] }>();
     const noIsrc: IsrcEarnings & { ids: string[] } = { netMicros: 0, recoupedMicros: 0, ids: [] };
     let earningsNetMicros = 0;
-    candidates.forEach(doc => {
+    payable.forEach(doc => {
         const data = doc.data() || {};
         const netMicros = ledgerMicros(data.netRevenueMicros, data.netRevenue);
         earningsNetMicros += netMicros;
@@ -362,7 +384,8 @@ export async function stagePayoutBatch(
         payoutPeriod,
         stagedNetMicros,
         carriedForwardMicros,
-        earningsCount: candidates.length,
+        earningsCount: payable.length,
+        awaitingAllocationNetMicros,
         earningsNetMicros,
         heldNetMicros,
         heldEarnings: recordedHeld,
@@ -371,7 +394,7 @@ export async function stagePayoutBatch(
     };
 
     if (legs.length === 0) {
-        warnings.push(candidates.length === 0
+        warnings.push(payable.length === 0
             ? `No unpaid earnings up to ${payoutPeriod} and no carried balances for artist ${artistId}; nothing to stage and no batch was written.`
             : `All ${earningsNetMicros} micros of unpaid earnings are held; nothing to stage and no batch was written.`);
         return { outcome: 'nothing_to_stage', warnings, data: { ...baseData, recipients: [] } };
@@ -443,6 +466,7 @@ export async function stagePayoutBatch(
             carriedForwardMicros,
             heldNetMicros,
             heldEarnings: recordedHeld,
+            awaitingAllocationNetMicros,
             recipientSource: routed.payeeBoundReceiptIds.length > 0 ? 'ledger_payees' : 'artist_sole',
             ledgerReceiptIds: [...routed.soleLineReceiptIds, ...routed.payeeBoundReceiptIds],
             payeeBoundReceiptIds: routed.payeeBoundReceiptIds,

@@ -4327,6 +4327,29 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('users/{userId}/payout_stage_requests/{requestId} (BOS P1 staging requests)', () => {
+        const requestPath = ['users', ALICE_UID, 'payout_stage_requests', 'psr_1'] as const;
+
+        beforeEach(async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), ...requestPath), { artistId: ALICE_UID, payoutPeriod: '2026-03', trigger: 'statement', status: 'staged' });
+            });
+        });
+
+        it('owner can read a request but no client can create, change or delete one', async () => {
+            if (requireEmulator()) return;
+            const aliceDb = verifiedCtx(ALICE_UID).firestore();
+            await assertSucceeds(getDoc(doc(aliceDb, ...requestPath)));
+            await assertFails(setDoc(doc(aliceDb, 'users', ALICE_UID, 'payout_stage_requests', 'psr_2'), { artistId: ALICE_UID, payoutPeriod: '2026-03', trigger: 'mcp', actorUid: ALICE_UID }));
+            await assertFails(updateDoc(doc(aliceDb, ...requestPath), { status: 'queued' }));
+            await assertFails(deleteDoc(doc(aliceDb, ...requestPath)));
+            for (const db of [verifiedCtx(BOB_UID).firestore(), unauthCtx().firestore()]) {
+                await assertFails(getDoc(doc(db, ...requestPath)));
+            }
+        });
+    });
+
     describe('payoutBatches/{batchId} (BOS P1 staged batches)', () => {
         const batchPath = ['payoutBatches', 'batch-1'] as const;
 

@@ -951,6 +951,51 @@ math as the payout path (Jev p=0.88).
 
   Next: unit 5, monthly and on-statement staging triggers.
 
+- **2026-12-03 (P1 unit 5, staging triggers):** §4.2 step 1.
+  - **One staging function holds the Stripe key.** Every trigger records a request at
+    `users/{uid}/payout_stage_requests/{id}` (one per source; a repeat adds nothing).
+    `onPayoutStageRequestCreated`, the only staging function that binds
+    `STRIPE_SECRET_KEY`, stages the batch and writes the outcome on the request: staged,
+    nothing to stage, refused (with the code), or failed. Rules: owner read, no client
+    write.
+  - **ISSUE-1763 found and repaired.** `mcpEndpoint` never had the Stripe key, so every
+    MCP-staged batch came out blocked. The MCP tool now queues a request and returns
+    `queued`, with the request and batch paths. The Finance agent's declaration matches
+    (it gained the optional `idempotencyKey`).
+  - **On statement:** a relay consumer on `royalty_ledger.updated` requests staging of the
+    current month for owners with at least one release paid on each statement. Allocation
+    (`calculateRoyaltyAllocations`) now records a second `royalty_ledger.updated` event
+    (`:2`, `stage: allocated`), once per statement. Staging therefore runs again once
+    recoupment has been withheld.
+  - **Monthly:** `stageMonthlyPayouts` runs at 05:23 UTC on the 3rd. It requests staging of
+    the month that just ended for every owner with a payout schedule, found from the
+    schedules' document paths and paged 500 at a time. Quarterly releases still wait
+    inside staging.
+  - **Earnings that allocation hasn't seen yet wait** while the owner still has a positive
+    recoupment balance. Otherwise the owner would be paid before costs are withheld.
+    Waiting earnings stay unpaid and are picked up later; the batch records
+    `awaitingAllocationNetMicros`. With nothing left to recoup they are paid.
+  - Evidence:
+    - request and trigger tests 8/8; staging 10/10; MCP wrapper 8/8;
+    - allocation event once per statement (tests);
+    - 10/10 mutations caught, after adding the second-statement test that a survivor
+      showed was missing;
+    - rules emulator 405/405;
+    - local Firestore emulator runs with the real Admin SDK:
+      - 601 owners found across three pages of 1,203 schedules; a monthly rerun requested
+        nothing new (real `ALREADY_EXISTS`);
+      - before allocation, with costs owed, statement staging staged nothing;
+      - allocation run twice recorded one event;
+      - the request after allocation staged the batch with recoupment taken once;
+    - firebase + shared 3,531 passed; renderer agent tests 2,465 passed; typecheck, lint
+      (0 errors), file-size, test-quality and ledger checks pass.
+  - Not verified:
+    - the deployed triggers;
+    - the relay delivering to the new consumer in production;
+    - Cloud Scheduler firing.
+
+  Next: unit 6, the owner's payout review and approve screen in Finance.
+
 ---
 
 ## 9. Critical files

@@ -3474,6 +3474,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Requests to stage a payout batch and how each ended. Created by the
+    // server (statement and monthly triggers, MCP); a client cannot create
+    // one, because creating one runs staging with the Stripe key.
+    match /users/{userId}/payout_stage_requests/{requestId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
     // Background-audit task queue carrying pre-filled reconciliation drafts.
     // Owner-scoped and schema-validated; every staged action MUST keep
     // requiresApproval == true — the engine drafts, the human executes.

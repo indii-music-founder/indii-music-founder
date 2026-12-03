@@ -19,6 +19,7 @@ import { inngestEventKey } from '../../config/secrets';
 import { getInngestClient } from '../../lib/inngestClient.js';
 import { createMasterMilestonePushConsumer } from './masterMilestonePush';
 import { createSplitLockRecheckConsumer } from './splitLockRecheck';
+import { createStatementPayoutConsumer } from '../finance/payouts/payoutTriggers';
 
 /**
  * Domain event relay (docs/plans/deel-patterns-bos-plan-2026-11-28.md §2.3).
@@ -67,6 +68,7 @@ export class PermanentDeliveryError extends Error {
 export const DOMAIN_EVENT_CONSUMERS: readonly DomainEventConsumer[] = [
     createMasterMilestonePushConsumer(),
     createSplitLockRecheckConsumer(),
+    createStatementPayoutConsumer(),
 ];
 
 export interface DeliveryDispatch {

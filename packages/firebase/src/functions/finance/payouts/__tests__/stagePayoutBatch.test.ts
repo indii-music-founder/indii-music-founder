@@ -79,6 +79,23 @@ describe('stagePayoutBatch', () => {
         expect(april.data.stagedNetMicros).toBe(4_000_000);
     });
 
+    it('leaves earnings allocation has not seen for later while costs are still owed, and pays them once nothing is owed', async () => {
+        seedScheduledRelease();
+        seedEarning('e1', 10_000_000, { isrc: 'USABC2600001', recouped: 0 });
+        seedEarning('fresh', 5_000_000, { isrc: 'USABC2600001' });
+        fake.docs.set('recoupment_balances/recoup_1', { userId: OWNER, balanceMicros: 3_000_000 });
+
+        const owed = await stage();
+        expect(fake.docs.get(`payoutBatches/${owed.data.payoutBatchId}`)!.earningsDocIds).toEqual(['e1']);
+        expect(owed.data.awaitingAllocationNetMicros).toBe(5_000_000);
+        expect(owed.warnings.join(' ')).toContain('WAITING: 1 earnings document(s) (5000000 micros)');
+
+        fake.docs.set('recoupment_balances/recoup_1', { userId: OWNER, balanceMicros: 0 });
+        const clear = await stage();
+        expect(fake.docs.get(`payoutBatches/${clear.data.payoutBatchId}`)!.earningsDocIds).toEqual(['e1', 'fresh']);
+        expect(clear.data.awaitingAllocationNetMicros).toBe(0);
+    });
+
     it('does not treat earnings in an unapproved batch as paid', async () => {
         seedScheduledRelease();
         seedEarning('e1', 10_000_000, { isrc: 'USABC2600001', recouped: 0 });

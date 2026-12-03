@@ -88,12 +88,13 @@ export const CALCULATE_RECOUPMENT_DECLARATION: FunctionDeclaration = {
 
 export const STAGE_STRIPE_PAYOUTS_DECLARATION: FunctionDeclaration = {
     name: 'stage_stripe_payouts',
-    description: 'Stage a royalty payout figure for one month and check each recipient’s payout account, for later human approval. Never moves money.',
+    description: 'Queue staging of one month’s royalty payout batch. Staging finishes in the background, and the batch appears in Finance for the owner to review and approve. Never moves money.',
     parameters: {
         type: 'OBJECT',
         properties: {
             artistId: { type: 'STRING', description: "The artist's user id (the signed-in artist)." },
             payoutPeriod: { type: 'STRING', description: 'Payout month in YYYY-MM format.' },
+            idempotencyKey: { type: 'STRING', description: 'Optional 8-128 character key so a retry does not queue staging twice.' },
         },
         required: ['artistId', 'payoutPeriod'],
     },

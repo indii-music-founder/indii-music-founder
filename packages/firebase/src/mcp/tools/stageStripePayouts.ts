@@ -1,31 +1,30 @@
-import { failedOperationResult, operationResult, requireString, toolResponse } from '../helpers.js';
+import { randomUUID } from 'node:crypto';
+import * as admin from 'firebase-admin';
+import { failedOperationResult, operationResult, optionalIdempotencyKey, requireString, toolResponse } from '../helpers.js';
 import { IndiiMcpTool } from '../types.js';
-import {
-    NOTHING_STAGED_WARNING,
-    PAYOUT_PERIOD_PATTERN,
-    StageRefusal,
-    stagePayoutBatch,
-} from '../../functions/finance/payouts/stagePayoutBatch.js';
+import { NOTHING_STAGED_WARNING, PAYOUT_PERIOD_PATTERN, payoutBatchIdFor } from '../../functions/finance/payouts/stagePayoutBatch.js';
+import { requestPayoutStaging } from '../../functions/finance/payouts/stagingRequests.js';
 
 /**
- * MCP entry to payout staging. Every rule lives in
- * functions/finance/payouts/stagePayoutBatch.ts (shared with the scheduled and
- * statement-driven triggers); this only authorizes the caller and maps the
- * result. Never moves money.
+ * MCP entry to payout staging. Staging asks Stripe whether each payee can be
+ * paid, and only the staging-request function holds the Stripe key
+ * (ISSUE-1763), so this records a staging request and returns at once. The
+ * batch then appears in Finance for the owner to review and approve. Every
+ * staging rule lives in functions/finance/payouts/. Never moves money.
  */
 
 const TOOL_NAME = 'stage_stripe_payouts';
-const RESOURCE_TYPE = 'payout_batch';
 
 export const stageStripePayouts: IndiiMcpTool = {
     name: TOOL_NAME,
     description:
-        'Stages a royalty payout batch from real Firestore earnings, locked split receipts and payout schedules for the owner to approve. Never moves money — creates no Stripe transfer or payout.',
+        'Queues staging of a royalty payout batch from real Firestore earnings, locked split receipts and payout schedules, for the owner to review and approve in Finance. Never moves money — creates no Stripe transfer or payout.',
     inputSchema: {
         type: 'object',
         properties: {
             artistId: { type: 'string', description: 'Must equal the authenticated caller uid (admins may act on behalf of an artist).' },
             payoutPeriod: { type: 'string', description: 'Payout period in YYYY-MM format.' },
+            idempotencyKey: { type: 'string', description: 'Optional. Repeating a call with the same key queues nothing new.' },
         },
         required: ['artistId', 'payoutPeriod'],
     },
@@ -34,7 +33,7 @@ export const stageStripePayouts: IndiiMcpTool = {
         const fail = (code: string, message: string, retryable: boolean, warnings?: string[]) => toolResponse(failedOperationResult({
             tool: TOOL_NAME,
             actorUid,
-            resourceType: RESOURCE_TYPE,
+            resourceType: 'payout_stage_request',
             resourceId: 'none',
             code,
             message,
@@ -44,9 +43,11 @@ export const stageStripePayouts: IndiiMcpTool = {
 
         let artistId: string;
         let payoutPeriod: string;
+        let idempotencyKey: string | undefined;
         try {
             artistId = requireString(args, 'artistId', 200);
             payoutPeriod = requireString(args, 'payoutPeriod', 16);
+            idempotencyKey = optionalIdempotencyKey(args);
         } catch (error) {
             return fail('INVALID_ARGUMENT', error instanceof Error ? error.message : 'Invalid arguments.', false);
         }
@@ -61,22 +62,33 @@ export const stageStripePayouts: IndiiMcpTool = {
         }
 
         try {
-            const result = await stagePayoutBatch({ artistId, payoutPeriod, actorUid, trigger: 'mcp' });
-            const staged = result.outcome === 'staged';
+            const { requestId, created } = await requestPayoutStaging(admin.firestore(), {
+                artistId,
+                payoutPeriod,
+                trigger: 'mcp',
+                actorUid,
+                sourceId: `mcp:${actorUid}:${idempotencyKey ?? randomUUID()}`,
+            });
+            const payoutBatchId = payoutBatchIdFor(artistId, payoutPeriod);
             return toolResponse(operationResult({
                 tool: TOOL_NAME,
                 actorUid,
-                status: 'succeeded',
-                resourceType: RESOURCE_TYPE,
-                resourceId: result.data.payoutBatchId ?? 'none',
-                ...(staged && result.data.status !== 'carried_forward' ? { approvalRequired: true } : {}),
-                warnings: result.warnings,
-                ...(staged ? { evidence: [{ type: 'firestore_document', reference: `payoutBatches/${result.data.payoutBatchId}` } as never] } : {}),
-                data: { ...result.data },
+                status: 'queued',
+                resourceType: 'payout_stage_request',
+                resourceId: requestId,
+                ...(idempotencyKey ? { idempotencyKey } : {}),
+                warnings: [
+                    created ? 'Staging was queued; it usually finishes within a minute.' : 'This staging request was already queued; nothing new was queued.',
+                    'Queuing moves no money. The owner reviews the batch in Finance and must approve it before anyone is paid.',
+                ],
+                evidence: [
+                    { type: 'firestore_document', reference: `users/${artistId}/payout_stage_requests/${requestId}` } as never,
+                    { type: 'firestore_document', reference: `payoutBatches/${payoutBatchId}` } as never,
+                ],
+                data: { artistId, payoutPeriod, requestId, payoutBatchId, queued: created },
             }));
         } catch (error) {
-            if (error instanceof StageRefusal) return fail(error.code, error.message, error.retryable, [NOTHING_STAGED_WARNING]);
-            return fail('LEDGER_READ_FAILED', error instanceof Error ? error.message : 'Payout staging failed reading Firestore ledgers.', true, [NOTHING_STAGED_WARNING]);
+            return fail('QUEUE_FAILED', error instanceof Error ? error.message : 'Could not queue payout staging.', true, [NOTHING_STAGED_WARNING]);
         }
     },
 };
