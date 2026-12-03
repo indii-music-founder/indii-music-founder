@@ -1,3 +1,4 @@
+import { useNetworkQuality } from '@/hooks/useNetworkQuality';
 import React, { useRef } from 'react';
 import { DailyItemProps, arePropsEqual } from '@/modules/creative/video/components/DailyItem.utils';
 
@@ -8,6 +9,7 @@ export const DailyItem = React.memo<DailyItemProps>(({
     onDragStart,
     duration = 4
 }) => {
+    const { isLowBandwidth } = useNetworkQuality();
     const videoRef = useRef<HTMLVideoElement>(null);
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -19,6 +21,7 @@ export const DailyItem = React.memo<DailyItemProps>(({
 
     const handleMouseEnter = () => {
         // ⚡ Bolt Optimization: Only play video on hover to save resources
+        if (isLowBandwidth) return;
         videoRef.current?.play().catch(() => {
             // Ignore auto-play errors (e.g. if user hasn't interacted with document yet)
         });
@@ -59,12 +62,12 @@ export const DailyItem = React.memo<DailyItemProps>(({
             {video.url.startsWith('data:image') || video.url.includes('placehold') ? (
                 <img src={video.url} alt={video.prompt} loading="lazy" decoding="async" className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
             ) : (
-                // ⚡ Bolt Optimization: Use preload="metadata" to avoid downloading full video until needed
+                // ⚡ Bolt Optimization: Use preload={isLowBandwidth ? 'none' : 'metadata'} to avoid downloading full video until needed
                 <video
                     ref={videoRef}
                     src={video.url}
                     className="w-full h-full object-cover"
-                    preload="metadata"
+                    preload={isLowBandwidth ? 'none' : 'metadata'}
                     muted
                     playsInline
                     loop

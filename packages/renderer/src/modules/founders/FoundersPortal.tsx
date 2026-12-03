@@ -262,7 +262,7 @@ export default function FoundersPortal() {
                                 </div>
 
                                 <p className="mt-8 text-gray-500 text-sm md:text-xs font-mono leading-relaxed">
-                                    By downloading indii, you agree to the Founders Agreement and Alpha Testing terms.
+                                    Review the Founders Agreement and Alpha Testing terms before joining. Downloading alone does not record your agreement.
                                 </p>
                             </>
                         ) : (

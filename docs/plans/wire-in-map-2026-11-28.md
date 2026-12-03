@@ -155,3 +155,142 @@ These were removed on `claude/prune-unreachable-renderer` (deleted 2026-11-28 un
 | — | `hooks/useReducedMotion.ts`, `hooks/useVirtualList.ts`, `hooks/useLazyLoad.tsx`, `hooks/useKeyboardNav.ts`, `hooks/useSessionTimeout.ts` | Generic hooks; wire where a screen needs them |
 | — | `lib/formatters.ts`, `utils/geocode.ts`, `utils/classNameUtils.ts`, `core/config/branding.ts` | Generic helpers; wire where a screen needs them |
 | — | `services/analytics/analytics-queries.ts`, `services/agent/tools/shared/ToolValidator.ts`, `services/agent/specialists/debug-tools.ts`, `modules/registration/adapters/automationResult.ts` | Unverified; check for a live caller before wiring |
+
+
+## Continuation audit — 2026-11-30
+
+All 129 original candidates are accounted for below. This is a source audit, not a claim that the entire feature backlog is implemented or production-tested. Five dormant primitives now have real consumers. Other candidates remain explicitly pending, reusable, development-only, or alternatives. No stubs were mounted just to make an import graph green.
+
+already connected: 15 | needs implementation: 60 | alternative retained: 32 | connected: 5 | development only: 5 | reusable helper: 12
+
+| Candidate | State | Evidence / remaining contract |
+| --- | --- | --- |
+| `modules/dashboard/components/RecentProjects.tsx` | already connected | Production import: `modules/dashboard/components/CustomDashboardWidgets.tsx` |
+| `core/components/ui/ThemeToggle.tsx` | needs implementation | No light-theme token system; setting alone has no effect. |
+| `modules/debug/useErrorReporting.ts` | already connected | Production import: `core/App.tsx`, `modules/debug/useBugReport.ts`, `modules/debug/index.ts` |
+| `services/marketing/CommunityWebhookService.ts` | needs implementation | Needs authenticated backend dispatch and platform configuration; browser CSP blocks hosts and errors are swallowed. |
+| `core/components/SidecarStatus.tsx` | needs implementation | No production writer supplies sidecar health; cannot claim healthy. |
+| `modules/dashboard/components/ChatMessages.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `components/layout/ModuleDashboard.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `components/shared/SessionTimeoutOverlay.tsx` | needs implementation | Click-to-dismiss curtain is not reauthentication. |
+| `modules/merchandise/hooks/usePerformanceMonitor.ts` | needs implementation | Only dormant PerformanceOverlay imports it; dev-only diagnostics measure RAF cadence, not canvas rendering FPS. |
+| `modules/dashboard/components/OrganizationSelector.tsx` | needs implementation | Organization switching remains intentionally dev-gated. |
+| `core/components/ApiKeyErrorModal.tsx` | needs implementation | Client API-key entry was removed; backend admission owns credentials. |
+| `modules/observability/components/CircuitBreakerPanel.tsx` | already connected | Production import: `modules/observability/ObservabilityDashboard.tsx` |
+| `components/shared/DoNotSellToggle.tsx` | already connected | Production import: `modules/settings/settings-panel/PrivacySection.tsx` |
+| `modules/creative/components/veo/VeoSettingsPanel.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/settings/components/DownloadHub.tsx` | already connected | Production import: `modules/settings/settings-panel/DesktopSection.tsx` |
+| `modules/publishing/hooks/useDistributorConnections.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/creative/components/ImageSubMenu.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/social/components/UserProfileHeader.tsx` | already connected | Production import: `modules/social/components/SocialFeed.tsx` |
+| `hooks/useLanguage.ts` | already connected | Production import: `components/shared/LanguageSelector.tsx` |
+| `modules/merchandise/components/RecentDesignItem.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/marketing/components/IntelligenceEnhancePostModal.tsx` | already connected | Production import: `modules/marketing/components/EditableCopyModal.tsx` |
+| `services/legal/ContractSnippetStore.ts` | needs implementation | Root contract_snippets has no rules contract; seed clauses grant perpetual blanket rights. Requires reviewed owner-scoped library. |
+| `components/agent/ReflectionPanel.tsx` | needs implementation | Starts paid refinement without cancellation/account fencing; existing reflection service is consumed by agent execution. |
+| `modules/core/components/CinematicTransition.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/dashboard/components/DataStorageManager.tsx` | already connected | Production import: `modules/dashboard/components/CustomDashboardWidgets.tsx` |
+| `services/creative/EPKGeneratorService.ts` | needs implementation | creative EPK portal is a separate unwired persistence path; live marketing EPKGenerator exporter and publicist service already exist. |
+| `modules/dashboard/components/StatsRibbon.tsx` | already connected | Production import: `modules/dashboard/components/CustomDashboardWidgets.tsx` |
+| `modules/publishing/components/MultiDistributorProgress.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/merchandise/components/ScenarioBuilder.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/intelligence/OCRService.ts` | needs implementation | Local CDN OCR path differs from backend ReceiptOCRService; no secure upload/processing consumer. |
+| `modules/publishing/hooks/useEarnings.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `service-worker.ts` | needs implementation | Vite PWA owns service-worker registration; do not register a second worker. |
+| `modules/marketing/hooks/useTrackIngestion.ts` | needs implementation | No reachable production consumer confirmed. Must establish host, data authority and failure behavior before connecting. |
+| `services/agent/orchestration/NegotiationOrchestrator.ts` | needs implementation | Single-agent AGREED substring ends bilateral negotiation; cannot represent agreement or human consent. |
+| `modules/dashboard/components/KnowledgeBaseList.tsx` | already connected | Production import: `modules/dashboard/components/CustomDashboardWidgets.tsx` |
+| `services/security/PrivateVaultService.ts` | needs implementation | Only dormant CEOSyncService consumes it; do not add a second vault without verified recovery semantics. |
+| `services/video/VideoRenderOrchestrator.ts` | needs implementation | Superseded by explicit editor render through RenderService/private canonical project compilation. |
+| `modules/creative/video/components/BriefingStep.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/audio/AudioVisualDirectionService.ts` | needs implementation | Separate acoustic-to-token judgment needs an explicit creative host and artist consent to apply direction. |
+| `services/image/IntelligenceImagePromptService.ts` | needs implementation | Alternative prompt builders; EditingService already owns editing modes and prompt sanitation. |
+| `services/knowledge/SamplePlatforms.ts` | needs implementation | sample_platforms data has no production catalog/curation contract. |
+| `services/agent/orchestration/MastraService.ts` | needs implementation | Legacy linear graph adapter; WorkflowLab and orchestration/AgentGraphService are live graph authoring/execution. |
+| `modules/core/components/RateLimitBackpressure.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/legal/DigitalSignatureService.ts` | needs implementation | Legacy external-envelope path; current split-sheet signing uses AgreementSigningService and server-owned receipts. |
+| `services/audio/CopyrightFilterService.ts` | needs implementation | Registry access explicitly throws; needs secured fingerprint registry integration, not a clearance promise. |
+| `services/marketing/PrintDispatchService.ts` | needs implementation | Writes print_jobs/promoter_pitches but has no confirmed dispatch contract; live print pipeline owns print work. |
+| `services/distribution/YouTubeDataService.ts` | needs implementation | Requires OAuth2 provider authorization and a specific editing consumer; current distribution uses backend workers. |
+| `hooks/useSonicBridge.ts` | connected | Connected: Desktop settings folder watcher; explicit start/stop, native request fence. |
+| `services/legal/NotarizeService.ts` | needs implementation | All provider operations throw; secured notarization backend and provider contract absent. |
+| `modules/onboarding/components/WhiteGloveIngestionHub.tsx` | already connected | Production import: `modules/files/FileDashboard.tsx` |
+| `services/social/SocialPostingService.ts` | needs implementation | No reachable production consumer confirmed. Must establish host, data authority and failure behavior before connecting. |
+| `services/distribution/proprietary-ingestion/EarningsProcessor.ts` | needs implementation | Barrel-exported but no live processing caller confirmed; backend earnings ingestion owns financial evidence. |
+| `modules/observability/components/SchedulerStatusPanel.tsx` | already connected | Production import: `modules/observability/ObservabilityDashboard.tsx` |
+| `services/distribution/proprietary-ingestion/IngestionIdentity.ts` | needs implementation | Barrel-exported but no live caller confirmed; current canonical IdentifierService owns identifiers. |
+| `services/distribution/BatchDeliveryService.ts` | needs implementation | No authenticated recipient-specific batch dispatcher; local filesystem APIs alone do not prove delivery. |
+| `services/finance/MultiCurrencyService.ts` | needs implementation | No trusted rate feed writes setRates; Finance MultiCurrencyLedger is the live surface. |
+| `services/legal/PandaDocService.ts` | needs implementation | Only dormant DigitalSignatureService and LODService reference it. No artist signing consumer; current split sheets are in-app. |
+| `components/agent/StreamingAgentCard.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/publishing/LODService.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/agent/AgentAPIClient.ts` | needs implementation | Unauthenticated /api/agent/{id}/trigger path lacks matching gateway; live AgentService owns execution. |
+| `services/collaboration/CollaborationService.ts` | needs implementation | Separate session model is not wired to current Meeting Rooms membership/rules contract. |
+| `services/distribution/SubmissionTriageService.ts` | needs implementation | REJECT_SILENT/AUTO_APPROVE guesses cannot substitute for release admission; no submission review consumer. |
+| `services/distribution/distrokid/DistroKidPackageBuilder.ts` | needs implementation | Legacy browser filesystem package path; current DistributionService and package builder registry own packaging. |
+| `services/agent/AgentContextBridge.ts` | needs implementation | Legacy instrument quota/client approval bridge; current AgentExecutor/ToolPoolAssembler owns tools and server authority. |
+| `types/UserMemory.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/distribution/cdbaby/CDBabyPackageBuilder.ts` | needs implementation | Legacy browser filesystem package path; current distributor adapter owns packaging. |
+| `services/security/CEOSyncService.ts` | needs implementation | Bulk client backup/restore requires validated owner-scoped schema, encrypted object rules, conflict and overwrite UX. |
+| `components/shared/LanguageSelector.tsx` | already connected | Production import: `modules/settings/settings-panel/AppearanceSection.tsx` |
+| `modules/merchandise/components/ShowroomStage.tsx` | needs implementation | No reachable production consumer confirmed. Must establish host, data authority and failure behavior before connecting. |
+| `services/audio/ClientPitchTracker.ts` | needs implementation | Unnormalized autocorrelation and fixed half-second notes are not verified transcription; composition_drafts lacks consumer. |
+| `services/distribution/VinylPressingService.ts` | needs implementation | Campaign storage is not manufacturing fulfillment; provider/order/payment contracts absent. |
+| `modules/agent/components/SecurityDashboard.tsx` | needs implementation | Hardcoded Armor Active badge is unsupported; observability uses actual service state. |
+| `services/catalog/SemanticCatalogFilterService.ts` | connected | Connected: CatalogSearchTab explicit mood/style search, all loaded tracks batched, text fallback disclosed. |
+| `modules/merchandise/components/PerformanceOverlay.tsx` | needs implementation | Dev-only fixed overlay needs explicit diagnostic toggle; not artist functionality. |
+| `services/legal/LegalAuditService.ts` | needs implementation | Client-authored root ledger is not authoritative evidence; current agreements store server signature receipts. |
+| `modules/touring/hooks/useTourGeo.ts` | needs implementation | Only dormant TourGeoService data; touring dashboard has current location/routing surfaces. |
+| `services/agent/SessionTools.ts` | needs implementation | Separate namespace queue model lacks active authenticated session caller; current Meeting Room/Boardroom dispatch owns context. |
+| `services/agent/IndiiNucleus.ts` | needs implementation | Alternative orchestration stack; active AgentService context pipeline already owns routing/memory. |
+| `services/distribution/proprietary-ingestion/validation/ingestionSchema.ts` | needs implementation | Alternative schema with no consumer; current shared conformance checks own acceptance. |
+| `services/video/VeoTimelineIngestBridge.ts` | connected | Connected: GeneratedScenesImport in VideoEditor; measured segments, atomic append and undo, account/project fence. |
+| `modules/marketing/tools.ts` | needs implementation | No reachable production consumer confirmed. Must establish host, data authority and failure behavior before connecting. |
+| `services/agent/memory/MemoryInboxWatcher.ts` | needs implementation | Automatic filesystem ingestion needs opt-in, selected authorized path and correct account lifecycle; not enabled implicitly. |
+| `services/intelligence/M5LocalFirstService.ts` | needs implementation | Preferences have no actual local inference transport consumer; do not promise local privacy via a toggle. |
+| `services/analytics/EventBusService.ts` | needs implementation | Duplicate analytics bus; core/events and server BOS event relay are current consumers. |
+| `hooks/usePowerMonitor.ts` | connected | Connected: background CanvasRenderer battery/reduced-motion frame loop. |
+| `services/agent/memory/MemorySearch.ts` | needs implementation | Scores only a recent bounded subset and swallows read failure; dashboard and AlwaysOnMemoryEngine already provide live memory retrieval. |
+| `services/agent/memory/WikiLinter.ts` | already connected | `services/agent/memory/WikiCompiler.ts` invokes lint. |
+| `services/distribution/types/persistence.ts` | needs implementation | No reachable production consumer confirmed. Must establish host, data authority and failure behavior before connecting. |
+| `services/legal/LegalArchiverService.ts` | needs implementation | Root legal_agreements collection lacks a deployed read/write contract; current immutable agreement records live under users/{uid}/agreements. |
+| `services/distribution/symphonic/SymphonicPackageBuilder.ts` | needs implementation | Legacy browser filesystem package path; current distributor adapter owns packaging. |
+| `modules/distribution/components/ReleaseStatusList.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `core/theme/departmentRegistry.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/intelligence/graph/types.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/desktop/components/DesktopWidget.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/core/components/GodModeCanvas.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/core/components/GenerativeUIMorpher.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/intelligence/graph/AgentGraphService.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/publicist/components/StatsTicker.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/touring/services/TourGeoService.ts` | needs implementation | Synthetic generated heatmap data is not a real audience source. |
+| `services/audio/export/DAWExportService.ts` | needs implementation | No artist export host; verify generated file interoperability before adding another exporter. |
+| `services/agent/WorkflowCoordinator.ts` | needs implementation | Returns DELEGATED_TO_AGENT sentinel without execution; superseded by AgentService. |
+| `hooks/useGestures.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/creative/video/components/IdeaStep.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `hooks/useE2EEncryption.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/merchandise/components/MerchCanvas.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/publishing/components/EarningsBreakdown.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `hooks/useNetworkQuality.ts` | connected | Connected: Files video preload and DailyItem hover preview honor Data Saver. |
+| `modules/distribution/components/TerritoryRightsPanel.tsx` | needs implementation | Delivery mapper ignores territory-specific splits; requires signed rights model and server/DSP mapping before exposing override controls. |
+| `services/design/templates.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `utils/test-harness.ts` | development only | Debug/stress harness or stub; not an artist-facing feature. |
+| `services/distribution/proprietary-ingestion/DDEXStressTest.ts` | development only | Debug/stress harness or stub; not an artist-facing feature. |
+| `modules/distribution/verify-ui.ts` | development only | Debug/stress harness or stub; not an artist-facing feature. |
+| `services/security/verify-credentials.ts` | development only | Debug/stress harness or stub; not an artist-facing feature. |
+| `lib/promptSanitizer.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/intelligence/observability/TraceService.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `components/shared/GlobalKeyboardShortcuts2.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `hooks/useReducedMotion.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
+| `hooks/useVirtualList.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
+| `hooks/useLazyLoad.tsx` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
+| `hooks/useKeyboardNav.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
+| `hooks/useSessionTimeout.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
+| `lib/formatters.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
+| `utils/geocode.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
+| `utils/classNameUtils.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
+| `core/config/branding.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
+| `services/analytics/analytics-queries.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
+| `services/agent/tools/shared/ToolValidator.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
+| `services/agent/specialists/debug-tools.ts` | development only | Debug/stress harness or stub; not an artist-facing feature. |
+| `modules/registration/adapters/automationResult.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |

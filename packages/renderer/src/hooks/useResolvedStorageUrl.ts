@@ -38,6 +38,8 @@ export function useResolvedStorageUrl(uri?: string | null): ResolvedStorageUrlSt
             }
 
             setResolvedState({ uri, url: resolved, error: null });
+        }).catch(() => {
+            if (!cancelled) setResolvedState({ uri, url: '', error: 'Unable to load this stored asset. Try again.' });
         });
 
         return () => {

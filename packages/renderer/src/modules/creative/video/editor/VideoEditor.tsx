@@ -1,4 +1,5 @@
 import { SocialClipPanel } from '@/modules/creative/video/editor/components/SocialClipPanel';
+import { GeneratedScenesImport } from '@/modules/creative/video/editor/components/GeneratedScenesImport';
 import React from 'react';
 import { useVideoEditorStore } from '@/modules/creative/video/store/videoEditorStore';
 import { HistoryItem } from '@/core/store/slices/creative';
@@ -265,6 +266,7 @@ export const VideoEditor: React.FC<VideoEditorProps> = ({ initialVideo }) => {
                 </div>
             )}
             <SocialClipPanel flushSave={flushSave} />
+            <GeneratedScenesImport video={initialVideo} />
             <StudioToolbar
                 className="bg-gray-900 border-gray-800"
                 left={

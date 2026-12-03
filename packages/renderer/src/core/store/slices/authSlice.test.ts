@@ -1,3 +1,4 @@
+import { STUDIO_TERMS_VERSION } from '@/services/legal/termsAcceptance';
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createStore, type StoreApi } from 'zustand';
@@ -43,10 +44,10 @@ vi.mock('@/services/firebase', () => ({
 
 // Mock Firestore (though mostly integration level, we test basic call)
 vi.mock('firebase/firestore', () => ({
-    doc: vi.fn(),
+    doc: vi.fn(() => ({ path: "users/test-user" })),
     getDoc: vi.fn().mockResolvedValue({ exists: () => false }),
     setDoc: vi.fn(),
-    serverTimestamp: vi.fn()
+    serverTimestamp: vi.fn(() => "server-timestamp")
 }));
 
 describe('AuthSlice', () => {
@@ -222,11 +223,24 @@ describe('AuthSlice', () => {
     // signUpWithEmail
     // ============================================================================
     describe('signUpWithEmail', () => {
+        it('requires explicit acceptance of the current terms before calling Firebase', async () => {
+            await expect(useStore.getState().signUpWithEmail('new@example.com', 'password123')).rejects.toThrow('Terms of Service');
+            await expect(useStore.getState().signUpWithEmail('new@example.com', 'password123', { version: 'old', accepted: true })).rejects.toThrow('Terms of Service');
+            expect(createUserWithEmailAndPassword).not.toHaveBeenCalled();
+            expect(setDoc).not.toHaveBeenCalled();
+        });
+        it('records which document the person explicitly accepted', async () => {
+            vi.mocked(createUserWithEmailAndPassword).mockResolvedValueOnce({ user: { uid: 'new-artist', email: 'new@example.com' } } as UserCredential);
+            await useStore.getState().signUpWithEmail('new@example.com', 'password123', { version: STUDIO_TERMS_VERSION, accepted: true });
+            expect(setDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+                uid: 'new-artist', termsAcceptance: expect.objectContaining({ version: STUDIO_TERMS_VERSION, documentPath: '/terms', method: 'signup_checkbox' }),
+            }), { merge: true });
+        });
         it('should call Firebase createUserWithEmailAndPassword', async () => {
             vi.mocked(createUserWithEmailAndPassword).mockResolvedValueOnce({} as unknown as UserCredential);
             const { signUpWithEmail } = useStore.getState();
 
-            await signUpWithEmail('new@example.com', 'password123');
+            await signUpWithEmail('new@example.com', 'password123', { version: STUDIO_TERMS_VERSION, accepted: true });
 
             expect(createUserWithEmailAndPassword).toHaveBeenCalledWith(expect.anything(), 'new@example.com', 'password123');
         });
@@ -236,7 +250,7 @@ describe('AuthSlice', () => {
             vi.mocked(createUserWithEmailAndPassword).mockRejectedValueOnce(error);
             const { signUpWithEmail } = useStore.getState();
 
-            await expect(signUpWithEmail('existing@example.com', 'password123')).rejects.toThrow();
+            await expect(signUpWithEmail('existing@example.com', 'password123', { version: STUDIO_TERMS_VERSION, accepted: true })).rejects.toThrow();
 
             expect(useStore.getState().authError).toBe('An account with this email already exists. Try signing in instead.');
         });
@@ -246,7 +260,7 @@ describe('AuthSlice', () => {
             vi.mocked(createUserWithEmailAndPassword).mockRejectedValueOnce(error);
             const { signUpWithEmail } = useStore.getState();
 
-            await expect(signUpWithEmail('new@example.com', '123')).rejects.toThrow();
+            await expect(signUpWithEmail('new@example.com', '123', { version: STUDIO_TERMS_VERSION, accepted: true })).rejects.toThrow();
 
             expect(useStore.getState().authError).toBe('Password must be at least 6 characters.');
         });

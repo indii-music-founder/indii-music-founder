@@ -1,3 +1,4 @@
+import { STUDIO_TERMS_PATH, STUDIO_TERMS_VERSION } from '@/services/legal/termsAcceptance';
 import React, { useState, useEffect } from 'react';
 import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
@@ -88,7 +89,9 @@ export default function LoginForm() {
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [dateOfBirth, setDateOfBirth] = useState('');
+    const [termsAccepted, setTermsAccepted] = useState(false);
     const [isForgotPassword, setIsForgotPassword] = useState(false);
+    const legalOrigin = window.location.protocol === 'file:' ? 'https://app.indii.music' : '';
     const showGuestLogin = isFirebaseE2EMockEnabled();
     const isFounderSource = typeof window !== 'undefined' &&
         (window.location.search.includes('source=founder') ||
@@ -167,6 +170,10 @@ export default function LoginForm() {
         if (!email || !password) return;
 
         if (isSignUpMode) {
+            if (!termsAccepted) {
+                useStore.setState({ authError: 'Read and agree to the Terms of Service before creating an account.' });
+                return;
+            }
             // COPPA Age Gate (Item 305)
             if (!dateOfBirth) {
                 useStore.setState({ authError: 'Date of birth is required to create an account.' });
@@ -198,7 +205,7 @@ export default function LoginForm() {
                         surface: 'renderer_login',
                     });
                 }
-                await signUpWithEmail(email, password);
+                await signUpWithEmail(email, password, { accepted: termsAccepted, version: STUDIO_TERMS_VERSION });
                 if (isFounderSource) {
                     await trackFounderFunnelEvent('founder_auth_completed', {
                         variant: 'signup',
@@ -229,6 +236,16 @@ export default function LoginForm() {
         }
     };
 
+
+    const termsCheckbox = isSignUpMode && (
+        <label className="flex items-start gap-3 text-sm text-gray-300">
+            <input type="checkbox" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)} required className="mt-1" />
+            <span>
+                I agree to the <a href={legalOrigin + STUDIO_TERMS_PATH} target="_blank" rel="noopener noreferrer" className="underline">Terms of Service</a>
+                {' '}and have read the <a href={legalOrigin + '/privacy'} target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a>.
+            </span>
+        </label>
+    );
 
     return (
         <div className="relative flex min-h-[100dvh] w-full flex-col items-center overflow-x-hidden overflow-y-auto bg-black px-4 py-4 text-white sm:py-8">
@@ -334,6 +351,8 @@ export default function LoginForm() {
                                             />
                                         </div>
                                     </div>
+
+                                    {termsCheckbox}
 
                                     {authError && (
                                         <motion.p
@@ -485,6 +504,8 @@ export default function LoginForm() {
                                     )}
                                 </AnimatePresence>
 
+                                {termsCheckbox}
+
                                 {authError && (
                                     <motion.p
                                         role="alert"
@@ -564,7 +585,7 @@ export default function LoginForm() {
 
             {/* Footer */}
             <div className="absolute bottom-8 left-0 w-full text-center text-xs text-gray-500 font-mono tracking-widest uppercase pointer-events-none px-4">
-                <a href="/privacy" className="hover:text-gray-400 transition-colors pointer-events-auto">Privacy Policy</a> • <a href="/terms" className="hover:text-gray-400 transition-colors pointer-events-auto">Terms of Service</a> • © 2026 New Detroit Music LLC
+                <a href={legalOrigin + '/privacy'} target="_blank" rel="noopener noreferrer" className="hover:text-gray-400 transition-colors pointer-events-auto">Privacy Policy</a> • <a href={legalOrigin + STUDIO_TERMS_PATH} target="_blank" rel="noopener noreferrer" className="hover:text-gray-400 transition-colors pointer-events-auto">Terms of Service</a> • © 2026 New Detroit Music LLC
             </div>
         </div>
     );

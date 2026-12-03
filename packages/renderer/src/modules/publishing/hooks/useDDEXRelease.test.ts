@@ -109,6 +109,7 @@ describe('useDDEXRelease.submitRelease (ISSUE-964)', () => {
     it('only marks metadata_complete after packaging actually succeeds', async () => {
         mockRunAgent.mockResolvedValue({ text: 'Packaged successfully' });
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         act(() => { result.current.updateAssets({ audioFile: VALID_AUDIO_FILE, coverArt: VALID_COVER_ART }); });
 
         let returnedId = '';
@@ -126,6 +127,7 @@ describe('useDDEXRelease.submitRelease (ISSUE-964)', () => {
     it('carries canonical master identity and ISRC into the durable DDEX packaging record', async () => {
         mockRunAgent.mockResolvedValue({ text: 'Packaged successfully' });
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         act(() => {
             result.current.updateMetadata({ isrc: 'USABC2600001' });
             result.current.updateAssets({
@@ -168,6 +170,7 @@ describe('useDDEXRelease.submitRelease (ISSUE-964)', () => {
     it('marks packaging_failed with the real error instead of silently advancing to complete', async () => {
         mockRunAgent.mockRejectedValue(new Error('Publishing agent unavailable'));
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         act(() => { result.current.updateAssets({ audioFile: VALID_AUDIO_FILE, coverArt: VALID_COVER_ART }); });
 
         await act(async () => {
@@ -188,6 +191,7 @@ describe('useDDEXRelease.submitRelease (ISSUE-964)', () => {
     it('refuses packaging and records repair state when the backend artwork audit is not compliant', async () => {
         mockAuditArtwork.mockResolvedValue({ data: { status: 'non_compliant' } });
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         act(() => { result.current.updateAssets({ audioFile: VALID_AUDIO_FILE, coverArt: VALID_COVER_ART }); });
 
         await act(async () => {
@@ -206,6 +210,7 @@ describe('useDDEXRelease.submitRelease (ISSUE-964)', () => {
             .mockResolvedValueOnce({ text: 'Packaged successfully' });
 
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         act(() => { result.current.updateAssets({ audioFile: VALID_AUDIO_FILE, coverArt: VALID_COVER_ART }); });
 
         await act(async () => {
@@ -227,6 +232,7 @@ describe('useDDEXRelease.submitRelease (ISSUE-964)', () => {
 
     it('rejects an undersized cover before creating a packaging draft', async () => {
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         act(() => {
             result.current.updateAssets({
                 audioFile: VALID_AUDIO_FILE,
@@ -293,6 +299,7 @@ describe('useDDEXRelease.uploadAsset (ISSUE-963)', () => {
             value: async () => bytes.buffer,
         });
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
 
         let returnedUrl = '';
         await act(async () => {
@@ -314,6 +321,7 @@ describe('useDDEXRelease.uploadAsset (ISSUE-963)', () => {
 
     it('rejects a lossy audio file before uploading any bytes', async () => {
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         const mp3File = new File(['fake-mp3-bytes'], 'master.mp3', { type: 'audio/mpeg' });
 
         await act(async () => {
@@ -336,6 +344,7 @@ describe('useDDEXRelease.uploadAsset (ISSUE-963)', () => {
         vi.stubGlobal('AudioContext', FailingAudioContext);
 
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         const corruptWav = new File(['not-really-audio'], 'corrupt.wav', { type: 'audio/wav' });
 
         await act(async () => {
@@ -357,6 +366,7 @@ describe('useDDEXRelease.uploadAsset (ISSUE-963)', () => {
         vi.stubGlobal('Image', FailingImage);
 
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         const corruptImage = new File(['not-really-an-image'], 'cover.png', { type: 'image/png' });
 
         await act(async () => {
@@ -376,6 +386,7 @@ describe('useDDEXRelease.uploadAsset (ISSUE-963)', () => {
         }
         vi.stubGlobal('Image', ValidImage);
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         const cover = new File(['png'], 'cover.png', { type: 'image/png' });
 
         await act(async () => { await result.current.uploadAsset('cover', cover); });
@@ -420,6 +431,7 @@ describe('useDDEXRelease.uploadCoverByUrl (created-asset cover art, no file roun
 
     it('content-addresses a dropped image URL as cover art and sets width/height', async () => {
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         let url: string | undefined;
         await act(async () => {
             url = await result.current.uploadCoverByUrl('https://example.com/created-cover.png');
@@ -479,6 +491,7 @@ describe('useDDEXRelease in the personal workspace (ISSUE-1696)', () => {
 
     it('uploads the master for a solo artist with no organization', async () => {
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
 
         await act(async () => { await result.current.uploadAsset('audio', validWav()); });
 
@@ -489,6 +502,7 @@ describe('useDDEXRelease in the personal workspace (ISSUE-1696)', () => {
 
     it('saves a personal release with orgId "personal", which the rules accept and Distribution lists by owner', async () => {
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         act(() => { result.current.updateAssets({ audioFile: VALID_AUDIO_FILE, coverArt: VALID_COVER_ART }); });
 
         await act(async () => { await result.current.submitRelease(); });
@@ -501,6 +515,7 @@ describe('useDDEXRelease in the personal workspace (ISSUE-1696)', () => {
         mockStoreState.currentOrganizationId = 'org-not-loaded';
         mockStoreState.organizations = [{ id: 'org-1', name: 'Test Org' }];
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
         act(() => { result.current.updateAssets({ audioFile: VALID_AUDIO_FILE, coverArt: VALID_COVER_ART }); });
 
         await act(async () => {
@@ -514,11 +529,28 @@ describe('useDDEXRelease in the personal workspace (ISSUE-1696)', () => {
     it('shows a storage failure in the wizard instead of only logging it', async () => {
         mockPersistMaster.mockRejectedValueOnce(new Error('storage/unauthorized'));
         const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
 
         await act(async () => {
             await expect(result.current.uploadAsset('audio', validWav())).rejects.toThrow('storage/unauthorized');
         });
 
         expect(result.current.submitError).toBe('Audio upload failed: storage/unauthorized');
+    });
+});
+
+
+describe('release declaration gate', () => {
+    it('keeps an unanswered disclosure invalid and refuses direct submission before any write', async () => {
+        vi.clearAllMocks(); useOrganizationWorkspace();
+        const { result } = renderHook(() => useDDEXRelease());
+        expect(result.current.metadata.aiGeneratedContent).toBeUndefined();
+        expect(result.current.isStepValid('ai_disclosure')).toBe(false);
+        act(() => result.current.updateAssets({ audioFile: VALID_AUDIO_FILE, coverArt: VALID_COVER_ART }));
+        await expect(result.current.submitRelease()).rejects.toThrow('Choose how this recording was made');
+        expect(mockAddDoc).not.toHaveBeenCalled(); expect(mockRunAgent).not.toHaveBeenCalled();
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: true, isPartiallyAIGenerated: false } }));
+        expect(result.current.isStepValid('ai_disclosure')).toBe(false);
+        await expect(result.current.submitRelease()).rejects.toThrow('does not distribute');
     });
 });

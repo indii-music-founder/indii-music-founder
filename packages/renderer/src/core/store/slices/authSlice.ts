@@ -1,3 +1,4 @@
+import { hasCurrentTermsAcceptance, STUDIO_TERMS_PATH, STUDIO_TERMS_VERSION } from '@/services/legal/termsAcceptance';
 import { logger } from '@/utils/logger';
 
 import { StateCreator } from 'zustand';
@@ -182,7 +183,7 @@ export interface AuthSlice {
     // Actions
     loginWithGoogle: () => Promise<void>;
     loginWithEmail: (email: string, pass: string) => Promise<void>;
-    signUpWithEmail: (email: string, pass: string) => Promise<void>;
+    signUpWithEmail: (email: string, pass: string, acceptance?: { version: string; accepted: boolean }) => Promise<void>;
     loginAsGuest: () => Promise<void>;
     logout: () => Promise<void>;
     resetPassword: (email: string) => Promise<void>;
@@ -230,7 +231,12 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
         }
     },
 
-    signUpWithEmail: async (email: string, pass: string) => {
+    signUpWithEmail: async (email: string, pass: string, acceptance) => {
+        if (!hasCurrentTermsAcceptance(acceptance)) {
+            const message = 'Read and agree to the Terms of Service before creating an account.';
+            set({ authError: message, authLoading: false });
+            throw new Error(message);
+        }
         try {
             set({ authLoading: true, authError: null });
             const userCred = await wrappedCreateUserWithEmailAndPassword(auth, email, pass);
@@ -242,6 +248,12 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
                     uid: userCred.user.uid,
                     email: userCred.user.email,
                     displayName: '',
+                    termsAcceptance: {
+                        version: STUDIO_TERMS_VERSION,
+                        documentPath: STUDIO_TERMS_PATH,
+                        method: 'signup_checkbox',
+                        acceptedAt: serverTimestamp(),
+                    },
                     createdAt: serverTimestamp(),
                     updatedAt: serverTimestamp(),
                 }, { merge: true });

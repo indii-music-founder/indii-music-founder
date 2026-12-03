@@ -23,6 +23,10 @@ export class DDEXBuilder {
      * Build IngestionNotification XML from JSON
      */
     buildIngestionNotification(ern: IngestionNotificationMessage): string {
+        if (ern.action !== 'Takedown' && [...ern.releaseList, ...ern.resourceList.filter(resource => resource.resourceType === 'SoundRecording')]
+            .some(item => item.aiGenerationInfo?.isFullyAIGenerated || item.aiGenerationInfo?.containsAi === 'All')) {
+            throw new Error('indii.music does not distribute fully AI-generated recordings.');
+        }
         const rootTagName = ern.action === 'Takedown' ? 'ern:PurgeReleaseMessage' : 'ern:NewReleaseMessage';
 
         const xmlObj = {

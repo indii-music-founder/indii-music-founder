@@ -8,9 +8,8 @@ import { INGESTION_CONFIG } from '@/core/config/ingestion';
 import { IdentifierService } from '@/services/identity/IdentifierService';
 import { ddexBuilder } from '@indii/shared';
 
-/** Shown to the artist when a recording they declared as fully AI-generated is submitted. */
-export const FULLY_GENERATED_RECORDING_REFUSED =
-    'indii.music does not distribute fully AI-generated recordings. This release was not created.';
+import { validateReleaseDisclosure } from '@/services/distribution/releaseDisclosure';
+export { FULLY_GENERATED_RECORDING_REFUSED } from '@/services/distribution/releaseDisclosure';
 
 /**
  * IngestionNotification Service
@@ -35,9 +34,8 @@ export class IngestionNotificationService {
         try {
             // Every release is built here, so this is where the "human-made music only" rule is enforced.
             // A takedown must still be possible for anything already delivered.
-            if (metadata.aiGeneratedContent?.isFullyAIGenerated && options?.action !== 'Takedown') {
-                return { success: false, error: FULLY_GENERATED_RECORDING_REFUSED };
-            }
+            const disclosureError = validateReleaseDisclosure(metadata.aiGeneratedContent);
+            if (disclosureError && options?.action !== 'Takedown') return { success: false, error: disclosureError };
 
             const { DISTRIBUTORS } = await import('@/core/config/distributors');
             const distributor = (DISTRIBUTORS[distributorKey as keyof typeof DISTRIBUTORS] || DISTRIBUTORS.merlin)!;
@@ -127,7 +125,7 @@ export class IngestionNotificationService {
         }
 
         const required = [
-            { tag: 'NewReleaseMessage', label: '<NewReleaseMessage> root element' },
+            { tag: xml.includes('<ern:PurgeReleaseMessage') || xml.includes('<PurgeReleaseMessage') ? 'PurgeReleaseMessage' : 'NewReleaseMessage', label: 'Release message root element' },
             { tag: 'MessageHeader', label: '<MessageHeader> block' },
             { tag: 'MessageId', label: '<MessageId> identifier' },
             { tag: 'MessageSender', label: '<MessageSender> party' },

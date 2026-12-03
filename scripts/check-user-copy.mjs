@@ -19,7 +19,8 @@ const COPY_ATTRS = new Set(['title', 'alt', 'placeholder', 'label', 'description
  */
 export const LEGAL_TERM_EXCEPTIONS = {
   'packages/renderer/src/modules/legal/components/CreatorProtectionCenter.tsx': 3,
-  'packages/renderer/src/modules/publishing/components/ReleaseWizard.tsx': 11,
+  'packages/renderer/src/modules/publishing/components/ReleaseWizard.tsx': 4,
+  'packages/renderer/src/modules/publishing/components/ReleaseDisclosureStep.tsx': 7,
 };
 
 /** Text inside a JSX expression is rendered copy only when the expression is a child, not a prop. */
