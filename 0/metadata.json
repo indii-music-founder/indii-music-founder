@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8Y0WR3KJ2YXNGC0N2TVNEGB",
+  "session_id": "01a1fe89-e417-72d2-b6da-b49c57099ffc",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-03T13:18:34.529226Z",
+  "branch": "codex/boardroom-discussion-viewport-20261203",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".agent/skills/error_memory/ERROR_LEDGER.md",
+    "docs/PLATINUM_QUALITY_STANDARDS.md",
+    "docs/plans/boardroom-modernization-plan-2026-11-19.md",
+    "packages/renderer/src/modules/boardroom/BoardroomModule.tsx"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.2-sol",
+  "turn_id": "f4c226e6c318",
+  "checkpoint_transcript_start": 8234,
+  "transcript_lines_at_start": 8234,
+  "compact_transcript_start": 1120,
+  "token_usage": {
+    "input_tokens": 268779,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 11025408,
+    "output_tokens": 4569,
+    "api_call_count": 48,
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 106556,
+    "layers": {
+      "betterleaks": 17,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 5,
+      "credentialed_uri": 10,
+      "entropy": 119835,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 20
+  }
+}
