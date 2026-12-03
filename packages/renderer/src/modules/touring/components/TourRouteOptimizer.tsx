@@ -7,6 +7,7 @@ import { useToast } from '@/core/context/ToastContext';
 import { useTouring } from '@/modules/touring/hooks/useTouring';
 import { createTouringStopId } from '@/modules/touring/itinerary';
 import { TourMap } from '@/modules/touring/components/TourMap';
+import { straightLineMiles } from '@/modules/touring/services/TourGeoService';
 
 interface City {
     id: string;
@@ -66,14 +67,6 @@ const CITY_POOL: City[] = [
     { id: 'kan', name: 'Kansas City', state: 'MO', lat: 39.0997, lng: -94.5786 },
 ];
 
-function haversine(a: City, b: City): number {
-    const R = 3958.8; // miles
-    const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-    const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-    const h = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
-    return 2 * R * Math.asin(Math.sqrt(h));
-}
-
 function optimizeRoute(cities: City[]): City[] {
     if (cities.length <= 2) return [...cities];
     const unvisited = [...cities];
@@ -85,7 +78,7 @@ function optimizeRoute(cities: City[]): City[] {
         let bestIdx = 0;
         let bestDistance = Infinity;
         unvisited.forEach((city, i) => {
-            const dist = haversine(last, city);
+            const dist = straightLineMiles(last, city);
             if (dist < bestDistance) { bestDistance = dist; bestIdx = i; }
         });
         route.push(unvisited.splice(bestIdx, 1)[0]!);
@@ -121,7 +114,7 @@ export function TourRouteOptimizer() {
 
     const totalDistance = useMemo(() => {
         let d = 0;
-        for (let i = 0; i < route.length - 1; i++) d += haversine(route[i]!, route[i + 1]!);
+        for (let i = 0; i < route.length - 1; i++) d += straightLineMiles(route[i]!, route[i + 1]!);
         return Math.round(d);
     }, [route]);
 
@@ -301,7 +294,7 @@ export function TourRouteOptimizer() {
                         <AnimatePresence>
                             {route.map((city, idx) => {
                                 const nextCity = route[idx + 1];
-                                const dist = nextCity ? Math.round(haversine(city, nextCity)) : null;
+                                const dist = nextCity ? Math.round(straightLineMiles(city, nextCity)) : null;
                                 return (
                                     <div key={city.id}>
                                         <motion.div

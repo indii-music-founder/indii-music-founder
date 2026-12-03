@@ -123,7 +123,7 @@ Jev: 10 calls, 147,861 input / 6,381 output tokens.
 | 0.86 | 63 | `modules/core/components/GenerativeUIMorpher.tsx` |  |
 | 0.59 | 93 | `services/intelligence/graph/AgentGraphService.ts` |  |
 | 0.56 | 33 | `modules/publicist/components/StatsTicker.tsx` |  |
-| 0.42 | 169 | `modules/touring/services/TourGeoService.ts` |  |
+| 0.42 | 169 | `modules/touring/services/TourGeoService.ts` | Connected for straight-line mileage between saved itinerary stops with coordinates. Audience data and live routing remain open. |
 | 0.42 | 194 | `services/audio/export/DAWExportService.ts` |  |
 | 0.36 | 168 | `services/agent/WorkflowCoordinator.ts` |  |
 
