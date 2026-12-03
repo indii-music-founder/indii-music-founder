@@ -2760,7 +2760,10 @@ service cloud.firestore {
             ((newClear == oldClear && newLast == oldLast) || (oldClear != null && newClear == null && newLast == oldClear))) ||
           (newEpoch == oldEpoch + 1 && newClear is string && newClear != oldClear && newClear != oldLast && newLast == oldLast && resource.data.get('deletingAt', null) == null);
       }
-      allow read, delete: if isAuthenticated() && resource.data.get('userId', null) == request.auth.uid;
+      // Creating a conversation first reads its new id in a transaction, so a get of a
+      // missing document must be allowed. Existing conversations stay owner-only.
+      allow get: if isAuthenticated() && (resource == null || resource.data.get('userId', null) == request.auth.uid);
+      allow list, delete: if isAuthenticated() && resource.data.get('userId', null) == request.auth.uid;
       allow create: if isVerifiedUser() && ownerCreateIsValid('userId') && validMessageGeneration(request.resource.data) &&
         request.resource.data.get('messageEpoch', 0) == 0 && request.resource.data.get('clearingOperation', null) == null && request.resource.data.get('lastClearedOperation', null) == null;
       allow update: if isVerifiedUser() && ownerUpdateIsValid('userId') && validMessageGeneration(request.resource.data) && validGenerationTransition() &&

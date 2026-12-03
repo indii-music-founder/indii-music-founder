@@ -1,5 +1,7 @@
 # Boardroom Modernization Plan (living, agent-neutral) — 2026-11-19
 
+> **2026-11-30 conversation persistence (ISSUE-1760):** Recovered Claude's unfinished transaction-read rule repair on `codex/meeting-room-persistence`. New conversations wait for parent creation before subscribing to messages and report save failures. Local CI and the production build passed on the preceding base. Production acceptance requires deployment and a signed-in reload check. Cross-account room invitations remain a separate product proposal requiring membership and private-context boundaries.
+
 > **2026-11-28 integration:** `codex/merge-all-to-main-20261128` integrates the ISSUE-1710 routing deadlines: 45 seconds for intent with read-only fallback, 90 seconds for planning with a visible timeout, and immediate Stop propagation. Local validation passed: full typecheck, lint (0 errors / 254 warnings), 1,724 Vitest files / 13,804 tests, 386 Firestore rules tests, and the production build. Signed-in acceptance remains unverified.
 
 > For Claude, Gemini, Codex, Droid, Jules, Antigravity. Read `CLAUDE.md` / `AGENTS.md` first.

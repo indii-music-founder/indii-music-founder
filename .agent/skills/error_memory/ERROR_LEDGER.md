@@ -5,6 +5,13 @@
 - **Viewport:** Fixed 1200 × 900 captures were enlarged and clipped in the workspace. Bound remote viewport dimensions, resize with the visible pane, contain the screenshot and map pointer input against its actual image rectangle.
 - **Acceptance:** Compilation and pure boundary checks are structural evidence. Multi-window transfer, resized pointer input, archive save and downstream reuse require genuine UI verification before closure.
 
+## 2026-11-30 Rules denied the read that precedes every create (RULES_MISSING_DOC_GET)
+
+- **Bug:** `createSession` reads the new id inside its transaction. The `sessions` read rule dereferences `resource.data`, which is null for a missing document, so every new conversation was denied and lost on reload (ISSUE-1760).
+- **Why it hid:** The mock harness bypasses the transaction, unit tests mock the service, and the rules tests seeded the document first with rules disabled.
+- **Fix:** Split `get` from `list`; allow `get` when `resource == null`. Listen for messages only after the parent exists.
+- **Prevention:** A rules test for a create must run the same operation the client runs, including its preceding read. A mock-backed pass says nothing about persistence; check that a new item survives a reload on a real account.
+
 ## 2026-11-30 Arcjet trial expiry missed request-quota continuity (ARCJET_TRIAL_QUOTA_CLASSIFICATION)
 
 - **Evidence:** `analyticsExchangeToken` logged `[resource_exhausted] trial quota exceeded` on 2026-11-30 at 17:44:44 UTC with `protected_requests (2532/500000 requests)` and `total_requests (2532/500000 requests)`. The quota classifier required usage at or above the cap, so the authenticated exchange returned `SECURITY_UNAVAILABLE` instead of using the existing distributed limiter.

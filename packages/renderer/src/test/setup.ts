@@ -834,6 +834,7 @@ vi.mock('@react-three/drei', () => ({
 // Mock ToastContext globally — mirrors the full ToastContextType API so
 // components calling toast.success()/error()/etc. don't crash in tests.
 vi.mock('@/core/context/ToastContext', () => ({
+    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
     useToast: vi.fn(() => ({
         addToast: vi.fn(),
         removeToast: vi.fn(),
