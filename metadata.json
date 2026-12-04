@@ -29,14 +29,14 @@
     }
   },
   "redaction": {
-    "replacements": 322,
+    "replacements": 323,
     "layers": {
       "betterleaks": 0,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 12,
       "credentialed_uri": 0,
-      "entropy": 273,
+      "entropy": 274,
       "key_context": 37,
       "provider_token": 0,
       "shell_stdin": 0
