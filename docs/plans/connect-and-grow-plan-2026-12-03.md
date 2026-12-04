@@ -166,7 +166,7 @@ Stated so the offer matches the product. Verified in code unless marked.
 
 | # | Today | Fix |
 |---|---|---|
-| T1 | Contract analyzer calls the model from the browser at temperature 1.0 (`modules/legal/LegalDashboard.tsx:100-160`); hardened `legal/analyzeContract.ts` has no caller | route through the callable |
+| T1 | Downgraded on closer reading. The contract analyzer uses the same client intelligence path as every agent feature, and temperature 1.0 is the server convention too. What is true: `legal/analyzeContract.ts` is deployed with no caller, so the analysis exists twice | owner decides: retire the callable or move the screen onto it (ISSUE-1770, low) |
 | T2 | `finance/components/RoyaltiesPrediction.tsx` invents its chart: 280 streams/day per release, a 1.1%/day decay, a platform split, $0.004/stream (`:21`, `:46-54`). `MultiCurrencyLedger.tsx:19` hardcodes exchange rates | real data or an honest empty state (E5 replaces the first) |
 | T3 | Mission and roadmap say 7 distributor adapters; `DistributorService.ts:55-58` registers 4. Believe, ONErpm, UnitedMasters exist, unregistered | verify and register, or correct the claim |
 | T4 | 21 of 25 capabilities on agent cards (`services/agent/a2a/cards/`: `finance.royalty`, `finance.tax`, `finance.accounting`, `legal.contracts`, `legal.compliance`) have no code | back each with an existing service, or remove until built |
@@ -263,5 +263,7 @@ Client-to-server function names, agent tool grants, security-rule coverage for e
 - **2026-12-04 (repair 2, ISSUE-1793, partial):** same branch. `PaymentReturnNotice` tells a buyer what happened on return from Stripe, from the server record only. Built for the founder seat and subscriptions; credit pack and marketplace say they cannot be confirmed yet. Evidence: 29 unit tests and a signed-out browser check of the cancelled and confirming states. Remaining: credit pack and marketplace confirmation, deploy, a genuine test-mode purchase.
 - **2026-12-04 (withdrawn):** ISSUE-1775 (bucket named in the DDEX acknowledgement trigger) is documented practice, not a defect.
 - **2026-12-04 (merge with main):** the payment-confirmation issue was renumbered from ISSUE-1768 to ISSUE-1793, because the P5 collaborator funnel landed on `main` as ISSUE-1768 (pull request 1114). That work (collaborator view, `CollaborationsPage`, signing page and Stripe Connect changes) overlaps Track B and ISSUE-1783: recheck both against it before starting any Track B slice.
+- **2026-12-04 (repair 3, ISSUE-1777, partial):** branch `claude/firestore-indexes-1777`, stacked on the first. Seven composite indexes declared, with a coverage test. Remaining: deploy and confirm each screen loads.
+- **2026-12-04 (corrected):** ISSUE-1770 downgraded to low; ISSUE-1769 needs a multi-item server checkout, not a rewire (the server sells one product per session).
 - **Next, in order:** finish ISSUE-1793 (credit pack, marketplace) → §6.1 truth and safety fixes → Track A ∥ Track B → S0 → Track C → Track D ∥ Track E.
 - **Blocked on the owner:** the decisions in §9. The ones that gate the first sale are how the admin dashboard is run and whether the invitation requirement stays for the first ten founders.

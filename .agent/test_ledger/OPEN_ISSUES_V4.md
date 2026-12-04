@@ -5025,16 +5025,20 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Impact:** With the flag on, checking out a cart is refused or read as a subscription request.
 - **Fix:** Route the cart through `createMarketplaceCheckout`; remove the mis-named wrapper.
 - **Acceptance:** A genuine account buys a marketplace item in Stripe test mode from the cart before the flag is turned on.
+- **Scope note (2026-12-04):** this is not a rewire. `createMarketplaceCheckout` sells one product per Stripe session (`productId`, quantity 1) and reserves inventory for it; the cart holds several items. A cart checkout needs a server function that reserves and prices every line in one transaction.
 
 ### ISSUE-1770: Contract analyzer calls the model from the browser and skips its hardened callable
 
 - **Status:** 🔴 OPEN
-- **Severity:** 🟠 HIGH
+- **Severity:** 🟢 LOW (corrected 2026-12-04; was HIGH)
 - **Module:** `packages/renderer/src/modules/legal/LegalDashboard.tsx`, `packages/firebase/src/legal/analyzeContract.ts`
 - **Evidence:** `LegalDashboard.tsx:100-160` reads the file in the browser and calls `AI.generateContent` directly at `temperature: 1.0`. The callable `analyzeContract` (App Check, Arcjet, pinned model) has no caller in any package.
 - **Impact:** The risk score for the same contract can change between runs, and the request skips the server's protections.
 - **Fix:** Send the file to `analyzeContract`; keep the likeness-clause review as a second step on its result.
 - **Acceptance:** The same contract analysed twice by a genuine account returns the same score; the browser makes no direct model call.
+- **Correction (2026-12-04, on reading the code before changing it):** two parts of the evidence above do not hold. (1) `AI.generateContent` is `FirebaseIntelligenceService`, the client path every agent feature uses, not an unprotected direct call; this screen is not an exception. (2) `temperature: 1.0` is the convention across the server functions as well, and `analyzeContract` uses it too, so routing through the callable would not make the score repeatable. What remains true: `analyzeContract` is built, exported and deployed with no caller, so there are two implementations of the same analysis.
+- **Fix (revised):** owner decision: retire the unused callable, or move the screen onto it so the prompt lives on the server. No change made.
+- **Acceptance (revised):** one implementation remains.
 
 ### ISSUE-1771: Three finance and marketing views show invented numbers
 
