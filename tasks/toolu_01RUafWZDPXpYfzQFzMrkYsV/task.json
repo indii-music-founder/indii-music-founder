@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01RUafWZDPXpYfzQFzMrkYsV",
+  "agent_id": "aab66688ddc3ef820",
+  "subagent_type": "Explore",
+  "task_description": "Fact-check sweep claims",
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 57125,
+    "cache_read_tokens": 253088,
+    "output_tokens": 4903,
+    "api_call_count": 6
+  },
+  "started_at": "2026-12-03T18:56:18.901182-05:00",
+  "completed_at": "2026-12-03T18:57:28.857187-05:00"
+}
