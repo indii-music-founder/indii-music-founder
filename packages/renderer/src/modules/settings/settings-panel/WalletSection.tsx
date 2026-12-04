@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useStore, StoreState } from '@/core/store';
+import { rememberPendingCreditSession } from '@/services/payment/paymentReturn';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '@/core/context/ToastContext';
 import { MembershipService } from '@/services/MembershipService';
@@ -164,37 +165,18 @@ export const WalletSection: React.FC = () => {
 
         setPurchasingPackId(pack.id);
         try {
-            // Attempt Stripe checkout session creation via Cloud Function
-            try {
-                const session = await MembershipService.createCreditCheckoutSession(pack.id, pack.credits);
-                if (session?.checkoutUrl) {
-                    window.location.href = session.checkoutUrl;
-                    return;
-                }
-            } catch (stripeErr) {
-                logger.warn('[WalletSection] Stripe checkout session initiation failed, falling back to direct credit grant:', stripeErr);
+            // Credits are granted only by the Stripe webhook after payment. If checkout
+            // cannot start, nothing is added and the buyer is told so (ISSUE-1795).
+            const session = await MembershipService.createCreditCheckoutSession(pack.id, pack.credits);
+            if (!session?.checkoutUrl) {
+                throw new Error('No checkout URL returned from server.');
             }
-
-            // Fallback for offline/test environments
-            const refId = `pi_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-            const result = await MembershipService.addCredits(
-                pack.credits,
-                `${pack.name} Purchase ($${(pack.priceUsdCents / 100).toFixed(2)})`,
-                'PURCHASE',
-                refId,
-                user.uid
-            );
-
-            if (result.success) {
-                setBalance(result.balanceAfter);
-                showToast(`Successfully added ${pack.credits.toLocaleString()} credits to your wallet!`, 'success');
-                void loadWalletData(true);
-            } else {
-                showToast(result.error || 'Failed to complete credit purchase.', 'error');
-            }
+            // Lets the return notice match this purchase to its server record (ISSUE-1793).
+            rememberPendingCreditSession(session.sessionId);
+            window.location.href = session.checkoutUrl;
         } catch (err) {
-            logger.error('[WalletSection] Error purchasing pack:', err);
-            showToast('Transaction could not be completed.', 'error');
+            logger.error('[WalletSection] Credit pack checkout could not be started:', err);
+            showToast('Checkout could not be started. No credits were added and nothing was charged.', 'error');
         } finally {
             setPurchasingPackId(null);
         }

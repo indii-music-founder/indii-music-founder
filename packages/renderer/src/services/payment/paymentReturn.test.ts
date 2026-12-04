@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+    clearPendingCreditSession,
     describePaymentReturn,
     isVerifiablePaymentReturn,
     parsePaymentReturn,
+    readPendingCreditSession,
+    rememberPendingCreditSession,
     stripPaymentReturnParams,
     PAYMENT_CONFIRMATION_WINDOW_MS,
     type PaymentReturn,
@@ -79,5 +82,37 @@ describe('describePaymentReturn', () => {
         expect(isVerifiablePaymentReturn(pack)).toBe(false);
         expect(describePaymentReturn(pack, 'confirmed', 0).phase).toBe('unverified');
         expect(describePaymentReturn({ kind: 'purchase', outcome: 'success' }, 'unknown', 0).phase).toBe('unverified');
+    });
+});
+
+describe('credit pack returns', () => {
+    const PACK: PaymentReturn = { kind: 'credit_pack', outcome: 'success' };
+
+    it('can be confirmed only when this tab remembers which checkout it started', () => {
+        expect(isVerifiablePaymentReturn(PACK)).toBe(false);
+        expect(isVerifiablePaymentReturn({ ...PACK, creditSessionId: 'not-a-session' })).toBe(false);
+        expect(isVerifiablePaymentReturn({ ...PACK, creditSessionId: 'cs_test_1' })).toBe(true);
+    });
+
+    it('waits for the server record, then confirms the credits', () => {
+        const known: PaymentReturn = { ...PACK, creditSessionId: 'cs_test_1' };
+        expect(describePaymentReturn(known, 'unknown', 0).phase).toBe('confirming');
+        const confirmed = describePaymentReturn(known, 'confirmed', 0);
+        expect(confirmed.phase).toBe('confirmed');
+        expect(confirmed.body).toContain('credits');
+    });
+
+    it('remembers, reads and clears one pending checkout, and ignores anything that is not a Stripe session id', () => {
+        clearPendingCreditSession();
+        expect(readPendingCreditSession()).toBeNull();
+
+        rememberPendingCreditSession('javascript:alert(1)');
+        expect(readPendingCreditSession()).toBeNull();
+
+        rememberPendingCreditSession('cs_live_a1B2c3');
+        expect(readPendingCreditSession()).toBe('cs_live_a1B2c3');
+
+        clearPendingCreditSession();
+        expect(readPendingCreditSession()).toBeNull();
     });
 });

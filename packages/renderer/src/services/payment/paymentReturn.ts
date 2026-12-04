@@ -13,6 +13,12 @@ export type PaymentReturnOutcome = 'success' | 'cancelled';
 export interface PaymentReturn {
     kind: PaymentReturnKind;
     outcome: PaymentReturnOutcome;
+    /**
+     * Stripe session id of the credit pack checkout this browser tab started.
+     * The return URL does not carry it, so the wallet remembers it before the
+     * redirect. Without it a credit pack return cannot be matched to a record.
+     */
+    creditSessionId?: string;
 }
 
 /** What the server's record says: not seen yet, confirmed, or could not be read. */
@@ -29,13 +35,55 @@ export interface PaymentReturnView {
 /** How long the notice waits for the webhook before saying it is late. */
 export const PAYMENT_CONFIRMATION_WINDOW_MS = 90_000;
 
-/** Kinds whose confirmation this screen can read from the server today. */
-const VERIFIABLE_KINDS: ReadonlySet<PaymentReturnKind> = new Set(['founder', 'subscription']);
-
 const STRIPE_SESSION_ID = /^cs_[A-Za-z0-9_]+$/;
 
+const PENDING_CREDIT_SESSION_KEY = 'indii_pending_credit_session';
+
+const CONFIRMED_BODY: Record<PaymentReturnKind, string> = {
+    founder: 'Your Founding Owner access is recorded on this account.',
+    subscription: 'Your plan is active on this account.',
+    credit_pack: 'Your credits are in your wallet.',
+    purchase: 'Your purchase is recorded on this account.',
+};
+
+export function isStripeSessionId(value: unknown): value is string {
+    return typeof value === 'string' && STRIPE_SESSION_ID.test(value);
+}
+
+/** Called by the wallet just before it sends the buyer to Stripe. */
+export function rememberPendingCreditSession(sessionId: string): void {
+    if (typeof window === 'undefined' || !isStripeSessionId(sessionId)) return;
+    try {
+        window.sessionStorage.setItem(PENDING_CREDIT_SESSION_KEY, sessionId);
+    } catch {
+        // Storage can be blocked (private mode). The return then reads as "cannot confirm yet".
+    }
+}
+
+export function readPendingCreditSession(): string | null {
+    if (typeof window === 'undefined') return null;
+    try {
+        const value = window.sessionStorage.getItem(PENDING_CREDIT_SESSION_KEY);
+        return isStripeSessionId(value) ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+export function clearPendingCreditSession(): void {
+    if (typeof window === 'undefined') return;
+    try {
+        window.sessionStorage.removeItem(PENDING_CREDIT_SESSION_KEY);
+    } catch {
+        // Nothing to clear when storage is blocked.
+    }
+}
+
+/** True when this screen can read a server record for the return. */
 export function isVerifiablePaymentReturn(paymentReturn: PaymentReturn): boolean {
-    return paymentReturn.outcome === 'success' && VERIFIABLE_KINDS.has(paymentReturn.kind);
+    if (paymentReturn.outcome !== 'success') return false;
+    if (paymentReturn.kind === 'founder' || paymentReturn.kind === 'subscription') return true;
+    return paymentReturn.kind === 'credit_pack' && isStripeSessionId(paymentReturn.creditSessionId);
 }
 
 /** Reads a checkout result from a URL query string. Returns null when there is none. */
@@ -51,8 +99,7 @@ export function parsePaymentReturn(search: string): PaymentReturn | null {
     }
 
     // Subscription checkout returns only Stripe's session id.
-    const sessionId = params.get('session_id');
-    if (sessionId && STRIPE_SESSION_ID.test(sessionId)) {
+    if (isStripeSessionId(params.get('session_id'))) {
         return { kind: 'subscription', outcome: 'success' };
     }
 
@@ -102,9 +149,7 @@ export function describePaymentReturn(
         return {
             phase: 'confirmed',
             title: 'Payment received',
-            body: paymentReturn.kind === 'founder'
-                ? 'Your Founding Owner access is recorded on this account.'
-                : 'Your plan is active on this account.',
+            body: CONFIRMED_BODY[paymentReturn.kind],
         };
     }
 

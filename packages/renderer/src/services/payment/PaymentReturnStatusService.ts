@@ -4,6 +4,8 @@
  * - Founding Owner seat: the Stripe webhook writes `founderPaymentStatus` on the
  *   buyer's own user document (`fulfillFoundingOwnerCheckout`).
  * - Subscription: the billing record returned by `getSubscription`.
+ * - Credit pack: the webhook writes `users/{uid}/credit_transactions/{sessionId}`,
+ *   keyed by the Stripe session id (`handleMicroTransaction`).
  */
 
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -30,6 +32,24 @@ export function watchFounderPayment(
             // Firestore ends a listener after its error callback, so the buyer is told
             // the status could not be read instead of being left on "confirming".
             logger.warn('[PaymentReturn] Founder payment status could not be read.', error);
+            onState('unavailable');
+        },
+    );
+}
+
+/** Watches for the credit record the webhook writes for one Stripe checkout session. */
+export function watchCreditPackPayment(
+    uid: string,
+    sessionId: string,
+    onState: (state: PaymentServerState) => void,
+): () => void {
+    return onSnapshot(
+        doc(db, 'users', uid, 'credit_transactions', sessionId),
+        (snapshot) => {
+            onState(snapshot.exists() ? 'confirmed' : 'unknown');
+        },
+        (error) => {
+            logger.warn('[PaymentReturn] Credit pack status could not be read.', error);
             onState('unavailable');
         },
     );
