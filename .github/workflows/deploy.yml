@@ -17,10 +17,14 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # A retry may be for an older commit. Let it wait rather than cancelling the
-  # current mainline deployment; otherwise a manual retry can supersede the
-  # deploy that actually contains the fix.
-  cancel-in-progress: ${{ github.run_attempt == '1' }}
+  # Never cancel a deploy that is running: a full deploy takes ~20-25 minutes
+  # and pushes functions, rules, workers and hosting in sequence, so a mid-run
+  # cancel can leave production half-updated. GitHub keeps at most one pending
+  # run per group and replaces it with each newer push, so the newest commit
+  # still deploys next and intermediate commits are skipped. This also covers
+  # retries of an older commit: they wait instead of superseding the fix.
+  # See ERROR_LEDGER DEPLOY_CANCEL_STARVATION.
+  cancel-in-progress: false
 
 permissions:
   contents: read

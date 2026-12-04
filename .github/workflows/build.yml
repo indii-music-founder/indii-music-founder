@@ -1,15 +1,11 @@
 name: Build and Test
 
 on:
+  # No path filter here: `ci-gate` is the one required status check on main, so
+  # this workflow must report on every pull request. The `changes` job skips
+  # the heavy jobs for docs-only pull requests instead.
   pull_request:
     branches: [ main ]
-    paths-ignore:
-      - '**/*.md'
-      - '.gitignore'
-      - 'docs/**'
-      - 'artifacts/**'
-      - '.agent/**'
-      - 'deep-test-*.png'
   workflow_dispatch:
     inputs:
       build_all:
@@ -29,6 +25,36 @@ env:
   HYPERFRAMES_NO_TELEMETRY: '1'
 
 jobs:
+  # Decides whether this pull request touches anything the heavy jobs test.
+  # Docs-only changes (the patterns the old `paths-ignore` list held) skip them.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ steps.detect.outputs.code }}
+    steps:
+      - id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(gh api --paginate "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --jq '.[].filename')"
+          code_files="$(printf '%s\n' "$files" | grep -Ev '(\.md$|^\.gitignore$|^docs/|^artifacts/|^\.agent/|^deep-test-[^/]*\.png$)' || true)"
+          if [[ -n "$code_files" ]]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "Code changes found:"; printf '%s\n' "$code_files" | head -20
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "Docs-only pull request: heavy jobs are skipped."
+          fi
+
   setup-matrix:
     runs-on: ubuntu-latest
     outputs:
@@ -43,6 +69,8 @@ jobs:
           fi
 
   lint-and-format:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -67,6 +95,8 @@ jobs:
       run: npm run security:frontend-api-boundary
 
   typecheck:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -90,6 +120,8 @@ jobs:
         NODE_OPTIONS: "--max-old-space-size=4096"
 
   unit-tests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -111,6 +143,8 @@ jobs:
       run: npx vitest run packages/shared/src/schemas/musicEntity.test.ts packages/shared/src/schemas/musicEntityCompatibility.test.ts packages/shared/src/schemas/musicRelationship.test.ts packages/shared/src/distribution/ddexStandardsRegistry.test.ts packages/shared/src/distribution/ecmContracts.test.ts
 
   e2e-and-integration:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -278,6 +312,32 @@ jobs:
           dist-electron/*.exe
         if-no-files-found: error
         retention-days: 2
+
+  # The single required status check for `main` (ruleset main-branch-protection).
+  # It always reports: green when every job passed or was skipped for a
+  # docs-only pull request, red when any job failed or was cancelled.
+  ci-gate:
+    if: always()
+    needs: [changes, setup-matrix, lint-and-format, typecheck, unit-tests, e2e-and-integration, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass or be skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+        run: |
+          echo "Job results: $RESULTS"
+          if [[ "$CHANGES_RESULT" != "success" ]]; then
+            echo "::error::The changes job did not succeed, so skipped jobs cannot be trusted."
+            exit 1
+          fi
+          for result in $RESULTS; do
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "::error::A required job ended with: $result"
+              exit 1
+            fi
+          done
 
   deploy-founder-downloads:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_all }}
