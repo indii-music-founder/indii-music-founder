@@ -14,7 +14,7 @@
 
 **Effective date:** [effective date] · **Version:** [version id]
 
-These Terms of Service ("Terms") are an agreement between you and New Detroit Music LLC, a [state of formation] limited liability company ("indii", "we", "us"). They cover the indii.music website, the indii Studio web app, the indii desktop and mobile apps, and every feature, agent and service we provide through them (together, the "Service").
+These Terms of Service ("Terms") are an agreement between you and The Walking Agency LLC, a [state of formation] limited liability company ("indii", "we", "us"). They cover the indii.music website, the indii Studio web app, the indii desktop and mobile apps, and every feature, agent and service we provide through them (together, the "Service").
 
 **Please read Section 20. It requires most disputes to be resolved by individual arbitration and waives class actions, unless you opt out within 30 days.**
 
@@ -163,7 +163,7 @@ You may not use the Service to:
 
 11.1 **Copyright notices.** We respond to notices of claimed infringement that meet 17 U.S.C. § 512(c)(3). Send them to our designated agent:
 
-> [Agent name], New Detroit Music LLC, [street address], [phone], dmca@indii.music
+> [Agent name], The Walking Agency LLC, [street address], [phone], dmca@indii.music
 
 11.2 **Counter-notices.** If your material was removed by mistake or misidentification, you may send a counter-notice meeting 17 U.S.C. § 512(g)(3) to the same agent. We will forward it to the person who complained and restore the material in 10 to 14 business days unless they tell us they have filed a court action.
 
@@ -213,7 +213,7 @@ The Service connects to services we do not control, such as stores and distribut
 
 #### 17. Our rights
 
-The Service — its software, design, text, agents, trademarks and the indii.music name — belongs to New Detroit Music LLC and its licensors. These Terms do not give you any right to them except the licenses stated here.
+The Service — its software, design, text, agents, trademarks and the indii.music name — belongs to The Walking Agency LLC and its licensors. These Terms do not give you any right to them except the licenses stated here.
 
 #### 18. Suspension, termination and deletion
 
@@ -275,7 +275,7 @@ These Terms are governed by the laws of the State of Michigan and applicable U.S
 
 22.6 **Export and sanctions.** You may not use the Service where U.S. export or sanctions law prohibits it.
 
-22.7 **Contact.** New Detroit Music LLC, [registered address] · legal@indii.music · privacy@indii.music · dmca@indii.music
+22.7 **Contact.** The Walking Agency LLC, [registered address] · legal@indii.music · privacy@indii.music · dmca@indii.music
 
 ---
 
@@ -283,7 +283,7 @@ These Terms are governed by the laws of the State of Michigan and applicable U.S
 
 | # | Item | Recommended default in this draft | Why |
 |---|---|---|---|
-| B1 | Legal name and state of the contracting company, registered address, phone | — | The owner plans a new LLC and business phone (2026-12-03). The Terms, DMCA filing, Apple and Windows signing and Stripe must all use the company that owns indii; if it replaces New Detroit Music LLC, existing contracts (Founding Owner Licenses, Founders Agreement, Stripe) need a written assignment. Every "New Detroit Music LLC" in Part A becomes that name. |
+| B1 | Legal name and state of the contracting company, registered address, phone | — | The owner chose **The Walking Agency LLC** (2026-12-03, not yet formed) and will add a business phone; Part A uses that name. The Terms, DMCA filing, Apple and Windows signing and Stripe must all use the company that owns indii; if it replaces New Detroit Music LLC, existing contracts (Founding Owner Licenses, Founders Agreement, Stripe) need a written assignment. |
 | B2 | DMCA agent | Register with the U.S. Copyright Office's agent directory and publish the same details (17 U.S.C. § 512(c)(2)). | The dormant `DMCAPolicy` in `LegalPages.tsx` contains a placeholder address ("123 Innovation Drive") and a fictional 555 number. It is not routed today; it must not be published as is. |
 | B3 | Governing law and venue | Michigan, Wayne County courts | Company is in Detroit; the in-app Terms users accepted already say Michigan. "The laws of the United States" (website) is not a complete choice of law. |
 | B4 | Arbitration | AAA consumer rules, company pays fees beyond the consumer filing fee, small-claims and IP carve-outs, 30-day opt-out, mass-filing rules | AAA reports a consumer fee cap ($225) and a Mass Arbitration Supplementary Rules framework; it may decline clauses that do not meet its consumer due-process protocol. Counsel to confirm whether arbitration is wanted at all at this stage. |

@@ -4,6 +4,12 @@
 
 ---
 
+## Planned change (2026-12-03)
+
+The owner has chosen **The Walking Agency LLC** as the name of a new LLC for indii. It is **not formed yet**; until it is, New Detroit Music LLC remains the legal owner described below. Open: the state of formation, and whether the new LLC replaces New Detroit Music LLC (which would require written assignment of the code, Firebase project, Stripe account, domains, ingestion ID and existing contracts). Tracked in `.agent/FOUNDER_BLOCKERS.md` (C1–C5). This also resolves the old "indii LLC" naming, which was never a registered entity.
+
+---
+
 ## Controlling Entity
 
 **Legal Name:** New Detroit Music LLC  
