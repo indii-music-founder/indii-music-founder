@@ -34,6 +34,8 @@ const MICROS_PER_DOLLAR = 1_000_000;
 export const MAX_BUDGET_MICROS = 1_000_000_000 * MICROS_PER_DOLLAR;
 /** $1.00 per stream, far above any real streaming rate. */
 export const MAX_PER_STREAM_MICROS = MICROS_PER_DOLLAR;
+/** The smallest budget indii's ad adapters accept for one campaign on any platform (`execution/ad-adapters`). */
+export const MIN_PLATFORM_CAMPAIGN_BUDGET_CENTS = 100;
 export const MAX_BUDGET_COST_LINES = 50;
 export const MAX_BUDGET_RECIPIENTS = 50;
 

@@ -1096,6 +1096,39 @@ math as the payout path (Jev p=0.88).
   - Not verified: the deployed callable.
 
   Next: unit 3, the planner screen in Finance.
+- **2026-12-04 (P3 unit 3, planner screen):** §5.2 screen, Finance → Spending → Release
+  Budget.
+  - **The artist picks a release** from their catalog. With no releases, the screen
+    points to Publishing.
+  - **It loads the saved plan.** A stored plan that fails validation is reported, not
+    shown.
+  - **Costs:**
+    - Each cost line has a category, a note, an amount and a source (paid, quoted, your
+      estimate, platform minimum).
+    - On ad lines, "Use $1.00 minimum" fills the platforms' $1.00 floor (moved from the ad
+      adapter to `@indii/shared`) as `adapter_minimum`.
+    - Typing over that amount turns the source back to an estimate.
+  - **Per-stream rate:** there is no default.
+    - Either the artist's own statements (exact net micros ÷ streams from `earnings`,
+      rounded down, with records, unreconciled count and truncation named), or the
+      artist's estimate with a required basis.
+  - **Splits:** the owner and named collaborators, shares to exactly 100%.
+  - **Result:**
+    - the basis badge, every assumption, total cost, costs by source, break-even streams,
+      and who gets what at break-even;
+    - collaborators are paid from the first stream, costs come from the owner's share;
+    - with inputs missing, it lists what is still needed instead of showing numbers.
+  - **Save** sends `expectedRevision`, and server refusals are shown in plain words.
+  - **Exact money text:** `parseUsdToMicros` / `parsePercentToBasisUnits` /
+    `formatUsdMicros` in `@indii/shared` (string → integer, no floats). The payout
+    screen now uses the same formatter.
+  - Evidence:
+    - shared money 87 + finance renderer 164 tests (planner screen 9, form 9, service 6);
+    - firebase + shared 3,621 passed; i18n keys pass;
+    - typecheck, lint (0 errors), file-size, test-quality, ledger and `build:studio` pass.
+  - Not verified: the screen against a real signed-in account.
+
+  Next: unit 4, plan vs actual after release.
 
 ---
 
