@@ -3021,3 +3021,10 @@ committing.
 - BUG: `prop-types` had no `manualChunks` rule. Rollup put it in `vendor-three` because 3D packages also use it, so `FileDashboard` (via `react-dropzone`) statically imported `vendor-three`, which side-imports `vendor-recharts`. `modulePreload` filtering hid it: the heavy chunks were not preloaded, but they were still static imports.
 - FIX: Assign the shared leaf package to the always-loaded chunk (`vendor-react`) in both `electron.vite.config.ts` and `packages/renderer/vite.config.ts`.
 - PREVENTION: After a build, `grep -lE 'from"\./vendor-three-|import"\./vendor-three-' dist/renderer/assets/*.js` must list only 3D modules (today: `CanvasRenderer`). In production, find the importer by fetching loaded chunks and searching for the heavy chunk's filename; then find which export is used.
+
+## 2026-12-04 — Each merge cancelled the running production deploy (DEPLOY_CANCEL_STARVATION)
+
+**SEVERITY:** High (production stuck on `e814079` while #1109, #1106, #1111 and two more commits merged; deploys cancelled after up to 23 minutes)
+- BUG: `deploy.yml` used `cancel-in-progress: ${{ github.run_attempt == '1' }}`, so every first-attempt push to `main` cancelled the deploy already running. A full deploy takes ~20-25 minutes; parallel agent sessions merged every few minutes, so no deploy finished between 01:37 and 02:25 UTC on 2026-12-03/04, and cancelled runs could stop between the functions, rules, worker and hosting steps.
+- FIX: `cancel-in-progress: false`. GitHub keeps one pending run per concurrency group and replaces it with each newer push, so the running deploy finishes and the newest commit deploys next.
+- PREVENTION: For workflows that change production state, never cancel a running job; let the single pending slot absorb bursts. A `cancelled` deploy right after a merge is expected for the *pending* run only — if the run had already started steps, look here.
