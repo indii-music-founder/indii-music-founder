@@ -2999,3 +2999,11 @@ committing.
 - BUG: The browser's public app ID (`VITE_META_APP_ID`, GitHub secret) and the server's `META_APP_ID` (Secret Manager) were set separately and named different Meta apps. Consent worked, the code exchange always failed, and "reconnect and try again" hid the cause. It stayed hidden behind ISSUE-1743 because no attempt ever reached the server.
 - FIX: The client sends the app ID it used; the server compares before exchanging and reports a configuration fault. The credential itself must be corrected by the owner.
 - PREVENTION: When an OAuth exchange fails, compare the client ID in the consent URL with the server's before anything else. Log the provider's error numbers, never the body.
+
+## 2026-12-03 — "Profile still loading" read as "new account" (PROFILE_PENDING_IS_NOT_NEW_ACCOUNT)
+
+**SEVERITY:** High (every link or reload outside Dashboard sent returning artists to Onboarding; ISSUE-1764, fixed in #1107)
+- BUG: `useOnboardingRedirect` redirected when `userProfile.id === 'pending'`. That value is the store's placeholder until Firestore answers; `loadUserProfile` gives a created profile the account's uid. So the redirect fired for every returning artist during cold load, and new accounts only reached Onboarding by the same race. The 2026-05 E2E entry above ("redirected to `/onboarding` … if Firestore delays loading") was this bug, patched in the test fixtures instead of the app.
+- FIX: `loadUserProfile` records `isNewProfile` (true only when it creates the profile). The redirect waits for the load and decides once per account (`core/hooks/useOnboardingRouting.ts`).
+- PREVENTION: Same family as AUTH_PENDING_IS_NOT_SIGNED_OUT: a default/placeholder value is not an answer. Store the fact you need (created, loaded, failed) explicitly. When an E2E test must set a flag to get past a redirect, check whether real users hit the same redirect first.
+
