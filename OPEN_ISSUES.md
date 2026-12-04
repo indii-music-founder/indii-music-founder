@@ -22,7 +22,7 @@ Electron, Firestore rules). Ordered roughly by severity. No code was modified.
 
 ### Blocking / Critical
 
-- [ ] **[Secrets / Git Hygiene] — PARTIAL**: The OAuth client JSON is removed from the current tree and ignored, but its live-shaped secret remains reachable in git history. Revoke/rotate it in GCP and coordinate a history purge. Full evidence is in canonical ledger SEC-001.
+- [x] **[Secrets / Git Hygiene] — FIXED 2026-07-17**: The OAuth client JSON is removed from the tree and ignored, the secret was rotated, and the history was purged with filter-repo. Evidence: SEC-001 in `.agent/test_ledger/archive/OPEN_ISSUES_LEGACY_2026-07-21.md`.
 
 - [x] **[Stripe Webhook — Licensing Payout] — FIXED 2026-07-16**: Transfer idempotency, deterministic license/ledger IDs, atomic receipt writes, transfer lineage, and fail-closed event claiming are implemented and covered. See PAY-001 in the canonical ledger.
 
@@ -50,7 +50,7 @@ Electron, Firestore rules). Ordered roughly by severity. No code was modified.
 
 ## Cross-Reference
 
-The active canonical ledger is `.agent/test_ledger/OPEN_ISSUES_V4.md`. Historical copies remain in older ledgers/archives; use V3 for current status and new entries. Cross-links make them equally discoverable.
+The active canonical ledger is `.agent/test_ledger/OPEN_ISSUES_V4.md`. Historical copies remain in older ledgers/archives (V2 and V3 are sealed); use V4 for current status and new entries. Cross-links make them equally discoverable.
 
 ### Creative Suite / Agent gaps (2026-07-16) — canonical-ledger only
 
