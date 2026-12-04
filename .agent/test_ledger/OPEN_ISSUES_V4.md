@@ -5078,13 +5078,18 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1774: A release's delivery status can be written from the client
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-04, branch `claude/release-delivery-server-only-1774`: rule written and proven in the emulator; rules not deployed)
 - **Severity:** 🔴 HIGH (security: delivery state is not server-authoritative)
 - **Module:** `packages/firebase/firestore.rules`
 - **Evidence:** `authorityFieldsUnchanged()` (`firestore.rules:45-59`) does not list `deliveryStatus`, and the rules file does not name the field anywhere.
 - **Impact:** A client can mark its own release delivered or live.
 - **Fix:** Make delivery fields server-only. Check `services/agent/tools/DistributionTools.ts:643` and other client writers first.
 - **Acceptance:** Rules emulator test: an owner cannot change delivery fields; the server can.
+- **Change (2026-12-04):** `packages/firebase/firestore.rules`: on `/releases/{releaseId}`, a client create may not contain `deliveryStatus`, `deliveredAt`, `lastStatusCheck`, `statusHistory` or `lastDSPAck`, and a client update may not change them. The owner can still edit everything else. The Admin SDK writers (`processDDEXAck`, `pollDeliveryStatus`) are unaffected.
+- **Client check:** no renderer or landing code writes any of those fields; `DistributionTools.ts:643` only returns a label in a tool result, it does not write the release.
+- **Evidence:** Firestore emulator, `firestore.rules.test.ts`: 410 of 410 pass, including the new "delivery state is server-only" case. Mutation check: with the update condition removed, that case fails.
+- **Also found:** nothing in the client or the server ever writes an initial pending `deliveryStatus` on a `releases` document, so `pollDeliveryStatus` (which queries for pending statuses) has nothing to poll. Tracked with ISSUE-1779 (delivery events). A client can still set `releaseId` and `ddexDealId`, the fields the acknowledgement trigger matches on; whether those should be server-only too is a separate decision.
+- **Remaining:** deploy the rules; with a genuine account, confirm editing a release still saves.
 
 ### ISSUE-1775: DDEX acknowledgement trigger hardcodes the storage bucket
 

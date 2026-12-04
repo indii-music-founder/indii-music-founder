@@ -5232,6 +5232,38 @@ describe('Firestore Security Rules', () => {
                 await assertFails(setDoc(doc(aliceDb, 'releases', 'rel-2'), { userId: BOB_UID, title: 'Spoofed' }));
                 await assertFails(getDoc(doc(unauthDb, 'releases', 'rel-1')));
             });
+
+            it('releases/{releaseId}: delivery state is server-only (ISSUE-1774)', async () => {
+                if (requireEmulator()) return;
+                const aliceDb = verifiedCtx(ALICE_UID).firestore();
+                const relRef = doc(aliceDb, 'releases', 'rel-delivery-1');
+
+                // An owner cannot create a release that already claims a delivery state.
+                await assertFails(setDoc(relRef, { userId: ALICE_UID, title: 'Single', deliveryStatus: 'live' }));
+                await assertFails(setDoc(relRef, { userId: ALICE_UID, title: 'Single', lastDSPAck: { ackCode: 'OK' } }));
+                await assertSucceeds(setDoc(relRef, { userId: ALICE_UID, title: 'Single' }));
+
+                // The server records delivery; rules do not apply to the Admin SDK.
+                await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                    await updateDoc(doc(ctx.firestore(), 'releases', 'rel-delivery-1'), {
+                        deliveryStatus: 'processing',
+                        lastStatusCheck: 1,
+                    });
+                });
+
+                // The owner can still edit the release...
+                await assertSucceeds(updateDoc(relRef, { title: 'Single (Remaster)' }));
+                // ...but cannot mark it delivered or live, rewrite the acknowledgement, or clear the history.
+                await assertFails(updateDoc(relRef, { deliveryStatus: 'live' }));
+                await assertFails(updateDoc(relRef, { deliveredAt: 123 }));
+                await assertFails(updateDoc(relRef, { lastStatusCheck: 2 }));
+                await assertFails(updateDoc(relRef, { statusHistory: [] }));
+                await assertFails(updateDoc(relRef, { lastDSPAck: { ackCode: 'OK' } }));
+                await assertFails(updateDoc(relRef, { title: 'Sneaky', deliveryStatus: 'live' }));
+
+                const after = await getDoc(relRef);
+                expect(after.data()?.deliveryStatus).toBe('processing');
+            });
         });
 
         // ──────────────────────────────────────────────────────────────────
