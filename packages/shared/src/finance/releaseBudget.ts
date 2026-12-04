@@ -270,3 +270,32 @@ export function recoupmentTotals(deals: readonly { advanceMicros: number; recoup
   const { status: _status, ...progress } = recoupmentProgress(Number(advance), Number(recouped));
   return { totalAdvanceMicros: Number(advance), totalRecoupedMicros: Number(recouped), ...progress };
 }
+
+// ── Saved plans ──────────────────────────────────────────────────────────────
+
+export const BUDGET_PLAN_SCHEMA_VERSION = 'budget-plan.v1';
+
+/** A release key: the release id the artist plans for, which may not exist in the catalog yet. */
+export const BudgetPlanReleaseIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$/, 'releaseId may use letters, digits and _ . : - (up to 120).');
+
+/** users/{uid}/budget_plans/{releaseId}, written only by the saveBudgetPlan callable. */
+export const BudgetPlanDocumentSchema = z.object({
+  schemaVersion: z.literal(BUDGET_PLAN_SCHEMA_VERSION),
+  ownerUid: z.string().min(1).max(128),
+  releaseId: BudgetPlanReleaseIdSchema,
+  releaseTitle: z.string().trim().min(1).max(160).optional(),
+  /** Starts at 1 and goes up by one on each save that changes the plan. */
+  revision: z.number().int().positive(),
+  contentHash: z.string().regex(/^[0-9a-f]{64}$/),
+  budget: ReleaseBudgetInputSchema,
+  summary: z.object({
+    basis: z.enum(['sourced', 'assumption_based']),
+    totalCostMicros: z.number().int().nonnegative(),
+    breakEvenStreams: z.number().int().nonnegative().nullable(),
+    breakEvenBlockedBy: z.enum(['owner_has_no_share', 'beyond_supported_range']).optional(),
+    assumptionCount: z.number().int().nonnegative(),
+  }).strict(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+}).strict();
+export type BudgetPlanDocument = z.infer<typeof BudgetPlanDocumentSchema>;

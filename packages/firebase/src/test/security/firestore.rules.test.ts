@@ -4263,6 +4263,34 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('users/{userId}/budget_plans/{releaseId} (BOS P3 server-saved budget plans)', () => {
+        const planPath = ['users', ALICE_UID, 'budget_plans', 'release-1'] as const;
+
+        beforeEach(async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), ...planPath), { schemaVersion: 'budget-plan.v1', ownerUid: ALICE_UID, releaseId: 'release-1', revision: 1 });
+            });
+        });
+
+        it('owner can read but cannot create, change, or delete a plan', async () => {
+            if (requireEmulator()) return;
+            const aliceDb = verifiedCtx(ALICE_UID).firestore();
+            await assertSucceeds(getDoc(doc(aliceDb, ...planPath)));
+            await assertFails(updateDoc(doc(aliceDb, ...planPath), { revision: 2 }));
+            await assertFails(setDoc(doc(aliceDb, 'users', ALICE_UID, 'budget_plans', 'release-2'), { schemaVersion: 'budget-plan.v1', revision: 1 }));
+            await assertFails(deleteDoc(doc(aliceDb, ...planPath)));
+        });
+
+        it('other users and signed-out callers cannot read or write it', async () => {
+            if (requireEmulator()) return;
+            for (const db of [verifiedCtx(BOB_UID).firestore(), unauthCtx().firestore()]) {
+                await assertFails(getDoc(doc(db, ...planPath)));
+                await assertFails(setDoc(doc(db, ...planPath), { revision: 9 }));
+            }
+        });
+    });
+
     describe('users/{userId}/payout_schedules/{releaseId} (BOS P1 server-owned schedules)', () => {
         const schedulePath = ['users', ALICE_UID, 'payout_schedules', 'release-1'] as const;
 

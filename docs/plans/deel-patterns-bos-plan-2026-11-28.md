@@ -1066,6 +1066,37 @@ math as the payout path (Jev p=0.88).
   Next: unit 2, the `saveBudgetPlan` callable, `budget_plans` rules and the
   `budget_plan.saved` event.
 
+- **2026-12-04 (P3 unit 2, saving plans):** §5.2, saved plans.
+  - **`saveBudgetPlan` callable**, with App Check, a verified non-anonymous account and
+    Arcjet `verified-free`.
+    - It validates the budget with the shared schema and stores
+      `users/{uid}/budget_plans/{releaseId}` (`budget-plan.v1`): the budget, a summary
+      (basis, total cost, break-even, number of estimates), a content hash and a revision.
+    - It records `budget_plan.saved:{releaseId}:{revision}` in the same transaction.
+  - **Saves are safe to repeat.**
+    - A save with identical content and title records nothing.
+    - `expectedRevision` refuses a save over a plan that changed since it was loaded
+      (`aborted`).
+  - **The release ID is a validated key under the caller's own path**, not checked
+    against the catalog. A budget comes before the release, and release records are
+    split across organization-keyed collections.
+  - **Rules:** `budget_plans` is owner read, no client write.
+  - Evidence:
+    - save tests 11/11; admission tests 26/26;
+    - rules emulator 407/407;
+    - local Firestore emulator run with the real Admin SDK:
+      - first save revision 1, break-even 416,667 streams;
+      - identical re-save unchanged;
+      - a stale save refused;
+      - of two concurrent saves from revision 1, exactly one won;
+      - two events recorded;
+    - firebase + shared 3,575 passed;
+    - typecheck, lint (0 errors, after raising memory to 512MiB: the runtime check caught
+      256MiB as below cold start), file-size, test-quality and ledger checks pass.
+  - Not verified: the deployed callable.
+
+  Next: unit 3, the planner screen in Finance.
+
 ---
 
 ## 9. Critical files
