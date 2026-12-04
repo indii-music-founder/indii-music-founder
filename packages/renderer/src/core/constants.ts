@@ -38,6 +38,7 @@ export const MODULE_IDS = [
     'founders-checkout',
     'founders-portal',
     'sign',
+    'collaborations',
     'founders-recognition',
     'video-popout',
     'registration',
@@ -53,7 +54,7 @@ export const MODULE_IDS = [
 export type ModuleId = typeof MODULE_IDS[number];
 
 // Modules that hide the sidebar and command bar
-export const STANDALONE_MODULES: ModuleId[] = ['select-org', 'onboarding', 'investor', 'capture', 'mobile-remote', 'desktop', 'founders-checkout', 'founders-portal', 'video-popout', 'sign'];
+export const STANDALONE_MODULES: ModuleId[] = ['select-org', 'onboarding', 'investor', 'capture', 'mobile-remote', 'desktop', 'founders-checkout', 'founders-portal', 'video-popout', 'sign', 'collaborations'];
 
 // ============================================================================
 // Type Guard
@@ -117,6 +118,7 @@ export const MODULE_DISPLAY_NAMES: Partial<Record<ModuleId, string>> = {
     'founders-checkout': 'Back the Vision',
     'founders-portal': 'Founder Portal',
     'sign': 'Sign Split Sheet',
+    'collaborations': 'Your Split Sheets',
     'founders-recognition': 'Founders',
 };
 
@@ -151,6 +153,7 @@ export const MODULE_AGENT_MAP: Record<ModuleId, string> = {
     'founders-checkout': 'finance',
     'founders-portal': 'finance',
     'sign': 'legal',
+    'collaborations': 'legal',
     'founders-recognition': 'generalist',
     'licensing': 'licensing',
     'distribution': 'distribution',

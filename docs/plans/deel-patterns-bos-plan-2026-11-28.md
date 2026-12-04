@@ -1174,6 +1174,105 @@ math as the payout path (Jev p=0.88).
   - deploy, then a real-account check of the planner;
   - the Stripe test-mode run for P1 (owner's Stripe test keys);
   - then P5.
+- **2026-12-04 (P3 merged):** PR #1106, squash `7d2e00ff` on `main`. Deploy and the
+  real-account check are still open.
+- **2026-12-04 (P5 started, work card ISSUE-1768):** §6. Two task branches from `main`:
+  `claude/p5-collaborator-funnel` (§6.1) and `claude/p5-benchmarks` (§6.2), each landing
+  on its own.
+  - **Benchmark publish guard** (`packages/shared/src/benchmarks/benchmarkGuard.ts`, on
+    `claude/p5-benchmarks`):
+    - a metric publishes only with at least 20 contributing artists (configurable
+      upward, never lower) and no artist above 30% of observations; otherwise it reads
+      "not enough data";
+    - quartiles are nearest-rank integers;
+    - `BENCHMARK_CONSENT_VERSION = '2026-12-04'`;
+    - 6 tests; no data source wired yet.
+  - **Unit 1, collaborator index at signing.** Signing another artist's sheet also writes,
+    in the same transaction:
+    - `users/{signerUid}/collaborations/{ownerUid}_{agreementId}` (pointers and song
+      title; the agreement's live status and share lines stay in the owner's record);
+    - once per account, `foundingArtistEvents/{signerUid}_collaborator_signoff` with
+      `source: 'collaborator_signoff'`, `invitedByUid` and the agreement id, no names.
+    - An owner signing their own line records neither.
+    - Rules: the signer reads the index; no client writes; the event stays server-only.
+  - Evidence:
+    - agreements 15/15 (4 new);
+    - rules emulator 409/409 (2 new);
+    - local Firestore emulator with the real Admin SDK: one collaborator signed two sheets
+      and got two index entries and one attribution event with a Firestore `Timestamp`;
+      the owner's own signature recorded nothing.
+  - Code found on the way, for the next units:
+    - signers cannot read what they signed;
+    - the signing page ends at "Signature recorded";
+    - a signed-out visitor to `/sign#t=` gets the login form with no sign-up path, and the
+      URL hash can be dropped;
+    - `createStripeConnectAccount` returns to `/finance/stripe/{refresh,success}`, which no
+      route handles;
+    - payout events name the payee only on `payout.transfer_*`;
+    - master lifecycle events carry no release link.
+
+  Next: unit 2, the collaborator view data.
+- **2026-12-04 (P5 unit 2, collaborator view data):** `getCollaboratorView` callable on
+  `claude/p5-collaborator-funnel` (App Check, verified non-anonymous account, Arcjet
+  `verified-free`; reads only; no input names another account).
+  - **Agreements:** each index entry is read live from the owner's agreement. One shows
+    only while the agreement still carries this account's signature; otherwise it reads
+    `cancelled` (also after a restart, which clears signatures) or `unavailable`.
+    - The caller's own share lines only, plus signed and total counts.
+    - The exact signed text only for the one agreement asked for.
+  - **Payouts:** the owners' `payout.transfer_*` events where `details.payeeUid` is the
+    caller (single-field query on the nested field).
+    - One line per batch; a settled retry wins.
+    - No error text, no other payees.
+    - Each line is labelled with the songs the caller signed for that artist.
+  - **Payout account:** linked or not, from the login's own profile; linked is not
+    verified.
+  - Response shape: shared `CollaboratorViewSchema` (`packages/shared/src/legal/collaboratorView.ts`).
+  - **Not built:** money held for a collaborator who has no payout account. Held amounts
+    sit on the batch record, not in any payee event.
+  - Evidence:
+    - view 7/7;
+    - admission 19/19 for all six agreement callables (none had admission tests before);
+    - local Firestore emulator with the real Admin SDK: two signed sheets in effect with
+      share lines; one settled payout after a failed attempt; another payee's transfer
+      excluded; the owner's own account shows no collaborations;
+    - firebase + shared 3,667 passed; typecheck, lint, file-size, test-quality pass;
+      Arcjet matrix regenerated (232 declarations, all guarded).
+
+  Next: unit 3, the collaborator screen.
+- **2026-12-04 (P5 unit 3, the collaborator's page):** on `claude/p5-collaborator-funnel`.
+  - **`/collaborations`** (standalone module `collaborations`, "Your Split Sheets"):
+    - payout account, then the split sheets signed (status, own shares, signed text on
+      request), then payouts (sent or failed), then "Set up my artist workspace" (opens
+      onboarding);
+    - built only from `getCollaboratorView`.
+  - **Payout setup:**
+    - `createStripeConnectAccount` takes `returnTo: 'collaborations'` from a fixed
+      allowlist (own-property check, so `constructor` and URLs are refused); default
+      return pages are unchanged;
+    - the client follows only `https://*.stripe.com` links;
+    - `?payouts=return|refresh` is explained on return.
+  - **After signing:**
+    - `signAgreement` returns `collaborationId` for collaborators only;
+    - the signing page then offers "See your split sheets and payouts";
+    - an owner signing their own line still just closes the page.
+  - **Signed out:** the sign-in form on `/sign#t=` or `/collaborations` says why it is
+    there (`authContextNotice`).
+  - Evidence:
+    - collaborations page 7/7, service 4/4, signing page 5/5, auth notice 2/2;
+    - Stripe return pages 2/2 in `stripeAdmission`; legal + Stripe 198 passed;
+    - renderer legal 101 passed; core + locales 544 passed;
+    - typecheck, lint (0 errors), file-size, test-quality pass; `build:studio` passes
+      (`CollaborationsPage` 9.77 kB chunk).
+  - Not verified:
+    - any of it with a real signed-in collaborator;
+    - whether email verification and Google sign-in keep the `#t=` code through sign-up;
+    - the Stripe leg (owner's test keys).
+  - Not built:
+    - money held for a collaborator with no payout account;
+    - sending a returning collaborator-only account to this page instead of the studio.
+
+  §6.1 is code-complete on the branch. Next: §6.2 on `claude/p5-benchmarks`.
 
 ---
 

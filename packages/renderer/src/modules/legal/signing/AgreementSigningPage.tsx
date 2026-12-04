@@ -49,7 +49,7 @@ function Notice({ tone, title, children }: { tone: 'error' | 'success'; title: s
 }
 
 export default function AgreementSigningPage() {
-    const { user, authLoading } = useStore(useShallow(state => ({ user: state.user, authLoading: state.authLoading })));
+    const { user, authLoading, setModule } = useStore(useShallow(state => ({ user: state.user, authLoading: state.authLoading, setModule: state.setModule })));
     const token = useMemo(() => (typeof window === 'undefined' ? null : readSigningToken(window.location.hash)), []);
 
     const [view, setView] = useState<ViewState>({ kind: 'loading' });
@@ -57,7 +57,7 @@ export default function AgreementSigningPage() {
     const [consent, setConsent] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
-    const [signedStatus, setSignedStatus] = useState<AgreementSignStatus | null>(null);
+    const [signed, setSigned] = useState<{ status: AgreementSignStatus; collaborator: boolean } | null>(null);
     const nameId = useId();
     const consentId = useId();
 
@@ -97,7 +97,7 @@ export default function AgreementSigningPage() {
                 typedName: typedName.trim(),
                 consent: true,
             });
-            setSignedStatus(result.status);
+            setSigned({ status: result.status, collaborator: Boolean(result.collaborationId) });
         } catch (error) {
             setSubmitError(signingErrorMessage(error));
         } finally {
@@ -130,14 +130,27 @@ export default function AgreementSigningPage() {
             </Shell>
         );
     }
-    if (signedStatus) {
+    if (signed) {
         return (
             <Shell>
                 <Notice tone="success" title="Signature recorded">
-                    {signedStatus === 'executed'
-                        ? 'Everyone listed has now signed, so this split sheet is in effect. You can close this page.'
-                        : 'Your signature is saved. The split sheet takes effect once everyone listed has signed. You can close this page.'}
+                    {signed.status === 'executed'
+                        ? 'Everyone listed has now signed, so this split sheet is in effect.'
+                        : 'Your signature is saved. The split sheet takes effect once everyone listed has signed.'}
+                    {signed.collaborator ? '' : ' You can close this page.'}
                 </Notice>
+                {signed.collaborator && (
+                    <div className="mt-5 text-center">
+                        <p className="text-sm text-gray-400 mb-3">See your share on every sheet you sign, and set up payouts so the artist can pay you.</p>
+                        <button
+                            type="button"
+                            onClick={() => void setModule('collaborations')}
+                            className="rounded-lg bg-amber-500 text-black font-semibold px-4 py-2 text-sm"
+                        >
+                            See your split sheets and payouts
+                        </button>
+                    </div>
+                )}
             </Shell>
         );
     }

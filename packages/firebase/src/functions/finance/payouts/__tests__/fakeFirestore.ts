@@ -1,6 +1,6 @@
 /**
  * In-memory Firestore covering what the payout code uses: documents, equality
- * queries with limits, collection-group queries paged by document path,
+ * queries (dotted field paths reach into maps) with limits, collection-group queries paged by document path,
  * getAll, and transactions with all reads before writes applied atomically on
  * success. Paths are slash-joined strings.
  */
@@ -44,11 +44,14 @@ export function createFakeFirestore() {
         }
         return path.startsWith(`${query.path}/`) && !path.slice(query.path!.length + 1).includes('/');
     };
+    // Dotted paths reach into maps, as Firestore field paths do.
+    const fieldAt = (data: Data | undefined, field: string): unknown =>
+        field.split('.').reduce<unknown>((value, key) => (value && typeof value === 'object' ? (value as Data)[key] : undefined), data);
     const runQuery = (query: QuerySpec): FakeQuerySnap => {
         const matches = [...docs.keys()].sort()
             .filter(path => inScope(query, path))
             .filter(path => query.after === undefined || path > query.after)
-            .filter(path => query.field === undefined || docs.get(path)?.[query.field] === query.value)
+            .filter(path => query.field === undefined || fieldAt(docs.get(path), query.field) === query.value)
             .slice(0, query.count ?? Infinity)
             .map(snapshot);
         return { empty: matches.length === 0, size: matches.length, docs: matches };
