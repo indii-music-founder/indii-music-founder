@@ -11,6 +11,7 @@ import { AuditLogsPanel } from '@/modules/finance/components/AuditLogsPanel';
 import { BudgetVsActuals } from '@/modules/finance/components/BudgetVsActuals';
 import { SplitSheetEscrow } from '@/modules/finance/components/SplitSheetEscrow';
 import { PayoutBatchesPanel } from '@/modules/finance/components/PayoutBatchesPanel';
+import { ReleaseBudgetPlanner } from '@/modules/finance/components/ReleaseBudgetPlanner';
 import { ReceiptOCR } from '@/modules/finance/components/ReceiptOCR';
 import { LabelDealRecoupment } from '@/modules/finance/components/LabelDealRecoupment';
 import { RevenueView } from '@/modules/finance/components/RevenueView';
@@ -28,7 +29,7 @@ import {
     Briefcase, TrendingUp,
     DollarSign, ArrowUpRight, Wallet, Clock, Scale,
     AlertTriangle, Calendar, PiggyBank, Globe, Users,
-    FileText, Activity, Shield, Camera, GitMerge, Loader2, Landmark, Sparkles, Search
+    FileText, Activity, Shield, Camera, GitMerge, Loader2, Landmark, Sparkles, Search, Calculator
 } from 'lucide-react';
 import type { EarningsSummary } from '@/services/revenue/schema';
 import { sumPaidExpenses, type Expense } from '@/modules/finance/schemas';
@@ -86,6 +87,7 @@ export default function FinanceDashboard() {
             id: 'spending', label: 'Spending', icon: <DollarSign size={14} />, tabs: [
                 { value: 'expenses', label: t('finance.tabs.expenses'), icon: <FileText size={12} /> },
                 { value: 'budget', label: t('finance.tabs.budget'), icon: <DollarSign size={12} /> },
+                { value: 'release-budget', label: t('finance.tabs.releaseBudget'), icon: <Calculator size={12} /> },
                 { value: 'receipts', label: t('finance.tabs.receipts'), icon: <Camera size={12} /> },
             ],
         },
@@ -290,6 +292,11 @@ export default function FinanceDashboard() {
                         <TabsContent value="budget" className="mt-0 outline-none">
                             <ModuleErrorBoundary moduleName="Finance / Budget">
                                 <BudgetVsActuals />
+                            </ModuleErrorBoundary>
+                        </TabsContent>
+                        <TabsContent value="release-budget" className="mt-0 outline-none">
+                            <ModuleErrorBoundary moduleName="Finance / Release Budget">
+                                <ReleaseBudgetPlanner />
                             </ModuleErrorBoundary>
                         </TabsContent>
                         <TabsContent value="receipts" className="mt-0 outline-none">

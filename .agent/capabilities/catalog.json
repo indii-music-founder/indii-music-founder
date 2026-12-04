@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "82256d9bdfe122302352ffab828c4f7e954ad8ebea29a6e1883157799b4c529e",
+  "sourceDigest": "6a3e22a9908ad3e17b52254999ffb3d996a51cb9dcaa21ad588618c9567127ea",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
   "dynamicOverlayRule": "At runtime, merge only tools actually exposed by the current host. Session tools inherit active authority and require the same contract checks.",
   "counts": {
     "certified": 38,
-    "conditional": 76,
+    "conditional": 77,
     "quarantined": 101,
     "deprecated": 1
   },
@@ -5474,6 +5474,37 @@
       "conflicts": []
     },
     {
+      "id": "workflow:atb",
+      "name": "atb",
+      "kind": "workflow",
+      "registry": ".agent/workflows",
+      "path": ".agent/workflows/atb.md",
+      "mutable": true,
+      "available": true,
+      "description": "ATB (All the Bugs) — real-user QA and repair loop, from reproduced failures through issue tracking, coherent fixes, exact-commit CI, and deployed UI verification. Portable across Claude, Codex, and Gemini Antigravity.",
+      "descriptionHash": "7947288cba22ff61ee523fb3570edf9c376bd90137d24e50ea7588861ffe1cf1",
+      "contentHash": "9ff02eb669b7abbd3aa3a8d02b2b666e3895def6d586c5bb624bc8002f1dec3f",
+      "state": "conditional",
+      "authority": "inherits-active-request",
+      "prerequisites": [
+        "The QA scope or journey set is explicit",
+        "REAL_USER_AUTHENTICITY.md and branch-safety.md have been read",
+        "Live-account work has genuine credentials; otherwise the affected step stops at the official sign-in flow"
+      ],
+      "outputs": [
+        "The workflow-defined result and its decisive evidence"
+      ],
+      "verification": [
+        "Each reported bug is independently reproduced with recorded steps and evidence",
+        "Each repair cites the exact commit, CI run, and a repeated real-UI journey before an issue is closed"
+      ],
+      "failure": "Stop after bounded retries, report the exact blocker, and use a certified fallback.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Reassess repository and external state before repeating.",
+      "authenticity": "Classify structural, simulated, local-real, and production-real evidence separately.",
+      "conflicts": []
+    },
+    {
       "id": "workflow:auto-fix",
       "name": "auto-fix",
       "kind": "workflow",
@@ -6541,7 +6572,7 @@
       "available": true,
       "description": "Human-facing index of indii slash workflows. The generated capability catalog owns health, authority, availability, and automatic-selection state.",
       "descriptionHash": "d8b9d6ac930b9110ffb76b3e8ae4e2e9a897f762c8839c9fb08d2f6ad9294fe3",
-      "contentHash": "e14bef0f8d62ad2d62b766ed82ba4b13c58df1cafe166ab47fa1dd1cf2be1586",
+      "contentHash": "5ab43a39be233a0569f2c6a18ea262c88c524479cd2224d4dc9f0233b053a975",
       "state": "certified",
       "authority": "read-only-index",
       "prerequisites": [

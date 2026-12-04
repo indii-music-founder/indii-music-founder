@@ -149,13 +149,8 @@ export async function approvePayoutBatch(request: ApprovePayoutBatchRequest): Pr
     return (await call(request)).data;
 }
 
-/** Micros as US dollars with cents, e.g. 52_000_000 → "$52.00". Sub-cent amounts round to the nearest cent. */
-export function formatUsdMicros(value: number): string {
-    const cents = Math.round(value / 10_000);
-    const sign = cents < 0 ? '-' : '';
-    const absolute = Math.abs(cents);
-    return `${sign}$${Math.floor(absolute / 100).toLocaleString('en-US')}.${String(absolute % 100).padStart(2, '0')}`;
-}
+/** Micros as US dollars with cents, e.g. 52_000_000 → "$52.00" (shared, BigInt-exact). */
+export { formatUsdMicros } from '@indii/shared';
 
 const USER_FACING_CODES = new Set([
     'functions/not-found',

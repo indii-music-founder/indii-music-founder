@@ -126,17 +126,23 @@ indii-music-founder/
 │   ├── shared/                 # Shared types and schemas
 │   ├── landing/                # Separate marketing site (React + Vite)
 │   ├── sdk/                    # SDKs
-│   └── mcp-server-local/       # Local MCP server
+│   ├── mcp-server-local/       # Local MCP server
+│   ├── mcp-server-harness/     # Harness MCP server (indii-harness-mcp)
+│   ├── video-compiler/         # Framework-neutral video project → HyperFrames composition compiler
+│   ├── render-worker/          # Cloud Run video render worker
+│   ├── rights-browser-worker/  # Hosted live-browser worker (Boardroom browser)
+│   ├── rights-session-broker/  # Session broker for the hosted browser
+│   ├── admin-dashboard/        # Standalone admin console (real usage, founders, waitlist)
+│   ├── engine-dsp/             # Python audio DSP service (alignment, BWF)
+│   └── raw-converter/          # Rust RAW → DNG conversion core
 ├── agents/                     # AI agent definitions (A2A Swarm Protocol)
 ├── execution/                  # Deterministic scripts for agent tools (Layer 3)
 ├── directives/                 # AI agent SOPs (Layer 1)
-├── e2e/                        # Playwright E2E tests (60+ spec files)
+├── e2e/                        # Playwright E2E tests (80+ spec files)
 ├── docs/                       # Documentation (specs, plans, design, testing)
 ├── .agent/                     # Agent system configuration and error memory
-├── docs/                       # Documentation (specs, plans, design, testing)
 ├── scripts/                    # Build and utility scripts
-├── .github/workflows/          # CI/CD (deploy.yml)
-└── .agent/                     # Agent system configuration and error memory
+└── .github/workflows/          # CI/CD (deploy.yml)
 ```
 
 ---
@@ -148,17 +154,17 @@ indii-music-founder/
 | Category | Technology | Notes |
 |----------|-----------|-------|
 | Framework | React 18.3.1 | With lazy-loaded modules |
-| Build | Vite ^6.4.3 | Port 4242 for dev |
+| Build | Vite ^6.4.5 | Port 4242 for dev |
 | Styling | TailwindCSS 4.3.5 | With tailwind-merge, clsx |
-| State | Zustand 5.0.8 | Slice-based store pattern |
+| State | Zustand 5.1.0 | Slice-based store pattern |
 | Animation | Motion 12.23.26 | |
 | Canvas | Fabric.js ^7.2.0 | Image editing |
 | Graph Editor | React Flow 11.11 | Workflow automation |
 | Audio | Wavesurfer.js 7.11.1 + Essentia.js 0.1.3 + Python (YAMNet ONNX) | Local-first analysis & visualization |
 | Video | HyperFrames CLI 0.8.10 + player 0.8.11 | Shared compiler, desktop adapter, web preview, and Cloud Run worker; Remotion is retired |
 | 3D | Three.js 0.182.0 | Via @react-three/fiber |
-| Charts | Recharts 3.6 | Data visualization |
-| Router | React Router 7.18.2 | URL sync |
+| Charts | Recharts 3.10 | Data visualization |
+| Router | React Router 7.18.5 | URL sync |
 | UI Kit | Radix UI + Lucide icons | Accessible primitives |
 | Validation | Zod 3.25 | Schema validation |
 
@@ -166,7 +172,7 @@ indii-music-founder/
 
 | Category | Technology | Notes |
 |----------|-----------|-------|
-| Functions | Firebase Functions ^7.2.5 (Gen 2) | Node.js 22 runtime |
+| Functions | Firebase Functions ^7.4.0 (Gen 2) | Node.js 22 runtime |
 | AI | @google/genai ^3.4.0 + TypeSafe System One | Gemini generation and Jev judgments |
 | Jobs | Inngest ^3.54.2 | Background job orchestration |
 | Payments | Stripe 20.1 | Subscription billing |
@@ -178,7 +184,7 @@ indii-music-founder/
 
 | Component | Purpose |
 |-----------|---------|
-| Electron Forge 7.8 / Builder 26.0 | Packaging (DMG, NSIS, AppImage) |
+| Electron Builder 26.18 (via electron-vite) | Packaging (DMG, NSIS, AppImage) |
 | Keytar 7.9 | OS credential storage |
 | SSH2/SFTP | Distributor file uploads |
 | FFmpeg / FFProbe | Audio/video processing |
@@ -188,9 +194,9 @@ indii-music-founder/
 | Tool | Purpose |
 |------|---------|
 | Vitest ^4.1.12 | Unit tests (jsdom environment) |
-| Playwright ^1.65.1 | E2E tests (60+ specs) |
+| Playwright ^1.65.1 | E2E tests (80+ specs) |
 | Testing Library 16.3 | Component testing |
-| axe-core 4.11 | Accessibility testing |
+| axe-core 4.14 | Accessibility testing |
 
 ---
 
@@ -372,7 +378,7 @@ that the real customer path works.
 
 - Note: Google Antigravity is used for live browser testing alongside Playwright during pre-demo QA.
 
-- Test files in `/e2e/` directory (60+ specs)
+- Test files in `/e2e/` directory (80+ specs)
 - Categories: agent flows, chat interaction, creative persistence, mobile responsiveness, maestro workflows, chaos testing
 - Run: `npm run test:e2e`
 
@@ -710,6 +716,7 @@ These commands form the backbone of the agent's development workflow. When a use
 - `/opp` — Operator persona activation / handoff check. (`.agent/workflows/opp.md`)
 - `/go` — Universal recursive execution loop for task continuation. (`.agent/workflows/go.md`)
 - `/pp` (or `/PP`) — Perfect Primitive: audit, test-first hardening, sibling sweep, and mainline delivery for foundational primitives across Antigravity, Codex, and Claude. (`.agent/workflows/pp.md`, `.claude/commands/pp.md`)
+- `/atb` — All the Bugs: real-user QA and repair loop from reproduced failure to deployed UI verification, portable across Claude, Codex, and Antigravity. (`.agent/workflows/atb.md`, `.claude/commands/atb.md`)
 - `/get-git` — Git sync, local validation, and background scheduling. (`.agent/workflows/get-git.md`)
 - `/c` — Continuous coordination engine (autonomous supervisor). (`.agent/workflows/c.md`)
 - `/away` — Autonomous CI monitor & merge loop. (`.agent/workflows/away.md`)

@@ -92,6 +92,7 @@
             "anomaly": "Anomaly",
             "audit": "Audit Logs",
             "budget": "Budget",
+            "releaseBudget": "Release Budget",
             "receipts": "Receipt OCR",
             "recoupment": "Recoupment"
         }
