@@ -8,12 +8,52 @@
 > Living doc: a future agent or session reads this first. Updates go to
 > `docs/CREATIVE_FINALIZATION_TOOLS_PLAN.md` §19 + this file together.
 >
-> Updated: 2026-08-31
+> Updated: 2026-12-03
 
 > **Founder tech policy (2026-08-31):** do not adopt third-party tech whose code or
 > model weights are proprietary. Open-source only (MIT/Apache/etc.). This declines
 > C2.3 (imgly weights are proprietary) and clears A1 (@vladmandic/human is MIT,
 > @mediapipe is Apache-2.0).
+
+## 📅 THIS WEEK (Dec 3–6, 2026): legal, Terms and fees
+
+All of these are founder-only: they need your facts, your signature, your payment, or your decision. Nothing here can be done by an agent. Draft: `docs/legal/TERMS_OF_SERVICE_DRAFT_2026-12-03.md` (Part B = decisions). Ledger: ISSUE-1765, ISSUE-1766, ISSUE-1755.
+
+### A. Send me (facts I cannot look up)
+| # | Item | Where it lands |
+|---|------|----------------|
+| L1 | State where New Detroit Music LLC was formed | Terms opening paragraph |
+| L2 | Registered business street address (no P.O. box) | Terms §22.7, DMCA agent filing |
+| L3 | Phone number for legal notices | DMCA agent filing and page |
+| L4 | DMCA agent name: a person, or a title such as "Legal Department" | Terms §11.1, DMCA page |
+| L5 | Inboxes for intimate-image removals, impersonation reports, security reports (or "use legal@indii.music for all three") | Terms §3.1, §11.4, §11.5 |
+
+### B. Do and pay (only you can)
+| # | Item | Cost | How |
+|---|------|------|-----|
+| P1 | Register the DMCA designated agent with the U.S. Copyright Office | **$6** (fees change Jan 5, 2027; file before then) | https://dmca.copyright.gov/osp/login.html. Needs: legal name, street address, alternate names (indii, indii.music, app.indii.music, indii Studio), agent name/organization/address/phone/email, a primary contact. Expires after 3 years; each $6 amendment renews it. Send me the confirmation so the page can go live (ISSUE-1766). |
+| P2 | Create the inboxes from L5 if you want dedicated ones | Free as aliases on the existing email domain | Your email admin console |
+| P3 | Send the Terms draft and `docs/legal/COUNSEL_REVIEW_2026-11-30.md` to an attorney | Attorney's fee (unknown) | Candidates in `docs/legal/ATTORNEY_OUTREACH_O3.md` and `LEGAL_SERVICES_DIRECTORY.md` |
+
+### C. Decide (draft Part B; recommended default in brackets)
+| # | Decision |
+|---|----------|
+| D1 | Governing law and courts [Michigan, Wayne County] |
+| D2 | Arbitration with 30-day opt-out, or courts only [arbitration; confirm with counsel] |
+| D3 | Refunds [14 days on first payment; unused credit packs within 14 days] |
+| D4 | Minimum age [13 with guardian; only adults distribute, sign, get paid, buy] or 18 |
+| D5 | Backup retention, export window after termination, proof deadline for samples [30 days / 30 days / 10 business days] |
+| D6 | Payout holds only on the disputed release [yes] |
+| D7 | Existing users re-accept the new Terms at next sign-in [yes] |
+| D8 | Should the post rewriter be told never to write "AI" in artists' own posts? A live run returned "smart AI" |
+
+### D. Merge (in this order)
+1. `claude/onboarding-redirect-race` — ISSUE-1764 fix + ledger closures
+2. `claude/unified-terms-draft` — Terms draft, website samples wording, ISSUE-1765/1766 (stacked on 1)
+
+**Nothing publishes the new Terms until A, P1 and P3 are done.** Then an agent wires one Terms source into both `/terms` pages, bumps `STUDIO_TERMS_VERSION`, and adds re-acceptance at sign-in (draft Part D).
+
+---
 
 ## Why these are blocked (not skipped)
 Per the repo's real-user-authenticity rule, I will not fabricate founder data,
