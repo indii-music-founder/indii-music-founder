@@ -45,11 +45,14 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          files="$(gh api --paginate "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --jq '.[].filename')"
+          # A rename counts as a deletion plus an addition: include the old path,
+          # so moving a source file into docs/ is still treated as a code change.
+          files="$(gh api --paginate "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)')"
           code_files="$(printf '%s\n' "$files" | grep -Ev '(\.md$|^\.gitignore$|^docs/|^artifacts/|^\.agent/|^deep-test-[^/]*\.png$)' || true)"
           if [[ -n "$code_files" ]]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
-            echo "Code changes found:"; printf '%s\n' "$code_files" | head -20
+            # sed reads all input; `head` would exit early and SIGPIPE printf under pipefail.
+            echo "Code changes found:"; printf '%s\n' "$code_files" | sed -n '1,20p'
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
             echo "Docs-only pull request: heavy jobs are skipped."
