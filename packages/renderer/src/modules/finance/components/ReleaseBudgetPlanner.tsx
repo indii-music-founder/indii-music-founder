@@ -27,6 +27,7 @@ import {
     type RecipientRow,
 } from '@/modules/finance/components/releaseBudgetForm';
 import { PlanVsActualPanel } from '@/modules/finance/components/PlanVsActualPanel';
+import { RateAssumptionHint } from '@/modules/finance/components/RateAssumptionHint';
 
 /**
  * Pre-release budget and break-even for one release (BOS plan §5.2). Every
@@ -179,6 +180,7 @@ export function ReleaseBudgetPlanner() {
                                 <input aria-label="What the estimate is based on" value={form.rate.estimateLabel} maxLength={160} placeholder="What is this based on?" onChange={event => setForm(current => ({ ...current, rate: { ...current.rate, estimateLabel: event.target.value } }))} className={inputClass} />
                             </div>
                         )}
+                        <RateAssumptionHint rate={form.rate} history={history} />
                     </fieldset>
 
                     <fieldset className="space-y-2">
