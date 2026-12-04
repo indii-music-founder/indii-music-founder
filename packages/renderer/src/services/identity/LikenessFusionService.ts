@@ -6,9 +6,9 @@
  * orchestration over the backend generation/edit services.
  *
  * The face analysis backend is INJECTED so the loop, thresholds, and
- * best-of-N retry are fully testable (A1.3) without the (not-installed)
- * identity model. Production default uses the real FacePipeline backend, which
- * throws an honest "not configured" error until A1.1/A1.6 are resolved.
+ * best-of-N retry are fully testable (A1.3) without loading the identity
+ * model. Production default uses the real FacePipeline backend
+ * (@vladmandic/human, models vendored under public/models/human/).
  */
 
 import { APPROVED_MODELS } from '@/core/config/intelligence-models';

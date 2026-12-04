@@ -575,11 +575,6 @@ export const DirectorTools: Record<string, AnyToolFunction> = {
     }),
 
     /**
-     * Best-of-N identity fusion onto a generated subject (Workstream A1).
-     * NOTE (honest): the identity backend (@vladmandic/human) is not installed;
-     * this surfaces the specific "not configured" error until A1.1/A1.6 resolve.
-     */
-    /**
      * Deterministic vector typography (Workstream B2). For wordmarks/logos/brand
      * text ALWAYS prefer this over asking an image model to draw letters.
      */
@@ -667,6 +662,10 @@ export const DirectorTools: Record<string, AnyToolFunction> = {
         }
     }),
 
+    /**
+     * Best-of-N identity fusion onto a generated subject (Workstream A1), via
+     * LikenessFusionService and the @vladmandic/human FacePipeline backend.
+     */
     fuse_likeness: wrapTool('fuse_likeness', async (args: { targetImageIndex: number; headshotId?: string; maxAttempts?: number }) => {
         if (args.headshotId && (/^https?:\/\//i.test(args.headshotId) || /^data:/i.test(args.headshotId))) {
             return toolError(
