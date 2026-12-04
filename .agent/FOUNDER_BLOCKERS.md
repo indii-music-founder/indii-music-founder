@@ -24,12 +24,17 @@ Related: Terms draft `docs/legal/TERMS_OF_SERVICE_DRAFT_2026-12-03.md` (Part B =
 ### 1. Company and phone (start here)
 | # | Item | Cost | How / notes |
 |---|------|------|-------------|
-| C1 | ✅ Name decided 2026-12-03: **The Walking Agency LLC**. Still decide: the state, and whether it replaces New Detroit Music LLC as the company behind indii | — | Web search found no company, LLC or trademark with this exact name; nearest is "The Walk Agency" (Australian marketing firm). Before filing, search the Michigan registry and USPTO for "Walking Agency" yourself (both block automated search). If it replaces New Detroit Music LLC, existing contracts (Founding Owner Licenses sold, Stripe account, domains, Founders Agreement, the ingestion ID `PA-DPIDA-2025122604-E`) need a written assignment; ask counsel or an accountant. Ask counsel whether "Agency" invites talent-agency licensing questions alongside indii's booking features. |
+| C1 | Name chosen 2026-12-03: **The Walking Agency LLC**, **only if we can own it** — all three must be true before filing: (a) thewalkingagency.com is bought (C1b); (b) the Michigan business registry shows no existing "Walking Agency" entity (search it yourself — it blocks automated search); (c) no conflicting trademark. If any fails, pick another name. Also decide the state, and whether it replaces New Detroit Music LLC | — | Checked 2026-12-03: USPTO trademark search has no mark containing both "walking" and "agency" (a search that does rank both-word marks first returned only single-word WALKING / AGENCY marks in unrelated goods); web search found no company with the exact name; nearest is "The Walk Agency" (Australian marketing firm). If it replaces New Detroit Music LLC, existing contracts (Founding Owner Licenses sold, Stripe account, domains, Founders Agreement, ingestion ID `PA-DPIDA-2025122604-E`) need a written assignment; ask counsel or an accountant. Ask counsel whether "Agency" invites talent-agency licensing questions alongside indii's booking features. |
 | C1b | Buy **thewalkingagency.com** today (unregistered as of 2026-12-03; walkingagency.com was taken on 2026-11-29) | Registrar's yearly fee | Any registrar. Also consider thewalkingagency.co / .music (availability not confirmed). |
 | C2 | File the LLC (Articles of Organization) | State filing fee — shown on the filing page (not verified here; Michigan's fee pages refuse automated reading) | Michigan: michigan.gov/fileonline |
 | C3 | Get the EIN | **Free**, issued online immediately | irs.gov "Apply for an EIN online", after C2 is approved. Never pay a site for an EIN. One per responsible party per day. |
 | C4 | Get a business phone number | Provider's monthly fee | Any provider. It must reach you or a voicemail you check: it is published for legal notices and used by Apple and D&B. |
 | C5 | Request a D-U-N-S number for the new LLC | **Free** | dnb.com, or through Apple's D-U-N-S lookup. Takes **up to 5 business days**, plus up to 2 for Apple to see it, so it will finish next week. D&B must list the LLC as a legal entity, not a sole proprietorship. |
+
+### 1b. Own the brand (trademark)
+| # | Item | Cost | How / notes |
+|---|------|------|-------------|
+| T1 | File a U.S. trademark application for **INDII** in the classes indii uses (software 9, business services 35, entertainment 41, software as a service 42), in the new LLC's name once formed | USPTO fee per class (see uspto.gov fee schedule; not verified here) | USPTO search 2026-12-03 shows 3 INDII marks, none in these classes: INDII (eyeglasses, abandoned), INDII KOKO (candle holders, live, UK company), BLACC FOREIGN INDII (clothing, abandoned). Risk: a music app called "Indii" for musicians exists in the UK (Orchard Cottage, indii.uk) with no U.S. mark found. Have the attorney file or review. |
 
 ### 2. Desktop app signing (so the DMG and EXE open without security warnings)
 | # | Item | Cost | How / notes |
@@ -66,6 +71,7 @@ Related: Terms draft `docs/legal/TERMS_OF_SERVICE_DRAFT_2026-12-03.md` (Part B =
 | Fee | Amount | When |
 |-----|--------|------|
 | thewalkingagency.com | registrar's yearly fee | **today** |
+| INDII trademark | USPTO fee per class | file once the LLC exists |
 | LLC filing (The Walking Agency LLC) | state fee, shown at filing | this week |
 | EIN | free | this week, after filing |
 | Business phone | provider monthly fee | this week |
