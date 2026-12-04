@@ -4962,3 +4962,250 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Impact:** After paying $2,500, or any other amount, the artist sees an unchanged Finance page and cannot tell whether the payment went through.
 - **Fix:** One return handler in Finance. It must show the server's recorded state, not the URL parameter alone, because anyone can type the parameter: confirmed only when the entitlement, credit grant or order exists; "confirming" while the webhook is still landing; the cancelled case stated plainly. Then clear the parameter.
 - **Acceptance:** A genuine account completes each checkout in Stripe test mode and, on return, sees the confirmed state without reloading; typing `?payment=success` by hand shows no confirmation.
+
+## Connect-and-grow audit — 2026-12-03
+
+Static audit of what is built but not connected, plus four growth tracks. Plan, method and build order: `docs/plans/connect-and-grow-plan-2026-12-03.md`. Every entry below comes from source inspection at `5d585ec57` unless it says otherwise; none has been operated through the signed-in UI. Build order: ISSUE-1424 and ISSUE-1768 first (first sale), then ISSUE-1769..1778 (truth and safety), then ISSUE-1783 and ISSUE-1784, then ISSUE-1787 → ISSUE-1779, then ISSUE-1785 and ISSUE-1786.
+
+### ISSUE-1769: Marketplace cart checkout calls the subscription checkout function
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH (latent: `MARKETPLACE` is off by default in `config/featureFlags.ts`)
+- **Module:** `packages/renderer/src/modules/marketplace/index.tsx`, `packages/renderer/src/services/marketplace/MarketplaceCheckoutService.ts`
+- **Evidence:** `index.tsx:26` calls `createMarketplaceCheckoutSession`, which invokes the callable `createCheckoutSession` with `{ items, successUrl, cancelUrl }` (`MarketplaceCheckoutService.ts:18`). That callable is the subscription checkout and expects a tier and billing period. The marketplace callable is `createMarketplaceCheckout`, used correctly by `MarketplaceService.ts:233`.
+- **Impact:** With the flag on, checking out a cart is refused or read as a subscription request.
+- **Fix:** Route the cart through `createMarketplaceCheckout`; remove the mis-named wrapper.
+- **Acceptance:** A genuine account buys a marketplace item in Stripe test mode from the cart before the flag is turned on.
+
+### ISSUE-1770: Contract analyzer calls the model from the browser and skips its hardened callable
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH
+- **Module:** `packages/renderer/src/modules/legal/LegalDashboard.tsx`, `packages/firebase/src/legal/analyzeContract.ts`
+- **Evidence:** `LegalDashboard.tsx:100-160` reads the file in the browser and calls `AI.generateContent` directly at `temperature: 1.0`. The callable `analyzeContract` (App Check, Arcjet, pinned model) has no caller in any package.
+- **Impact:** The risk score for the same contract can change between runs, and the request skips the server's protections.
+- **Fix:** Send the file to `analyzeContract`; keep the likeness-clause review as a second step on its result.
+- **Acceptance:** The same contract analysed twice by a genuine account returns the same score; the browser makes no direct model call.
+
+### ISSUE-1771: Three finance and marketing views show invented numbers
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH (breaks the no-placeholder-data rule on screens an artist reads as their own figures)
+- **Module:** `packages/renderer/src/modules/finance/components/RoyaltiesPrediction.tsx`, `MultiCurrencyLedger.tsx`, `packages/renderer/src/modules/marketing/components/MomentumTracker.tsx`
+- **Evidence:** `RoyaltiesPrediction.tsx:21,46-54` builds its chart from 280 streams a day per release, a 1.1% daily decay, a preset platform split and $0.004 a stream. `MultiCurrencyLedger.tsx:19` hardcodes exchange rates while `services/finance/MultiCurrencyService.ts` (rates supplied, refuses when unset) is unreachable. `MomentumTracker.tsx:77` sets ad spend to 0 with the comment "Mocked for now" although committed spend is recorded in `financeRecoupmentReservations`.
+- **Impact:** An artist sees projections, conversions and ad spend that do not come from their data.
+- **Fix:** Real inputs or an honest empty state on each. ISSUE-1786 replaces the prediction view.
+- **Acceptance:** With no statements uploaded, each view shows an empty state; with statements, every figure traces to a stored record.
+
+### ISSUE-1772: Seven distributor adapters are claimed; four are registered
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM (truth of a published claim)
+- **Module:** `packages/renderer/src/services/distribution/DistributorService.ts`, `.agent-os/product/roadmap.md`, `.agent-os/product/mission.md`
+- **Evidence:** `DistributorService.ts:55-58` registers DistroKid, TuneCore, CD Baby and Symphonic. `adapters/BelieveAdapter.ts`, `OnerpmAdapter.ts` and `UnitedMastersAdapter.ts` are imported by nothing. Roadmap and mission say seven.
+- **Impact:** Product documents overstate what loads.
+- **Fix:** Owner decision: verify and register the three, or correct the documents to four.
+- **Acceptance:** The number in the documents equals the number the app registers.
+
+### ISSUE-1773: Agent cards advertise 21 capabilities that have no code
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/renderer/src/services/agent/a2a/cards/`
+- **Evidence:** Of 25 capabilities on the `finance.royalty`, `finance.tax`, `finance.accounting`, `legal.contracts` and `legal.compliance` cards, 21 names appear nowhere else in the renderer (for example `generate_royalty_statement`, `prepare_1099`, `review_contract`); their schema references are `#/components/schemas/Empty`. All 211 tools granted to agents through `withAuthorizedTools` do have implementations.
+- **Impact:** The card registry describes work the sub-agents cannot do.
+- **Fix:** Back each capability with an existing service (statements → ISSUE-1783, recoupment → the ledger, contract review → ISSUE-1770) or remove it from the card until built.
+- **Acceptance:** Every capability on a card resolves to an implementation, checked by a test.
+
+### ISSUE-1774: A release's delivery status can be written from the client
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🔴 HIGH (security: delivery state is not server-authoritative)
+- **Module:** `packages/firebase/firestore.rules`
+- **Evidence:** `authorityFieldsUnchanged()` (`firestore.rules:45-59`) does not list `deliveryStatus`, and the rules file does not name the field anywhere.
+- **Impact:** A client can mark its own release delivered or live.
+- **Fix:** Make delivery fields server-only. Check `services/agent/tools/DistributionTools.ts:643` and other client writers first.
+- **Acceptance:** Rules emulator test: an owner cannot change delivery fields; the server can.
+
+### ISSUE-1775: DDEX acknowledgement trigger hardcodes the storage bucket
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM (CLAUDE.md §11)
+- **Module:** `packages/firebase/src/distribution/processDDEXAck.ts`
+- **Evidence:** `processDDEXAck.ts:87` sets `bucket: "indii-music-founder.firebasestorage.app"`.
+- **Impact:** The trigger is tied to one environment.
+- **Fix:** Resolve the bucket from configuration.
+- **Acceptance:** No bucket literal in the function source.
+
+### ISSUE-1776: Ad account connection and campaign pause are built on the server and unreachable from the app
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH
+- **Module:** `packages/renderer/src/modules/marketing/components/AdBuyingPanel.tsx`, `packages/renderer/src/services/marketing/AdAutomationService.ts`, `packages/firebase/src/marketing/marketingCallables.ts`, `packages/firebase/src/execution/ad-adapters/meta.adapter.ts`
+- **Evidence:** `AdBuyingPanel.tsx:156-162` renders a permanently disabled "Connect {platform} Account (Coming Soon)". `AdAutomationService.pauseCampaign` (→ `pauseAdCampaign`) has no caller. The Meta adapter's `updateStatus` (`:329-340`) is unused, and the two pause paths read different credentials.
+- **Impact:** An artist cannot connect an ad account or pause a campaign from the app.
+- **Fix:** Wire the button to the existing connection flow; one pause path with an approval receipt (plan Track D, slices D2 and D4).
+- **Acceptance:** A genuine account connects a Meta ad account and pauses a campaign; Meta shows it paused.
+
+### ISSUE-1777: Seven queries have no declared composite index
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH (each is refused live with "requires an index" unless one was created by hand; the live project was not checked)
+- **Module:** `packages/firebase/firestore.indexes.json`
+- **Evidence:** Filter on one field, sort on another, no matching entry among the 108 declared: `campaigns` userId + startDate (`MarketingService.ts:140`); `creative_sessions` userId + updatedAt (`CreativeSessionService.ts:92`); `scheduledPosts` userId + status + scheduledAt (`modules/social/hooks/useSocial.ts:97`); `label_deals` userId + createdAt (`FinanceFirestoreService.ts:77`); `audit_logs` userId + timestamp (`SecurityTools.ts:223`); `career_memory_archive` userId + eventDate (`ReleaseHarnessAdapters.ts:256`); `conversionEventOutbox` status + updatedAt (`devops/databaseMaintenance.ts:565`).
+- **Impact:** Campaign lists, creative sessions, scheduled posts and label deals may not load.
+- **Fix:** Add the indexes to the file; compare with the deployed set.
+- **Acceptance:** Each query returns for a genuine account with data.
+
+### ISSUE-1778: Links the product sends lead to pages that do not handle them
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/firebase/src/stripe/connect.ts`, `packages/renderer/src/modules/legal/LegalDashboard.tsx`, `packages/landing/src/App.tsx`
+- **Evidence:** Stripe Connect returns payees to `app.indii.music/finance/stripe/success` and `/finance/stripe/refresh` (`connect.ts:98-99`); nothing in the renderer handles either path. "Find Counsel" links to `indii.music/legal/counsel-booking` (`LegalDashboard.tsx:652`); the landing routes have no such page.
+- **Impact:** A payee finishing Stripe onboarding, or an artist looking for counsel, lands on an unrelated screen.
+- **Fix:** Handle both Connect returns in the payee view (ISSUE-1783); build the counsel page or remove the link.
+- **Acceptance:** Each link opens a page that states the result.
+
+### ISSUE-1779: Connected Intelligence has no caller, and 16 domain event types have no producer
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH (the product's headline promise)
+- **Module:** `packages/shared/src/schemas/connectedIntelligence.ts`, `crossDepartmentIntelligence.ts`, `musicEvent.ts`, `packages/firebase/src/functions/events/domainEventRelay.ts`
+- **Depends on:** ISSUE-1787 (usage events), ISSUE-1774 (delivery fields)
+- **Evidence:** `evaluateConnectedIntelligence` and `createCrossDepartmentReviewPlan` are imported by nothing outside `packages/shared`. Of 28 event types, 16 are never recorded, including `release.live`, `delivery.status_changed`, `registration.confirmed` and `usage.reported`. The evaluator also needs a stored canonical release per event, and no release entities are stored (`CANONICAL_MUSIC_ENTITIES` is off by default).
+- **Impact:** What happens in one department does not reach another.
+- **Fix:** Plan Track C: stable gap key, catalog projection, emit at the real transitions, one relay consumer (needs owner approval), a "Needs you" queue.
+- **Acceptance:** A real delivery or claim change produces one queue item that opens the module that resolves it.
+
+### ISSUE-1780: The release pre-flight and QC chain is unreachable
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH
+- **Module:** `packages/renderer/src/services/distribution/`
+- **Evidence:** No import path from `main.tsx` reaches `DDEXPreFlightService.ts` (the only caller of `judgeDDEXPreFlight`), `AudioQCService.ts`, `SubmissionTriageService.ts`, `BatchDeliveryService.ts`, or the DistroKid, CD Baby and Symphonic package builders.
+- **Impact:** The metadata pre-flight the BOS plan relies on before `DISTRIBUTION_READY` does not run in the app.
+- **Fix:** Connect the chain at the release wizard's ready gate, or retire the parts that were replaced.
+- **Acceptance:** Marking a release ready runs the pre-flight and shows its result.
+
+### ISSUE-1781: Ten shared rights and provenance engines are used only by their own tests
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH (several closed entries cite them as delivered)
+- **Module:** `packages/shared/src/rights/`, `distribution/`, `security/`, `schemas/`
+- **Evidence:** No file outside `packages/shared` uses an export of `rights/aiTrainingConsent.ts`, `rights/dspProvenancePolicy.ts`, `rights/recordingWorkMatching.ts`, `distribution/ernCompatibility.ts`, `distribution/rdrRccTsv.ts`, `distribution/ecmContracts.ts`, `distribution/ddexStandardsRegistry.ts`, `schemas/musicActionExecution.ts`, `security/auditLog.ts` or `security/agentControlIntegrity.ts`.
+- **Impact:** Consent, provenance, ERN 4.3.2 compatibility and agent audit integrity are not enforced on any real path.
+- **Fix:** Connect each at its real path (release disclosures, DDEX generation, agent monitoring) and recheck the closed entries that cite them.
+- **Acceptance:** Each engine has a caller on a path a genuine account exercises.
+
+### ISSUE-1782: Video session edit-plan functions have no client
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/firebase/src/functions/video/`, `packages/renderer/src/modules/creative/video/components/SessionIngestionPanel.tsx`
+- **Evidence:** `generateSessionEditPlan`, `approveSessionEditPlan`, `alignSessionMaster` and `retrySessionProxyJob` are exported and referenced by no client. The `probe-media` desktop handler has no preload bridge.
+- **Impact:** A session upload goes no further than the upload.
+- **Fix:** Client service and review step after upload.
+- **Acceptance:** A genuine account uploads a session, reviews the proposed edit plan and approves it.
+
+### ISSUE-1783: Collaborators cannot be brought in through a split sheet
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH (growth: each release has two to five collaborators)
+- **Module:** `packages/firebase/src/legal/agreements.ts`, `packages/renderer/src/modules/legal/signing/`, `packages/firebase/firestore.rules`, `packages/renderer/src/services/OrganizationService.ts`
+- **Evidence:** No email is sent to a signer; the owner copies links by hand. `requestAgreementSignatures` reissues every unsigned signer's link, so resending to one person revokes the others. `/sign` renders inside the studio shell, so a visitor without an account meets the studio login. Agreements, ledger receipts, payout schedules and payouts are owner-read only, so a payee cannot see what they are owed. `organization_invites` are written and nothing accepts them. `StripeConnectOnboarding.tsx` lists no collaborators.
+- **Impact:** A signed collaborator does not become a user and cannot see or collect their share in the app.
+- **Fix:** Plan Track B, slices B1 to B5.
+- **Acceptance:** A genuine second person receives the email, signs up, signs, and sees their owed line; the owner sees the sheet executed.
+
+### ISSUE-1784: Feature card — scan an artist's real catalog for collection gaps
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 FEATURE (acquisition)
+- **Module:** `packages/landing/src/`, new `packages/firebase/src/catalogScan/`, `packages/renderer/src/modules/registration/`
+- **Evidence:** Artist Passport is a self-reported questionnaire (`landing/src/lib/passportEvaluator.ts`). No catalog lookup exists in any package.
+- **Impact:** A visitor never sees their own songs before signing up.
+- **Fix:** Plan Track A, slices A1 to A8. Cells read verified, unverified or missing data; never an amount.
+- **Acceptance:** An anonymous visitor scans a real artist link on the deployed site, a new genuine account claims it, and the tracks appear in Registration.
+
+### ISSUE-1785: Feature card — pause ads that stop paying
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 FEATURE (retention)
+- **Module:** `packages/firebase/src/marketing/`, `packages/shared/src/finance/`
+- **Depends on:** ISSUE-1776, ISSUE-1787; reuses the budget model from ISSUE-1767
+- **Evidence:** No break-even bound is stored on a campaign; `committedCents` is allocated budget, not spend.
+- **Impact:** Nothing tells an artist a campaign costs more per stream than it earns.
+- **Fix:** Plan Track D, slices D1 to D6.
+- **Acceptance:** Needs a live campaign and affects real spend: blocked until the owner authorizes it.
+
+### ISSUE-1786: Feature card — catalog value from the artist's own statements
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 FEATURE (retention)
+- **Module:** `packages/shared/src/finance/`, `packages/renderer/src/modules/finance/`
+- **Depends on:** ISSUE-1787
+- **Evidence:** No valuation code exists. `services/finance/PredictiveRoyaltyService.ts` is unreachable.
+- **Impact:** An artist cannot see what keeping their catalog is worth.
+- **Fix:** Plan Track E, slices E2 to E5. Under twelve months of statements the screen shows months on file and no number.
+- **Acceptance:** A genuine account with uploaded statements sees a range it can trace to those statements.
+
+### ISSUE-1787: Statements lose their monthly detail on upload
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH (prerequisite for ISSUE-1779, ISSUE-1785 and ISSUE-1786)
+- **Module:** `packages/firebase/src/functions/finance/normalizedStatementMapper.ts`, `ingestEarningsReport.ts`
+- **Evidence:** `normalizedStatementMapper.ts:82-83` takes the first and last sale month of a statement, so one earnings document covers one song across the whole span. Net revenue is stored as a float, and service and territory are dropped during aggregation.
+- **Impact:** No monthly series exists for any song.
+- **Fix:** Per-month streams and integer micros on the earnings document; re-uploading an old statement upgrades its documents without recording a second event.
+- **Acceptance:** A real DistroKid or TuneCore statement uploaded in Finance produces monthly figures that sum to its totals.
+
+### ISSUE-1788: 224 renderer files are reachable from no entry point
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/renderer/src` (about 29,300 lines)
+- **Evidence:** Import graph walked from `main.tsx` and `startupWatchdog.ts`, tests excluded. Largest groups: agent memory and orchestration (`AutoMemoryExtractor`, `AgentOptimizer`, `MemorySearch`, `AgentLoopService`), touring (`RiderService`, `RiderChecklist`), merch (`MerchCanvas`, `ProMerch`), distribution views (`TerritoryRightsPanel`, `ReleaseStatusList`), money safety (`FraudDetectionService`, `ReceiptOCRService`), rights (`RightsCopilotModal`, `RightsCopilotService`), security (`useSessionTimeout`, `CopyrightFilterService`). 38 of 96 `judge*` functions have no caller. One `import.meta.glob` site exists and could hide a use.
+- **Impact:** Built work never runs; some may be older versions that were replaced.
+- **Fix:** Connect-or-retire decision per group (CLAUDE.md §7: nothing removed without the owner). Add `npm run check:connected` as a ratchet so new unreachable files, uncalled exports, producer-less event types and uncalled judgments stop the build.
+- **Acceptance:** The allowlist shrinks to the groups the owner chose to keep.
+
+### ISSUE-1789: Results that are fetched by nothing
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/renderer/src/services/marketing/`, `packages/renderer/src/services/payment/PaymentService.ts`
+- **Evidence:** No caller for `EmailMarketingService.getCampaignStats`, `SMSMarketingService.getSMSStatus`, `SocialAutoPosterService.getPostInsights` or `PaymentService.getLatestInvoice`.
+- **Impact:** After sending an email, a text or a post, or paying, the artist sees no result.
+- **Fix:** Show each result where the action was taken, or retire the wrapper.
+- **Acceptance:** A genuine account sees delivery results and an invoice for an action it took.
+
+### ISSUE-1790: Landing calculator is unmounted and the team size is stated three ways
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW
+- **Module:** `packages/landing/src/components/FounderRoyaltyCalculator.tsx`, `LegacyComparison.tsx`, `.agent-os/product/mission.md`, `packages/renderer/src/services/agent/agentConfig.ts`
+- **Evidence:** `FounderRoyaltyCalculator.tsx` (402 lines, updated 2026-11-26) is imported by nothing. Mission says 21 specialists, the landing page says "23-piece team" (`LegacyComparison.tsx:200`), `agentConfig.ts` registers 25.
+- **Impact:** A finished sales tool is not on the site; the count differs by page.
+- **Fix:** Mount the calculator; use one true number.
+- **Acceptance:** The calculator is on the deployed site and the count matches the registry.
+
+### ISSUE-1791: Server code that is never deployed
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW
+- **Module:** `packages/firebase/src/functions/social-connections.ts`, `packages/firebase/src/functions/index.ts`
+- **Evidence:** `getSocialConnectionStatus` is exported only from `functions/index.ts`, which the deployed entry `src/index.ts` does not import. 14 server files are unreachable from the deployed entry.
+- **Impact:** The callable does not exist in production.
+- **Fix:** Export it or retire it; remove the stale second index with the owner's approval.
+- **Acceptance:** Every callable in source is either deployed or gone.
+
+### ISSUE-1792: Decisions the owner must make before these can be accepted
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH
+- **Module:** product
+- **Evidence:** All four registered distributor adapters need SFTP credentials or an API key the artist supplies and otherwise return "ready for manual submission" (`DistroKidAdapter.ts:82,150`, `CDBabyAdapter.ts:132`, `SymphonicAdapter.ts:130`, `TuneCoreAdapter.ts:177`). The trained-agent registry was last synced 2026-06-21 (`fine-tuned-endpoints.generated.ts`) and a 2026-06-20 note records the endpoints as undeployed. `MARKETPLACE`, `SOCIAL_POSTING`, `CANONICAL_MUSIC_ENTITIES`, `DDEX_ECM` and `DESKTOP_AUTO_UPDATE` default to off. No workflow deploys `packages/admin-dashboard`, which holds the invite and founder activation screens.
+- **Impact:** What a paying artist can finish today, and what the offer may promise, depends on these.
+- **Fix:** Owner answers the questions in the plan's §9; each answer becomes its own entry.
+- **Acceptance:** Each item is recorded as decided, with the live value checked.
