@@ -1212,6 +1212,34 @@ math as the payout path (Jev p=0.88).
     - master lifecycle events carry no release link.
 
   Next: unit 2, the collaborator view data.
+- **2026-12-04 (P5 unit 2, collaborator view data):** `getCollaboratorView` callable on
+  `claude/p5-collaborator-funnel` (App Check, verified non-anonymous account, Arcjet
+  `verified-free`; reads only; no input names another account).
+  - **Agreements:** each index entry is read live from the owner's agreement. One shows
+    only while the agreement still carries this account's signature; otherwise it reads
+    `cancelled` (also after a restart, which clears signatures) or `unavailable`.
+    - The caller's own share lines only, plus signed and total counts.
+    - The exact signed text only for the one agreement asked for.
+  - **Payouts:** the owners' `payout.transfer_*` events where `details.payeeUid` is the
+    caller (single-field query on the nested field).
+    - One line per batch; a settled retry wins.
+    - No error text, no other payees.
+    - Each line is labelled with the songs the caller signed for that artist.
+  - **Payout account:** linked or not, from the login's own profile; linked is not
+    verified.
+  - Response shape: shared `CollaboratorViewSchema` (`packages/shared/src/legal/collaboratorView.ts`).
+  - **Not built:** money held for a collaborator who has no payout account. Held amounts
+    sit on the batch record, not in any payee event.
+  - Evidence:
+    - view 7/7;
+    - admission 19/19 for all six agreement callables (none had admission tests before);
+    - local Firestore emulator with the real Admin SDK: two signed sheets in effect with
+      share lines; one settled payout after a failed attempt; another payee's transfer
+      excluded; the owner's own account shows no collaborations;
+    - firebase + shared 3,667 passed; typecheck, lint, file-size, test-quality pass;
+      Arcjet matrix regenerated (232 declarations, all guarded).
+
+  Next: unit 3, the collaborator screen.
 
 ---
 

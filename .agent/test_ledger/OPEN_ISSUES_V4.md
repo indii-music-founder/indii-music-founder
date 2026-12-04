@@ -4944,7 +4944,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1768: P5 work card — collaborator funnel and opt-in benchmarks
 
-- **Status:** 🟡 PARTIAL (2026-12-04, not deployed). Collaborator funnel on `claude/p5-collaborator-funnel` (unit 1 of 3); benchmarks on `claude/p5-benchmarks` (the publish guard so far).
+- **Status:** 🟡 PARTIAL (2026-12-04, not deployed). Collaborator funnel on `claude/p5-collaborator-funnel` (units 1–2 of 3); benchmarks on `claude/p5-benchmarks` (the publish guard so far).
 - **Severity:** 🟢 FEATURE (BOS plan §6, phase P5; no money moves)
 - **Module:** `packages/firebase/src/legal/collaborations.ts`, `packages/firebase/src/legal/agreements.ts`, `packages/shared/src/benchmarks/benchmarkGuard.ts`
 - **Evidence:** Checked against the code on 2026-12-04:
@@ -4958,8 +4958,14 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   - `users/{signerUid}/collaborations/{ownerUid}_{agreementId}`: pointers and the song title only; the signer reads it, only the server writes it.
   - Once per account, `foundingArtistEvents/{signerUid}_collaborator_signoff` with `source: 'collaborator_signoff'`, the inviting artist's uid and the agreement id; no names or emails.
   - An owner signing their own line records neither.
+- **Change (unit 2):** `getCollaboratorView` callable (App Check, verified account, Arcjet; reads only; always the caller's own view):
+  - The agreements in the caller's index, each read live from the owner's record. It is shown only while that record still carries this account's signature; otherwise it reads `cancelled` (also after the artist restarts a sheet) or `unavailable`.
+  - Only the caller's own share lines, plus signed and total counts; no other names.
+  - The exact signed text, only for the one agreement asked for.
+  - Payouts from the owners' `payout.transfer_settled` / `payout.transfer_failed` events naming the caller: one line per batch, a settled retry wins, no error text, no other payees. Each payout is labelled with the songs the caller signed for that artist, not the artist's id.
+  - Whether a Stripe payout account is linked to the login (linked is not verified).
+  - At most 50 agreements and 100 payout events per artist; more is reported as truncated.
 - **Remaining:**
-  - Unit 2: collaborator view data (their agreements, share lines, payout status).
   - Unit 3: the collaborator screen, a way in from the signing page, and the upgrade to a full artist workspace.
   - Unit 4: opt-in benchmark consent and guarded aggregation from P4 events.
   - Unit 5: the admin view showing sample size beside every metric.
