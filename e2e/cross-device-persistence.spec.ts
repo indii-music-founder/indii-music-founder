@@ -42,9 +42,9 @@ import { setupE2EPage } from './fixtures/auth';
  * Firestore traffic is intercepted per-page by e2e/fixtures/auth.ts's page.route mocks and answered
  * with static synthetic data. Two independent Playwright BrowserContexts (simulating phone + iPad)
  * each get their OWN independent set of these mocks — there is no shared backend between them.
- * Firestore's web SDK is additionally configured with `experimentalForceLongPolling: true`
+ * Firestore's web SDK uses `experimentalAutoDetectLongPolling: true`
  * (packages/renderer/src/services/firebase.ts), so real writes/reads go over a proprietary
- * long-polling WebChannel, not simple discrete REST calls — not something a route mock can
+ * WebChannel (streaming, or long-polling when detected), not simple discrete REST calls — not something a route mock can
  * feasibly decode and re-serve as a shared fake backend. So genuine "device A writes, device B
  * reads" propagation is NOT observable under this harness. Those assertions are marked
  * test.skip() with the reason inline, rather than asserted as if they were verified.
