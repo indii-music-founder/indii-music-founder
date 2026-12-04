@@ -1030,6 +1030,151 @@ math as the payout path (Jev p=0.88).
 
   Next: the Stripe test-mode run, when the owner has the Stripe test keys. Then P3.
 
+- **2026-12-03 (P3 unit 1, shared budget model):** §5.1. Work card ISSUE-1767 (first logged as ISSUE-1764, renumbered after main used that ID).
+  - **`packages/shared/src/finance/releaseBudget.ts`.**
+    - `ReleaseBudgetInputSchema`:
+      - cost lines carry a category, an optional label, whole micros and a source
+        (`actual`, `quoted`, `user_estimate` or `adapter_minimum`);
+      - the per-stream rate carries a source (`artist_history` or `user_estimate`) and a
+        label, and there is no default rate;
+      - recipients use share basis units, with exactly one owner;
+      - recoupment is `owner_share`, the only rule the payout path implements.
+    - `computeWaterfall`:
+      - returns the total cost, costs by source, and the basis (`assumption_based` when
+        any input is an artist estimate, with a list of the estimates);
+      - break-even is the fewest streams at which the owner's exact share covers the costs
+        (BigInt ceiling division). The payout allocator agrees at that count;
+      - `recoupedAtStreams(n)` gives each recipient's share, recouped and paid amounts.
+        Collaborators are paid in full from the first stream.
+    - `recoupmentProgress` and `recoupmentTotals` replace the label-deal screen's float
+      math.
+  - **Label-deal screen** now computes on whole micros. One visible change: an
+    over-recouped total used to read "-50% remaining" and now reads "0% remaining".
+  - **Decisions against the plan text:**
+    - `HiddenCostHarnessPanel` is left as it is. Its math is time value and mileage, lives
+      in `hiddenCostHarnessService` rather than the component, and is not release-budget
+      math.
+    - Actual generation cost per release cannot be attributed, because credit
+      transactions carry no release ID. It stays an artist estimate.
+  - Evidence:
+    - model tests 30/30, including 1,000 seeded budgets and 2,000 seeded parity cases
+      against the old screen math;
+    - a source scan finds no float rounding or parsing in the module;
+    - 3/3 mutations caught;
+    - label-deal tests 7/7; the new over-recouped test fails on the old screen.
+
+  Next: unit 2, the `saveBudgetPlan` callable, `budget_plans` rules and the
+  `budget_plan.saved` event.
+
+- **2026-12-04 (P3 unit 2, saving plans):** §5.2, saved plans.
+  - **`saveBudgetPlan` callable**, with App Check, a verified non-anonymous account and
+    Arcjet `verified-free`.
+    - It validates the budget with the shared schema and stores
+      `users/{uid}/budget_plans/{releaseId}` (`budget-plan.v1`): the budget, a summary
+      (basis, total cost, break-even, number of estimates), a content hash and a revision.
+    - It records `budget_plan.saved:{releaseId}:{revision}` in the same transaction.
+  - **Saves are safe to repeat.**
+    - A save with identical content and title records nothing.
+    - `expectedRevision` refuses a save over a plan that changed since it was loaded
+      (`aborted`).
+  - **The release ID is a validated key under the caller's own path**, not checked
+    against the catalog. A budget comes before the release, and release records are
+    split across organization-keyed collections.
+  - **Rules:** `budget_plans` is owner read, no client write.
+  - Evidence:
+    - save tests 11/11; admission tests 26/26;
+    - rules emulator 407/407;
+    - local Firestore emulator run with the real Admin SDK:
+      - first save revision 1, break-even 416,667 streams;
+      - identical re-save unchanged;
+      - a stale save refused;
+      - of two concurrent saves from revision 1, exactly one won;
+      - two events recorded;
+    - firebase + shared 3,575 passed;
+    - typecheck, lint (0 errors, after raising memory to 512MiB: the runtime check caught
+      256MiB as below cold start), file-size, test-quality and ledger checks pass.
+  - Not verified: the deployed callable.
+
+  Next: unit 3, the planner screen in Finance.
+- **2026-12-04 (P3 unit 3, planner screen):** §5.2 screen, Finance → Spending → Release
+  Budget.
+  - **The artist picks a release** from their catalog. With no releases, the screen
+    points to Publishing.
+  - **It loads the saved plan.** A stored plan that fails validation is reported, not
+    shown.
+  - **Costs:**
+    - Each cost line has a category, a note, an amount and a source (paid, quoted, your
+      estimate, platform minimum).
+    - On ad lines, "Use $1.00 minimum" fills the platforms' $1.00 floor (moved from the ad
+      adapter to `@indii/shared`) as `adapter_minimum`.
+    - Typing over that amount turns the source back to an estimate.
+  - **Per-stream rate:** there is no default.
+    - Either the artist's own statements (exact net micros ÷ streams from `earnings`,
+      rounded down, with records, unreconciled count and truncation named), or the
+      artist's estimate with a required basis.
+  - **Splits:** the owner and named collaborators, shares to exactly 100%.
+  - **Result:**
+    - the basis badge, every assumption, total cost, costs by source, break-even streams,
+      and who gets what at break-even;
+    - collaborators are paid from the first stream, costs come from the owner's share;
+    - with inputs missing, it lists what is still needed instead of showing numbers.
+  - **Save** sends `expectedRevision`, and server refusals are shown in plain words.
+  - **Exact money text:** `parseUsdToMicros` / `parsePercentToBasisUnits` /
+    `formatUsdMicros` in `@indii/shared` (string → integer, no floats). The payout
+    screen now uses the same formatter.
+  - Evidence:
+    - shared money 87 + finance renderer 164 tests (planner screen 9, form 9, service 6);
+    - firebase + shared 3,621 passed; i18n keys pass;
+    - typecheck, lint (0 errors), file-size, test-quality, ledger and `build:studio` pass.
+  - Not verified: the screen against a real signed-in account.
+
+  Next: unit 4, plan vs actual after release.
+- **2026-12-04 (P3 unit 4, plan vs actual):** §5.2, after-release overlay.
+  - **`getReleaseBudgetActuals` callable** (App Check, verified non-anonymous account,
+    Arcjet `verified-free`; reads only). It requires a `proprietaryIngestionReleases`
+    record owned by the caller; otherwise it answers `not_found` and reads nothing else.
+  - **Ad spend:**
+    - read from the caller's `ad_spend.committed` events for that release ID
+      (server-only events, single-field query, release filter in code);
+    - split by platform from the `financeRecoupmentReservations` receipts when they belong
+      to the caller and add up to the committed amount; a one-platform event is
+      attributed directly; anything else is reported as unattributed.
+  - **Earnings:** matched on the release's ISRCs (`metadata.isrc`, `metadata.tracks[].isrc`,
+    `assets.isrc`).
+    - Earnings `releaseId` is the track's UPC or track ID, not the Publishing release ID,
+      so ISRCs are the join.
+    - It reports streams, exact net micros, records, unreconciled count and a truncation
+      flag.
+  - **Shared `comparePlanToActuals`** (integer-only) sets the plan beside the actuals:
+    - planned vs committed ad spend by platform;
+    - streams against break-even;
+    - the owner's share of actual net (split by the payout allocator) against the plan's
+      costs.
+  - **Screen:** an "After release: plan vs actual" panel, loaded on request.
+    - It names its caveats: committed budget is not platform-reported delivery;
+      unreconciled lines; no ISRC on record; truncated reads.
+    - It can replace the plan's ad lines with committed spend as paid lines.
+  - **Not built:** the optional Jev plausibility hint (advisory only).
+  - Evidence:
+    - shared actuals 7/7; server 6/6 + admission 29/29; panel 4/4, form 13/13,
+      service 7/7;
+    - local Firestore emulator with the real Admin SDK, creating ad spend through the
+      ledger's own reserve and commit:
+      - Meta $45.00 across 2 campaigns and TikTok $20.00;
+      - another release's $9.00 excluded;
+      - earnings $420.123456 over 120,000 streams on 2 ISRCs;
+      - someone else's release `not_found`;
+    - firebase + shared 3,637 passed; finance renderer 171 passed;
+    - typecheck, lint (0 errors), file-size, test-quality, ledger and `build:studio` pass.
+  - Not verified:
+    - the deployed callables;
+    - the screen with a real signed-in account.
+
+  P3 is code-complete on the branch. Next:
+  - deploy, then a real-account check of the planner;
+  - the Stripe test-mode run for P1 (owner's Stripe test keys);
+  - then P5.
+
 ---
 
 ## 9. Critical files
