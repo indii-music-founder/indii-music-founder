@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M915YEJC799536EE0N6FE0F3",
+  "strategy": "manual-commit",
+  "branch": "claude/wallet-credit-pack-1793",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/plans/connect-and-grow-plan-2026-12-03.md",
+    "packages/renderer/src/components/shared/PaymentReturnNotice.test.tsx",
+    "packages/renderer/src/components/shared/PaymentReturnNotice.tsx",
+    "packages/renderer/src/modules/settings/settings-panel/WalletSection.test.tsx",
+    "packages/renderer/src/modules/settings/settings-panel/WalletSection.tsx",
+    "packages/renderer/src/services/payment/PaymentReturnStatusService.test.ts",
+    "packages/renderer/src/services/payment/PaymentReturnStatusService.ts",
+    "packages/renderer/src/services/payment/paymentReturn.test.ts",
+    "packages/renderer/src/services/payment/paymentReturn.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 20754,
+    "cache_read_tokens": 6065743,
+    "output_tokens": 16883,
+    "api_call_count": 8
+  },
+  "redaction": {
+    "replacements": 155,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 140,
+      "key_context": 15,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
