@@ -12,6 +12,7 @@ import {
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
     sendPasswordResetEmail,
+    sendEmailVerification,
     signInWithCredential
 } from 'firebase/auth';
 
@@ -88,6 +89,7 @@ import { auth, db } from '@/services/firebase';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { isFirebaseE2EMockEnabled } from '@/utils/e2eMode';
 import { isAnonymousOrDemoUser } from '@/utils/authGuards';
+import { mayHaveStaleVerificationClaim, refreshTokenIfEmailNewlyVerified } from '@/utils/verifiedEmailToken';
 
 /** Type guard for Firebase Auth errors */
 interface FirebaseAuthError {
@@ -192,6 +194,19 @@ export interface AuthSlice {
     initializeAuthListener: () => () => void;
 }
 
+/**
+ * Signing links and server actions need a verified address, so ask the
+ * person to confirm it as soon as the account exists. A failure only means
+ * no email yet: Settings > Account & Security can send it again.
+ */
+async function sendSignUpVerificationEmail(user: User): Promise<void> {
+    try {
+        await sendEmailVerification(user);
+    } catch (error: unknown) {
+        logger.warn('[Auth] Verification email could not be sent at sign-up; Settings can resend it.', error);
+    }
+}
+
 // Create the slice
 export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
     user: null,
@@ -257,6 +272,7 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
                     createdAt: serverTimestamp(),
                     updatedAt: serverTimestamp(),
                 }, { merge: true });
+                if (!isFirebaseE2EMockEnabled()) void sendSignUpVerificationEmail(userCred.user);
             }
 
             set({ authLoading: false });
@@ -482,6 +498,9 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
                 logger.info('[Auth] User went from null to valid — debouncing for 500ms to guard against rapid transitions...');
                 if (debounceTimer) clearTimeout(debounceTimer);
                 debounceTimer = setTimeout(async () => {
+                    // A just-verified address must reach the server before the first call.
+                    const pending = auth.currentUser || user;
+                    if (mayHaveStaleVerificationClaim(pending)) await refreshTokenIfEmailNewlyVerified(pending);
                     const currentUser = auth.currentUser || user;
                     if (currentUser) {
                         logger.info('[Auth] Confirmed login after debounce. Setting authLoading to false.');
@@ -531,6 +550,11 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
             }
 
             logger.info(`[Auth] Steady state reached. Setting authLoading to false. User: ${user ? user.uid : 'null'}`);
+            if (user && mayHaveStaleVerificationClaim(user)) {
+                await refreshTokenIfEmailNewlyVerified(user);
+                // Another sign-in or sign-out arrived while the token refreshed; it decides.
+                if (auth.currentUser?.uid !== user.uid) return;
+            }
             lastKnownUser = user;
             set({ user, authLoading: false, authError: null });
 
