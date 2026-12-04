@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { isFirebaseE2EMockEnabled } from '@/utils/e2eMode';
 import { flushFounderFunnelQueue, trackFounderFunnelEvent } from '@/services/founders/founderFunnel';
 import { INDII_BRAND } from '@shared/brand';
+import { authContextNotice } from '@/core/components/auth/authContextNotice';
 
 /**
  * Item 305: COPPA Age Gate Utility
@@ -93,6 +94,7 @@ export default function LoginForm() {
     const [isForgotPassword, setIsForgotPassword] = useState(false);
     const legalOrigin = window.location.protocol === 'file:' ? 'https://app.indii.music' : '';
     const showGuestLogin = isFirebaseE2EMockEnabled();
+    const contextNotice = typeof window === 'undefined' ? null : authContextNotice(window.location.pathname, window.location.hash);
     const isFounderSource = typeof window !== 'undefined' &&
         (window.location.search.includes('source=founder') ||
          window.location.hostname.startsWith('founder'));
@@ -294,6 +296,12 @@ export default function LoginForm() {
                             After sign-in: guided walkthrough, Boardroom access, and the founder preview path.
                         </p>
                     </section>
+                )}
+
+                {contextNotice && (
+                    <p role="note" className="mb-6 rounded-2xl border border-white/10 bg-white/5 p-4 text-left text-sm leading-6 text-gray-200">
+                        {contextNotice}
+                    </p>
                 )}
 
                 {/* ── Forgot Password View ────────────────────────────────── */}

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { Timestamp } from 'firebase-admin/firestore';
+import { FOUNDING_ARTIST_EVENTS_COLLECTION } from '../foundingArtist/waitlist';
 import {
     createSplitSheetAgreement,
     getAgreementForSigning,
@@ -10,6 +12,7 @@ import {
     type AgreementFirestore,
     type AgreementRecord,
 } from './agreements';
+import { COLLABORATION_SCHEMA_VERSION, COLLABORATOR_SIGNOFF_EVENTS_COLLECTION, collaboratorSignoffEvent } from './collaborations';
 
 /** Firestore double: transactional reads, writes buffered and applied only if the transaction succeeds. */
 function memoryFirestore() {
@@ -155,11 +158,11 @@ describe('signing flow', () => {
         const { textHash } = await getAgreementForSigning(deps, { token: ada.token });
 
         expect(await signAgreement(deps, 'uid-ada', { token: ada.token, textHash, typedName: '  ada   WRITER ', consent: true }))
-            .toEqual({ agreementId, status: 'partially_signed' });
+            .toEqual({ agreementId, status: 'partially_signed', collaborationId: `owner-1_${agreementId}` });
         expect(events().some(key => key.includes('agreement.signed'))).toBe(false);
 
         expect(await signAgreement(deps, 'uid-ben', { token: ben.token, textHash, typedName: 'Ben Producer', consent: true }))
-            .toEqual({ agreementId, status: 'executed' });
+            .toEqual({ agreementId, status: 'executed', collaborationId: `owner-1_${agreementId}` });
         const record = agreement(agreementId);
         expect(record.executedAt).toBeDefined();
         for (const signer of Object.values(record.signers)) {
@@ -214,5 +217,71 @@ describe('signing flow', () => {
         await signAgreement(second.deps, 'uid-ada', { token: second.ada.token, textHash, typedName: 'Ada Writer', consent: true });
         await signAgreement(second.deps, 'uid-ben', { token: second.ben.token, textHash, typedName: 'Ben Producer', consent: true });
         await expectHttps(voidAgreement(second.deps, 'owner-1', { agreementId: second.agreementId }), 'failed-precondition', /executed/);
+    });
+});
+
+describe('collaborator funnel (BOS plan §6.1)', () => {
+    const signoffPath = (uid: string) => `foundingArtistEvents/${uid}_collaborator_signoff`;
+
+    it('indexes a signed agreement on the collaborator\'s account and records the signoff with no names', async () => {
+        const { deps, store, ada, agreementId } = await requested();
+        const { textHash } = await getAgreementForSigning(deps, { token: ada.token });
+        await signAgreement(deps, 'uid-ada', { token: ada.token, textHash, typedName: 'Ada Writer', consent: true });
+
+        const signerId = Object.values((store.get(`users/owner-1/agreements/${agreementId}`) as unknown as AgreementRecord).signers)
+            .find(signer => signer.holderName === 'Ada Writer')!.signerId;
+        expect(store.get(`users/uid-ada/collaborations/owner-1_${agreementId}`)).toEqual({
+            schemaVersion: COLLABORATION_SCHEMA_VERSION,
+            ownerUid: 'owner-1',
+            agreementId,
+            releaseId: 'rel-1',
+            signerId,
+            holderName: 'Ada Writer',
+            songTitle: 'Water Finds a Way',
+            signedAt: new Date(T0).toISOString(),
+        });
+        const event = store.get(signoffPath('uid-ada'))!;
+        expect(Object.keys(event).sort()).toEqual(['agreementId', 'createdAt', 'invitedByUid', 'source', 'type', 'uid']);
+        expect(event).toMatchObject({ uid: 'uid-ada', type: 'collaborator_signoff', source: 'collaborator_signoff', invitedByUid: 'owner-1', agreementId });
+        expect(JSON.stringify(event)).not.toMatch(/Ada|example\.com/);
+        // Ben has not signed yet: nothing on his account.
+        expect([...store.keys()].some(key => key.startsWith('users/uid-ben/') || key === signoffPath('uid-ben'))).toBe(false);
+    });
+
+    it('records the signoff once per account: a later signature for another artist adds an index entry, not a second attribution', async () => {
+        const { deps, store, ada, agreementId } = await requested();
+        const first = await getAgreementForSigning(deps, { token: ada.token });
+        await signAgreement(deps, 'uid-ada', { token: ada.token, textHash: first.textHash, typedName: 'Ada Writer', consent: true });
+
+        store.set('proprietaryIngestionReleases/rel-9', structuredClone({ ...release, userId: 'owner-2', metadata: { ...release.metadata, trackTitle: 'Second Song' } }));
+        const other = await createSplitSheetAgreement(deps, 'owner-2', { releaseId: 'rel-9', effectiveDate: '2026-12-01' });
+        const { links } = await requestAgreementSignatures(deps, 'owner-2', { agreementId: other.agreementId });
+        const adaLink = links.find(link => link.holderName === 'Ada Writer')!;
+        const second = await getAgreementForSigning(deps, { token: adaLink.token });
+        await signAgreement(deps, 'uid-ada', { token: adaLink.token, textHash: second.textHash, typedName: 'Ada Writer', consent: true });
+
+        expect([...store.keys()].filter(key => key.startsWith('users/uid-ada/collaborations/')).sort()).toEqual([
+            `users/uid-ada/collaborations/owner-1_${agreementId}`,
+            `users/uid-ada/collaborations/owner-2_${other.agreementId}`,
+        ].sort());
+        expect([...store.keys()].filter(key => key.startsWith('foundingArtistEvents/'))).toEqual([signoffPath('uid-ada')]);
+        expect(store.get(signoffPath('uid-ada'))).toMatchObject({ invitedByUid: 'owner-1', agreementId });
+    });
+
+    it('records neither when the owner signs their own line, nor when a signature is refused', async () => {
+        const { deps, store, ada, ben } = await requested();
+        const { textHash } = await getAgreementForSigning(deps, { token: ada.token });
+        expect(await signAgreement(deps, 'owner-1', { token: ada.token, textHash, typedName: 'Ada Writer', consent: true })).not.toHaveProperty('collaborationId');
+        await expectHttps(signAgreement(deps, 'uid-ben', { token: ben.token, textHash, typedName: 'Not Ben', consent: true }), 'invalid-argument');
+
+        expect([...store.keys()].filter(key => key.includes('/collaborations/') || key.startsWith('foundingArtistEvents/'))).toEqual([]);
+    });
+
+    it('stamps the attribution with a Firestore Timestamp in the founding-artist events collection', () => {
+        const at = new Date(T0);
+        const event = collaboratorSignoffEvent({ signerUid: 'uid-ada', ownerUid: 'owner-1', agreementId: 'agr_x', at });
+        expect(event.createdAt).toBeInstanceOf(Timestamp);
+        expect(event.createdAt.toMillis()).toBe(T0);
+        expect(COLLABORATOR_SIGNOFF_EVENTS_COLLECTION).toBe(FOUNDING_ARTIST_EVENTS_COLLECTION);
     });
 });

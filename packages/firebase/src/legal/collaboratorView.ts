@@ -1,0 +1,190 @@
+import {
+    CollaboratorViewSchema,
+    MAX_COLLABORATIONS,
+    MAX_COLLABORATOR_PAYOUT_EVENTS,
+    type CollaboratorAgreement,
+    type CollaboratorAgreementStatus,
+    type CollaboratorPayout,
+    type CollaboratorShareLine,
+    type CollaboratorView,
+    type CollaboratorViewRequest,
+} from '@indii/shared';
+import { signerIdFor, type AgreementRecord } from './agreements';
+import { COLLABORATION_SCHEMA_VERSION, type CollaborationRecord } from './collaborations';
+
+/**
+ * Builds a collaborator's view (BOS plan §6.1) on the server, where the
+ * owner-scoped records can be read:
+ * - the signer's own `users/{uid}/collaborations` index says which agreements;
+ * - each owner's live agreement gives the status and this signer's share
+ *   lines, and is shown only while it still names this account as the signer;
+ * - each owner's `payout.transfer_settled` / `payout.transfer_failed` events
+ *   naming this account as payee give the payouts. Other recipients, amounts
+ *   and names never leave the server.
+ */
+
+type Data = Record<string, unknown>;
+const TRANSFER_EVENT_TYPES = new Set(['payout.transfer_settled', 'payout.transfer_failed']);
+
+const isRecord = (value: unknown): value is Data => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isText = (value: unknown, max = 500): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
+
+function parseCollaboration(id: string, data: Data | undefined): (CollaborationRecord & { collaborationId: string }) | null {
+    if (!data || data.schemaVersion !== COLLABORATION_SCHEMA_VERSION) return null;
+    const { ownerUid, agreementId, releaseId, signerId, holderName, songTitle, signedAt } = data;
+    if (!isText(ownerUid, 200) || !isText(agreementId, 100) || !isText(signerId, 100) || !isText(holderName, 200)) return null;
+    if (typeof songTitle !== 'string' || !isText(signedAt, 40) || id !== `${ownerUid}_${agreementId}`) return null;
+    return {
+        collaborationId: id,
+        schemaVersion: COLLABORATION_SCHEMA_VERSION,
+        ownerUid,
+        agreementId,
+        releaseId: typeof releaseId === 'string' ? releaseId : '',
+        signerId,
+        holderName,
+        songTitle,
+        signedAt,
+    };
+}
+
+function shareLinesFor(agreement: AgreementRecord, signerId: string): CollaboratorShareLine[] {
+    const lines: CollaboratorShareLine[] = [];
+    for (const section of ['composition', 'recording'] as const) {
+        for (const line of agreement.fields?.[section] ?? []) {
+            if (signerIdFor(line.holderName) === signerId) lines.push({ section, role: line.role, shareBasisUnits: line.shareBasisUnits });
+        }
+    }
+    return lines;
+}
+
+function toAgreement(
+    entry: CollaborationRecord & { collaborationId: string },
+    agreement: AgreementRecord | undefined,
+    uid: string,
+    withText: boolean,
+): CollaboratorAgreement {
+    const base = {
+        collaborationId: entry.collaborationId,
+        agreementId: entry.agreementId,
+        songTitle: entry.songTitle,
+        holderName: entry.holderName,
+        signedAt: entry.signedAt,
+    };
+    if (!agreement || agreement.ownerUid !== entry.ownerUid || !isRecord(agreement.signers)) {
+        return { ...base, status: 'unavailable', signedCount: 0, signerCount: 0, shares: [] };
+    }
+    const signers = Object.values(agreement.signers);
+    const counts = { signedCount: signers.filter(signer => signer.status === 'signed').length, signerCount: signers.length };
+    const signer = agreement.signers[entry.signerId];
+    // A cancelled sheet, or one the artist restarted after cancelling (its signatures reset), no longer carries this signature.
+    if (agreement.status === 'voided' || signer?.signerUid !== uid || signer.status !== 'signed') {
+        return { ...base, status: 'cancelled', ...counts, shares: [] };
+    }
+    const status: CollaboratorAgreementStatus = agreement.status === 'executed' ? 'in_effect' : 'awaiting_others';
+    return {
+        ...base,
+        status,
+        ...counts,
+        shares: shareLinesFor(agreement, entry.signerId),
+        ...(withText ? { text: agreement.text, textHash: agreement.textHash } : {}),
+    };
+}
+
+interface TransferEvent { batchKey: string; payout: Omit<CollaboratorPayout, 'fromSongs'>; ownerUid: string }
+
+function parseTransferEvent(ownerUid: string, data: Data | undefined, uid: string): TransferEvent | null {
+    if (!data || !TRANSFER_EVENT_TYPES.has(String(data.eventType))) return null;
+    const details = data.details;
+    const subject = data.subject;
+    if (!isRecord(details) || !isRecord(subject) || details.payeeUid !== uid) return null;
+    const { payoutPeriod, amountMicros, attempt } = details;
+    if (!isText(payoutPeriod, 40) || !Number.isSafeInteger(amountMicros) || (amountMicros as number) < 0) return null;
+    if (!Number.isSafeInteger(attempt) || (attempt as number) < 1 || !isText(data.occurredAt, 40) || !isText(subject.entityId, 200)) return null;
+    return {
+        ownerUid,
+        batchKey: `${ownerUid}|${subject.entityId}`,
+        payout: {
+            payoutPeriod,
+            amountMicros: amountMicros as number,
+            attempt: attempt as number,
+            state: data.eventType === 'payout.transfer_settled' ? 'sent' : 'failed',
+            occurredAt: data.occurredAt,
+        },
+    };
+}
+
+/** One line per batch: a settled transfer is final; otherwise the latest failed attempt. */
+function latestPerBatch(events: TransferEvent[]): TransferEvent[] {
+    const byBatch = new Map<string, TransferEvent>();
+    for (const event of events) {
+        const current = byBatch.get(event.batchKey);
+        const better = !current
+            || (event.payout.state === 'sent' && current.payout.state !== 'sent')
+            || (event.payout.state === current.payout.state && event.payout.attempt > current.payout.attempt);
+        if (better) byBatch.set(event.batchKey, event);
+    }
+    return [...byBatch.values()];
+}
+
+export async function buildCollaboratorView(
+    firestore: FirebaseFirestore.Firestore,
+    uid: string,
+    request: CollaboratorViewRequest,
+): Promise<CollaboratorView> {
+    const indexSnap = await firestore.collection(`users/${uid}/collaborations`).limit(MAX_COLLABORATIONS + 1).get();
+    let truncated = indexSnap.size > MAX_COLLABORATIONS;
+    const entries = indexSnap.docs.slice(0, MAX_COLLABORATIONS)
+        .map(doc => parseCollaboration(doc.id, doc.data()))
+        .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+    if (request.collaborationId && !entries.some(entry => entry.collaborationId === request.collaborationId)) {
+        const requested = await firestore.doc(`users/${uid}/collaborations/${request.collaborationId}`).get();
+        const entry = requested.exists ? parseCollaboration(requested.id, requested.data()) : null;
+        if (entry) entries.push(entry);
+    }
+
+    const references = [
+        firestore.doc(`users/${uid}`),
+        ...entries.map(entry => firestore.doc(`users/${entry.ownerUid}/agreements/${entry.agreementId}`)),
+    ];
+    const [userSnap, ...agreementSnaps] = await firestore.getAll(...references);
+    const agreements = entries.map((entry, index) => {
+        const snap = agreementSnaps[index];
+        return toAgreement(entry, snap?.exists ? snap.data() as AgreementRecord : undefined, uid, entry.collaborationId === request.collaborationId);
+    });
+
+    const owners = [...new Set(entries.map(entry => entry.ownerUid))].sort();
+    const eventPages = await Promise.all(owners.map(ownerUid =>
+        firestore.collection(`users/${ownerUid}/musicCatalogEvents`)
+            .where('details.payeeUid', '==', uid)
+            .limit(MAX_COLLABORATOR_PAYOUT_EVENTS + 1)
+            .get()
+            .then(page => ({ ownerUid, page }))));
+    const transfers: TransferEvent[] = [];
+    for (const { ownerUid, page } of eventPages) {
+        if (page.size > MAX_COLLABORATOR_PAYOUT_EVENTS) truncated = true;
+        for (const doc of page.docs.slice(0, MAX_COLLABORATOR_PAYOUT_EVENTS)) {
+            const event = parseTransferEvent(ownerUid, doc.data(), uid);
+            if (event) transfers.push(event);
+        }
+    }
+    const songsByOwner = new Map<string, string[]>();
+    for (const entry of entries) {
+        if (!entry.songTitle) continue;
+        const songs = songsByOwner.get(entry.ownerUid) ?? [];
+        if (!songs.includes(entry.songTitle)) songs.push(entry.songTitle);
+        songsByOwner.set(entry.ownerUid, songs);
+    }
+    const payouts = latestPerBatch(transfers)
+        .map(event => ({ ...event.payout, fromSongs: [...(songsByOwner.get(event.ownerUid) ?? [])].sort() }))
+        .sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : a.occurredAt > b.occurredAt ? -1 : 0));
+
+    const user = userSnap?.exists ? userSnap.data() ?? {} : {};
+    const linked = isText(user.stripeConnectAccountId, 200) || isText(user.stripeAccountId, 200);
+
+    return CollaboratorViewSchema.parse({
+        agreements: agreements.sort((a, b) => (a.signedAt < b.signedAt ? 1 : a.signedAt > b.signedAt ? -1 : 0)),
+        payouts,
+        payoutAccount: linked ? 'linked' : 'not_linked',
+        truncated,
+    });
+}
