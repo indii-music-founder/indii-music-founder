@@ -225,8 +225,8 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `social/instagramWebhook.ts:27` | `instagramWebhook` | `onRequest` | Present | Present |
 | `streaming/agentStream.ts:85` | `agentStreamResponse` | `onRequest` | Present | Present |
 | `streaming/agentStream.ts:319` | `agentStreamHealth` | `onRequest` | Present | Present |
-| `stripe/connect.ts:13` | `createStripeConnectAccount` | `onCall` | Present | Present |
-| `stripe/connect.ts:123` | `createTransfer` | `onCall` | Present | Present |
+| `stripe/connect.ts:30` | `createStripeConnectAccount` | `onCall` | Present | Present |
+| `stripe/connect.ts:144` | `createTransfer` | `onCall` | Present | Present |
 | `stripe/escrow.ts:10` | `handleEscrowWebhook` | `onRequest` | Present | Present |
 | `stripe/paymentLinks.ts:226` | `createStripePaymentLinks` | `onCall` | Present | Present |
 | `stripe/splitEscrow.ts:47` | `initiateSplitEscrow` | `onCall` | Present | Present |

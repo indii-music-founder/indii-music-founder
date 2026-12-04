@@ -286,7 +286,7 @@ export async function signAgreement(
     deps: AgreementDeps,
     signerUid: string,
     input: { token: string; textHash: string; typedName: string; consent: true },
-): Promise<{ agreementId: string; status: AgreementStatus }> {
+): Promise<{ agreementId: string; status: AgreementStatus; collaborationId?: string }> {
     if (input.consent !== true) throw new HttpsError('invalid-argument', 'Signing requires explicit consent.');
     const tokenHash = sha256(input.token);
     return deps.firestore.runTransaction(async tx => {
@@ -362,7 +362,12 @@ export async function signAgreement(
                 textHash: agreement!.textHash,
             });
         }
-        return { agreementId: agreement!.agreementId, status: agreement!.status };
+        return {
+            agreementId: agreement!.agreementId,
+            status: agreement!.status,
+            // Lets the signing page offer the collaborator's own view (§6.1); absent when the owner signs their own line.
+            ...(isCollaborator ? { collaborationId: `${agreement!.ownerUid}_${agreement!.agreementId}` } : {}),
+        };
     });
 }
 

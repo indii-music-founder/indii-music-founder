@@ -158,11 +158,11 @@ describe('signing flow', () => {
         const { textHash } = await getAgreementForSigning(deps, { token: ada.token });
 
         expect(await signAgreement(deps, 'uid-ada', { token: ada.token, textHash, typedName: '  ada   WRITER ', consent: true }))
-            .toEqual({ agreementId, status: 'partially_signed' });
+            .toEqual({ agreementId, status: 'partially_signed', collaborationId: `owner-1_${agreementId}` });
         expect(events().some(key => key.includes('agreement.signed'))).toBe(false);
 
         expect(await signAgreement(deps, 'uid-ben', { token: ben.token, textHash, typedName: 'Ben Producer', consent: true }))
-            .toEqual({ agreementId, status: 'executed' });
+            .toEqual({ agreementId, status: 'executed', collaborationId: `owner-1_${agreementId}` });
         const record = agreement(agreementId);
         expect(record.executedAt).toBeDefined();
         for (const signer of Object.values(record.signers)) {
@@ -271,7 +271,7 @@ describe('collaborator funnel (BOS plan §6.1)', () => {
     it('records neither when the owner signs their own line, nor when a signature is refused', async () => {
         const { deps, store, ada, ben } = await requested();
         const { textHash } = await getAgreementForSigning(deps, { token: ada.token });
-        await signAgreement(deps, 'owner-1', { token: ada.token, textHash, typedName: 'Ada Writer', consent: true });
+        expect(await signAgreement(deps, 'owner-1', { token: ada.token, textHash, typedName: 'Ada Writer', consent: true })).not.toHaveProperty('collaborationId');
         await expectHttps(signAgreement(deps, 'uid-ben', { token: ben.token, textHash, typedName: 'Not Ben', consent: true }), 'invalid-argument');
 
         expect([...store.keys()].filter(key => key.includes('/collaborations/') || key.startsWith('foundingArtistEvents/'))).toEqual([]);

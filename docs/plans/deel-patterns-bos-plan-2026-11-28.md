@@ -1240,6 +1240,39 @@ math as the payout path (Jev p=0.88).
       Arcjet matrix regenerated (232 declarations, all guarded).
 
   Next: unit 3, the collaborator screen.
+- **2026-12-04 (P5 unit 3, the collaborator's page):** on `claude/p5-collaborator-funnel`.
+  - **`/collaborations`** (standalone module `collaborations`, "Your Split Sheets"):
+    - payout account, then the split sheets signed (status, own shares, signed text on
+      request), then payouts (sent or failed), then "Set up my artist workspace" (opens
+      onboarding);
+    - built only from `getCollaboratorView`.
+  - **Payout setup:**
+    - `createStripeConnectAccount` takes `returnTo: 'collaborations'` from a fixed
+      allowlist (own-property check, so `constructor` and URLs are refused); default
+      return pages are unchanged;
+    - the client follows only `https://*.stripe.com` links;
+    - `?payouts=return|refresh` is explained on return.
+  - **After signing:**
+    - `signAgreement` returns `collaborationId` for collaborators only;
+    - the signing page then offers "See your split sheets and payouts";
+    - an owner signing their own line still just closes the page.
+  - **Signed out:** the sign-in form on `/sign#t=` or `/collaborations` says why it is
+    there (`authContextNotice`).
+  - Evidence:
+    - collaborations page 7/7, service 4/4, signing page 5/5, auth notice 2/2;
+    - Stripe return pages 2/2 in `stripeAdmission`; legal + Stripe 198 passed;
+    - renderer legal 101 passed; core + locales 544 passed;
+    - typecheck, lint (0 errors), file-size, test-quality pass; `build:studio` passes
+      (`CollaborationsPage` 9.77 kB chunk).
+  - Not verified:
+    - any of it with a real signed-in collaborator;
+    - whether email verification and Google sign-in keep the `#t=` code through sign-up;
+    - the Stripe leg (owner's test keys).
+  - Not built:
+    - money held for a collaborator with no payout account;
+    - sending a returning collaborator-only account to this page instead of the studio.
+
+  §6.1 is code-complete on the branch. Next: §6.2 on `claude/p5-benchmarks`.
 
 ---
 

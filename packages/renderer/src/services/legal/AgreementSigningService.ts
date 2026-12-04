@@ -30,8 +30,15 @@ export async function loadAgreementForSigning(token: string): Promise<AgreementF
     return (await call({ token })).data;
 }
 
-export async function submitAgreementSignature(input: SignAgreementInput): Promise<{ agreementId: string; status: AgreementSignStatus }> {
-    const call = httpsCallable<SignAgreementInput, { agreementId: string; status: AgreementSignStatus }>(functions, 'signAgreement');
+/** `collaborationId` is present when the signer is not the sheet's owner (BOS plan §6.1). */
+export interface AgreementSignResult {
+    agreementId: string;
+    status: AgreementSignStatus;
+    collaborationId?: string;
+}
+
+export async function submitAgreementSignature(input: SignAgreementInput): Promise<AgreementSignResult> {
+    const call = httpsCallable<SignAgreementInput, AgreementSignResult>(functions, 'signAgreement');
     return (await call(input)).data;
 }
 
