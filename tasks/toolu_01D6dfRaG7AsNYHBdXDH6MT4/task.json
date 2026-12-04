@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01D6dfRaG7AsNYHBdXDH6MT4",
+  "agent_id": "a7d4cb895a0df4501",
+  "subagent_type": "Plan",
+  "task_description": "Design growth features: scan + collaborators",
+  "token_usage": {
+    "input_tokens": 194,
+    "cache_creation_tokens": 218973,
+    "cache_read_tokens": 13866848,
+    "output_tokens": 59381,
+    "api_call_count": 96
+  },
+  "started_at": "2026-12-03T20:28:16.203257-05:00",
+  "completed_at": "2026-12-03T20:38:44.070472-05:00"
+}

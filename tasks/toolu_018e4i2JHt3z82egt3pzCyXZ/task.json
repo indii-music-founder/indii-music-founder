@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_018e4i2JHt3z82egt3pzCyXZ",
+  "agent_id": "ae96265f12d2e1992",
+  "subagent_type": "Explore",
+  "task_description": "Research catalog-scan building blocks",
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 108598,
+    "cache_read_tokens": 654862,
+    "output_tokens": 18383,
+    "api_call_count": 10
+  },
+  "started_at": "2026-12-03T20:18:02.066326-05:00",
+  "completed_at": "2026-12-03T20:19:28.558461-05:00"
+}

@@ -1,0 +1,51 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M90W3M7V67EAAAHRZXRNRBXE",
+  "strategy": "manual-commit",
+  "branch": "worktree-founders-checkout-wiring",
+  "checkpoints_count": 13,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "packages/renderer/src/modules/founders/FoundersCheckout.test.tsx",
+    "packages/renderer/src/modules/founders/FoundersCheckout.tsx",
+    "packages/renderer/src/services/founders/FoundingOwnerCheckoutService.test.ts",
+    "packages/renderer/src/services/founders/FoundingOwnerCheckoutService.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 300,
+    "cache_creation_tokens": 1653343,
+    "cache_read_tokens": 50177497,
+    "output_tokens": 234665,
+    "api_call_count": 151,
+    "subagent_tokens": {
+      "input_tokens": 484,
+      "cache_creation_tokens": 802472,
+      "cache_read_tokens": 33541128,
+      "output_tokens": 183805,
+      "api_call_count": 241
+    }
+  },
+  "redaction": {
+    "replacements": 128,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 117,
+      "key_context": 11,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

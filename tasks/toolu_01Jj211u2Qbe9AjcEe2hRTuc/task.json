@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01Jj211u2Qbe9AjcEe2hRTuc",
+  "agent_id": "afe387c6133e88134",
+  "subagent_type": "Plan",
+  "task_description": "Design money intelligence features",
+  "token_usage": {
+    "input_tokens": 182,
+    "cache_creation_tokens": 227845,
+    "cache_read_tokens": 15657186,
+    "output_tokens": 60927,
+    "api_call_count": 91
+  },
+  "started_at": "2026-12-03T20:28:17.706494-05:00",
+  "completed_at": "2026-12-03T20:38:25.140867-05:00"
+}
