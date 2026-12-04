@@ -213,6 +213,7 @@ export function resetStoreForWorkspaceBoundary(): void {
         currentOrganizationId: current.currentOrganizationId,
         organizations: current.organizations,
         userProfile: current.userProfile,
+        isNewProfile: current.isNewProfile,
         isSidebarOpen: current.isSidebarOpen,
     }, true);
     useLivingPlanSlice.setState(useLivingPlanSlice.getInitialState(), true);

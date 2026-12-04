@@ -493,7 +493,7 @@ export function useOnboarding(options: UseOnboardingOptions = {}) {
         }
 
         // Persist dismissal so the user never gets redirected back to onboarding.
-        // This is the escape hatch read by useOnboardingRedirect in App.tsx.
+        // This is the escape hatch read by useOnboardingRedirect (core/hooks/useOnboardingRouting.ts).
         try {
             const isFounderPreview = localStorage.getItem('indii_founder_preview_pending') === 'true';
             localStorage.setItem('onboarding_dismissed', 'true');

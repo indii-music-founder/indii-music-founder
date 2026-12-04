@@ -41,6 +41,8 @@ export interface ProfileSlice {
     currentOrganizationId: string;
     organizations: Organization[];
     userProfile: UserProfile;
+    /** True only when loadUserProfile created this account's profile (a new account). */
+    isNewProfile: boolean;
     setOrganization: (id: string) => void;
     addOrganization: (org: Organization) => void;
     setUserProfile: (profile: UserProfile) => void;
@@ -106,6 +108,7 @@ export const createProfileSlice: StateCreator<ProfileSlice> = (set, get) => ({
     currentOrganizationId: 'org-default',
     organizations: [],
     userProfile: DEFAULT_USER_PROFILE,
+    isNewProfile: false,
     // Auth state delegated to AuthSlice
     setOrganization: (id) => {
         set((state) => {
@@ -264,7 +267,7 @@ export const createProfileSlice: StateCreator<ProfileSlice> = (set, get) => ({
                 logger.info('[Profile] Loaded profile for:', uid);
                 // A profile is presentation state only. Founder and paid access
                 // are resolved by server-owned entitlements before any spend.
-                set({ userProfile: profile });
+                set({ userProfile: profile, isNewProfile: false });
 
                 if (profile.brandKit?.colors && profile.brandKit.colors.length > 0) {
                     import('@/services/brand/BrandSyncService').then(({ brandSyncService }) => {
@@ -277,7 +280,7 @@ export const createProfileSlice: StateCreator<ProfileSlice> = (set, get) => ({
                 logger.info('[Profile] No profile found, creating default for:', uid);
                 // Create a new profile for this user
                 const newProfile = { ...DEFAULT_USER_PROFILE, id: uid, uid: uid };
-                set({ userProfile: newProfile });
+                set({ userProfile: newProfile, isNewProfile: true });
                 await saveProfileToStorage(newProfile);
                 if (!isCurrentLoad()) return;
             }
