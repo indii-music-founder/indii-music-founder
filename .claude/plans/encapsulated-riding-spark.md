@@ -7,12 +7,13 @@
 
 ## Context
 
-**Current State:**
-- 713 test files exist (unit + E2E)
-- Vitest with 4-way sharding in CI
-- Playwright E2E tests (18 suites, serial execution)
+**Current State** (re-checked 2026-12-03; the plan was written 2026-06):
+- 1,971 test files tracked (unit + E2E)
+- Vitest with 20-way sharding in CI, one worker per shard (`.github/workflows/deploy.yml`)
+- Playwright E2E: 82 spec files, serial execution (`workers: 1`)
 - Sentry error tracking + RUM
-- 60–70% coverage thresholds enforced
+- 60–70% per-file coverage thresholds enforced (`vitest.config.ts`)
+- First versions of Tier 2 and Tier 3 exist: `scripts/generate-health-dashboard.ts` (`npm run health:generate-dashboard`) writes `packages/renderer/public/health.html`, and `.github/workflows/health-check.yml` runs `scripts/log-health-check.ts` every 6 hours. The API router integration test (`router.integration.test.ts`) named in Tier 1 does not exist yet.
 - **Gap:** All unit/integration tests are mocked; no real API or service validation
 - **Gap:** No unified dashboard showing what works, what's broken, what's monitored
 - **Gap:** No continuous health checks for external services (Google GenAI, Firebase)
@@ -98,7 +99,7 @@ packages/firebase/src/test/integration-helpers.ts (shared utilities)
 - Static HTML page generated post-deploy
 - Real data from: CI logs, integration test runs, Sentry, Firebase Monitoring
 - Updated hourly (simple & cheap)
-- Deployed to Firebase Hosting as `public/health.html`
+- Deployed with the studio app as `/health.html` (source: `packages/renderer/public/health.html`)
 - One JavaScript file collects metrics, renders dashboard
 - No backend required
 
@@ -160,15 +161,12 @@ packages/firebase/src/test/integration-helpers.ts (shared utilities)
 .agent/workflows/go.md                   # Completion gates on verified integration tests
 ```
 
-### Still Needed:
+### Built since this plan was written (re-checked 2026-12-03):
 ```
-.agent/workflows/health_audit.md         # Daily health check workflow (planned)
-.agent/workflows/ci-validate.md          # Update with integration tests (planned)
-npm scripts for:
-  - test:integration:ci
-  - test:integration
-  - health:check
-  - health:generate-dashboard
+.agent/workflows/health_audit.md         # Health audit workflow
+.github/workflows/health-check.yml       # Scheduled every 6 hours
+scripts/generate-health-dashboard.ts     # Writes packages/renderer/public/health.html
+npm scripts: test:integration, test:integration:ci, health:check, health:generate-dashboard
 ```
 
 ---

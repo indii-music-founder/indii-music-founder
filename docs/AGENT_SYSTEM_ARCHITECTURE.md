@@ -31,7 +31,7 @@ The **indii** agent system has evolved from a Hub-and-Spoke model into a decentr
 
 ### 2.2. BaseAgent (The Blueprint)
 
-* **Location**: `src/services/agent/specialists/BaseAgent.ts`
+* **Location**: `packages/renderer/src/services/agent/BaseAgent.ts`
 * **Role**: Abstract base class for all specialists.
 * **Features**:
   * **`execute(task, context)`**: Standard entry point.

@@ -6,3 +6,4 @@ out/
 firebase-debug.log
 .vite/
 *.env
+/archive/

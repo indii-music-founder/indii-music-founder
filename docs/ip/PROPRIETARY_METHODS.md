@@ -22,7 +22,7 @@ This document specifies the proprietary technical processes, system architecture
 - **Architectural Implementation:**
   - `directives/direct_distribution_engine.md`
   - `execution/distribution/ingestion_generator.py`
-  - `execution/distribution/audio_forensics.py`
+  - `execution/audio/audio_forensics.py`
   - `packages/renderer/src/services/distribution/DeliveryService.ts`
   - `packages/renderer/src/services/distribution/ERNService.ts`
 - **Key Algorithmic & Workflow Innovations:**
@@ -44,7 +44,7 @@ This document specifies the proprietary technical processes, system architecture
   - `packages/renderer/src/services/agent/a2a/` (`A2AClient.ts`, `AgentCard.ts`)
   - `packages/renderer/src/services/agent/memory/BigBrainEngine.ts`
   - `packages/renderer/src/services/agent/orchestration/AgentGraphService.ts`
-  - `packages/renderer/src/services/agent/tools/ToolPoolAssembler.ts`
+  - `packages/renderer/src/services/agent/governance/ToolPoolAssembler.ts`
 - **Key Algorithmic & Workflow Innovations:**
   1. **Deterministic Hub-and-Spoke Conductor:** A central Conductor (`generalist` agent) decomposes user goals into execution graphs and routes tasks to 21+ domain specialists without allowing chaotic spoke-to-spoke hallucinations.
   2. **Dynamic ToolPool Assembly:** Restricts the active tool scope at runtime per specialist, optimizing token budgets and eliminating unauthorized tool calls.
@@ -86,8 +86,8 @@ This document specifies the proprietary technical processes, system architecture
 - **Architectural Implementation:**
   - `directives/direct_distribution_engine.md`
   - `execution/distribution/tax_withholding_engine.py`
-  - `execution/distribution/waterfall_payout.py`
-  - `packages/renderer/src/services/finance/RevenueService.ts`
+  - `execution/finance/waterfall_payout.py`
+  - `packages/renderer/src/services/RevenueService.ts`
 - **Key Algorithmic & Workflow Innovations:**
   1. **3-Tier Settlement Waterfall:** Incoming gross DSP revenues are settled in strict order:
      - *Tier 1 (Platform Fee):* Deduct platform operational costs (0% distribution cut, transaction fees only).

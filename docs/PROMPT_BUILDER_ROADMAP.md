@@ -67,7 +67,7 @@ Five ordered items. Each item is self-contained and should ship as its own commi
 **Why:** The current `localPrompt` state is a test-harness workaround. The real zustand store is reactive; the test mock isn't.
 
 **Steps:**
-1. Rewrite `packages/renderer/src/modules/creative/components/DirectGenerationTab.test.tsx` to use a real zustand store seeded per-test instead of `vi.fn().mockReturnValue(storeState)`. Pattern to follow: see tests under `packages/renderer/src/core/` that import the real store and call `useStore.setState({...})` in `beforeEach`.
+1. Rewrite `packages/renderer/src/modules/creative/components/__tests__/DirectGenerationTab.test.tsx` to use a real zustand store seeded per-test instead of `vi.fn().mockReturnValue(storeState)`. Pattern to follow: see tests under `packages/renderer/src/core/` that import the real store and call `useStore.setState({...})` in `beforeEach`.
 2. In `useDirectGeneration.ts`, delete `localPrompt`, `setLocalPromptState`, and the sync `useEffect`. Return `prompt`/`setPrompt` directly (using the scoped slot from B1).
 3. In `DirectGenerationTab.tsx`, replace `localPrompt` → `prompt`, `setLocalPrompt` → `setPrompt`.
 4. Run the full creative test suite.
@@ -177,7 +177,7 @@ All three must exit 0 before any commit. If a mobile session is limited on token
 - `packages/renderer/src/modules/creative/components/CreativeNavbar.tsx`
 - `packages/renderer/src/modules/creative/components/CreativeNavbar.test.tsx`
 - `packages/renderer/src/modules/creative/components/DirectGenerationTab.tsx`
-- `packages/renderer/src/modules/creative/components/DirectGenerationTab.test.tsx`
+- `packages/renderer/src/modules/creative/components/__tests__/DirectGenerationTab.test.tsx`
 - `packages/renderer/src/modules/creative/hooks/useDirectGeneration.ts`
 
 Not touched but directly relevant to the roadmap:

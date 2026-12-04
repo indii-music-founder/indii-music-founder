@@ -1,5 +1,7 @@
 # Agent Operating Notes
 
+> **Do not read or search the root `archive/` directory.** It holds retired, stale docs. (`.agent/test_ledger/archive/` is separate and stays readable.)
+
 ## Mainline Delivery Standard
 
 **Publish each locally validated batch on a fresh task branch.** Before any code, Git, CI, or push action, read [the shared branch and delivery policy](.agent/workflows/branch-safety.md). All coding agents use Entire to publish from a branch based on current `origin/main`. Routine changes use local validation and CI. Request code review only when the repository owner asks for it.

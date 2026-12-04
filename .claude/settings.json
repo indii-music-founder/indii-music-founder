@@ -258,6 +258,16 @@
           }
         ],
         "matcher": "Edit|Write|MultiEdit|NotebookEdit"
+      },
+      {
+        "hooks": [
+          {
+            "command": "bash \"$(git rev-parse --show-toplevel 2>/dev/null || echo .)/.claude/scripts/block-archive-read.sh\"",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "Read|Grep|Glob"
       }
     ],
     "SessionEnd": [

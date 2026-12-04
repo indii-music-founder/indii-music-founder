@@ -1,45 +1,34 @@
 # Triage Labels
 
-The engineering skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in indii's GitHub issue tracker.
+The engineering skills speak in terms of five canonical triage roles. indii tracks issues in the master ledger ([`issue-tracker.md`](issue-tracker.md)), not GitHub Issues, so each role maps to the ledger's status vocabulary (🔴 OPEN / 🟡 PARTIAL / ✅ FIXED / 🟢 WONTFIX) plus the entry's own lines. There are no label strings to apply.
 
-| Triage Role | Label in indii | Meaning | Color |
-| --- | --- | --- | --- |
-| Needs Evaluation | `triage/eval-needed` | Maintainer needs to assess and scope | 🔴 Red |
-| Needs Information | `triage/awaiting-info` | Blocked: waiting on reporter for clarification | 🟠 Orange |
-| Ready for Agent | `triage/ready-for-agent` | Fully specified, AFK agent can pick up | 🟢 Green |
-| Ready for Human | `triage/ready-for-human` | Scoped and ready for human implementation | 🔵 Blue |
-| Won't Fix | `wontfix` | Decided not to pursue | (default) |
+| Triage role | Ledger state | What the entry shows |
+| --- | --- | --- |
+| Needs Evaluation | `🔴 OPEN` | `Evidence` and `Impact` recorded; no scoped `Fix` / `Acceptance` yet |
+| Needs Information | `🔴 OPEN` | A dated note naming the missing information and who must supply it |
+| Ready for Agent | `🔴 OPEN` or `🟡 PARTIAL` | Concrete `Fix` and `Acceptance` lines an agent can execute without owner input |
+| Ready for Human | `🔴 OPEN` or `🟡 PARTIAL` | `Fix` / `Acceptance` plus a dated note that the remaining step needs the owner (credentials, live signed-in acceptance, a product decision, an external account) |
+| Won't Fix | `🟢 WONTFIX` | A dated note with the decision and its reason |
 
-## Triage State Machine
+## Triage flow
 
 ```
-┌─────────────────┐
-│ New Issue       │
-└────────┬────────┘
-         │ (apply: triage/eval-needed)
-         ▼
-┌─────────────────┐     needs more info      ┌──────────────────┐
-│ Under Review    │ ──────────────────────▶  │ Awaiting Reporter │
-└────────┬────────┘                         └────────┬─────────┘
-         │ (apply: triage/ready-for-agent            │ (when info received)
-         │  or triage/ready-for-human)               │
-         │                                           ▼
-         │                            ┌─────────────────────┐
-         │ ◀──────────────────────────│ (re-triage)         │
-         │                            └─────────────────────┘
-         │
-         ├─▶ triage/ready-for-agent ──▶ Agent picks up
-         │
-         ├─▶ triage/ready-for-human ──▶ Human picks up
-         │
-         └─▶ wontfix ──▶ Closed
+New entry (🔴 OPEN, Evidence + Impact)
+   │
+   ├─▶ missing information ─▶ dated note naming it ─▶ re-triage when supplied
+   │
+   ├─▶ Fix + Acceptance scoped ─▶ agent works it ─▶ 🟡 PARTIAL ─▶ ✅ FIXED (Closure evidence: commit + CI run URL)
+   │
+   ├─▶ needs the owner ─▶ dated note naming the owner step
+   │
+   └─▶ decided against ─▶ 🟢 WONTFIX
 ```
 
-## When a Skill Mentions a Triage Role
+## When a skill mentions a triage role
 
-Use the label string from the **"Label in indii"** column above.
+Write the state from the table above into the entry instead of applying a label. For example:
 
-For example:
-- "Apply the AFK-ready label" → apply `triage/ready-for-agent`
-- "This needs triage" → apply `triage/eval-needed`
-- "Waiting on the reporter" → apply `triage/awaiting-info`
+- "Apply the AFK-ready label" → make sure the entry has concrete `Fix` and `Acceptance` lines.
+- "This needs triage" → create the `🔴 OPEN` entry with `Evidence` and `Impact`.
+- "Waiting on the reporter" → add a dated note naming the missing information.
+- "Won't fix" → set `🟢 WONTFIX` with the reason.
