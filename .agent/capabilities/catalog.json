@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "a18c13752e1ff4dbf88e12303ba4f4c111868cc97905bacb748fda2df91f3072",
+  "sourceDigest": "5cfeab99980b7b447f17e702a1a2fcd2c6e227166b73aeaba7686a64793d6355",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
@@ -5661,7 +5661,7 @@
       "available": true,
       "description": "Coding agents publish locally validated work on task branches through Entire. The repository owner handles remote CI and merging to `main`.",
       "descriptionHash": "b8f304e1633fbe6c401d7af9a8a79f62c7f29b91ed14aa00a99807576075f1d5",
-      "contentHash": "b8d887e85f948b13c8ce79f37a3e467e0c8a20aef2a54bb24c423af0ca12cb7c",
+      "contentHash": "36757990e3a8eb0b1b6e7dc41b63e0945bff968441e29687db727b297d4019a4",
       "state": "certified",
       "authority": "policy-only",
       "prerequisites": [
