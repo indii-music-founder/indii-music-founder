@@ -78,6 +78,25 @@ export interface StagedRecipient {
     blockReason?: string;
 }
 
+/** Event details hold at most this many entries per array (MusicDomainEventSchema). */
+const MAX_EVENT_ARRAY = 100;
+
+/**
+ * Who is in a staged batch and who cannot be paid yet, as flat arrays (event
+ * details allow only primitive arrays). The collaborator view reads these to
+ * show a payee money that waits on their own payout setup (BOS plan §6.1).
+ */
+export function payeeReadiness(recipients: readonly StagedRecipient[]) {
+    const waiting = recipients.filter(recipient => recipient.accountStatus !== 'verified').slice(0, MAX_EVENT_ARRAY);
+    return {
+        recipientUids: recipients.slice(0, MAX_EVENT_ARRAY).map(recipient => recipient.uid),
+        recipientsTruncated: recipients.length > MAX_EVENT_ARRAY,
+        waitingPayeeUids: waiting.map(recipient => recipient.uid),
+        waitingAmountsMicros: waiting.map(recipient => recipient.amountMicros),
+        waitingAccountStatuses: waiting.map(recipient => recipient.accountStatus),
+    };
+}
+
 export type BatchStatus = 'staged_pending_approval' | 'blocked_no_verified_recipients' | 'blocked_unpayable_recipient' | 'carried_forward';
 
 export interface StagePayoutBatchResult {
@@ -507,6 +526,7 @@ export async function stagePayoutBatch(
                 carriedForwardMicros,
                 heldNetMicros,
                 recipientCount: recipients.length,
+                ...payeeReadiness(recipients),
                 moneyMoved: false,
             },
             provenance: { state: 'DOCUMENTED', sourceType: 'SYSTEM', sourceId: 'stage_payout_batch', evidence: [], observedAt: nowIso },

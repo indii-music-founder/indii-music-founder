@@ -147,6 +147,16 @@ describe('stagePayoutBatch', () => {
         expect(result.data.status).toBe('blocked_unpayable_recipient');
         expect(result.data.recipients[1]).toMatchObject({ uid: 'u-ben', accountStatus: 'missing' });
         expect([...fake.docs.keys()].some(key => key.includes('/payout_carry/'))).toBe(false);
+        // The event names who is waiting on their own payout setup, for the collaborator's page (BOS plan §6.1).
+        const event = fake.docs.get(`users/${OWNER}/musicCatalogEvents/payout.batch_staged:${result.data.payoutBatchId}:1`) as { details: Record<string, unknown> };
+        const benAmount = result.data.recipients.find(recipient => recipient.uid === 'u-ben')!.amountMicros;
+        expect(event.details).toMatchObject({
+            recipientUids: result.data.recipients.map(recipient => recipient.uid),
+            recipientsTruncated: false,
+            waitingPayeeUids: ['u-ben'],
+            waitingAmountsMicros: [benAmount],
+            waitingAccountStatuses: ['missing'],
+        });
     });
 
     it('refuses to write if carried balances change while it was staging', async () => {

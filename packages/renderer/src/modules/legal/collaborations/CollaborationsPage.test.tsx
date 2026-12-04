@@ -5,7 +5,12 @@ import userEvent from '@testing-library/user-event';
 import type { CollaboratorView } from '@indii/shared';
 
 const mocks = vi.hoisted(() => ({
-    storeState: { user: null, setModule: vi.fn() } as { user: Record<string, unknown> | null; setModule: ReturnType<typeof vi.fn> },
+    storeState: { user: null, setModule: vi.fn(), userProfile: null, setUserProfile: vi.fn() } as {
+        user: Record<string, unknown> | null;
+        setModule: ReturnType<typeof vi.fn>;
+        userProfile: Record<string, unknown> | null;
+        setUserProfile: ReturnType<typeof vi.fn>;
+    },
     loadCollaboratorView: vi.fn(),
     startPayoutSetup: vi.fn(),
     goToStripe: vi.fn(),
@@ -37,6 +42,9 @@ const view: CollaboratorView = {
         { payoutPeriod: '2026-11', amountMicros: 12_340_000, state: 'sent', attempt: 2, occurredAt: '2026-12-02T10:00:00.000Z', fromSongs: ['Water Finds a Way'] },
         { payoutPeriod: '2026-10', amountMicros: 5_000_000, state: 'failed', attempt: 1, occurredAt: '2026-11-03T10:00:00.000Z', fromSongs: ['Water Finds a Way'] },
     ],
+    waiting: [
+        { payoutPeriod: '2026-11', amountMicros: 7_500_000, reason: 'no_payout_account', stagedAt: '2026-12-01T09:00:00.000Z', fromSongs: ['Water Finds a Way'] },
+    ],
     payoutAccount: 'not_linked',
     truncated: false,
 };
@@ -45,6 +53,8 @@ const httpsError = (code: string, message: string) => Object.assign(new Error(me
 beforeEach(() => {
     mocks.storeState.user = { uid: 'uid-ada', isAnonymous: false, email: 'ada@example.com', emailVerified: true };
     mocks.storeState.setModule = vi.fn().mockResolvedValue(undefined);
+    mocks.storeState.userProfile = { id: 'uid-ada', uid: 'uid-ada', homeModule: 'collaborations' };
+    mocks.storeState.setUserProfile = vi.fn();
     mocks.loadCollaboratorView.mockReset().mockResolvedValue(view);
     mocks.startPayoutSetup.mockReset();
     mocks.goToStripe.mockReset();
@@ -69,7 +79,8 @@ describe('CollaborationsPage', () => {
         expect(screen.getByText('$12.34')).toBeInTheDocument();
         expect(screen.getByText(/^Sent /)).toBeInTheDocument();
         expect(screen.getByText('$5.00').closest('li')).toHaveTextContent('the artist can retry');
-        expect(screen.getAllByText(/Period 2026-1\d · Water Finds a Way/)).toHaveLength(2);
+        const sent = (screen.getByRole('heading', { name: 'Payouts to you' }).closest('section'))!;
+        expect(within(sent).getAllByText(/Period 2026-1\d · Water Finds a Way/)).toHaveLength(2);
         expect(mocks.loadCollaboratorView).toHaveBeenCalledWith();
     });
 
@@ -114,14 +125,26 @@ describe('CollaborationsPage', () => {
         expect(screen.getByRole('button', { name: 'Continue on Stripe' })).toBeInTheDocument();
     });
 
+    it('shows money waiting on this person\'s payout setup and says why nothing has been sent', async () => {
+        render(<CollaborationsPage />);
+        const section = (await screen.findByRole('heading', { name: 'Waiting for your payout setup' })).closest('section')!;
+        expect(within(section).getByText('$7.50')).toBeInTheDocument();
+        expect(within(section).getByText('Needs your payout account')).toBeInTheDocument();
+        expect(within(section).getByText(/Period 2026-11 · Water Finds a Way · staged/)).toBeInTheDocument();
+        expect(within(section).getByText(/until every person on them can be paid/)).toBeInTheDocument();
+    });
+
     it('has plain empty states and offers the person their own workspace', async () => {
         const user = userEvent.setup();
-        mocks.loadCollaboratorView.mockResolvedValue({ agreements: [], payouts: [], payoutAccount: 'not_linked', truncated: false });
+        mocks.loadCollaboratorView.mockResolvedValue({ agreements: [], payouts: [], waiting: [], payoutAccount: 'not_linked', truncated: false });
         render(<CollaborationsPage />);
         expect(await screen.findByText('You have not signed a split sheet for another artist yet.')).toBeInTheDocument();
         expect(screen.getByText(/^No payouts yet/)).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Waiting for your payout setup' })).not.toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Set up my artist workspace' }));
         expect(mocks.storeState.setModule).toHaveBeenCalledWith('onboarding');
+        // From now on the account opens on the studio, not on its split sheets.
+        expect(mocks.storeState.setUserProfile).toHaveBeenCalledWith({ id: 'uid-ada', uid: 'uid-ada', homeModule: 'studio' });
     });
 
     it('asks guests and unverified accounts to fix their account first, and loads nothing', async () => {

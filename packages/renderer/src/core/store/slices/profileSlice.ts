@@ -5,6 +5,7 @@ import { Timestamp } from 'firebase/firestore';
 import { logger } from '@/utils/logger';
 import { auth } from '@/services/firebase';
 import { isAnonymousOrDemoUser, isDemoUserId } from '@/utils/authGuards';
+import { homeModuleForNewProfileFromLocation } from '@/utils/homeModule';
 
 let globalProfileUnsubscribe: (() => void) | null = null;
 let profileBoundaryGeneration = 0;
@@ -279,7 +280,9 @@ export const createProfileSlice: StateCreator<ProfileSlice> = (set, get) => ({
             } else {
                 logger.info('[Profile] No profile found, creating default for:', uid);
                 // Create a new profile for this user
-                const newProfile = { ...DEFAULT_USER_PROFILE, id: uid, uid: uid };
+                // An account first created on a signing link opens on its split sheets (BOS plan §6.1).
+                const homeModule = homeModuleForNewProfileFromLocation();
+                const newProfile = { ...DEFAULT_USER_PROFILE, id: uid, uid: uid, ...(homeModule ? { homeModule } : {}) };
                 set({ userProfile: newProfile, isNewProfile: true });
                 await saveProfileToStorage(newProfile);
                 if (!isCurrentLoad()) return;

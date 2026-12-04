@@ -30,7 +30,7 @@ import NewProjectModal from '@/modules/dashboard/components/NewProjectModal';
 import { BiometricGate } from '@/core/components/auth/BiometricGate';
 import { ResponsiveLayoutProvider } from '@/providers/ResponsiveLayoutProvider';
 import { ShareTargetHandler } from '@/core/components/ShareTargetHandler';
-import { useModuleDeepLink, useOnboardingRedirect } from '@/core/hooks/useOnboardingRouting';
+import { useHomeModuleRedirect, useModuleDeepLink, useOnboardingRedirect } from '@/core/hooks/useOnboardingRouting';
 import { ApprovalManager } from '@/components/instruments/InstrumentApprovalModal';
 import { PWAInstallPrompt } from '@/components/PWAInstallPrompt';
 import { MODULE_DISPLAY_NAMES, type ModuleId } from '@/core/constants';
@@ -415,6 +415,7 @@ function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcut
     useSentryUserContext();
     useOnboardingRedirect();
     useModuleDeepLink();
+    useHomeModuleRedirect();
 
     // Present mode: clean screenshots / screen recordings (Shift+P or ?present=1).
     const presenting = usePresentMode();

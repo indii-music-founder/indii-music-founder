@@ -164,6 +164,19 @@ describe('ProfileSlice Persistence', () => {
         expect(useStore.getState().isNewProfile).toBe(true);
     });
 
+    it('marks a profile first created on a signing link to open on its split sheets (BOS plan §6.1)', async () => {
+        vi.mocked(getProfileFromStorage).mockResolvedValue(undefined);
+        window.history.replaceState(null, '', '/sign#t=abc');
+        try {
+            await useStore.getState().loadUserProfile('collab-uid');
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(useStore.getState().userProfile).toMatchObject({ uid: 'collab-uid', homeModule: 'collaborations' });
+            expect(saveProfileToStorage).toHaveBeenCalledWith(expect.objectContaining({ homeModule: 'collaborations' }));
+        } finally {
+            window.history.replaceState(null, '', '/');
+        }
+    });
+
     it('discards an in-flight profile load after an account boundary', async () => {
         let resolveProfile!: (profile: UserProfile) => void;
         vi.mocked(getProfileFromStorage).mockReturnValue(new Promise(resolve => {
