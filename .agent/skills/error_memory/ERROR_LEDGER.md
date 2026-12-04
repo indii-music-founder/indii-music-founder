@@ -1,3 +1,9 @@
+## 2026-12-04 A screen kept calling the generic callable after a dedicated one was built (CALLABLE_BUILT_NEVER_CALLED)
+
+- **Bug:** The Founders screen sold the seat through `createOneTimeCheckout` with `metadata.type: "founder_seat"`. That callable strips a client `type` and stamps `one_time`; the Stripe webhook fulfills a founder seat only for `founder_seat`. The dedicated `createFoundingOwnerCheckout`, added a week earlier, had no caller in any package (ISSUE-1424). The server suite tested the new callable and the screen test mocked the payment service to reject, so both passed while no seat could be bought.
+- **Fix:** The screen calls the dedicated callable through `FoundingOwnerCheckoutService`; a test asserts the callable name and that the generic checkout is not called.
+- **Prevention:** When a new callable replaces a path, grep every client for the old call in the same change and switch it. Before closing the work, confirm the new export has a caller: `grep -rn "<callableName>" packages/renderer/src packages/landing/src packages/admin-dashboard/src`. A callable with tests and no caller is not delivered. A client-set routing field that the server overwrites is a sign the client is on the wrong function.
+
 ## 2026-12-03 Test mock stale after a component moved behind a service method (SWARMGRAPH_TRACE_MOCK)
 
 - **Evidence:** Main run #2401 (`4cf4dd1b`) failed only `unit-tests (17)`: `QA_Visual.test.tsx` "should handle rendering 50+ nodes without crashing" threw `TypeError: TraceService.subscribeToSwarm is not a function`. Run #2400 (`efa7f8a0`, #1097) was cancelled, so the breaking change had no CI result of its own.

@@ -5029,13 +5029,14 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1775: DDEX acknowledgement trigger hardcodes the storage bucket
 
-- **Status:** 🔴 OPEN
-- **Severity:** 🟡 MEDIUM (CLAUDE.md §11)
+- **Status:** 🟢 WONTFIX (withdrawn 2026-12-04 during the pre-push gate, before this entry was ever published)
+- **Severity:** 🟢 LOW
 - **Module:** `packages/firebase/src/distribution/processDDEXAck.ts`
-- **Evidence:** `processDDEXAck.ts:87` sets `bucket: "indii-music-founder.firebasestorage.app"`.
-- **Impact:** The trigger is tied to one environment.
-- **Fix:** Resolve the bucket from configuration.
-- **Acceptance:** No bucket literal in the function source.
+- **Evidence:** `processDDEXAck.ts:87` sets `bucket: "indii-music-founder.firebasestorage.app"`. The audit raised this under CLAUDE.md §11.
+- **Why withdrawn:** §11 covers frontend source in `packages/renderer`. For server event triggers the Error Ledger entry of 2026-07-21 ("Storage Finalizers Max Out at 540 Seconds") prescribes the opposite: declare the intended bucket in the trigger options so module import does not depend on ambient Firebase config. The literal is the documented practice, not a defect.
+- **Impact:** None.
+- **Fix:** None. If a second environment is ever added, resolve the bucket from one server-side config value at that time.
+- **Acceptance:** Not applicable.
 
 ### ISSUE-1776: Ad account connection and campaign pause are built on the server and unreachable from the app
 
