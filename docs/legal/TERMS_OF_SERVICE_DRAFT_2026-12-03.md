@@ -283,7 +283,7 @@ These Terms are governed by the laws of the State of Michigan and applicable U.S
 
 | # | Item | Recommended default in this draft | Why |
 |---|---|---|---|
-| B1 | State of formation, registered address, phone | — | Required for the company description and the DMCA agent. Must be real. |
+| B1 | Legal name and state of the contracting company, registered address, phone | — | The owner plans a new LLC and business phone (2026-12-03). The Terms, DMCA filing, Apple and Windows signing and Stripe must all use the company that owns indii; if it replaces New Detroit Music LLC, existing contracts (Founding Owner Licenses, Founders Agreement, Stripe) need a written assignment. Every "New Detroit Music LLC" in Part A becomes that name. |
 | B2 | DMCA agent | Register with the U.S. Copyright Office's agent directory and publish the same details (17 U.S.C. § 512(c)(2)). | The dormant `DMCAPolicy` in `LegalPages.tsx` contains a placeholder address ("123 Innovation Drive") and a fictional 555 number. It is not routed today; it must not be published as is. |
 | B3 | Governing law and venue | Michigan, Wayne County courts | Company is in Detroit; the in-app Terms users accepted already say Michigan. "The laws of the United States" (website) is not a complete choice of law. |
 | B4 | Arbitration | AAA consumer rules, company pays fees beyond the consumer filing fee, small-claims and IP carve-outs, 30-day opt-out, mass-filing rules | AAA reports a consumer fee cap ($225) and a Mass Arbitration Supplementary Rules framework; it may decline clauses that do not meet its consumer due-process protocol. Counsel to confirm whether arbitration is wanted at all at this stage. |

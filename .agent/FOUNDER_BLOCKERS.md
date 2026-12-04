@@ -15,43 +15,65 @@
 > C2.3 (imgly weights are proprietary) and clears A1 (@vladmandic/human is MIT,
 > @mediapipe is Apache-2.0).
 
-## 📅 THIS WEEK (Dec 3–6, 2026): legal, Terms and fees
+## 📅 THIS WEEK (Dec 3–6, 2026): new LLC, phone, signing, legal and fees
 
-All of these are founder-only: they need your facts, your signature, your payment, or your decision. Nothing here can be done by an agent. Draft: `docs/legal/TERMS_OF_SERVICE_DRAFT_2026-12-03.md` (Part B = decisions). Ledger: ISSUE-1765, ISSUE-1766, ISSUE-1755.
+All of these are founder-only: they need your identity, signature, payment or decision. Agents cannot do them. Order matters: the new LLC comes first, because Apple, Windows signing, the DMCA filing, Stripe and the Terms must all be in the legal name of the company that owns indii.
 
-### A. Send me (facts I cannot look up)
-| # | Item | Where it lands |
-|---|------|----------------|
-| L1 | State where New Detroit Music LLC was formed | Terms opening paragraph |
-| L2 | Registered business street address (no P.O. box) | Terms §22.7, DMCA agent filing |
-| L3 | Phone number for legal notices | DMCA agent filing and page |
-| L4 | DMCA agent name: a person, or a title such as "Legal Department" | Terms §11.1, DMCA page |
-| L5 | Inboxes for intimate-image removals, impersonation reports, security reports (or "use legal@indii.music for all three") | Terms §3.1, §11.4, §11.5 |
+Related: Terms draft `docs/legal/TERMS_OF_SERVICE_DRAFT_2026-12-03.md` (Part B = decisions) · ledger ISSUE-1765, ISSUE-1766, ISSUE-1755 · desktop installers are unsigned today (`.github/workflows/build.yml`: "Until production signing certificates are provisioned").
 
-### B. Do and pay (only you can)
-| # | Item | Cost | How |
-|---|------|------|-----|
-| P1 | Register the DMCA designated agent with the U.S. Copyright Office | **$6** (fees change Jan 5, 2027; file before then) | https://dmca.copyright.gov/osp/login.html. Needs: legal name, street address, alternate names (indii, indii.music, app.indii.music, indii Studio), agent name/organization/address/phone/email, a primary contact. Expires after 3 years; each $6 amendment renews it. Send me the confirmation so the page can go live (ISSUE-1766). |
-| P2 | Create the inboxes from L5 if you want dedicated ones | Free as aliases on the existing email domain | Your email admin console |
-| P3 | Send the Terms draft and `docs/legal/COUNSEL_REVIEW_2026-11-30.md` to an attorney | Attorney's fee (unknown) | Candidates in `docs/legal/ATTORNEY_OUTREACH_O3.md` and `LEGAL_SERVICES_DIRECTORY.md` |
+### 1. Company and phone (start here)
+| # | Item | Cost | How / notes |
+|---|------|------|-------------|
+| C1 | Decide the new LLC's exact legal name and state, and whether it replaces New Detroit Music LLC as the company behind indii | — | If it replaces it, existing contracts (Founding Owner Licenses sold, Stripe account, domain, Founders Agreement) need to move to it. Ask counsel or an accountant how (usually a written assignment). |
+| C2 | File the LLC (Articles of Organization) | State filing fee — shown on the filing page (not verified here; Michigan's fee pages refuse automated reading) | Michigan: michigan.gov/fileonline |
+| C3 | Get the EIN | **Free**, issued online immediately | irs.gov "Apply for an EIN online", after C2 is approved. Never pay a site for an EIN. One per responsible party per day. |
+| C4 | Get a business phone number | Provider's monthly fee | Any provider. It must reach you or a voicemail you check: it is published for legal notices and used by Apple and D&B. |
+| C5 | Request a D-U-N-S number for the new LLC | **Free** | dnb.com, or through Apple's D-U-N-S lookup. Takes **up to 5 business days**, plus up to 2 for Apple to see it, so it will finish next week. D&B must list the LLC as a legal entity, not a sole proprietorship. |
 
-### C. Decide (draft Part B; recommended default in brackets)
+### 2. Desktop app signing (so the DMG and EXE open without security warnings)
+| # | Item | Cost | How / notes |
+|---|------|------|-------------|
+| S1 | Apple Developer Program, **organization** membership | **$99/year** | developer.apple.com/programs/enroll. Needs: the LLC (C2), D-U-N-S (C5), a working public website on the company's domain, a work email on that domain, and you as the person who can bind the company. Then a Developer ID certificate + notarization; an agent adds them to CI. |
+| S2 | Windows code signing for the EXE | Microsoft Artifact Signing (formerly Trusted Signing): Basic tier includes 5,000 signatures/month, price not shown on the public page (check the Azure calculator) · or DigiCert certificate, listed from **$44/month** | Requires the company's identity validation, so after C2–C3. The private key must live in a hardware or cloud HSM (CA/B Forum rule). CI already reads `WINDOWS_CERTIFICATE` / `WINDOWS_CERTIFICATE_PASSWORD`. Only needed when a Windows build ships; the download page says "Not available yet" today. |
+
+### 3. Legal
+| # | Item | Cost | How / notes |
+|---|------|------|-------------|
+| L1 | Send me: the LLC's legal name and state (C1–C2), registered street address (no P.O. box), business phone (C4) | — | Fills the Terms and the DMCA page |
+| L2 | DMCA agent name: a person, or a title such as "Legal Department" | — | Terms §11.1 |
+| L3 | Inboxes for intimate-image removals, impersonation reports and security reports, or "use legal@indii.music for all three" | Free as aliases | Terms §3.1, §11.4, §11.5 |
+| L4 | Register the DMCA designated agent with the U.S. Copyright Office, in the new LLC's name | **$6** (Copyright Office fees change Jan 5, 2027) | dmca.copyright.gov/osp/login.html. Needs the legal name, street address, alternate names (indii, indii.music, app.indii.music, indii Studio), agent name/organization/address/phone/email, and a primary contact. Renew every 3 years ($6). Send me the confirmation (ISSUE-1766). |
+| L5 | Send the Terms draft and `docs/legal/COUNSEL_REVIEW_2026-11-30.md` to an attorney | Attorney's fee | Candidates: `docs/legal/ATTORNEY_OUTREACH_O3.md`, `docs/legal/LEGAL_SERVICES_DIRECTORY.md` |
+
+### 4. Decide (Terms draft Part B; recommended default in brackets)
 | # | Decision |
 |---|----------|
-| D1 | Governing law and courts [Michigan, Wayne County] |
-| D2 | Arbitration with 30-day opt-out, or courts only [arbitration; confirm with counsel] |
+| D1 | Governing law and courts [state of the new LLC; draft says Michigan, Wayne County] |
+| D2 | Arbitration with a 30-day opt-out, or courts only [arbitration; confirm with counsel] |
 | D3 | Refunds [14 days on first payment; unused credit packs within 14 days] |
-| D4 | Minimum age [13 with guardian; only adults distribute, sign, get paid, buy] or 18 |
+| D4 | Minimum age [13 with guardian; only adults distribute, sign, get paid or buy] or 18 |
 | D5 | Backup retention, export window after termination, proof deadline for samples [30 days / 30 days / 10 business days] |
-| D6 | Payout holds only on the disputed release [yes] |
+| D6 | Hold payouts only on the disputed release [yes] |
 | D7 | Existing users re-accept the new Terms at next sign-in [yes] |
 | D8 | Should the post rewriter be told never to write "AI" in artists' own posts? A live run returned "smart AI" |
 
-### D. Merge (in this order)
+### 5. Merge (in this order)
 1. `claude/onboarding-redirect-race` — ISSUE-1764 fix + ledger closures
-2. `claude/unified-terms-draft` — Terms draft, website samples wording, ISSUE-1765/1766 (stacked on 1)
+2. `claude/unified-terms-draft` — Terms draft, website samples wording, this list (stacked on 1)
 
-**Nothing publishes the new Terms until A, P1 and P3 are done.** Then an agent wires one Terms source into both `/terms` pages, bumps `STUDIO_TERMS_VERSION`, and adds re-acceptance at sign-in (draft Part D).
+### Fees at a glance
+| Fee | Amount | When |
+|-----|--------|------|
+| LLC filing | state fee, shown at filing | this week |
+| EIN | free | this week, after filing |
+| Business phone | provider monthly fee | this week |
+| D-U-N-S | free | request this week; arrives within ~7 business days |
+| DMCA agent | $6 (renew every 3 years) | this week; before Jan 5, 2027 |
+| Apple Developer Program | $99/year | once D-U-N-S arrives |
+| Windows signing | Artifact Signing (check calculator) or from $44/month (DigiCert) | when a Windows build ships |
+| Attorney review | attorney's fee | this week to engage |
+
+**Nothing publishes the new Terms until 1, 3 and the attorney's review are done.** Then an agent wires one Terms source into both `/terms` pages, bumps `STUDIO_TERMS_VERSION`, adds re-acceptance at sign-in (draft Part D), and turns on DMG/EXE signing in CI.
 
 ---
 
