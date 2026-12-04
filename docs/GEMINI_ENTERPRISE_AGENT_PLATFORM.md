@@ -376,7 +376,7 @@ Layer 5: Big Brain Engine (BigBrainEngine)        → Orchestrates all layers wi
 
 - `packages/renderer/src/services/agent/memory/BigBrainEngine.ts` — Orchestrator
 - `packages/renderer/src/services/agent/memory/CoreVaultService.ts` — Authoritative facts
-- `packages/renderer/src/services/agent/AlwaysOnMemoryEngine.ts` — Background memory
+- `packages/renderer/src/services/agent/memory/AlwaysOnMemoryEngine.ts` — Background memory
 - `packages/renderer/src/services/agent/UserMemoryService.ts` — User preferences
 - `packages/renderer/src/services/agent/SessionService.ts` — Session management
 

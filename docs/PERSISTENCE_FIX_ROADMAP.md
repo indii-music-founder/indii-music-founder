@@ -160,7 +160,7 @@ ISSUE-757 (Memory Recall Without Caps)
   - Acceptance: Slice can track pagination state
 
 - [ ] **Step 3: UI (Load More Button)**
-  - File: `packages/renderer/src/modules/boardroom/BoardroomConversationPanel.tsx` or archive component
+  - File: `packages/renderer/src/modules/boardroom/components/BoardroomConversationPanel.tsx` or archive component
   - Add button: "Load More Sessions" (if `hasMoreSessions === true`)
   - On click: dispatch `loadMoreSessions()`
   - Shows loading state while fetching

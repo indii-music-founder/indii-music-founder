@@ -24,7 +24,7 @@
 
 ## MANDATORY SESSION BOOTSTRAP
 
-> This section is non-negotiable. There are no lifecycle hooks in this environment —
+> This section is non-negotiable. Claude Code's SessionStart hook injects the local handoff snapshot, but no runtime runs these steps for you —
 > **you must execute this manually at the start of every session, before anything else.**
 
 ### Step 1 — Read the handoff
@@ -555,7 +555,7 @@ Violations of the Nine Anti-Patterns must be fixed at the root. If you hit a nov
 **Example (PR #1631):** CreativeNavbar.tsx had two `<PromptBuilder>` blocks after merge. The newer one (mine) had `onSetPrompt`, the older one (from main's alternate impl) had the deleted `onPromptImproved` prop. The merge kept both. This broke typecheck with "Property 'onPromptImproved' does not exist." Fix: delete the duplicate inline render block.
 
 **Failure to perform this check after a merge is a protocol violation and will block deployment.**
-### 7. ASSET DELETION & PRUNING FAIL-SAFE (STRICT)
+### 7b. ASSET DELETION & PRUNING FAIL-SAFE (STRICT)
 
 > Never suggest deleting skills, workflows, or files simply because they do not appear in a manifest.
 

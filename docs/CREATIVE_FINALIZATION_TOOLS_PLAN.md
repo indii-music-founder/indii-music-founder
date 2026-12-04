@@ -294,7 +294,7 @@ export interface TypographyLayer {
 
 **New/modified files:**
 
-- `packages/renderer/src/modules/creative/components/TypographyPanel.tsx` — font upload, font list, text input, size/tracking/kerning controls, color, drag-place preview, "Add as layer / Export composite".
+- `packages/renderer/src/services/typography/TypographyPanel.tsx` — font upload, font list, text input, size/tracking/kerning controls, color, drag-place preview, "Add as layer / Export composite".
 - Export composite (standalone path until C exists): draw base image + rasterized vector text at doc resolution → PNG download + history item (`meta: 'typography_layer'`).
 - Agent tool `render_typography` in `DirectorTools.ts`: args `{ text, fontId?, fontSize, x, y, letterSpacing?, fill? }` (fontId omitted → brandKit default font; tool error lists available fontIds when unknown). Register everywhere per Section 5 row (registry, prompt.md, CreativeAgent, its test).
 - `agents/creative/prompt.md` §tool list gains `render_typography` with the guidance: "For wordmarks/logos/any brand text ALWAYS prefer render_typography over asking the image model to draw letters."

@@ -143,7 +143,7 @@ Your Proprietary System Identifier looks like: `PADPIDA2024123456`
 | 6 | DSP confirms conformance | Keep confirmation email |
 
 **Code locations:**
-- `src/services/distribution/IngestionNotificationMapper.ts` — generates IngestionNotification messages
+- `packages/renderer/src/services/distribution/proprietary-ingestion/IngestionNotificationMapper.ts` — generates IngestionNotification messages
 - `src/services/distribution/ProprietaryValidator.ts` — schema validation
 - `execution/distribution/sftp_uploader.py` — file delivery
 

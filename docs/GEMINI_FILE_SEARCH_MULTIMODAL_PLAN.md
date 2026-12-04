@@ -41,7 +41,7 @@ Google expanded the Gemini API File Search tool with three new capabilities: nat
 - `packages/renderer/src/services/rag/GeminiRetrievalService.ts` — full FileSearchStore lifecycle (`ensureFileSearchStore`, `uploadFile`, `importFileToStore`, `query`, `streamQuery`).
 - `packages/renderer/src/services/agent/RAGAgent.ts` — preconditions agent tasks with KB retrieval.
 - `scripts/bulk-ingest-rag.ts` — hash-based change detection, multi-store sync across career/contracts/finance/licensing domains.
-- `packages/renderer/src/services/ai/GeminiFileService.ts` — Files API resumable upload (Electron-renderer compatible).
+- `packages/renderer/src/services/intelligence/GeminiFileService.ts` — Files API resumable upload (Electron-renderer compatible).
 - `BrowserAgentService.ts` — multimodal Computer Use via inline base64 PNGs (separate path, not File Search).
 - `HighLevelAPI.ts` — `analyzeImage / analyzeMultimodal / analyzeAudio / analyzeFileURI` wrappers.
 
@@ -131,7 +131,7 @@ Google expanded the Gemini API File Search tool with three new capabilities: nat
 | [packages/renderer/src/services/rag/GeminiRetrievalService.ts](../packages/renderer/src/services/rag/GeminiRetrievalService.ts) | 212 `ensureFileSearchStore`, 254 `importFileToStore`, 313 `query`, 334–348 tool config |
 | [packages/renderer/src/services/agent/RAGAgent.ts](../packages/renderer/src/services/agent/RAGAgent.ts) | 37 query call, 51 context injection |
 | [scripts/bulk-ingest-rag.ts](../scripts/bulk-ingest-rag.ts) | 151–192 ingest pipeline |
-| [packages/renderer/src/services/ai/GeminiFileService.ts](../packages/renderer/src/services/ai/GeminiFileService.ts) | Resumable upload, MIME type handling |
+| [packages/renderer/src/services/intelligence/GeminiFileService.ts](../packages/renderer/src/services/intelligence/GeminiFileService.ts) | Resumable upload, MIME type handling |
 
 ---
 

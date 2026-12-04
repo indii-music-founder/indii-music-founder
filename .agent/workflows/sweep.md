@@ -18,7 +18,7 @@ Use `/sweep` to find outdated agent context before it sends an agent on a side q
 
 ## Protected zones (ask, never classify stale)
 
-Per `CLAUDE.md` §7 asset-deletion fail-safe: anything under `.agent/skills/`, `.agent/workflows/`, `execution/`, or prefixed `indii-` is mission critical. If it looks outdated, put it under Conflicts as the question "What is `<asset>` used for?". Also never sweep:
+Per `CLAUDE.md` §7b asset-deletion fail-safe: anything under `.agent/skills/`, `.agent/workflows/`, `execution/`, or prefixed `indii-` is mission critical. If it looks outdated, put it under Conflicts as the question "What is `<asset>` used for?". Also never sweep:
 
 - `.agents/skills/` (vendored, read-only; changes go through the installer and `skills-lock.json`);
 - `.agent/test_ledger/OPEN_ISSUES_V3.md`, `.agent/test_ledger/OPEN_ISSUES_V4.md`, `.agent/skills/error_memory/ERROR_LEDGER.md`, `docs/audits/`, and existing `archive/` or `.agent/test_ledger/archive/` content. These are dated history by design;

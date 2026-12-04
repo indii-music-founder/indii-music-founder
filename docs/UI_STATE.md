@@ -46,7 +46,7 @@ The landing page features a "Business Partner" copy style, emphasizing profitabi
 
 ### 2.4. Authentication Flow
 
-**Location:** `src/modules/auth/SelectOrg.tsx`
+**Location:** `packages/renderer/src/modules/select-org/SelectOrg.tsx`
 
 * **State:** Simplified animation to prevent white-page rendering errors.
 * **Safety:** Includes `ErrorBoundary` wrapping.

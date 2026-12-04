@@ -517,7 +517,7 @@ safetySettings: [
 | `src/core/store/slices/creative/creativeControlsSlice.ts` | Zustand state for all generation parameters |
 | `src/services/ai/generators/ImageGenerator.ts` | Low-level `rawGenerateContent` calls |
 | `src/services/ai/generators/HighLevelAPI.ts` | Convenience methods with parameter support |
-| `src/services/ai/ImageGenerationService.ts` | Service layer orchestrating generation flow |
+| `packages/renderer/src/services/image/ImageGenerationService.ts` | Service layer orchestrating generation flow |
 | `src/core/config/ai-models.ts` | Model constants (FAST / PRO) |
 
 ### Key Architecture Decisions
