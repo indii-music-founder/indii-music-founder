@@ -168,6 +168,7 @@ export { calculateRoyaltyAllocations } from './functions/finance/calculateRoyalt
 export { setRecoupmentBalance } from './functions/finance/setRecoupmentBalance';
 export { savePayoutSchedule } from './functions/finance/savePayoutSchedule';
 export { saveBudgetPlan } from './functions/finance/saveBudgetPlan';
+export { getReleaseBudgetActuals } from './functions/finance/getReleaseBudgetActuals';
 export { approvePayoutBatch } from './functions/finance/approvePayoutBatch';
 export { onPayoutStageRequestCreated } from './functions/finance/payouts/stagingRequests';
 export { stageMonthlyPayouts } from './functions/finance/payouts/payoutTriggers';

@@ -4868,12 +4868,23 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1764: P3 work card — pre-release budget and break-even calculator
 
-- **Status:** 🟡 PARTIAL (2026-12-04, units 1–3 of 4 on `claude/nice-planck-zucn3x`; not deployed)
+- **Status:** 🟡 PARTIAL (2026-12-04, all 4 units on `claude/nice-planck-zucn3x`; not deployed, not checked with a real account)
 - **Severity:** 🟢 FEATURE (BOS plan §5, phase P3; no money moves)
 - **Module:** `packages/shared/src/finance/releaseBudget.ts`, `packages/renderer/src/modules/finance/components/LabelDealRecoupment.tsx`
 - **Evidence:** Plan §1 audit: no unified pre-release budget model, recoupment math lived in components with float dollars, no break-even solver. Re-checked against the code on 2026-12-03: `ad_spend.committed` events carry `releaseId`; credit consumption records carry no release, so generation cost per release stays an artist estimate; `earnings` records carry `streams` and net revenue per release.
 - **Change (unit 1):** Shared, integer-only budget model: cost lines and the per-stream rate each carry their source, and any artist estimate marks the result `assumption_based`. Break-even recoups from the owner's share only, as the payout path does, using the payout allocator. The label-deal screen now uses the shared recoupment math; it no longer shows a negative "% remaining" when a deal is over-recouped.
 - **Change (unit 2):** `saveBudgetPlan` callable (App Check, verified account, Arcjet) saves `users/{uid}/budget_plans/{releaseId}` with a summary and content hash, and records `budget_plan.saved` in the same transaction. An unchanged save records nothing; `expectedRevision` refuses a save over a plan changed since it was loaded. Rules: owner read, no client write.
 - **Change (unit 3):** Finance → Spending → Release Budget screen (`ReleaseBudgetPlanner.tsx`, `releaseBudgetForm.ts`, `BudgetPlanService.ts`). The artist picks a release, enters cost lines with their source (ad lines can take the $1.00 platform minimum, labelled as such), and chooses the per-stream rate from their own statements or their own labelled estimate; there is no default rate. Splits name the owner and collaborators. The result shows the basis badge, every assumption, break-even streams and who gets what at break-even, or lists what is still missing. Saving sends `expectedRevision`. Dollar and percent text is parsed and formatted exactly by `@indii/shared` `money.ts`.
-- **Remaining:** unit 4 plan vs actual after release; a check of the screen with a real signed-in account.
+- **Change (unit 4):** `getReleaseBudgetActuals` callable (App Check, verified account, Arcjet; reads only), for a Publishing release the caller owns:
+  - Ad budget committed through indii campaigns for that release, from the caller's `ad_spend.committed` events, split by platform from the ledger reservation's receipts when they add up. Otherwise the amount is reported as unattributed.
+  - The caller's earnings matched on the release's ISRCs. Earnings `releaseId` is the track's UPC or track ID, not the Publishing release ID, so ISRCs are the join.
+  - A release that is missing or someone else's reads as not found.
+  - The planner's "After release: plan vs actual" panel shows, by platform:
+    - planned vs committed ad spend;
+    - streams against break-even;
+    - the owner's share of actual net against the plan's costs;
+    - caveats: unreconciled lines, no ISRC, committed is not delivered spend.
+  - The panel can put committed ad spend into the plan as paid lines.
+- **Not built:** the optional Jev plausibility hint (§5.2, advisory only).
+- **Remaining:** deploy the two callables and the rules; check the screen with a real signed-in account per `.agent/REAL_USER_AUTHENTICITY.md`.
 - **Acceptance:** §5.3 exit gate: parity with the label-deal screen, integer-only money, every assumption labelled on screen, empty state when inputs are missing.

@@ -13,7 +13,7 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn(() => mocks.callable) }));
 vi.mock('@/services/firebase', () => ({ db: {}, functions: {} }));
 
-import { budgetPlanErrorMessage, getBudgetPlan, getHistoricalPerStreamRate, saveBudgetPlan } from '@/services/finance/BudgetPlanService';
+import { budgetPlanErrorMessage, getBudgetPlan, getHistoricalPerStreamRate, getReleaseBudgetActuals, saveBudgetPlan } from '@/services/finance/BudgetPlanService';
 
 const earnings = (rows: Record<string, unknown>[]) => ({ size: rows.length, docs: rows.map(row => ({ data: () => row })) });
 
@@ -72,10 +72,22 @@ describe('saveBudgetPlan', () => {
     });
 });
 
+describe('getReleaseBudgetActuals', () => {
+    it('asks the server and refuses an answer that fails the shared check', async () => {
+        const answer = { access: 'not_found', releaseId: 'rel_1', asOf: '2026-12-04T12:00:00.000Z' };
+        mocks.callable.mockResolvedValueOnce({ data: answer });
+        await expect(getReleaseBudgetActuals('rel_1')).resolves.toEqual(answer);
+        expect(mocks.callable).toHaveBeenCalledWith({ releaseId: 'rel_1' });
+        mocks.callable.mockResolvedValueOnce({ data: { access: 'owner', releaseId: 'rel_1' } });
+        await expect(getReleaseBudgetActuals('rel_1')).rejects.toThrow('The actuals answer failed its check.');
+    });
+});
+
 describe('budgetPlanErrorMessage', () => {
     it('shows a changed-plan refusal and hides internal errors', () => {
         expect(budgetPlanErrorMessage({ code: 'functions/aborted', message: 'This budget changed since you opened it.' })).toBe('This budget changed since you opened it.');
         expect(budgetPlanErrorMessage({ code: 'functions/internal', message: 'stack' })).toMatch(/Nothing changed/);
         expect(budgetPlanErrorMessage(null)).toMatch(/Nothing changed/);
+        expect(budgetPlanErrorMessage(null, 'Actuals could not be loaded.')).toBe('Actuals could not be loaded.');
     });
 });

@@ -14,6 +14,7 @@ import {
     CATEGORY_LABELS,
     PLATFORM_MINIMUM_TEXT,
     SOURCE_LABELS,
+    applyCommittedAdSpend,
     buildBudgetInput,
     emptyForm,
     formFromPlan,
@@ -25,6 +26,7 @@ import {
     type CostRow,
     type RecipientRow,
 } from '@/modules/finance/components/releaseBudgetForm';
+import { PlanVsActualPanel } from '@/modules/finance/components/PlanVsActualPanel';
 
 /**
  * Pre-release budget and break-even for one release (BOS plan §5.2). Every
@@ -194,6 +196,13 @@ export function ReleaseBudgetPlanner() {
                     </fieldset>
 
                     <BudgetResult built={built} result={result} />
+
+                    <PlanVsActualPanel
+                        key={releaseId}
+                        releaseId={releaseId}
+                        plan={built?.ok ? built.input : null}
+                        onUseCommitted={actuals => setForm(current => applyCommittedAdSpend(current, actuals))}
+                    />
 
                     <button type="button" disabled={!built?.ok || saving} onClick={() => void save()} className="w-full rounded-xl bg-white text-black font-bold text-sm py-2.5 disabled:opacity-40">
                         {saving ? 'Saving…' : 'Save budget'}

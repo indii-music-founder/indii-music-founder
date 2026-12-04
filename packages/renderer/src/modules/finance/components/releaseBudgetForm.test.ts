@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BudgetPlanDocumentSchema, computeWaterfall } from '@indii/shared';
-import { buildBudgetInput, emptyForm, formFromPlan, historyLabel, type BudgetForm } from '@/modules/finance/components/releaseBudgetForm';
+import { applyCommittedAdSpend, buildBudgetInput, COMMITTED_AD_LABEL, emptyForm, formFromPlan, historyLabel, UNATTRIBUTED_AD_LABEL, type BudgetForm } from '@/modules/finance/components/releaseBudgetForm';
 import type { HistoricalRate } from '@/services/finance/BudgetPlanService';
 
 const OWNER = 'owner-1';
@@ -93,5 +93,40 @@ describe('formFromPlan', () => {
 describe('historyLabel', () => {
     it('says when only part of the history was read', () => {
         expect(historyLabel({ ...HISTORY, unreviewedRecords: 0, truncated: true })).toBe('Your statements: 120,000 streams across 14 records; first 2,000 records only');
+    });
+});
+
+describe('applyCommittedAdSpend', () => {
+    const actuals = {
+        access: 'owner' as const,
+        releaseId: 'rel_1',
+        asOf: '2026-12-04T12:00:00.000Z',
+        adSpend: {
+            byCategory: [{ category: 'ads_tiktok' as const, committedMicros: 42_500_000, campaigns: 2 }],
+            unattributedMicros: 7_000_000,
+            totalMicros: 49_500_000,
+            campaigns: 3,
+            truncated: false,
+        },
+        earnings: { isrcs: [], streams: 0, netMicros: 0, records: 0, unreviewedRecords: 0, truncated: false },
+    };
+
+    it('replaces ad lines with committed spend marked as paid and keeps the rest', () => {
+        const form = applyCommittedAdSpend(filledForm(), actuals);
+        expect(form.costs.map(({ id: _id, ...row }) => row)).toEqual([
+            { category: 'mastering', label: 'Mastering', amount: '400', source: 'quoted' },
+            { category: 'ads_tiktok', label: COMMITTED_AD_LABEL, amount: '42.50', source: 'actual' },
+            { category: 'other', label: UNATTRIBUTED_AD_LABEL, amount: '7.00', source: 'actual' },
+        ]);
+        const built = buildBudgetInput(form, OWNER, null);
+        expect(built.ok && built.input.costs.slice(1)).toEqual([
+            { category: 'ads_tiktok', label: COMMITTED_AD_LABEL, amountMicros: 42_500_000, source: 'actual' },
+            { category: 'other', label: UNATTRIBUTED_AD_LABEL, amountMicros: 7_000_000, source: 'actual' },
+        ]);
+    });
+
+    it('does not stack committed lines when applied twice', () => {
+        const twice = applyCommittedAdSpend(applyCommittedAdSpend(filledForm(), actuals), actuals);
+        expect(twice.costs).toHaveLength(3);
     });
 });

@@ -1129,6 +1129,51 @@ math as the payout path (Jev p=0.88).
   - Not verified: the screen against a real signed-in account.
 
   Next: unit 4, plan vs actual after release.
+- **2026-12-04 (P3 unit 4, plan vs actual):** §5.2, after-release overlay.
+  - **`getReleaseBudgetActuals` callable** (App Check, verified non-anonymous account,
+    Arcjet `verified-free`; reads only). It requires a `proprietaryIngestionReleases`
+    record owned by the caller; otherwise it answers `not_found` and reads nothing else.
+  - **Ad spend:**
+    - read from the caller's `ad_spend.committed` events for that release ID
+      (server-only events, single-field query, release filter in code);
+    - split by platform from the `financeRecoupmentReservations` receipts when they belong
+      to the caller and add up to the committed amount; a one-platform event is
+      attributed directly; anything else is reported as unattributed.
+  - **Earnings:** matched on the release's ISRCs (`metadata.isrc`, `metadata.tracks[].isrc`,
+    `assets.isrc`).
+    - Earnings `releaseId` is the track's UPC or track ID, not the Publishing release ID,
+      so ISRCs are the join.
+    - It reports streams, exact net micros, records, unreconciled count and a truncation
+      flag.
+  - **Shared `comparePlanToActuals`** (integer-only) sets the plan beside the actuals:
+    - planned vs committed ad spend by platform;
+    - streams against break-even;
+    - the owner's share of actual net (split by the payout allocator) against the plan's
+      costs.
+  - **Screen:** an "After release: plan vs actual" panel, loaded on request.
+    - It names its caveats: committed budget is not platform-reported delivery;
+      unreconciled lines; no ISRC on record; truncated reads.
+    - It can replace the plan's ad lines with committed spend as paid lines.
+  - **Not built:** the optional Jev plausibility hint (advisory only).
+  - Evidence:
+    - shared actuals 7/7; server 6/6 + admission 29/29; panel 4/4, form 13/13,
+      service 7/7;
+    - local Firestore emulator with the real Admin SDK, creating ad spend through the
+      ledger's own reserve and commit:
+      - Meta $45.00 across 2 campaigns and TikTok $20.00;
+      - another release's $9.00 excluded;
+      - earnings $420.123456 over 120,000 streams on 2 ISRCs;
+      - someone else's release `not_found`;
+    - firebase + shared 3,637 passed; finance renderer 171 passed;
+    - typecheck, lint (0 errors), file-size, test-quality, ledger and `build:studio` pass.
+  - Not verified:
+    - the deployed callables;
+    - the screen with a real signed-in account.
+
+  P3 is code-complete on the branch. Next:
+  - deploy, then a real-account check of the planner;
+  - the Stripe test-mode run for P1 (owner's Stripe test keys);
+  - then P5.
 
 ---
 

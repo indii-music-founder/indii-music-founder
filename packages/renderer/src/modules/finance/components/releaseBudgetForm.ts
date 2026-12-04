@@ -8,6 +8,7 @@ import {
     type BudgetCostCategory,
     type BudgetCostSource,
     type BudgetPlanDocument,
+    type OwnedReleaseBudgetActuals,
     type ReleaseBudgetInput,
 } from '@indii/shared';
 import type { HistoricalRate } from '@/services/finance/BudgetPlanService';
@@ -74,6 +75,24 @@ export function formFromPlan(plan: BudgetPlanDocument): BudgetForm {
             ? { mode: 'history', estimate: '', estimateLabel: '' }
             : { mode: 'estimate', estimate: microsToInput(budget.revenue.perStreamMicros, 6), estimateLabel: budget.revenue.assumptionLabel },
     };
+}
+
+export const COMMITTED_AD_LABEL = 'Committed through indii campaigns';
+export const UNATTRIBUTED_AD_LABEL = 'Ads committed through indii, platform split not on record';
+
+/**
+ * The form with its ad lines replaced by the ad budget committed through indii
+ * campaigns, marked as paid. Other cost lines stay as they are.
+ */
+export function applyCommittedAdSpend(form: BudgetForm, actuals: OwnedReleaseBudgetActuals): BudgetForm {
+    const kept = form.costs.filter(row => !isAdCategory(row.category) && !(row.category === 'other' && row.label === UNATTRIBUTED_AD_LABEL));
+    const committed: CostRow[] = actuals.adSpend.byCategory
+        .filter(row => row.committedMicros > 0)
+        .map(row => ({ id: rowId('cost'), category: row.category, label: COMMITTED_AD_LABEL, amount: microsToInput(row.committedMicros, 2), source: 'actual' }));
+    if (actuals.adSpend.unattributedMicros > 0) {
+        committed.push({ id: rowId('cost'), category: 'other', label: UNATTRIBUTED_AD_LABEL, amount: microsToInput(actuals.adSpend.unattributedMicros, 2), source: 'actual' });
+    }
+    return { ...form, costs: [...kept, ...committed] };
 }
 
 export function historyLabel(history: HistoricalRate): string {

@@ -57,6 +57,7 @@ import { parseAndIngestRoyaltyReport } from './parseAndIngestReport';
 import { requestTaxFormUpload } from './requestTaxFormUpload';
 import { savePayoutSchedule } from './savePayoutSchedule';
 import { saveBudgetPlan } from './saveBudgetPlan';
+import { getReleaseBudgetActuals } from './getReleaseBudgetActuals';
 import { setRecoupmentBalance } from './setRecoupmentBalance';
 import { submitTaxForm } from './submitTaxForm';
 
@@ -308,6 +309,32 @@ describe('Finance Callables Admission & Arcjet Protection', () => {
 
     it('refuses an invalid release id', async () => {
       await expect(invoke(baseRequest({ data: { releaseId: '../x', budget: {} } }))).rejects.toMatchObject({ code: 'invalid-argument', message: 'releaseId is invalid.' });
+    });
+  });
+
+  describe('getReleaseBudgetActuals admission', () => {
+    const invoke = getReleaseBudgetActuals as unknown as (req: unknown) => Promise<unknown>;
+
+    it('rejects unauthenticated, anonymous and unverified callers before touching Firestore', async () => {
+      await expect(invoke(baseRequest({ auth: null }))).rejects.toMatchObject({ code: 'unauthenticated' });
+      await expect(invoke(baseRequest({
+        auth: { uid: 'anon_1', token: { firebase: { sign_in_provider: 'anonymous' }, email_verified: true } },
+      }))).rejects.toMatchObject({ code: 'permission-denied' });
+      await expect(invoke(baseRequest({
+        auth: { uid: 'artist_1', token: { firebase: { sign_in_provider: 'password' }, email_verified: false } },
+      }))).rejects.toMatchObject({ code: 'permission-denied' });
+      expect(mocks.firestore).not.toHaveBeenCalled();
+    });
+
+    it('checks App Check and enforces an Arcjet denial', async () => {
+      mocks.protectAuthenticated.mockResolvedValueOnce({ allowed: false, status: 429, message: 'Rate limit reached.' });
+      await expect(invoke(baseRequest())).rejects.toMatchObject({ code: 'resource-exhausted' });
+      expect(mocks.validateAppCheck).toHaveBeenCalled();
+      expect(mocks.firestore).not.toHaveBeenCalled();
+    });
+
+    it('refuses an invalid release id', async () => {
+      await expect(invoke(baseRequest({ data: { releaseId: '../x' } }))).rejects.toMatchObject({ code: 'invalid-argument', message: 'releaseId is invalid.' });
     });
   });
 

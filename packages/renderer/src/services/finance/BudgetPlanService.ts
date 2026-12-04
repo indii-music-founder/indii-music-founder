@@ -1,6 +1,12 @@
 import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { BudgetPlanDocumentSchema, type BudgetPlanDocument, type ReleaseBudgetInput } from '@indii/shared';
+import {
+    BudgetPlanDocumentSchema,
+    ReleaseBudgetActualsSchema,
+    type BudgetPlanDocument,
+    type ReleaseBudgetActuals,
+    type ReleaseBudgetInput,
+} from '@indii/shared';
 import { db, functions } from '@/services/firebase';
 
 /**
@@ -40,6 +46,14 @@ export interface SaveBudgetPlanResponse {
 export async function saveBudgetPlan(request: SaveBudgetPlanRequest): Promise<SaveBudgetPlanResponse> {
     const call = httpsCallable<SaveBudgetPlanRequest, SaveBudgetPlanResponse>(functions, 'saveBudgetPlan');
     return (await call(request)).data;
+}
+
+/** Committed ad spend and earnings for a release the caller owns, read on the server. */
+export async function getReleaseBudgetActuals(releaseId: string): Promise<ReleaseBudgetActuals> {
+    const call = httpsCallable<{ releaseId: string }, unknown>(functions, 'getReleaseBudgetActuals');
+    const parsed = ReleaseBudgetActualsSchema.safeParse((await call({ releaseId })).data);
+    if (!parsed.success) throw new Error('The actuals answer failed its check.');
+    return parsed.data;
 }
 
 /** Earnings records read to derive a past rate; more than this and the rate says it is based on the first ones read. */
@@ -103,10 +117,10 @@ const USER_FACING_CODES = new Set([
     'functions/aborted',
 ]);
 
-/** Plain message for a failed save; internal error text is never shown. */
-export function budgetPlanErrorMessage(error: unknown): string {
+/** Plain message for a failed call; internal error text is never shown. */
+export function budgetPlanErrorMessage(error: unknown, fallback = 'The budget could not be saved. Nothing changed. Try again in a minute.'): string {
     const code = (error as { code?: unknown } | null)?.code;
     const message = (error as { message?: unknown } | null)?.message;
     if (typeof code === 'string' && USER_FACING_CODES.has(code) && typeof message === 'string' && message.trim()) return message;
-    return 'The budget could not be saved. Nothing changed. Try again in a minute.';
+    return fallback;
 }
