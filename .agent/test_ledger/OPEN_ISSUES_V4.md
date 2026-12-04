@@ -5099,13 +5099,16 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1777: Seven queries have no declared composite index
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-04, branch `claude/firestore-indexes-1777`: the seven indexes are declared; not deployed, deployed index set not compared)
 - **Severity:** 🟠 HIGH (each is refused live with "requires an index" unless one was created by hand; the live project was not checked)
 - **Module:** `packages/firebase/firestore.indexes.json`
 - **Evidence:** Filter on one field, sort on another, no matching entry among the 108 declared: `campaigns` userId + startDate (`MarketingService.ts:140`); `creative_sessions` userId + updatedAt (`CreativeSessionService.ts:92`); `scheduledPosts` userId + status + scheduledAt (`modules/social/hooks/useSocial.ts:97`); `label_deals` userId + createdAt (`FinanceFirestoreService.ts:77`); `audit_logs` userId + timestamp (`SecurityTools.ts:223`); `career_memory_archive` userId + eventDate (`ReleaseHarnessAdapters.ts:256`); `conversionEventOutbox` status + updatedAt (`devops/databaseMaintenance.ts:565`).
 - **Impact:** Campaign lists, creative sessions, scheduled posts and label deals may not load.
 - **Fix:** Add the indexes to the file; compare with the deployed set.
 - **Acceptance:** Each query returns for a genuine account with data.
+- **Change (2026-12-04):** seven composite indexes added to `packages/firebase/firestore.indexes.json` (115 declared, none twice). `packages/firebase/src/__tests__/firestoreIndexCoverage.test.ts` pins each index to the query it serves and rejects a duplicate definition.
+- **Also found:** `scripts/firestore-index-audit.ts` (a query-versus-index audit) exists and no npm script or workflow runs it.
+- **Remaining:** deploy the indexes; with a genuine account, open the campaign list, creative sessions, scheduled posts and label deals and confirm each loads.
 
 ### ISSUE-1778: Links the product sends lead to pages that do not handle them
 
