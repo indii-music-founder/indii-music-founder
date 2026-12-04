@@ -2,6 +2,7 @@ import { delegatedAgentResult } from '@/services/agent/executionFailure';
 import type { AgentResponse } from '@/services/agent/types';
 import { a2aClient, A2ATransportUnavailableError } from '@/services/agent/a2a/A2AClient';
 import { AgentContext, ToolFunctionResult, VALID_AGENT_IDS } from '@/services/agent/types';
+import { executionTokenBudget } from '@/services/agent/governance/ExecutionTokenBudget';
 import { wrapTool, toolSuccess, toolError } from '@/services/agent/utils/ToolUtils';
 import { logger } from '@/utils/logger';
 import { validateHubAndSpoke } from '@/services/agent/types';
@@ -283,7 +284,7 @@ export const unseat_agent = wrapTool(
  */
 export const consult_product_skill = wrapTool(
     'consult_product_skill',
-    async (args: { skillName: string; query?: string }): Promise<ToolFunctionResult> => {
+    async (args: { skillName: string; query?: string }, context?: AgentContext): Promise<ToolFunctionResult> => {
         const { skillName, query } = args;
         if (!skillName && !query) {
             return toolError('consult_product_skill requires a skillName or search query.');
@@ -291,7 +292,11 @@ export const consult_product_skill = wrapTool(
 
         let skill = skillName ? ProductSkillRegistry.getProductSkill(skillName) : undefined;
         if (!skill && query) {
-            skill = await ProductSkillRegistry.searchProductSkillByIntentAsync(query);
+            // The intent judgment draws on this run's execution allowance.
+            const admission = context
+                ? { budget: executionTokenBudget(context, 1_500_000), checkpoint: async () => {} }
+                : undefined;
+            skill = await ProductSkillRegistry.searchProductSkillByIntentAsync(query, admission);
         }
 
         if (!skill) {

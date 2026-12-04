@@ -60,6 +60,17 @@ describe('invokeTypesafeJudge & answer shape hardening', () => {
         expect(mocks.call).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ['Boardroom intent', (admission: { budget: ExecutionTokenBudget; checkpoint: () => Promise<void> }) => judgeBoardroomIntent('check split', '', 0, undefined, admission)],
+        ['orchestration complexity', (admission: { budget: ExecutionTokenBudget; checkpoint: () => Promise<void> }) => judgeOrchestrationComplexity('plan a release', undefined, admission)],
+        ['specialist route', (admission: { budget: ExecutionTokenBudget; checkpoint: () => Promise<void> }) => judgeSpecialistAgentRoute('draft a contract', 'legal', false, undefined, admission)],
+    ])('%s judgment honours an exhausted execution budget', async (_name, run) => {
+        const budget = new ExecutionTokenBudget(10);
+        budget.reserve(10);
+        expect(await run({ budget, checkpoint: async () => {} })).toBeNull();
+        expect(mocks.call).not.toHaveBeenCalled();
+    });
+
     it('rejects wrong types and zero confidence in whitelistedChoice', async () => {
         const context = {
             prompt: 'make cover art',

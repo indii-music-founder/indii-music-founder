@@ -304,6 +304,27 @@ describe('MarketingTools', () => {
             expect(result.data.heldBackVariants).toHaveLength(4);
         });
 
+        it('charges the ad matrix Jev judgments to the calling agent execution budget', async () => {
+            const { MultiShapeAdMatrixService } = await import('@/services/marketing/MultiShapeAdMatrixService');
+            const { executionTokenBudget } = await import('@/services/agent/governance/ExecutionTokenBudget');
+            const spy = vi.spyOn(MultiShapeAdMatrixService, 'generateAndScoreMatrix');
+            const context = { userId: 'u1' } as unknown as Parameters<typeof MarketingTools.generate_ad_matrix>[1];
+
+            await MarketingTools.generate_ad_matrix({
+                campaignId: 'camp_unit_matrix_budget',
+                title: 'Midnight Avenue',
+                brandOrArtistName: 'Nova',
+                hookHeadline: 'Drop 1 track. Get 4 ad cuts.',
+                ctaText: 'Stream now',
+                verticalFootageUrl: 'https://storage.googleapis.com/bucket/vertical.mp4',
+                shapes: ['9:16'],
+            }, context);
+
+            const admission = spy.mock.calls[0]?.[1]?.admission;
+            expect(admission?.budget).toBe(executionTokenBudget(context as object, 1_500_000));
+            spy.mockRestore();
+        });
+
         it('assembles a schema-valid ReleaseLaunchKit with 6 coordinated social posts', async () => {
             const result = await MarketingTools.assemble_release_launch_kit({
                 title: 'Midnight Avenue',

@@ -68,7 +68,9 @@ This is not certification that every primitive or customer path is complete.
 
 ## Other findings
 
-_Not available in this session — see scope note._
+The original medium/low findings were never recovered: they existed only in an
+earlier session's chat. A fresh, bounded review of the same defect class, with
+fixes, is in [primitives-review-2026-12-04.md](primitives-review-2026-12-04.md).
 
 ## Verification
 

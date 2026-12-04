@@ -778,6 +778,7 @@ export async function judgeSpecialistAgentRoute(
     activeModule?: string,
     hasSourceAssets = false,
     signal?: AbortSignal,
+    admission?: SemanticCallAdmission,
 ): Promise<{ targetAgentId: string; ragCorpus: string; confidence: number } | null> {
     if (!judgmentsAvailable('judgeSpecialistAgentRoute') || !query.trim()) return null;
     try {
@@ -793,7 +794,7 @@ export async function judgeSpecialistAgentRoute(
                     corpus: RAG_CORPUS_ROUTE_QUESTION,
                 },
             },
-            undefined,
+            admission,
             { timeoutMs: BOARDROOM_JUDGMENT_TIMEOUT_MS, signal },
         );
         const allowedAgents = Object.keys(SPECIALIST_ROUTE_QUESTION.criteria);
@@ -818,6 +819,7 @@ export async function judgeBoardroomIntent(
     recentConversation: string,
     attachedImageCount = 0,
     signal?: AbortSignal,
+    admission?: SemanticCallAdmission,
 ): Promise<BoardroomIntent | null> {
     if (!judgmentsAvailable("judgeBoardroomIntent") || !query.trim()) return null;
     try {
@@ -826,7 +828,7 @@ export async function judgeBoardroomIntent(
                 state: { query: query.slice(0, 6000), recentConversation: recentConversation.slice(-6000), attachedImageCount },
                 questions: { intent: BOARDROOM_INTENT_QUESTION },
             },
-            undefined,
+            admission,
             { timeoutMs: BOARDROOM_JUDGMENT_TIMEOUT_MS, signal },
         );
         return parseBoardroomIntentDecision(answers?.intent, BOARDROOM_INTENT_MIN_CONFIDENCE);
@@ -841,6 +843,7 @@ export async function judgeBoardroomIntent(
 export async function judgeOrchestrationComplexity(
     query: string,
     signal?: AbortSignal,
+    admission?: SemanticCallAdmission,
 ): Promise<{ path: OrchestrationPathType; confidence: number } | null> {
     if (!judgmentsAvailable("judgeOrchestrationComplexity") || !query.trim()) return null;
 
@@ -850,7 +853,7 @@ export async function judgeOrchestrationComplexity(
                 state: { query: query.slice(0, 1000) },
                 questions: { complexity: ORCHESTRATION_COMPLEXITY_QUESTION },
             },
-            undefined,
+            admission,
             { timeoutMs: BOARDROOM_JUDGMENT_TIMEOUT_MS, signal },
         );
 

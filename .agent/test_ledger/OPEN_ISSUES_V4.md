@@ -4942,3 +4942,13 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Merge reconciliation (2026-12-04):** Renumbered from ISSUE-1764 because the onboarding-redirect fix on `main` independently used that ID; both findings are retained.
 - **Remaining:** deploy the two callables and the rules; check the screen with a real signed-in account per `.agent/REAL_USER_AUTHENTICITY.md`.
 - **Acceptance:** §5.3 exit gate: parity with the label-deal screen, integer-only money, every assumption labelled on screen, empty state when inputs are missing.
+
+### ISSUE-1794: Jev judgments inside agent executions bypass the run's token budget
+
+- **Status:** 🟡 PARTIAL (2026-12-04 — routing and tool judgments repaired on branch `claude/primitives-review-20261204`; the ad-matrix autorater fallback and context-pipeline skill judgments remain)
+- **Severity:** 🟡 MEDIUM (token spend inside a run goes uncounted and continues after the allowance is exhausted)
+- **Module:** Agent governance: `AgentOrchestrator.ts`, `config/typesafeJudgments.ts`, `MarketingTools.ts` / `MultiShapeAdMatrixService.ts`, `SwarmTools.ts`, `VideoAdAutorater.ts`, `ContextPipeline.ts`
+- **Evidence:** `docs/audits/primitives-review-2026-12-04.md` (findings M1–M3, L1), read at `aca85511a`. The routing model call is charged to `executionTokenBudget(context)`, but the four routing Jev judgments, `generate_ad_matrix`'s `judgeAdMatrixCut` calls (4 variants by default, up to 12, up to 2 calls each) and `consult_product_skill`'s `judgeSkillIntent` passed no `SemanticCallAdmission`.
+- **Impact:** Run budgets under-count real spend; an exhausted run keeps making judgment calls. The same class as the 2026-11-17 H1 finding.
+- **Fix:** Routing judgments share `routingAdmission(context)`; three judgments gained an optional `admission` parameter; both tools build an admission from their context; `generateAndScoreMatrix` accepts and passes one. Remaining: thread a reservation into `VideoAdAutorater`'s client fallback (M3) and give `ContextPipeline.buildContext` the turn budget (L1).
+- **Acceptance:** Structural tests prove each in-execution judgment receives the turn's budget and abstains when it is exhausted (added on the branch); M3 and L1 have the same proof; then main CI passes.

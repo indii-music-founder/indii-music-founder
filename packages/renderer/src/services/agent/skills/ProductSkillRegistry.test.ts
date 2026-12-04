@@ -4,7 +4,7 @@
  * Unit test suite for ProductSkillRegistry.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { ProductSkillRegistry, parseSkillDocument, ProductSkill } from '@/services/agent/skills/ProductSkillRegistry';
 import { consult_product_skill, list_product_skills } from '@/services/agent/tools/SwarmTools';
 
@@ -225,6 +225,15 @@ Requires human confirmation.
             expect(result.success).toBe(true);
             const data = result.data as SkillDataShape;
             expect(data.id).toBe('legal_affairs');
+        });
+
+        it('consult_product_skill charges the intent judgment to the calling execution budget', async () => {
+            const { executionTokenBudget } = await import('@/services/agent/governance/ExecutionTokenBudget');
+            const spy = vi.spyOn(ProductSkillRegistry, 'searchProductSkillByIntentAsync').mockResolvedValue(undefined);
+            const context = { userId: 'u1' } as unknown as Parameters<typeof consult_product_skill>[1];
+            await consult_product_skill({ skillName: '', query: 'something no deterministic skill matches' }, context);
+            expect(spy.mock.calls[0]?.[1]?.budget).toBe(executionTokenBudget(context as object, 1_500_000));
+            spy.mockRestore();
         });
 
         it('consult_product_skill returns error for non-existent skills', async () => {
