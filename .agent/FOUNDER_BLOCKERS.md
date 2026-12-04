@@ -17,7 +17,7 @@
 
 ## 📅 THIS WEEK (Dec 3–6, 2026): new LLC, phone, signing, legal and fees
 
-All of these are founder-only: they need your identity, signature, payment or decision. Agents cannot do them. Order matters: the new LLC comes first, because Apple, Windows signing, the DMCA filing, Stripe and the Terms must all be in the legal name of the company that owns indii.
+All of these are founder-only: they need your identity, signature, payment or decision. Agents cannot do them. **Claude tracks this list and reminds you; purchases wait for the new debit card (2026-12-03).** Order matters: the new LLC comes first, because Apple, Windows signing, the DMCA filing, Stripe and the Terms must all be in the legal name of the company that owns indii.
 
 Related: Terms draft `docs/legal/TERMS_OF_SERVICE_DRAFT_2026-12-03.md` (Part B = decisions) · ledger ISSUE-1765, ISSUE-1766, ISSUE-1755 · desktop installers are unsigned today (`.github/workflows/build.yml`: "Until production signing certificates are provisioned").
 
@@ -30,6 +30,7 @@ Related: Terms draft `docs/legal/TERMS_OF_SERVICE_DRAFT_2026-12-03.md` (Part B =
 | C3 | Get the EIN | **Free**, issued online immediately | irs.gov "Apply for an EIN online", after C2 is approved. Never pay a site for an EIN. One per responsible party per day. |
 | C4 | Get a business phone number | Provider's monthly fee | Any provider. It must reach you or a voicemail you check: it is published for legal notices and used by Apple and D&B. |
 | C5 | Request a D-U-N-S number for the new LLC | **Free** | dnb.com, or through Apple's D-U-N-S lookup. Takes **up to 5 business days**, plus up to 2 for Apple to see it, so it will finish next week. D&B must list the LLC as a legal entity, not a sole proprietorship. |
+| C6 | Open a **Chase business checking account** for the new LLC | Chase's monthly account fee for the plan you choose (waivable on some plans; confirm with Chase) | After C2 (LLC approved) and C3 (EIN). Bring the filed Articles of Organization, the EIN letter, and your photo ID; Chase may also ask for an operating agreement. Then: point Stripe payouts and the Apple/Windows/DMCA/registrar billing at this account so company money stays out of personal accounts. |
 
 ### 1b. Own the brand (trademark)
 | # | Item | Cost | How / notes |
@@ -72,6 +73,7 @@ Related: Terms draft `docs/legal/TERMS_OF_SERVICE_DRAFT_2026-12-03.md` (Part B =
 |-----|--------|------|
 | thewalkingagency.com | registrar's yearly fee | **today** |
 | INDII trademark | USPTO fee per class | file once the LLC exists |
+| Chase business checking | Chase's monthly fee for the chosen plan | right after the LLC and EIN |
 | LLC filing (The Walking Agency LLC) | state fee, shown at filing | this week |
 | EIN | free | this week, after filing |
 | Business phone | provider monthly fee | this week |
