@@ -4865,3 +4865,13 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** Found by reading the code on 2026-12-03. `mcpEndpoint` binds only `ARCJET_KEY`. Staging asks Stripe about every payee (`stripe.accounts.retrieve`), and `getStripeSecretKey()` throws "Stripe Secret Key not found." without the secret. The account check catches that, so every payee was reported as blocked and every batch was `blocked_no_verified_recipients`. Not observed in production (no production access from this session).
 - **Change:** Staging no longer runs inside the MCP or Inngest functions. The MCP tool, the statement trigger and the monthly schedule record a request at `users/{uid}/payout_stage_requests/{id}`. `onPayoutStageRequestCreated`, the only staging function that binds `STRIPE_SECRET_KEY`, stages the batch and writes the outcome on the request. The MCP tool now returns `queued` with the request and batch paths.
 - **Acceptance:** After deploy, an MCP staging request for a genuine test-mode account ends `staged` with that payee `verified`.
+
+### ISSUE-1764: P3 work card — pre-release budget and break-even calculator
+
+- **Status:** 🟡 PARTIAL (2026-12-03, unit 1 of 4 on `claude/nice-planck-zucn3x`)
+- **Severity:** 🟢 FEATURE (BOS plan §5, phase P3; no money moves)
+- **Module:** `packages/shared/src/finance/releaseBudget.ts`, `packages/renderer/src/modules/finance/components/LabelDealRecoupment.tsx`
+- **Evidence:** Plan §1 audit: no unified pre-release budget model, recoupment math lived in components with float dollars, no break-even solver. Re-checked against the code on 2026-12-03: `ad_spend.committed` events carry `releaseId`; credit consumption records carry no release, so generation cost per release stays an artist estimate; `earnings` records carry `streams` and net revenue per release.
+- **Change (unit 1):** Shared, integer-only budget model: cost lines and the per-stream rate each carry their source, and any artist estimate marks the result `assumption_based`. Break-even recoups from the owner's share only, as the payout path does, using the payout allocator. The label-deal screen now uses the shared recoupment math; it no longer shows a negative "% remaining" when a deal is over-recouped.
+- **Remaining:** unit 2 `saveBudgetPlan` callable, `budget_plans` rules and `budget_plan.saved` event; unit 3 the planner screen; unit 4 plan vs actual after release.
+- **Acceptance:** §5.3 exit gate: parity with the label-deal screen, integer-only money, every assumption labelled on screen, empty state when inputs are missing.

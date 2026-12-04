@@ -1030,6 +1030,42 @@ math as the payout path (Jev p=0.88).
 
   Next: the Stripe test-mode run, when the owner has the Stripe test keys. Then P3.
 
+- **2026-12-03 (P3 unit 1, shared budget model):** §5.1. Work card ISSUE-1764.
+  - **`packages/shared/src/finance/releaseBudget.ts`.**
+    - `ReleaseBudgetInputSchema`:
+      - cost lines carry a category, an optional label, whole micros and a source
+        (`actual`, `quoted`, `user_estimate` or `adapter_minimum`);
+      - the per-stream rate carries a source (`artist_history` or `user_estimate`) and a
+        label, and there is no default rate;
+      - recipients use share basis units, with exactly one owner;
+      - recoupment is `owner_share`, the only rule the payout path implements.
+    - `computeWaterfall`:
+      - returns the total cost, costs by source, and the basis (`assumption_based` when
+        any input is an artist estimate, with a list of the estimates);
+      - break-even is the fewest streams at which the owner's exact share covers the costs
+        (BigInt ceiling division). The payout allocator agrees at that count;
+      - `recoupedAtStreams(n)` gives each recipient's share, recouped and paid amounts.
+        Collaborators are paid in full from the first stream.
+    - `recoupmentProgress` and `recoupmentTotals` replace the label-deal screen's float
+      math.
+  - **Label-deal screen** now computes on whole micros. One visible change: an
+    over-recouped total used to read "-50% remaining" and now reads "0% remaining".
+  - **Decisions against the plan text:**
+    - `HiddenCostHarnessPanel` is left as it is. Its math is time value and mileage, lives
+      in `hiddenCostHarnessService` rather than the component, and is not release-budget
+      math.
+    - Actual generation cost per release cannot be attributed, because credit
+      transactions carry no release ID. It stays an artist estimate.
+  - Evidence:
+    - model tests 30/30, including 1,000 seeded budgets and 2,000 seeded parity cases
+      against the old screen math;
+    - a source scan finds no float rounding or parsing in the module;
+    - 3/3 mutations caught;
+    - label-deal tests 7/7; the new over-recouped test fails on the old screen.
+
+  Next: unit 2, the `saveBudgetPlan` callable, `budget_plans` rules and the
+  `budget_plan.saved` event.
+
 ---
 
 ## 9. Critical files

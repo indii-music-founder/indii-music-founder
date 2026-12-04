@@ -23,6 +23,7 @@ import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
 import { formatCurrency, formatDate, formatPercent } from '@/lib/format';
 import { TrendingUp, Plus, CheckCircle2, Clock, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { recoupmentProgress, recoupmentTotals, type RecoupmentStatus } from '@indii/shared';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -37,16 +38,16 @@ interface LabelDeal {
     createdAt: unknown;
 }
 
-type RecoupStatus = 'recouped' | 'on-track' | 'at-risk';
+/**
+ * Stored amounts are dollars rounded to cents. The math runs on whole micros
+ * in the shared release-budget module; a missing or corrupt amount counts as zero.
+ */
+const toMicros = (dollars: number) => (Number.isFinite(dollars) && dollars > 0 ? Math.round(dollars * 100) * 10_000 : 0);
+const fromMicros = (micros: number) => micros / 1_000_000;
+const fromBasisUnits = (units: number) => units / 1_000_000;
+const dealProgress = (deal: LabelDeal) => recoupmentProgress(toMicros(deal.advanceAmount), toMicros(deal.recoupedAmount));
 
-function getStatus(deal: LabelDeal): RecoupStatus {
-    const pct = deal.advanceAmount > 0 ? deal.recoupedAmount / deal.advanceAmount : 0;
-    if (pct >= 1) return 'recouped';
-    if (pct >= 0.5) return 'on-track';
-    return 'at-risk';
-}
-
-const STATUS_META: Record<RecoupStatus, { label: string; color: string; icon: React.ReactNode }> = {
+const STATUS_META: Record<RecoupmentStatus, { label: string; color: string; icon: React.ReactNode }> = {
     recouped: {
         label: 'Recouped',
         color: 'text-green-400 bg-green-400/10 border-green-400/20',
@@ -200,10 +201,10 @@ function AddDealForm({ onSave, onCancel }: AddDealFormProps) {
 function DealRow({ deal, onUpdateRecouped }: { deal: LabelDeal; onUpdateRecouped: (id: string, amount: number) => Promise<void>; key?: React.Key }) {
     const [expanded, setExpanded] = useState(false);
     const [editAmount, setEditAmount] = useState(String(deal.recoupedAmount));
-    const status = getStatus(deal);
-    const meta = STATUS_META[status];
-    const pct = deal.advanceAmount > 0 ? Math.min(deal.recoupedAmount / deal.advanceAmount, 1) : 0;
-    const remaining = Math.max(deal.advanceAmount - deal.recoupedAmount, 0);
+    const progress = dealProgress(deal);
+    const meta = STATUS_META[progress.status];
+    const pct = fromBasisUnits(progress.progressBasisUnits);
+    const remaining = fromMicros(progress.remainingMicros);
 
     return (
         <motion.div
@@ -354,10 +355,11 @@ export function LabelDealRecoupment() {
     }, []);
 
     // ── Summary stats ──────────────────────────────────────────────────────────
-    const totalAdvance = deals.reduce((s, d) => s + d.advanceAmount, 0);
-    const totalRecouped = deals.reduce((s, d) => s + d.recoupedAmount, 0);
-    const totalRemaining = Math.max(totalAdvance - totalRecouped, 0);
-    const overallPct = totalAdvance > 0 ? totalRecouped / totalAdvance : 0;
+    const totals = recoupmentTotals(deals.map(deal => ({ advanceMicros: toMicros(deal.advanceAmount), recoupedMicros: toMicros(deal.recoupedAmount) })));
+    const totalAdvance = fromMicros(totals.totalAdvanceMicros);
+    const totalRecouped = fromMicros(totals.totalRecoupedMicros);
+    const totalRemaining = fromMicros(totals.remainingMicros);
+    const overallPct = fromBasisUnits(totals.progressBasisUnits);
 
     return (
         <div className="space-y-6">
@@ -413,14 +415,14 @@ export function LabelDealRecoupment() {
                         <div className="mt-2 h-1 bg-white/5 rounded-full">
                             <div
                                 className="h-full bg-dept-royalties rounded-full transition-all duration-700"
-                                style={{ width: `${Math.min(overallPct * 100, 100)}%` }}
+                                style={{ width: `${overallPct * 100}%` }}
                             />
                         </div>
                     </div>
                     <div className="bg-black/40 border border-white/10 rounded-xl p-4">
                         <div className="text-xs text-gray-500 mb-1">Still Owed to Label</div>
                         <div className="text-2xl font-black text-white">{formatCurrency(totalRemaining)}</div>
-                        <div className="text-xs text-gray-500 mt-1">{formatPercent(1 - overallPct, undefined, 0)} remaining</div>
+                        <div className="text-xs text-gray-500 mt-1">{formatPercent(fromBasisUnits(totals.remainingBasisUnits), undefined, 0)} remaining</div>
                     </div>
                 </div>
             ) : null}

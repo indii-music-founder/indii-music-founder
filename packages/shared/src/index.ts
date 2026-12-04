@@ -105,6 +105,7 @@ export * from './schemas/payoutSchedule.js';
 export * from './schemas/semanticCatalog.js';
 export * from './finance/shareUnits.js';
 export * from './finance/allocateMicros.js';
+export * from './finance/releaseBudget.js';
 export * from './legal/index.js';
 export * from './distribution/mandatoryMetadata.js';
 

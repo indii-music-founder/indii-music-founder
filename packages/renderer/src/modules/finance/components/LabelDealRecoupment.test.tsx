@@ -109,6 +109,31 @@ describe('LabelDealRecoupment', () => {
         expect(screen.getAllByText('Recouped').length).toBeGreaterThan(0);
     });
 
+    it('shows 0% remaining, not a negative percentage, when deals are over-recouped', async () => {
+        const { onSnapshot } = vi.mocked(await import('firebase/firestore'));
+        (onSnapshot as import("vitest").Mock).mockImplementation((_q: unknown, cb: (...args: unknown[]) => void) => {
+            cb({
+                docs: [{
+                    id: 'deal-over',
+                    data: () => ({
+                        label: 'Over Records',
+                        advanceAmount: 100,
+                        recoupedAmount: 150,
+                        dealDate: '2023-06-01',
+                        userId: 'user-test-123',
+                        createdAt: null,
+                    }),
+                }],
+            });
+            return () => {};
+        });
+
+        render(<LabelDealRecoupment />);
+        expect(await screen.findByText('0% remaining')).toBeInTheDocument();
+        expect(screen.queryByText('-50% remaining')).not.toBeInTheDocument();
+        expect(screen.getAllByText('Recouped').length).toBeGreaterThan(0);
+    });
+
     it('shows "At Risk" status when recoupedAmount < 50% of advance', async () => {
         const { onSnapshot } = vi.mocked(await import('firebase/firestore'));
         (onSnapshot as import("vitest").Mock).mockImplementation((_q: unknown, cb: (...args: unknown[]) => void) => {
