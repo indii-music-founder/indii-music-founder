@@ -33,14 +33,14 @@
     }
   },
   "redaction": {
-    "replacements": 128,
+    "replacements": 130,
     "layers": {
       "betterleaks": 0,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 0,
       "credentialed_uri": 0,
-      "entropy": 117,
+      "entropy": 119,
       "key_context": 11,
       "provider_token": 0,
       "shell_stdin": 0
@@ -89,6 +89,37 @@
       "collapse": {
         "target": "user_message",
         "label": "/atb",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01N58f6wXyjkd2jMwA5TW2TD",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "plat"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "da559952b743",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 2571,
+        "end": 2572,
+        "entry_ids": [
+          "88423682-9b45-4c50-b99c-f0fc162ad661"
+        ],
+        "tool_use_id": "toolu_01N58f6wXyjkd2jMwA5TW2TD"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01N58f6wXyjkd2jMwA5TW2TD"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: plat",
         "default_collapsed": true
       }
     }
