@@ -146,7 +146,7 @@ indii-music-founder/
 |----------|-----------|-------|
 | Framework | React 18.3.1 | With lazy-loaded modules |
 | Build | Vite ^6.4.3 | Port 4242 for dev |
-| Styling | TailwindCSS 4.1.17 | With tailwind-merge, clsx |
+| Styling | TailwindCSS 4.3.5 | With tailwind-merge, clsx |
 | State | Zustand 5.0.8 | Slice-based store pattern |
 | Animation | Motion 12.23.26 | |
 | Canvas | Fabric.js ^7.2.0 | Image editing |
@@ -164,14 +164,14 @@ indii-music-founder/
 | Category | Technology | Notes |
 |----------|-----------|-------|
 | Functions | Firebase Functions ^7.2.5 (Gen 2) | Node.js 22 runtime |
-| AI | @google/genai ^2.12.0 + TypeSafe System One | Gemini generation and Jev judgments |
+| AI | @google/genai ^3.4.0 + TypeSafe System One | Gemini generation and Jev judgments |
 | Jobs | Inngest ^3.54.2 | Background job orchestration |
 | Payments | Stripe 20.1 | Subscription billing |
 | Database | Firestore | With security rules |
 | Storage | Firebase Storage | With security rules |
 | Analytics | BigQuery | Revenue analytics |
 
-### Desktop (Electron 41.1.1)
+### Desktop (Electron ^41.10.7)
 
 | Component | Purpose |
 |-----------|---------|
@@ -184,8 +184,8 @@ indii-music-founder/
 
 | Tool | Purpose |
 |------|---------|
-| Vitest 4.0.18 | Unit tests (jsdom environment) |
-| Playwright 1.58.2 | E2E tests (60+ specs) |
+| Vitest ^4.1.12 | Unit tests (jsdom environment) |
+| Playwright ^1.65.1 | E2E tests (60+ specs) |
 | Testing Library 16.3 | Component testing |
 | axe-core 4.11 | Accessibility testing |
 
@@ -198,16 +198,16 @@ indii-music-founder/
 ```bash
 electron-vite dev              # Start Electron dev server
 npm run dev:web                # Start Vite dev server for web-only on :4243
-npm run desktop:dev            # Run Electron dev (requires :4242 running)
+npm run dev                    # Dev preflight, then electron-vite dev
 ```
 
 ### Building
 
 ```bash
-npm run build                  # Typecheck + lint + Vite production build
-npm run build:studio           # Vite build only (no lint/typecheck)
-npm run build:landing          # Build landing page (cd landing-page)
-npm run build:all              # Build landing + studio
+npm run build                  # Production env gate + electron-vite build
+npm run build:ci               # Typecheck + lint + electron-vite build
+npm run build:studio           # electron-vite build only (no gate, lint or typecheck)
+npm run build:landing          # Build the packages/landing workspace
 npm run build:electron         # Bundle Electron main/preload with esbuild
 npm run build:desktop          # Full desktop app (all platforms)
 npm run build:desktop:mac      # macOS only (DMG/ZIP)
@@ -248,7 +248,7 @@ npm run deploy                 # Build studio + deploy to Firebase hosting (app 
 ### Path Aliases
 
 ```typescript
-import { Something } from '@/services/ai/AIService';    // src/*
+import { agentGraphService } from '@/services/agent/orchestration/AgentGraphService';  // packages/renderer/src/*
 import { AgentDef } from '@agents/creative';             // agents/*
 ```
 
@@ -258,8 +258,8 @@ import { AgentDef } from '@agents/creative';             // agents/*
 - Domain slices in `packages/renderer/src/core/store/slices/`:
   - `appSlice.ts` - UI state, current module, navigation
   - `authSlice.ts` - Firebase auth, user state
-  - `agentSlice.ts` - Agent orchestration state
-  - `creativeSlice.ts` - Creative studio state
+  - `agent/` - Agent orchestration, session, task, and UI slices
+  - `creative/` - Creative studio controls, canvas editor, handoff, and history slices
   - `distributionSlice.ts` - Distribution pipeline state
   - `fileSystemSlice.ts` - File management state
   - `financeSlice.ts` - Financial data
@@ -270,8 +270,8 @@ import { AgentDef } from '@agents/creative';             // agents/*
 
 ### Module System
 
-- All feature modules are **lazy-loaded** via `React.lazy()` in `packages/renderer/src/core/App.tsx`
-- Module components mapped in `MODULE_COMPONENTS` record by `ModuleId`
+- `packages/renderer/src/core/App.tsx` lazy-loads `AppShell`; feature modules are **lazy-loaded** in `packages/renderer/src/core/AppShell.tsx`
+- Module components mapped in the `MODULE_COMPONENTS` record by `ModuleId` (`AppShell.tsx`)
 - Standalone modules (no chrome/sidebar) defined in `STANDALONE_MODULES`
 - Each module lives in `src/modules/<name>/` with its own components, hooks, and types
 
@@ -380,20 +380,17 @@ that the real customer path works.
 **GitHub Actions** (`.github/workflows/deploy.yml`):
 
 1. Triggered on push to `main` or manual dispatch
-2. Node.js 22.x with npm caching
-3. Steps: Lint -> Unit tests -> E2E tests -> Build landing -> Build studio -> Deploy to Firebase
+2. Node.js 24.x with npm caching
+3. Jobs: setup -> unit-tests (20 shards) + rules-tests + build -> deploy-staging -> e2e-staging -> deploy-production
 4. Two Firebase Hosting targets:
-   - `landing` -> `landing-page/dist`
-   - `app` -> `dist`
+   - `landing` -> `packages/landing/dist`
+   - `app` -> `dist/renderer`
 5. Required secrets: `GEMINI_API_KEY`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_PROJECT_ID`, `VERTEX_PROJECT_ID`, `VERTEX_LOCATION`, `FIREBASE_SERVICE_ACCOUNT`
 
 ### Build Pipeline (`npm run build`)
 
-The `build` script runs three steps sequentially:
-
-1. `npm run typecheck` - TypeScript compiler check
-2. `npm run lint` - ESLint
-3. `vite build` - Production bundle with terser minification (console/debugger stripped)
+- `npm run build` runs `preflight:prod` (canonical-repo check + `scripts/production-gate.ts --prod` env gate), then `electron-vite build`.
+- `npm run build:ci` runs `npm run typecheck`, then `npm run lint`, then `electron-vite build`.
 
 ---
 
@@ -609,7 +606,8 @@ Ignorance of a skill's purpose or absence from `WIIL-skill.md` is NOT grounds fo
 
 | File | Purpose |
 |------|---------|
-| `packages/renderer/src/core/App.tsx` | Main app entry, module routing, lazy loading |
+| `packages/renderer/src/core/App.tsx` | Main app entry; lazy-loads `AppShell` |
+| `packages/renderer/src/core/AppShell.tsx` | Module routing, `MODULE_COMPONENTS`, module lazy loading |
 | `packages/renderer/src/core/store/index.ts` | Zustand root store |
 | `packages/renderer/src/core/store/slices/` | Domain state slices (app, auth, agent, creative, distribution, etc.) |
 | `packages/renderer/src/core/constants.ts` | Module IDs, standalone module list |
@@ -639,8 +637,8 @@ Ignorance of a skill's purpose or absence from `WIIL-skill.md` is NOT grounds fo
 
 | Target | Platform | Hosting |
 |--------|----------|---------|
-| Studio App | Web (SPA) | Firebase Hosting (`app` target) -> `dist/` |
-| Landing Page | Web | Firebase Hosting (`landing` target) -> `landing-page/dist/` |
+| Studio App | Web (SPA) | Firebase Hosting (`app` target) -> `dist/renderer/` |
+| Landing Page | Web | Firebase Hosting (`landing` target) -> `packages/landing/dist/` |
 | Desktop (macOS) | Electron | DMG/ZIP distribution |
 | Desktop (Windows) | Electron | NSIS installer |
 | Desktop (Linux) | Electron | AppImage |
