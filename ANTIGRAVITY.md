@@ -248,7 +248,7 @@ npm run deploy                 # Build studio + deploy to Firebase hosting (app 
 ### Path Aliases
 
 ```typescript
-import { Something } from '@/services/ai/AIService';    // src/*
+import { agentGraphService } from '@/services/agent/orchestration/AgentGraphService';  // packages/renderer/src/*
 import { AgentDef } from '@agents/creative';             // agents/*
 ```
 

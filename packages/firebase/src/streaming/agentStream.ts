@@ -23,8 +23,6 @@
  * Error Handling:
  * - Pre-stream errors map HttpsError code to HTTP status (400, 401, 403, 429, 500)
  * - Mid-stream errors emit SSE error frame without crashing via headersSent check
- *
- * NOTE: This function uses v2 API and coexists with v1 functions during migration.
  */
 
 import { onRequest } from "firebase-functions/v2/https";
