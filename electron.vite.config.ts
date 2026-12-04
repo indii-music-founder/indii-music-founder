@@ -398,7 +398,11 @@ export default defineConfig({
                             pkg === 'react-router-dom' ||
                             pkg === '@remix-run/router' ||
                             pkg === 'scheduler' ||
-                            pkg === 'react-is'
+                            pkg === 'react-is' ||
+                            // prop-types (react-dropzone, others) is a leaf in production builds. Unassigned,
+                            // rollup parked it in vendor-three, so Files downloaded three.js and recharts
+                            // on every visit (ISSUE-1753).
+                            pkg === 'prop-types'
                         ) {
                             return 'vendor-react';
                         }

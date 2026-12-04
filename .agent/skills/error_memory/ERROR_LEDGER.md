@@ -3007,3 +3007,10 @@ committing.
 - FIX: `loadUserProfile` records `isNewProfile` (true only when it creates the profile). The redirect waits for the load and decides once per account (`core/hooks/useOnboardingRouting.ts`).
 - PREVENTION: Same family as AUTH_PENDING_IS_NOT_SIGNED_OUT: a default/placeholder value is not an answer. Store the fact you need (created, loaded, failed) explicitly. When an E2E test must set a flag to get past a redirect, check whether real users hit the same redirect first.
 
+
+## 2026-12-04 — Unassigned shared package rides a heavy vendor chunk (UNASSIGNED_DEP_RIDES_HEAVY_CHUNK)
+
+**SEVERITY:** Medium (Files downloaded 1.3 MB of three.js and recharts it never used; ISSUE-1753)
+- BUG: `prop-types` had no `manualChunks` rule. Rollup put it in `vendor-three` because 3D packages also use it, so `FileDashboard` (via `react-dropzone`) statically imported `vendor-three`, which side-imports `vendor-recharts`. `modulePreload` filtering hid it: the heavy chunks were not preloaded, but they were still static imports.
+- FIX: Assign the shared leaf package to the always-loaded chunk (`vendor-react`) in both `electron.vite.config.ts` and `packages/renderer/vite.config.ts`.
+- PREVENTION: After a build, `grep -lE 'from"\./vendor-three-|import"\./vendor-three-' dist/renderer/assets/*.js` must list only 3D modules (today: `CanvasRenderer`). In production, find the importer by fetching loaded chunks and searching for the heavy chunk's filename; then find which export is used.
