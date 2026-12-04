@@ -624,7 +624,7 @@ Backlogged (need design/gateway work — flag for the firebase swarm):
   - **Before:** `FoundersCheckout.tsx` called the generic `createOneTimeCheckout` with product `founder_seat` and `metadata.type: 'founder_seat'`. That callable strips a client `type` and stamps `one_time` (`createOneTimeCheckout.ts`, reserved metadata keys), while the webhook runs founder fulfillment only for `type === 'founder_seat'`. It also needs a `founder_seat` catalog document; production has neither `products/founder_seat` nor `catalog_items/founder_seat` (read 2026-12-03 through the Firebase connector, project `indii-music-founder`). So card checkout was refused with not-found and the screen showed "Stripe checkout is temporarily unavailable". `createFoundingOwnerCheckout` had no caller in any package.
   - **Now:** the screen calls `createFoundingOwnerCheckout` through `packages/renderer/src/services/founders/FoundingOwnerCheckoutService.ts`. It sends the recognition line the screen already collected (it was dropped before; the field limit now matches the server's 120), shows the server's own eligibility reason (no invitation yet, already an owner, unverified email), and stops before redirecting if the disclosed price differs from the $2,500 on screen.
   - **Structural proof only:** 18 unit tests (service 11, component 7) and a mutation check on the callable name. Not operated through the signed-in UI.
-  - **Remaining:** deploy; one genuine invited account completes a Stripe test-mode purchase end to end (session → webhook → entitlement → recognition); the buyer sees a confirmation on return (ISSUE-1768).
+  - **Remaining:** deploy; one genuine invited account completes a Stripe test-mode purchase end to end (session → webhook → entitlement → recognition); the buyer sees a confirmation on return (ISSUE-1793).
 
 ### ISSUE-1426: Homepage lifecycle timeline needs real capture and deployment proof
 
@@ -4948,10 +4948,50 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Remaining:** deploy the two callables and the rules; check the screen with a real signed-in account per `.agent/REAL_USER_AUTHENTICITY.md`.
 - **Acceptance:** §5.3 exit gate: parity with the label-deal screen, integer-only money, every assumption labelled on screen, empty state when inputs are missing.
 
-### ISSUE-1768: No screen acknowledges a completed payment
+### ISSUE-1768: P5 work card — collaborator funnel and opt-in benchmarks
+
+- **Status:** 🟡 PARTIAL (2026-12-04, not deployed). Collaborator funnel on `claude/p5-collaborator-funnel` (units 1–3, code-complete); benchmarks on `claude/p5-benchmarks` (the publish guard so far).
+- **Severity:** 🟢 FEATURE (BOS plan §6, phase P5; no money moves)
+- **Module:** `packages/firebase/src/legal/collaborations.ts`, `packages/firebase/src/legal/agreements.ts`, `packages/shared/src/benchmarks/benchmarkGuard.ts`
+- **Evidence:** Checked against the code on 2026-12-04:
+  - A collaborator cannot see anything they signed: agreements are owner-read only, signing links are server-only, and nothing indexes agreements by signer.
+  - The signing page ends at "Signature recorded" with no way into the app.
+  - Payout events name the payee only on `payout.transfer_*`, in the artist's server-only event log.
+  - There is no payee-facing payout setup screen; `StripeConnectOnboarding.tsx` is a stub.
+  - `foundingArtistEvents` has no collaborator source.
+- **Change (benchmark guard, on `claude/p5-benchmarks`):** Shared `summarizeBenchmark`. A metric publishes only with at least 20 contributing artists (configurable upward, never lower) and no single artist above 30% of observations; otherwise it reads "not enough data". Quartiles are nearest-rank integers. `BENCHMARK_CONSENT_VERSION` is `2026-12-04`. No data source is wired yet.
+- **Change (unit 1):** Signing another artist's split sheet now also writes, in the same transaction:
+  - `users/{signerUid}/collaborations/{ownerUid}_{agreementId}`: pointers and the song title only; the signer reads it, only the server writes it.
+  - Once per account, `foundingArtistEvents/{signerUid}_collaborator_signoff` with `source: 'collaborator_signoff'`, the inviting artist's uid and the agreement id; no names or emails.
+  - An owner signing their own line records neither.
+- **Change (unit 2):** `getCollaboratorView` callable (App Check, verified account, Arcjet; reads only; always the caller's own view):
+  - The agreements in the caller's index, each read live from the owner's record. It is shown only while that record still carries this account's signature; otherwise it reads `cancelled` (also after the artist restarts a sheet) or `unavailable`.
+  - Only the caller's own share lines, plus signed and total counts; no other names.
+  - The exact signed text, only for the one agreement asked for.
+  - Payouts from the owners' `payout.transfer_settled` / `payout.transfer_failed` events naming the caller: one line per batch, a settled retry wins, no error text, no other payees. Each payout is labelled with the songs the caller signed for that artist, not the artist's id.
+  - Whether a Stripe payout account is linked to the login (linked is not verified).
+  - At most 50 agreements and 100 payout events per artist; more is reported as truncated.
+- **Change (unit 3):** The collaborator's page at `/collaborations` (standalone, like `/sign`):
+  - The split sheets they signed, each with its status and their own shares.
+  - The exact signed text, loaded on request.
+  - Payouts to them: sent, or failed (the artist can retry).
+  - **Payout setup:** a button starts Stripe onboarding. `createStripeConnectAccount` takes an allowlisted `returnTo: 'collaborations'` and the client follows only `https://*.stripe.com` links; on return, `?payouts=return|refresh` is explained.
+  - "Set up my artist workspace" opens onboarding.
+  - **After signing**, a collaborator sees "See your split sheets and payouts"; `signAgreement` now returns `collaborationId` for collaborators only. An owner signing their own line still just closes the page.
+  - **Signed out**, the sign-in form on `/sign#t=` or `/collaborations` now says why it is there.
+- **Remaining:**
+  - Unit 4: opt-in benchmark consent and guarded aggregation from P4 events.
+  - Unit 5: the admin view showing sample size beside every metric.
+  - Deploy, then check with real accounts per `.agent/REAL_USER_AUTHENTICITY.md`: a new collaborator signs up from a signing link (including email verification and Google sign-in keeping the `#t=` code), signs, opens their page, and starts payout setup.
+  - Stripe leg of payout setup: with the owner's Stripe test keys, in the Stripe test-mode run.
+  - Not built: money held for a collaborator who has no payout account (held amounts sit on the batch record, not in any payee event); routing a returning collaborator-only account to their page instead of the studio.
+- **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.
+
+### ISSUE-1793: No screen acknowledges a completed payment
 
 - **Status:** 🟡 PARTIAL (2026-12-04, branch `claude/founders-checkout-wiring`: founder seat and subscription returns built; credit pack and marketplace cannot be confirmed yet; not deployed, not run with a real payment)
 - **Severity:** 🔴 HIGH (a buyer who has just paid is returned to a page that says nothing)
+- **Merge reconciliation (2026-12-04):** Renumbered from ISSUE-1768 because the P5 collaborator funnel on `main` independently used that ID; both findings are retained. Commit messages on `claude/founders-checkout-wiring` written before the merge still say ISSUE-1768.
 - **Module:** `packages/renderer/src/modules/finance`, `packages/renderer/src/modules/founders`, `packages/renderer/src/services/MembershipService.ts`, `packages/renderer/src/modules/marketplace`
 - **Depends on:** ISSUE-1424 (the founder leg can only be accepted once the seat checkout reaches the right callable)
 - **Evidence:** Four checkouts send the buyer back with a result in the URL and nothing reads it (source search 2026-12-03, no reader of `payment`, `session_id`, `checkout` or `purchase` in the renderer):
@@ -4974,7 +5014,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ## Connect-and-grow audit — 2026-12-03
 
-Static audit of what is built but not connected, plus four growth tracks. Plan, method and build order: `docs/plans/connect-and-grow-plan-2026-12-03.md`. Every entry below comes from source inspection at `5d585ec57` unless it says otherwise; none has been operated through the signed-in UI. Build order: ISSUE-1424 and ISSUE-1768 first (first sale), then ISSUE-1769..1778 (truth and safety), then ISSUE-1783 and ISSUE-1784, then ISSUE-1787 → ISSUE-1779, then ISSUE-1785 and ISSUE-1786.
+Static audit of what is built but not connected, plus four growth tracks. Plan, method and build order: `docs/plans/connect-and-grow-plan-2026-12-03.md`. Every entry below comes from source inspection at `5d585ec57` unless it says otherwise; none has been operated through the signed-in UI. Build order: ISSUE-1424 and ISSUE-1793 first (first sale), then ISSUE-1769..1778 (truth and safety), then ISSUE-1783 and ISSUE-1784, then ISSUE-1787 → ISSUE-1779, then ISSUE-1785 and ISSUE-1786.
 
 ### ISSUE-1769: Marketplace cart checkout calls the subscription checkout function
 
@@ -5127,6 +5167,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Impact:** A signed collaborator does not become a user and cannot see or collect their share in the app.
 - **Fix:** Plan Track B, slices B1 to B5.
 - **Acceptance:** A genuine second person receives the email, signs up, signs, and sees their owed line; the owner sees the sheet executed.
+- **Overlap (2026-12-04):** the P5 collaborator funnel landed on `main` as ISSUE-1768 (pull request 1114) while this entry was on a branch: a collaborator view (`packages/firebase/src/legal/collaboratorView.ts`, `modules/legal/collaborations/CollaborationsPage.tsx`) and changes to the signing page and Stripe Connect. The evidence above predates it. Recheck each point against that work before starting; some may already be closed.
 
 ### ISSUE-1784: Feature card — scan an artist's real catalog for collection gaps
 

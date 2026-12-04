@@ -1,7 +1,7 @@
 # indii — Connect what's built, then grow
 
 **Living plan.** Audited 2026-12-03 at `66a8645ac`..`5d585ec57`. Agent-neutral: any agent may pick up a slice. Update §10 (Current State) before ending any session that touches this work.
-**Ledger:** every item is in `.agent/test_ledger/OPEN_ISSUES_V4.md` under "Connect-and-grow audit — 2026-12-03" (ISSUE-1424, ISSUE-1768 and the entries that follow it), each with `Depends on:` where it applies.
+**Ledger:** every item is in `.agent/test_ledger/OPEN_ISSUES_V4.md` under "Connect-and-grow audit — 2026-12-03" (ISSUE-1424, ISSUE-1793 and the entries that follow it), each with `Depends on:` where it applies.
 
 ## 1. Goal
 
@@ -260,7 +260,8 @@ Client-to-server function names, agent tool grants, security-rule coverage for e
 - **2026-12-03 (audit):** four read-only passes produced §2 and §6. Nothing was changed in the product. Two design passes produced §4 and §5.
 - **2026-12-03 (repair 1, ISSUE-1424):** branch `claude/founders-checkout-wiring`. The Founders screen now calls `createFoundingOwnerCheckout` through `packages/renderer/src/services/founders/FoundingOwnerCheckoutService.ts`, sends the recognition line, shows the server's eligibility reason, and stops on a price mismatch. Evidence: 18 unit tests, a mutation check on the callable name, typecheck and lint. This is structural proof only. Remaining: deploy, then one genuine invited account completes a Stripe test-mode purchase end to end.
 - **2026-12-03 (already built elsewhere):** the break-even model that Track D slice D1 needs landed separately as ISSUE-1767 (`packages/shared/src/finance/releaseBudget.ts`, pull request 1106). Track D should reuse it instead of adding `perStreamRate.ts` afresh; check what it already exports first.
-- **2026-12-04 (repair 2, ISSUE-1768, partial):** same branch. `PaymentReturnNotice` tells a buyer what happened on return from Stripe, from the server record only. Built for the founder seat and subscriptions; credit pack and marketplace say they cannot be confirmed yet. Evidence: 29 unit tests and a signed-out browser check of the cancelled and confirming states. Remaining: credit pack and marketplace confirmation, deploy, a genuine test-mode purchase.
+- **2026-12-04 (repair 2, ISSUE-1793, partial):** same branch. `PaymentReturnNotice` tells a buyer what happened on return from Stripe, from the server record only. Built for the founder seat and subscriptions; credit pack and marketplace say they cannot be confirmed yet. Evidence: 29 unit tests and a signed-out browser check of the cancelled and confirming states. Remaining: credit pack and marketplace confirmation, deploy, a genuine test-mode purchase.
 - **2026-12-04 (withdrawn):** ISSUE-1775 (bucket named in the DDEX acknowledgement trigger) is documented practice, not a defect.
-- **Next, in order:** finish ISSUE-1768 (credit pack, marketplace) → §6.1 truth and safety fixes → Track A ∥ Track B → S0 → Track C → Track D ∥ Track E.
+- **2026-12-04 (merge with main):** the payment-confirmation issue was renumbered from ISSUE-1768 to ISSUE-1793, because the P5 collaborator funnel landed on `main` as ISSUE-1768 (pull request 1114). That work (collaborator view, `CollaborationsPage`, signing page and Stripe Connect changes) overlaps Track B and ISSUE-1783: recheck both against it before starting any Track B slice.
+- **Next, in order:** finish ISSUE-1793 (credit pack, marketplace) → §6.1 truth and safety fixes → Track A ∥ Track B → S0 → Track C → Track D ∥ Track E.
 - **Blocked on the owner:** the decisions in §9. The ones that gate the first sale are how the admin dashboard is run and whether the invitation requirement stays for the first ten founders.

@@ -1,5 +1,5 @@
 /**
- * Payment return handling (ISSUE-1768).
+ * Payment return handling (ISSUE-1793).
  *
  * Every Stripe checkout sends the buyer back with a result in the URL. That
  * result is only a hint: anyone can type `?payment=success`. This module reads

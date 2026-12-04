@@ -28,7 +28,7 @@ function PhaseIcon({ phase }: { phase: PaymentReturnPhase }) {
 }
 
 /**
- * Tells a buyer what happened after Stripe sends them back (ISSUE-1768).
+ * Tells a buyer what happened after Stripe sends them back (ISSUE-1793).
  *
  * The URL parameter only says a checkout ended. "Payment received" is shown
  * solely from the server's record, so typing `?payment=success` confirms nothing.
