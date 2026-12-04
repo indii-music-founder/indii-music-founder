@@ -20,6 +20,7 @@ const report = {
   metrics: [
     { metric: 'release_lead_time', unit: 'seconds', summary: { status: 'published', contributingArtists: 20, observations: 20, minArtists: 20, p25: 1, median: 2, p75: 3 } },
     { metric: 'time_to_fully_signed', unit: 'seconds', summary: { status: 'not_enough_data', reason: 'too_few_artists', contributingArtists: 3, observations: 4, minArtists: 20 } },
+    { metric: 'ad_outcome_band', unit: 'band', summary: { status: 'published', contributingArtists: 20, observations: 20, minArtists: 20, p25: 0, median: 1, p75: 2 } },
   ],
   notYetMeasured: [],
 };

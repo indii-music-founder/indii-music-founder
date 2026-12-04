@@ -4,8 +4,18 @@ import type { BenchmarkMetric, BenchmarkSummary } from './benchmarkAdmin';
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
+/** Mirrors `AD_OUTCOME_BANDS` in `packages/shared/src/benchmarks/benchmarkReport.ts`, index for index. */
+export const AD_OUTCOME_BAND_LABELS = [
+  'Nothing earned yet',
+  'Under half the spend back',
+  'Half to all of the spend back',
+  'One to two times the spend',
+  'Two times the spend or more',
+] as const;
+
 export function formatBenchmarkValue(value: number, unit: BenchmarkMetric['unit']): string {
   if (unit === 'cents') return usd.format(value / 100);
+  if (unit === 'band') return AD_OUTCOME_BAND_LABELS[value] ?? `Band ${value}`;
   if (value >= 86_400) return `${(value / 86_400).toFixed(1)} days`;
   if (value >= 3_600) return `${(value / 3_600).toFixed(1)} hours`;
   return `${Math.round(value / 60)} min`;

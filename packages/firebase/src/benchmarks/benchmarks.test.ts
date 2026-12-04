@@ -4,6 +4,7 @@ import { createFakeFirestore } from '../functions/finance/payouts/__tests__/fake
 import {
     BENCHMARK_CONSENTS_COLLECTION,
     MAX_BENCHMARK_EVENTS_PER_TYPE,
+    adOutcomeBands,
     adSpendPerRelease,
     buildBenchmarkReport,
     readBenchmarkConsent,
@@ -24,6 +25,21 @@ function agreement(id: string, eventType: string, occurredAt: string): Benchmark
 }
 function adSpend(releaseId: string, committedCents: number, occurredAt = '2026-11-01T00:00:00.000Z'): BenchmarkEvent {
     return { eventType: 'ad_spend.committed', subject: { entityId: 'campaign:c' }, occurredAt, details: { releaseId, committedCents } };
+}
+
+/** An ad commitment promoting one ISRC, as `ad_spend.committed` records it. */
+function promoted(isrc: string | null, committedCents: number, occurredAt: string, currency = 'USD'): BenchmarkEvent {
+    return { eventType: 'ad_spend.committed', subject: { entityId: 'campaign:c' }, occurredAt, details: { releaseId: 'rel', isrc, currency, committedCents } };
+}
+/** A statement's ingest event with net micros per ISRC. */
+function statement(batch: string, periodEnd: string, net: Record<string, number>, extra: Record<string, unknown> = {}): BenchmarkEvent {
+    const isrcs = Object.keys(net).sort();
+    return {
+        eventType: 'royalty_ledger.updated',
+        subject: { entityId: `royalty_report:${batch}` },
+        occurredAt: '2026-11-20T00:00:00.000Z',
+        details: { periodEnd, currencyCode: 'USD', isrcs, isrcNetMicros: isrcs.map(isrc => net[isrc]!), isrcsTruncated: false, ...extra },
+    };
 }
 
 /** A fake Firestore that also records every collection path the code queries. */
@@ -121,6 +137,59 @@ describe('benchmark metrics from domain events', () => {
     });
 });
 
+describe('ad outcome bands (BOS plan §6.2)', () => {
+    const NOW_MS = NOW.getTime();
+    const COMMITTED = '2026-08-15T10:00:00.000Z'; // 111 days before NOW
+
+    it('bands net earnings on the promoted ISRC since the campaign against all budget committed for it', () => {
+        expect(adOutcomeBands([
+            // $100 then $50 committed for one recording: $150 in all, from Aug 15.
+            promoted('USABC2600001', 10_000, COMMITTED),
+            promoted('US-ABC-26-00001', 5_000, '2026-09-01T00:00:00.000Z'),
+            // The July statement ends before the campaign; August's covers it.
+            statement('jul', '2026-07-31', { USABC2600001: 900_000_000 }),
+            statement('aug', '2026-08-31', { USABC2600001: 100_000_000, USXYZ2600009: 5_000_000 }),
+            statement('sep', '2026-09-30', { USABC2600001: 80_000_000 }),
+            // The allocation event for the same statement carries no ISRCs and adds nothing.
+            { eventType: 'royalty_ledger.updated', subject: { entityId: 'royalty_report:sep' }, occurredAt: '2026-11-21T00:00:00.000Z', details: { stage: 'allocated' } },
+        ], NOW_MS)).toEqual([3]); // $180 back on $150: one to two times the spend.
+    });
+
+    it('covers every band, including nothing earned and refunds that leave earnings negative', () => {
+        const band = (netMicros: number | null) => adOutcomeBands([
+            promoted('USABC2600001', 10_000, COMMITTED),
+            ...(netMicros === null ? [] : [statement('s', '2026-09-30', { USABC2600001: netMicros })]),
+        ], NOW_MS);
+        expect([null, -5_000_000, 49_999_999, 50_000_000, 99_999_999, 100_000_000, 199_999_999, 200_000_000].map(band))
+            .toEqual([[0], [0], [1], [2], [2], [3], [3], [4]]);
+    });
+
+    it('waits until a campaign is 90 days old, and leaves out what it cannot match honestly', () => {
+        const recent = new Date(NOW_MS - 89 * DAY * 1000).toISOString();
+        expect(adOutcomeBands([
+            promoted('USABC2600001', 10_000, recent),
+            // Recorded before campaigns named their ISRC, or with no usable amount or currency.
+            promoted(null, 10_000, COMMITTED),
+            promoted('not-an-isrc', 10_000, COMMITTED),
+            promoted('USDEF2600002', 0, COMMITTED),
+            promoted('USDEF2600003', 10_000, COMMITTED, 'dollars'),
+            statement('s', '2026-09-30', { USABC2600001: 500_000_000, USDEF2600002: 1, USDEF2600003: 1 }),
+        ], NOW_MS)).toEqual([]);
+    });
+
+    it('counts only statements in the campaign currency, and skips an ISRC a truncated statement may have left out', () => {
+        expect(adOutcomeBands([
+            promoted('USABC2600001', 10_000, COMMITTED),
+            statement('eur', '2026-09-30', { USABC2600001: 900_000_000 }, { currencyCode: 'EUR' }),
+            statement('usd', '2026-09-30', { USABC2600001: 60_000_000 }),
+        ], NOW_MS)).toEqual([2]);
+        expect(adOutcomeBands([
+            promoted('USZZZ2600001', 10_000, COMMITTED),
+            statement('big', '2026-09-30', { USAAA2600001: 1 }, { isrcsTruncated: true }),
+        ], NOW_MS)).toEqual([]);
+    });
+});
+
 describe('benchmark report (BOS plan §6.3 exit gate)', () => {
     it('reads no events and contributes zero rows when no artist has opted in', async () => {
         const { firestore, queried, seedEvents } = setup();
@@ -179,6 +248,28 @@ describe('benchmark report (BOS plan §6.3 exit gate)', () => {
         await setBenchmarkConsent(firestore, 'artist-19', false, NOW);
         expect(metric((await buildBenchmarkReport(firestore, { now: NOW })).metrics, 'release_lead_time').summary)
             .toMatchObject({ status: 'not_enough_data', reason: 'too_few_artists', contributingArtists: 19 });
+    });
+
+    it('publishes ad outcome bands from 20 artists\' campaigns and statements, as band indices only', async () => {
+        const { firestore, seedEvents, optIn } = setup();
+        for (let index = 0; index < 20; index++) {
+            const isrc = `USABC26${String(index).padStart(5, '0')}`;
+            // Artist n earned n × $10 on a $100 campaign: bands 0 to 3 across the twenty.
+            seedEvents(`artist-${index}`, [
+                promoted(isrc, 10_000, '2026-08-15T10:00:00.000Z'),
+                statement(`s${index}`, '2026-09-30', { [isrc]: index * 10_000_000 }),
+            ]);
+            optIn(`artist-${index}`);
+        }
+
+        const report = await buildBenchmarkReport(firestore, { now: NOW });
+
+        expect(metric(report.metrics, 'ad_outcome_band')).toEqual({
+            metric: 'ad_outcome_band',
+            unit: 'band',
+            summary: { status: 'published', contributingArtists: 20, observations: 20, minArtists: 20, p25: 1, median: 2, p75: 3 },
+        });
+        expect(JSON.stringify(report)).not.toMatch(/USABC26|artist-\d/);
     });
 
     it('withholds a metric when one artist makes up more than 30% of it, and never returns artist ids', async () => {

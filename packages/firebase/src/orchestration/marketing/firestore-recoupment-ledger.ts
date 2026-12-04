@@ -12,6 +12,7 @@
 
 import * as admin from 'firebase-admin';
 import { HttpsError } from 'firebase-functions/v2/https';
+import { statementIsrc } from '../../functions/finance/statementIsrc';
 import { recordDomainEventInTransaction } from '../../functions/music/canonicalMusicCatalogStore';
 import {
     type PlatformCampaignReceipt,
@@ -245,6 +246,8 @@ export class FirestoreFinanceRecoupmentLedger implements IFinanceRecoupmentLedge
                     details: {
                         reservationId: this.sanitizeId(reservationId),
                         releaseId: entry.releaseId,
+                        // The promoted recording, as earnings statements key it, so outcomes can be joined to the spend.
+                        isrc: statementIsrc(entry.isrc),
                         currency: entry.currency,
                         reservedCents: entry.reservedCents,
                         committedCents,

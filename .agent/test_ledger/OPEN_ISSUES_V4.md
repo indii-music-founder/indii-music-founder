@@ -4985,5 +4985,10 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   - Stripe leg of payout setup: with the owner's Stripe test keys, in the Stripe test-mode run.
   - Not built: money held for a collaborator who has no payout account (held amounts sit on the batch record, not in any payee event); routing a returning collaborator-only account to their page instead of the studio.
   - Benchmarks: merge #1115, deploy, then a real account turns the opt-in on and off and a real `@indii.music` admin opens the Benchmarks tab (expect "not enough data" until 20 artists opt in).
-  - Not built: ad spend against attributed outcome bands. No event attributes streams or earnings to a release; the report lists this under `notYetMeasured` instead of estimating it.
+- **Change (ad spend against outcome bands, on `claude/p5-benchmarks`):**
+  - `ad_spend.committed` events now carry the promoted `isrc`, in the hyphen-free form statements use (`functions/finance/statementIsrc.ts`, shared with plan vs actual).
+  - Each statement's ingest event (`royalty_ledger.updated:{batch}:1`) now carries `isrcs`, `isrcNetMicros` (parallel arrays, ISRC order, at most 100) and `isrcsTruncated`.
+  - New metric `ad_outcome_band` (unit `band`). Per promoted ISRC and currency, once its first commitment is 90 days old, it bands net earnings on that ISRC against all committed budget. Earnings count from statements in the campaign's currency whose period ends on or after the first commitment. The five bands (`AD_OUTCOME_BANDS`, shared) run from "Nothing earned yet" to "Two times the spend or more". An ISRC that a truncated statement may have left out is skipped. It goes through the same guard; the admin card shows band names, never ratios or amounts.
+  - The consent text in Settings → Privacy now names it. The consent version is unchanged because #1115 has not shipped.
+  - Campaigns and statements recorded before their events carried ISRCs are left out and stated under `notYetMeasured`.
 - **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.

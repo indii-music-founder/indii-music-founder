@@ -26,11 +26,39 @@ export const BENCHMARK_METRIC_IDS = [
   'release_lead_time',
   'time_to_fully_signed',
   'ad_spend_committed_per_release',
+  'ad_outcome_band',
 ] as const;
 export const BenchmarkMetricIdSchema = z.enum(BENCHMARK_METRIC_IDS);
 export type BenchmarkMetricId = z.infer<typeof BenchmarkMetricIdSchema>;
 
 const count = z.number().int().nonnegative();
+
+/**
+ * Outcome bands for ad spend (BOS plan §6.2): what a promoted recording earned
+ * on its ISRC in statements covering the campaign or later, per unit of ad
+ * budget committed for it, in the same currency. Bands rather than ratios, so
+ * no artist's exact return can be read back from a percentile. It is what
+ * followed the spend, not proof that the ads caused it.
+ */
+export const AD_OUTCOME_BANDS = [
+  'Nothing earned yet',
+  'Under half the spend back',
+  'Half to all of the spend back',
+  'One to two times the spend',
+  'Two times the spend or more',
+] as const;
+/** A campaign counts once its first commitment is this old, so statements have had time to arrive. */
+export const AD_OUTCOME_MATURITY_DAYS = 90;
+
+/** The band index for net earnings against committed spend, both in micros of one currency. */
+export function adOutcomeBand(earnedMicros: bigint, committedMicros: bigint): number {
+  if (committedMicros <= 0n) throw new RangeError('Committed spend must be positive to band an outcome.');
+  if (earnedMicros <= 0n) return 0;
+  if (earnedMicros * 2n < committedMicros) return 1;
+  if (earnedMicros < committedMicros) return 2;
+  if (earnedMicros < committedMicros * 2n) return 3;
+  return 4;
+}
 
 export const BenchmarkSummarySchema = z.discriminatedUnion('status', [
   z.object({
@@ -53,7 +81,8 @@ export const BenchmarkSummarySchema = z.discriminatedUnion('status', [
 
 export const BenchmarkMetricSchema = z.object({
   metric: BenchmarkMetricIdSchema,
-  unit: z.enum(['seconds', 'cents']),
+  /** `band` values index `AD_OUTCOME_BANDS`. */
+  unit: z.enum(['seconds', 'cents', 'band']),
   summary: BenchmarkSummarySchema,
 }).strict();
 export type BenchmarkMetric = z.infer<typeof BenchmarkMetricSchema>;

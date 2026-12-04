@@ -1,5 +1,7 @@
 import {
+    AD_OUTCOME_MATURITY_DAYS,
     BENCHMARK_CONSENT_VERSION,
+    adOutcomeBand,
     BenchmarkConsentStateSchema,
     BenchmarkReportSchema,
     benchmarkMinArtists,
@@ -9,6 +11,8 @@ import {
     type BenchmarkObservation,
     type BenchmarkReport,
 } from '@indii/shared';
+
+import { statementIsrc } from '../functions/finance/statementIsrc';
 
 /**
  * Benchmarks across artists (BOS plan §6.2).
@@ -35,7 +39,7 @@ const ARTIST_READ_CONCURRENCY = 10;
 
 /** Plan items the events cannot answer yet; the report states them instead of estimating. */
 export const BENCHMARK_NOT_YET_MEASURED = [
-    'Ad spend against attributed outcome bands: no event attributes streams or earnings to a release yet, so only committed spend per release is measured.',
+    'Ad outcome bands leave out campaigns and earnings statements recorded before their events carried ISRCs (2026-12-04); those are not rebuilt from other records.',
 ];
 
 type BenchmarkFirestore = Pick<FirebaseFirestore.Firestore, 'collection' | 'doc' | 'runTransaction'>;
@@ -165,15 +169,90 @@ export function adSpendPerRelease(events: readonly BenchmarkEvent[]): number[] {
     return [...totals.values()];
 }
 
+const DAY_MS = 86_400_000;
+const CENTS_TO_MICROS = 10_000n;
+const CURRENCY_PATTERN = /^[A-Z]{3}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+interface PromotedIsrc { isrc: string; currency: string; committedCents: bigint; firstCommittedAt: number }
+interface StatementNet { currency: string; periodEnd: string; netByIsrc: Map<string, number>; truncated: boolean }
+
+/** Committed ad budget per promoted ISRC and currency, from `ad_spend.committed` events that name the ISRC. */
+function promotedIsrcs(events: readonly BenchmarkEvent[]): Map<string, PromotedIsrc> {
+    const promoted = new Map<string, PromotedIsrc>();
+    for (const event of events) {
+        if (event.eventType !== 'ad_spend.committed') continue;
+        const isrc = statementIsrc(event.details?.isrc);
+        const currency = typeof event.details?.currency === 'string' ? event.details.currency.trim().toUpperCase() : '';
+        const cents = event.details?.committedCents;
+        const at = timeOf(event);
+        if (!isrc || !CURRENCY_PATTERN.test(currency) || at === null || typeof cents !== 'number' || !Number.isSafeInteger(cents) || cents <= 0) continue;
+        const key = `${isrc}\0${currency}`;
+        const row = promoted.get(key);
+        promoted.set(key, row
+            ? { ...row, committedCents: row.committedCents + BigInt(cents), firstCommittedAt: Math.min(row.firstCommittedAt, at) }
+            : { isrc, currency, committedCents: BigInt(cents), firstCommittedAt: at });
+    }
+    return promoted;
+}
+
+/** Net earnings per ISRC from each statement's ingest event (`royalty_ledger.updated` carrying `isrcs`), once per statement. */
+function statementNets(events: readonly BenchmarkEvent[]): StatementNet[] {
+    const statements = new Map<string, StatementNet>();
+    for (const event of events) {
+        if (event.eventType !== 'royalty_ledger.updated') continue;
+        const subject = event.subject?.entityId;
+        const details = event.details ?? {};
+        const { isrcs, isrcNetMicros, currencyCode, periodEnd } = details;
+        if (typeof subject !== 'string' || statements.has(subject)) continue;
+        if (!Array.isArray(isrcs) || !Array.isArray(isrcNetMicros) || isrcs.length !== isrcNetMicros.length) continue;
+        if (typeof currencyCode !== 'string' || !CURRENCY_PATTERN.test(currencyCode) || typeof periodEnd !== 'string' || !DATE_PATTERN.test(periodEnd)) continue;
+        const netByIsrc = new Map<string, number>();
+        isrcs.forEach((isrc, index) => {
+            const net = isrcNetMicros[index];
+            if (typeof isrc === 'string' && typeof net === 'number' && Number.isSafeInteger(net)) netByIsrc.set(isrc, net);
+        });
+        statements.set(subject, { currency: currencyCode, periodEnd, netByIsrc, truncated: details.isrcsTruncated === true });
+    }
+    return [...statements.values()];
+}
+
+/**
+ * Per promoted ISRC whose first commitment is at least `AD_OUTCOME_MATURITY_DAYS`
+ * old: the band (`AD_OUTCOME_BANDS`) of its net earnings in statements of the
+ * campaign's currency whose period ends on or after the first commitment's
+ * date, against all budget committed for it. An ISRC that a truncated
+ * statement may have left out is skipped rather than undercounted.
+ */
+export function adOutcomeBands(events: readonly BenchmarkEvent[], nowMs: number): number[] {
+    const statements = statementNets(events);
+    const bands: number[] = [];
+    for (const promoted of promotedIsrcs(events).values()) {
+        if (promoted.firstCommittedAt > nowMs - AD_OUTCOME_MATURITY_DAYS * DAY_MS) continue;
+        const since = new Date(promoted.firstCommittedAt).toISOString().slice(0, 10);
+        let earned = 0n;
+        let unknown = false;
+        for (const statement of statements) {
+            if (statement.currency !== promoted.currency || statement.periodEnd < since) continue;
+            const net = statement.netByIsrc.get(promoted.isrc);
+            if (net !== undefined) earned += BigInt(net);
+            else if (statement.truncated) unknown = true;
+        }
+        if (!unknown) bands.push(adOutcomeBand(earned, promoted.committedCents * CENTS_TO_MICROS));
+    }
+    return bands;
+}
+
 const METRICS: ReadonlyArray<{
     metric: BenchmarkMetricId;
-    unit: 'seconds' | 'cents';
+    unit: 'seconds' | 'cents' | 'band';
     eventTypes: readonly string[];
-    measure: (events: readonly BenchmarkEvent[]) => number[];
+    measure: (events: readonly BenchmarkEvent[], nowMs: number) => number[];
 }> = [
     { metric: 'release_lead_time', unit: 'seconds', eventTypes: ['master.lifecycle_changed'], measure: releaseLeadTimes },
     { metric: 'time_to_fully_signed', unit: 'seconds', eventTypes: ['agreement.signature_requested', 'agreement.signed'], measure: timesToFullySigned },
     { metric: 'ad_spend_committed_per_release', unit: 'cents', eventTypes: ['ad_spend.committed'], measure: adSpendPerRelease },
+    { metric: 'ad_outcome_band', unit: 'band', eventTypes: ['ad_spend.committed', 'royalty_ledger.updated'], measure: adOutcomeBands },
 ];
 const EVENT_TYPES = [...new Set(METRICS.flatMap(metric => metric.eventTypes))];
 
@@ -222,7 +301,7 @@ export async function buildBenchmarkReport(
             if (eventsTruncated) truncated = true;
             const artistKey = batch[index]!;
             for (const metric of METRICS) {
-                for (const value of metric.measure(events)) observations.get(metric.metric)!.push({ artistKey, value });
+                for (const value of metric.measure(events, options.now.getTime())) observations.get(metric.metric)!.push({ artistKey, value });
             }
         });
     }

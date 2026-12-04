@@ -18,8 +18,9 @@ const report = {
     { metric: 'release_lead_time', unit: 'seconds', summary: { status: 'published', contributingArtists: 21, observations: 30, minArtists: 20, p25: 5 * DAY, median: 10 * DAY, p75: 15 * DAY } },
     { metric: 'time_to_fully_signed', unit: 'seconds', summary: { status: 'not_enough_data', reason: 'too_few_artists', contributingArtists: 12, observations: 14, minArtists: 20 } },
     { metric: 'ad_spend_committed_per_release', unit: 'cents', summary: { status: 'not_enough_data', reason: 'one_artist_dominates', contributingArtists: 20, observations: 39, minArtists: 20 } },
+    { metric: 'ad_outcome_band', unit: 'band', summary: { status: 'published', contributingArtists: 20, observations: 20, minArtists: 20, p25: 1, median: 2, p75: 3 } },
   ],
-  notYetMeasured: ['Ad spend against attributed outcome bands: not recorded in events yet.'],
+  notYetMeasured: ['Ad outcome bands leave out campaigns and earnings statements recorded before their events carried ISRCs (2026-12-04).'],
 };
 
 describe('BenchmarksPanel', () => {
@@ -41,8 +42,16 @@ describe('BenchmarksPanel', () => {
     expect(within(spend).getByText('Not enough data: one artist is over 30% of 39 observations (20 artists)')).toBeDefined();
     expect(within(spend).queryByText(/\$/)).toBeNull();
 
+    // Outcome bands read as band names, never as a ratio or amount.
+    const outcome = screen.getByRole('region', { name: 'Ad spend against outcome' });
+    expect(within(outcome).getByText('Half to all of the spend back')).toBeDefined();
+    expect(within(outcome).getByText('Under half the spend back')).toBeDefined();
+    expect(within(outcome).getByText('One to two times the spend')).toBeDefined();
+    expect(within(outcome).getByText('n = 20 artists · 20 observations')).toBeDefined();
+    expect(within(outcome).queryByText(/\$/)).toBeNull();
+
     expect(screen.getByText(/22 opted-in artists/)).toBeDefined();
-    expect(screen.getByText(/attributed outcome bands/)).toBeDefined();
+    expect(screen.getByText(/before their events carried ISRCs/)).toBeDefined();
   });
 
   it('says when a read limit cut the data short', async () => {
@@ -62,11 +71,13 @@ describe('BenchmarksPanel', () => {
     expect(getBenchmarkReport).toHaveBeenCalledTimes(2);
   });
 
-  it('formats durations and cents', () => {
+  it('formats durations, cents and outcome bands', () => {
     expect(formatBenchmarkValue(2 * DAY, 'seconds')).toBe('2.0 days');
     expect(formatBenchmarkValue(5_400, 'seconds')).toBe('1.5 hours');
     expect(formatBenchmarkValue(600, 'seconds')).toBe('10 min');
     expect(formatBenchmarkValue(123_456, 'cents')).toBe('$1,234.56');
+    expect(formatBenchmarkValue(0, 'band')).toBe('Nothing earned yet');
+    expect(formatBenchmarkValue(4, 'band')).toBe('Two times the spend or more');
     expect(sampleSizeLabel({ status: 'published', contributingArtists: 1, observations: 1, minArtists: 20, p25: 0, median: 0, p75: 0 })).toBe('n = 1 artist · 1 observation');
   });
 });

@@ -14,6 +14,7 @@ import {
 import { arcjetKey } from '../../config/secrets';
 import { validateAppCheckV2 } from '../../middleware/appCheck';
 import { protectAuthenticatedApiRequest } from '../security/arcjet';
+import { normalizeIsrc, statementIsrc } from './statementIsrc';
 
 /**
  * Actuals for a release the caller owns (BOS plan §5.2, plan vs actual):
@@ -29,9 +30,6 @@ import { protectAuthenticatedApiRequest } from '../security/arcjet';
 export const MAX_ACTUALS_EVENTS = 1_000;
 export const MAX_ACTUALS_EARNINGS = 5_000;
 const CENTS_TO_MICROS = 10_000n;
-const ISRC_PATTERN = /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/;
-/** As payouts read them: earnings ISRCs are stored hyphen-free and upper-case. */
-const normalizeIsrc = (value: string) => value.replace(/-/g, '').trim().toUpperCase();
 
 const asRecord = (value: unknown): Record<string, unknown> =>
     value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -44,9 +42,8 @@ export function releaseIsrcs(release: Record<string, unknown>): string[] {
     if (Array.isArray(metadata.tracks)) metadata.tracks.forEach(track => candidates.push(asRecord(track).isrc));
     const isrcs = new Set<string>();
     for (const candidate of candidates) {
-        if (typeof candidate !== 'string') continue;
-        const isrc = normalizeIsrc(candidate);
-        if (ISRC_PATTERN.test(isrc)) isrcs.add(isrc);
+        const isrc = statementIsrc(candidate);
+        if (isrc) isrcs.add(isrc);
     }
     return [...isrcs].slice(0, MAX_ACTUALS_ISRCS);
 }

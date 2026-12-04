@@ -8,7 +8,7 @@ import { BenchmarkConsentService } from '@/services/privacy/BenchmarkConsentServ
 import { logger } from '@/utils/logger';
 
 const DESCRIPTION =
-    'Off unless you turn it on. When on, your release lead times, how long split sheets take to sign, and committed ad spend count, without your name, toward benchmarks across artists. A figure is used only when at least 20 artists contribute and no one artist makes up more than 30% of it. Turning it off leaves you out of the next report.';
+    'Off unless you turn it on. When on, your release lead times, how long split sheets take to sign, committed ad spend, and how a promoted recording’s earnings compare with its ad spend (as a band, never an amount) count, without your name, toward benchmarks across artists. A figure is used only when at least 20 artists contribute and no one artist makes up more than 30% of it. Turning it off leaves you out of the next report.';
 const RENEW =
     ' The benchmark terms changed since you opted in, so your data is not counted until you turn this on again.';
 

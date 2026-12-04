@@ -17,6 +17,10 @@ const METRIC_LABELS: Record<BenchmarkMetricId, { title: string; detail: string }
   release_lead_time: { title: 'Release lead time', detail: 'Ingested to distribution-ready, per master' },
   time_to_fully_signed: { title: 'Time to fully signed split sheet', detail: 'First signature request to last signature, per agreement' },
   ad_spend_committed_per_release: { title: 'Ad spend committed per release', detail: 'Total committed, per release with spend' },
+  ad_outcome_band: {
+    title: 'Ad spend against outcome',
+    detail: 'Net earnings on the promoted recording since the campaign, against budget committed, by band; campaigns 90+ days old. What followed the spend, not proof the ads caused it.',
+  },
 };
 
 function errorMessage(error: unknown): string {

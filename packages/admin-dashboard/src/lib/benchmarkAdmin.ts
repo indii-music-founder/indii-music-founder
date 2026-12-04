@@ -8,7 +8,7 @@ import { functions } from '../firebase';
  * mirror `packages/shared/src/benchmarks/benchmarkReport.ts`.
  */
 
-export type BenchmarkMetricId = 'release_lead_time' | 'time_to_fully_signed' | 'ad_spend_committed_per_release';
+export type BenchmarkMetricId = 'release_lead_time' | 'time_to_fully_signed' | 'ad_spend_committed_per_release' | 'ad_outcome_band';
 
 export type BenchmarkSummary =
   | { status: 'not_enough_data'; reason: 'too_few_artists' | 'one_artist_dominates'; contributingArtists: number; observations: number; minArtists: number }
@@ -16,7 +16,8 @@ export type BenchmarkSummary =
 
 export interface BenchmarkMetric {
   metric: BenchmarkMetricId;
-  unit: 'seconds' | 'cents';
+  /** `band` values index `AD_OUTCOME_BAND_LABELS`. */
+  unit: 'seconds' | 'cents' | 'band';
   summary: BenchmarkSummary;
 }
 
@@ -52,7 +53,7 @@ export function isBenchmarkReport(value: unknown): value is BenchmarkReport {
     && Array.isArray(report.metrics) && report.metrics.length > 0
     && report.metrics.every((metric) => {
       const entry = metric as Record<string, unknown>;
-      return typeof entry?.metric === 'string' && (entry.unit === 'seconds' || entry.unit === 'cents') && isSummary(entry.summary);
+      return typeof entry?.metric === 'string' && (entry.unit === 'seconds' || entry.unit === 'cents' || entry.unit === 'band') && isSummary(entry.summary);
     });
 }
 

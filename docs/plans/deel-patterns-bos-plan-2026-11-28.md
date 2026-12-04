@@ -1296,6 +1296,25 @@ math as the payout path (Jev p=0.88).
 
   P5 is code-complete once #1115 merges. Remaining across the plan: deploys, real-account checks,
   and the Stripe test-mode run with the owner's test keys.
+- **2026-12-04 (P5 gaps 1–3):** Owner direction: finish what was left as "not built".
+  - Gaps 1–2 are on `claude/p5-collaborator-gaps`, PR #1119:
+    - the collaborator page shows money waiting on their payout setup, from `payout.batch_staged`
+      payee readiness;
+    - an account created from a signing link opens on `/collaborations`.
+  - Gap 3, ad spend against outcome bands, is on `claude/p5-benchmarks` (#1115):
+    - `ad_spend.committed` now carries the promoted ISRC;
+    - each statement's ingest event now carries net micros per ISRC;
+    - metric `ad_outcome_band` bands earnings since the first commitment against committed spend,
+      in the same currency, for campaigns at least 90 days old;
+    - band names only, behind the same guard; the consent text names it.
+  - Evidence: firebase + shared 327 files, admin-dashboard 113 tests, renderer settings 63,
+    typecheck, lint, file-size, test-quality. A Firestore emulator run through the real
+    ad-commit and statement-ingest code: nothing before 90 days, published at 20 artists, no ids
+    or ISRCs in the report, one opt-out drops below k.
+  - Not covered: campaigns and statements recorded before their events carried ISRCs. The report
+    states this.
+  - Statement ingest matches tracks only by the hyphen-free ISRC as stored. That is existing
+    behavior, noted and unchanged.
 
 ---
 

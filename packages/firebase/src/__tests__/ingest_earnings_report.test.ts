@@ -17,7 +17,7 @@ vi.mock('firebase-functions/v2/https', () => ({
     },
 }));
 
-import { processEarningsReport, sanitizeEarningsReport } from '../functions/finance/ingestEarningsReport';
+import { processEarningsReport, sanitizeEarningsReport, statementIsrcNet } from '../functions/finance/ingestEarningsReport';
 
 function makeReport() {
     return {
@@ -154,9 +154,23 @@ describe('processEarningsReport', () => {
         expect(creates[0].data).toMatchObject({
             eventType: 'royalty_ledger.updated',
             subject: { entityId: `royalty_report:${result.batchId}`, entityType: 'usage' },
-            details: { transactionCount: 1, matchedIsrcCount: 1, unmatchedIsrcCount: 0, sourceTrust: 'user_uploaded_unverified' },
+            details: {
+                transactionCount: 1, matchedIsrcCount: 1, unmatchedIsrcCount: 0, sourceTrust: 'user_uploaded_unverified',
+                // Net per matched ISRC, which benchmarks join to the ISRC an ad campaign promoted.
+                isrcs: ['USABC2600001'], isrcNetMicros: [10_000_000], isrcsTruncated: false,
+            },
             provenance: { state: 'USER_DECLARED', sourceType: 'DOCUMENT', sourceId: result.batchId },
         });
+    });
+
+    it('lists net per ISRC in ISRC order, up to the 100 an event array may hold', () => {
+        const rows = Array.from({ length: 101 }, (_, index) => ({ isrc: `USABC26${String(100 - index).padStart(5, '0')}`, netRevenueMicros: index - 1 }));
+        const net = statementIsrcNet(rows);
+        expect(net.isrcs).toHaveLength(100);
+        expect(net.isrcs.slice(0, 2)).toEqual(['USABC2600000', 'USABC2600001']);
+        expect(net.isrcNetMicros.slice(0, 2)).toEqual([99, 98]);
+        expect(net.isrcsTruncated).toBe(true);
+        expect(statementIsrcNet([])).toEqual({ isrcs: [], isrcNetMicros: [], isrcsTruncated: false });
     });
 
     it('records no new ledger event when the statement was already processed', async () => {
