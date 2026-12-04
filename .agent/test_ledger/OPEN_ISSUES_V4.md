@@ -620,6 +620,11 @@ Backlogged (need design/gateway work — flag for the firebase swarm):
 - **Fix:** Make waitlist eligibility server-authoritative; define first-year included usage; persist software access separately from provider capacity; preserve recognition and post-beta rights.
 - **Acceptance:** A genuine eligible purchaser pays the disclosed amount once, receives non-forgeable permanent access/recognition, sees accurate usage terms, and keeps rights after renaming.
 - **Source repair (2026-11-26, branch `fix/v4-batch1-arcjet-sdk-founder`):** Added server-authoritative waitlist eligibility (`verifyFoundingOwnerEligibility`) and one-time Stripe Checkout callable (`createFoundingOwnerCheckout`) in `packages/firebase/src/subscription/foundingOwnerCheckout.ts`, plus hardened `handleFounderSeatCheckoutCompleted` in `webhookHandler.ts` via `fulfillFoundingOwnerCheckout` (enforcing `payment_status === 'paid'`, USD `$2,500` floor, idempotency by Stripe session ID, atomic permanent entitlement with `softwareAccess: 'permanent'` separate from the 365-day `providerCapacityBoundary`, permanent `recognition`, `postBetaMigrationProtected: true`, and waitlist acceptance). Also repaired `tierRank()` and `entitlementTierToBudgetTier()` in `entitlements.ts` for `START`/`BUILD`/`SCALE`. Structural unit suites pass; live Stripe checkout and post-beta acceptance remain pending.
+- **Client wiring repair (2026-12-03, branch `claude/founders-checkout-wiring`):** Tracing the purchase path showed the in-app Founders screen never reached the callable above.
+  - **Before:** `FoundersCheckout.tsx` called the generic `createOneTimeCheckout` with product `founder_seat` and `metadata.type: 'founder_seat'`. That callable strips a client `type` and stamps `one_time` (`createOneTimeCheckout.ts`, reserved metadata keys), while the webhook runs founder fulfillment only for `type === 'founder_seat'`. It also needs a `founder_seat` catalog document; production has neither `products/founder_seat` nor `catalog_items/founder_seat` (read 2026-12-03 through the Firebase connector, project `indii-music-founder`). So card checkout was refused with not-found and the screen showed "Stripe checkout is temporarily unavailable". `createFoundingOwnerCheckout` had no caller in any package.
+  - **Now:** the screen calls `createFoundingOwnerCheckout` through `packages/renderer/src/services/founders/FoundingOwnerCheckoutService.ts`. It sends the recognition line the screen already collected (it was dropped before; the field limit now matches the server's 120), shows the server's own eligibility reason (no invitation yet, already an owner, unverified email), and stops before redirecting if the disclosed price differs from the $2,500 on screen.
+  - **Structural proof only:** 18 unit tests (service 11, component 7) and a mutation check on the callable name. Not operated through the signed-in UI.
+  - **Remaining:** deploy; one genuine invited account completes a Stripe test-mode purchase end to end (session → webhook → entitlement → recognition); the buyer sees a confirmation on return (ISSUE-1768).
 
 ### ISSUE-1426: Homepage lifecycle timeline needs real capture and deployment proof
 
@@ -4941,3 +4946,19 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Merge reconciliation (2026-12-04):** Renumbered from ISSUE-1764 because the onboarding-redirect fix on `main` independently used that ID; both findings are retained.
 - **Remaining:** deploy the two callables and the rules; check the screen with a real signed-in account per `.agent/REAL_USER_AUTHENTICITY.md`.
 - **Acceptance:** §5.3 exit gate: parity with the label-deal screen, integer-only money, every assumption labelled on screen, empty state when inputs are missing.
+
+### ISSUE-1768: No screen acknowledges a completed payment
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🔴 HIGH (a buyer who has just paid is returned to a page that says nothing)
+- **Module:** `packages/renderer/src/modules/finance`, `packages/renderer/src/modules/founders`, `packages/renderer/src/services/MembershipService.ts`, `packages/renderer/src/modules/marketplace`
+- **Depends on:** ISSUE-1424 (the founder leg can only be accepted once the seat checkout reaches the right callable)
+- **Evidence:** Four checkouts send the buyer back with a result in the URL and nothing reads it (source search 2026-12-03, no reader of `payment`, `session_id`, `checkout` or `purchase` in the renderer):
+  - Founding Owner seat → `/finance?payment=success&type=founder` (`FoundingOwnerCheckoutService.ts`).
+  - Subscription → `/finance?session_id={CHECKOUT_SESSION_ID}` (`modules/finance/hooks/useSubscription.ts:101`).
+  - Credit pack → `?payment=success&pack=…` (`services/MembershipService.ts:1016`).
+  - Marketplace → `?checkout=success` (`modules/marketplace/index.tsx:28`) and `?purchase=success` (`services/marketplace/MarketplaceService.ts:239`).
+  - The founder webhook writes `founderPaymentStatus`, `founderPaidAt` and `founderSoftwareAccess` on the user (`subscription/foundingOwnerCheckout.ts`), and no screen in the app, landing site or admin dashboard reads those fields.
+- **Impact:** After paying $2,500, or any other amount, the artist sees an unchanged Finance page and cannot tell whether the payment went through.
+- **Fix:** One return handler in Finance. It must show the server's recorded state, not the URL parameter alone, because anyone can type the parameter: confirmed only when the entitlement, credit grant or order exists; "confirming" while the webhook is still landing; the cancelled case stated plainly. Then clear the parameter.
+- **Acceptance:** A genuine account completes each checkout in Stripe test mode and, on return, sees the confirmed state without reloading; typing `?payment=success` by hand shows no confirmation.

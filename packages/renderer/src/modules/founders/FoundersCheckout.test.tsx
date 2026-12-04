@@ -33,19 +33,90 @@ vi.mock('@/utils/logger', () => ({
     } 
 }));
 
-// Mock payment service
+const checkoutMocks = vi.hoisted(() => ({
+    createFoundingOwnerCheckout: vi.fn(),
+    createOneTimePayment: vi.fn(),
+}));
+
+// The seat must go through the Founding Owner checkout (ISSUE-1424); the real
+// error class and constants are kept so the component's handling is exercised.
+vi.mock('@/services/founders/FoundingOwnerCheckoutService', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/services/founders/FoundingOwnerCheckoutService')>()),
+    createFoundingOwnerCheckout: checkoutMocks.createFoundingOwnerCheckout,
+}));
+
+// The generic one-off checkout stamps `type: 'one_time'`, which the webhook
+// never fulfills as a founder seat. It must not be called from this screen.
 vi.mock('@/services/payment/PaymentService', () => ({
-    createOneTimePayment: vi.fn().mockRejectedValue(new Error('Stripe offline mock fallback'))
+    createOneTimePayment: checkoutMocks.createOneTimePayment,
 }));
 
 import FoundersCheckout from '@/modules/founders/FoundersCheckout';
+import { FoundingOwnerCheckoutError } from '@/services/founders/FoundingOwnerCheckoutService';
+
+function goToPaymentStep() {
+    fireEvent.click(screen.getByText('Business Software Purchase'));
+    fireEvent.click(screen.getByText('Proceed to Payment'));
+}
 
 describe('FoundersCheckout', () => {
     beforeEach(() => {
+        vi.clearAllMocks();
+        checkoutMocks.createFoundingOwnerCheckout.mockRejectedValue(new Error('Stripe offline mock fallback'));
         mockStore = {
             setModule: vi.fn(),
             user: { uid: 'test-founder-uid', email: 'founder@test.com', displayName: 'Test Founder' }
         };
+    });
+
+    it('starts the Founding Owner checkout with the recognition line, not the generic one-off checkout', async () => {
+        // Never resolves: the screen stays on "Connecting to Stripe" and no redirect runs in jsdom.
+        checkoutMocks.createFoundingOwnerCheckout.mockReturnValue(new Promise(() => undefined));
+        render(<FoundersCheckout />);
+
+        fireEvent.click(screen.getByText('Business Software Purchase'));
+        fireEvent.change(screen.getByPlaceholderText(/Your name, business name/), {
+            target: { value: 'North Shore Records' },
+        });
+        fireEvent.click(screen.getByText('Proceed to Payment'));
+        fireEvent.click(screen.getByText('Proceed to Secure Stripe Checkout'));
+
+        await waitFor(() => {
+            expect(checkoutMocks.createFoundingOwnerCheckout).toHaveBeenCalledWith({
+                recognitionName: 'North Shore Records',
+            });
+        });
+        expect(checkoutMocks.createOneTimePayment).not.toHaveBeenCalled();
+    });
+
+    it("shows the server's reason when the account has no invitation yet", async () => {
+        const reason = 'Founding Owner access is available once your waitlist invitation is issued.';
+        checkoutMocks.createFoundingOwnerCheckout.mockRejectedValue(
+            new FoundingOwnerCheckoutError('not_eligible', reason),
+        );
+        render(<FoundersCheckout />);
+
+        goToPaymentStep();
+        fireEvent.click(screen.getByText('Proceed to Secure Stripe Checkout'));
+
+        await waitFor(() => {
+            expect(screen.getByText(reason)).toBeInTheDocument();
+        });
+        // The buyer is returned to the payment step and can still reach the manual options.
+        expect(screen.getByText('Proceed to Secure Stripe Checkout')).toBeInTheDocument();
+    });
+
+    it('asks a signed-out visitor to sign in instead of calling the server', async () => {
+        mockStore = { setModule: vi.fn(), user: null };
+        render(<FoundersCheckout />);
+
+        goToPaymentStep();
+        fireEvent.click(screen.getByText('Proceed to Secure Stripe Checkout'));
+
+        await waitFor(() => {
+            expect(screen.getByText('Sign in with a verified email address before purchasing Founding Owner access.')).toBeInTheDocument();
+        });
+        expect(checkoutMocks.createFoundingOwnerCheckout).not.toHaveBeenCalled();
     });
 
     it('renders the path selection view on mount', () => {
