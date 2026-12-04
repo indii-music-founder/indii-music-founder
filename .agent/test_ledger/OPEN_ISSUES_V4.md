@@ -4738,39 +4738,51 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 - **Merge reconciliation (2026-11-30):** Renumbered from ISSUE-1749 because the split-lock fix on `main` independently used that ID; both findings are retained.
 
-- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Status:** ✅ FIXED (2026-12-03, merged in #1080; CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358)
 - **Severity:** 🟠 HIGH (posts cannot be read or edited, and "Improve with AI" cannot be opened)
 - **Module:** `modules/marketing/components/CampaignDetail.tsx`
 - **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. The post list measured 0px high with 2,026px of content, because the header took the whole height and the list had its own scroll area. A browser harness reproduced 0px at 416 and 700px module widths.
 - **Fix:** The detail view scrolls as one page. Header, stats, posts and the prediction panel size to the module with container queries; the panel stacks below when narrow. Harness after the fix: every "Edit post" button reachable and clickable at 416, 700 and 1,100px, with no sideways overflow.
 - **Acceptance:** On production, open a campaign at 1400x900, scroll to its last post, and open Edit.
+- **Closure evidence:** commit 97538ebb4 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358 (production deploy containing #1080; live check 2026-12-03 below)
+- **Acceptance evidence (2026-12-03):** In production https://app.indii.music, founder account, 1400x900, Marketing → Campaigns → the "Platform Showcase" campaign (long description, 4 posts): the last post scrolls into view, a hit test at its "Edit post" button lands on the button, there is no sideways overflow, and the editor opens. Closed without saving.
+
 
 ### ISSUE-1750: Settings descriptions are cut off, including the Do Not Sell explanation
 
-- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Status:** ✅ FIXED (2026-12-03, merged in #1080; CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `modules/settings/settings-panel/SettingsShared.tsx` (SettingRow, 24 uses)
 - **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. Both Privacy descriptions end in an ellipsis, so the user cannot read what the opt-out does.
 - **Fix:** Descriptions wrap. The harness confirms the text is no longer clipped at 420px.
 - **Acceptance:** Both Privacy descriptions read in full on production.
+- **Closure evidence:** commit 97538ebb4 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358 (production deploy containing #1080; live check 2026-12-03 below)
+- **Acceptance evidence (2026-12-03):** In production https://app.indii.music, founder account, 1400x900, Settings → Privacy shows both descriptions in full: they wrap (`white-space: normal`) and neither element overflows its box.
+
 
 ### ISSUE-1751: Desktop download cards offer Windows, Linux and Intel builds that do not exist
 
-- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Status:** ✅ FIXED (2026-12-03, merged in #1080; CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `modules/settings/components/DownloadHub.tsx`
 - **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. All three cards link to the latest release; v2.0.6 contains only the arm64 macOS DMG. Mounted by ISSUE-1727 W1 without checking the release assets.
 - **Fix:** Only macOS (Apple Silicon) is a download; Windows and Linux say "Not available yet". Also replaces "Scheduler only available in Electron context" with plain wording.
 - **Acceptance:** Production shows one download link and it opens the release.
+- **Closure evidence:** commit 97538ebb4 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358 (production deploy containing #1080; live check 2026-12-03 below)
+- **Acceptance evidence (2026-12-03):** In production https://app.indii.music, founder account, 1400x900, Settings → Desktop & Updates has exactly one download link (macOS, Apple Silicon); Windows and Linux say "Not available yet". The link resolves to release v2.0.6, whose assets are the arm64 DMG, its blockmap and `latest-mac.yml`.
+
 
 ### ISSUE-1752: Files thumbnails and trash downloads fail for gs:// files
 
-- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/w1-w5-live-fixes`; not deployed)
+- **Status:** ✅ FIXED (2026-12-03, merged in #1080; CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `modules/files/FileDashboard.tsx`, `FilePreview.tsx`, `components/StorageMedia.tsx`
 - **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. The console shows 18 images blocked by the content security policy because the stored URL is a `gs://` locator. By code reading, downloading such a file did nothing and said nothing.
 - **Fix:** Thumbnails and previews resolve the locator and keep the file icon until then; images load lazily. Downloads resolve it too and report a failure.
 - **Acceptance:** Production Files shows those thumbnails with no `gs://` console errors.
+- **Closure evidence:** commit 97538ebb4 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358 (production deploy containing #1080; live check 2026-12-03 below)
+- **Acceptance evidence (2026-12-03):** In production https://app.indii.music, founder account, 1400x900, Files rendered 356 thumbnails: every `src` is a resolved firebasestorage.googleapis.com URL, none is `gs://`, none is broken after scrolling the whole grid, and no `securitypolicyviolation` fired. Trash downloads were not exercised.
+
 
 ### ISSUE-1753: Files takes more than 10 seconds to show project files on a cold load
 
@@ -4781,11 +4793,12 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Fix:** Not started. Measure whether the time goes to auth or App Check startup, the query, or reading every file at once.
 - **Acceptance:** A cold load of the same project shows files within 3 seconds.
 - **Cause found (2026-12-03):** `getProjectNodes` sorts by `createdAt` after filtering on `userId` and `projectId`, which needs a composite index. Neither the repo nor production had one (production lists 107 composite indexes, none for `file_nodes`), so every load failed with `failed-precondition` and ran a second, unsorted query. Added `file_nodes (userId, projectId, createdAt)` to `firestore.indexes.json`, which the deploy publishes. Whether this explains the whole 10–20 seconds is unmeasured.
+- **Live check (2026-12-03):** #1104 merged; production now has the composite index `CICAgLix4JsK` on `file_nodes` (userId, projectId, createdAt) in state READY. Three cold reloads of /files reached the first file name 4.5 s, 12.5 s and 2.6 s after navigation start (was 10–20 s). The Browser pane was hidden during these runs, so the page ran as a background page and the numbers are not a clean measurement; the 12.5 s run is unexplained. Re-time with the window in view before closing.
 
 
 ### ISSUE-1754: On-screen copy uses the banned word "AI"
 
-- **Status:** 🟡 PARTIAL (2026-11-30, repaired on `claude/copy-no-ai-word`; not deployed; legal and disclosure wording waits for the owner's decision)
+- **Status:** ✅ FIXED (2026-12-03, merged in #1080; CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358)
 - **Severity:** 🟠 HIGH (breaks Absolute Rule 1 of `directives/brand_voice_and_copy.md`)
 - **Module:** renderer, landing and Functions messages; `scripts/check-user-copy.mjs`
 - **Evidence:** Reported by William. ISSUE-1727 W3 added the button "Improve with AI". A parse of every string in the code also found the word on the landing page (Passport hero, Principles), in the install manifest, in tool names, and in error messages that reach the chat.
@@ -4793,6 +4806,9 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Owner decision (2026-11-30):** legal and disclosure wording keeps the defined term and was strengthened under ISSUE-1755. It covers: the release disclosure step (`ReleaseWizard.tsx`, 11 strings), Creator Protection (`CreatorProtectionCenter.tsx`, 3 strings, plus its notices and clause text), the "I am an AI, not a lawyer" disclaimers (`LegalTools.ts`, `UniversalTools.ts`), the "AI-generated draft" notice (`RoadTools.ts`), contract-risk and training-consent messages, and the official U.S. Copyright Office report titles. The word has a legal or store-defined meaning there.
 - **Not covered by the guard:** text the models write, messages built in `.ts` files, and email bodies.
 - **Acceptance:** Production shows none of the replaced strings, and the owner has decided the held wording.
+- **Closure evidence:** commit 97538ebb4 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358 (production deploy containing #1080; live check 2026-12-03 below)
+- **Acceptance evidence (2026-12-03):** https://indii.music (home, fully scrolled), /passport and /terms contain no standalone "AI"; the home page uses the approved terms 11 times. In the app the post editor button reads "Improve with Intelligence". The owner decided the held legal wording on 2026-11-30. Still outside the guard: text the models write. One live "Improve" run on an indii.music campaign returned a rewrite containing "smart AI" (not applied); whether generated posts must avoid the word is the owner's call.
+
 
 ### ISSUE-1755: Legal notices, contracts and disclosures did not follow the law they cite
 
@@ -4802,6 +4818,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence, fix and open questions:** `docs/legal/COUNSEL_REVIEW_2026-11-30.md`.
 - **Continuation implementation:** explicit versioned Terms acceptance is collected at new email-account signup; unsupported platform-takedown and detection promises are removed; wizard and release tools require an affirmative disclosure rather than inventing a negative answer. Existing-user reacceptance, new third-party account assent, attorney approval and production acceptance remain open.
 - **Acceptance:** An attorney has approved the texts, and production shows the new notice, draft and disclosure behavior.
+- **Live check (2026-12-03):** The sign-up form in production shows the Terms agreement checkbox, unchecked by default (viewed without submitting). The release disclosure step was not opened, to avoid creating a draft release. Attorney approval is still open.
+
 
 ### ISSUE-1756: Every takedown release message fails structural validation
 
