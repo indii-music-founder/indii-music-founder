@@ -4,7 +4,11 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const { storeState, loadAgreementForSigning, submitAgreementSignature } = vi.hoisted(() => ({
-    storeState: { user: null, authLoading: false } as { user: Record<string, unknown> | null; authLoading: boolean },
+    storeState: { user: null, authLoading: false, setModule: vi.fn() } as {
+        user: Record<string, unknown> | null;
+        authLoading: boolean;
+        setModule: ReturnType<typeof vi.fn>;
+    },
     loadAgreementForSigning: vi.fn(),
     submitAgreementSignature: vi.fn(),
 }));
@@ -37,6 +41,7 @@ function visit(hash: string) {
 beforeEach(() => {
     storeState.user = { uid: 'uid-ada', isAnonymous: false, email: 'ada@example.com', emailVerified: true };
     storeState.authLoading = false;
+    storeState.setModule = vi.fn().mockResolvedValue(undefined);
     loadAgreementForSigning.mockReset().mockResolvedValue(agreement);
     submitAgreementSignature.mockReset();
 });
@@ -87,6 +92,27 @@ describe('AgreementSigningPage', () => {
         await user.click(screen.getByLabelText(/agree to sign it electronically/));
         await user.click(screen.getByRole('button', { name: 'Sign' }));
         expect(await screen.findByRole('status')).toHaveTextContent('this split sheet is in effect');
+    });
+
+    it('takes a collaborator on to their split sheets and payouts; the owner signing their own line can just close the page', async () => {
+        submitAgreementSignature.mockResolvedValueOnce({ agreementId: agreement.agreementId, status: 'partially_signed', collaborationId: `owner-1_${agreement.agreementId}` });
+        const user = userEvent.setup();
+        const { unmount } = visit(`#t=${token}`);
+        await user.type(await screen.findByLabelText(/Type your name/), 'Ada Writer');
+        await user.click(screen.getByLabelText(/agree to sign it electronically/));
+        await user.click(screen.getByRole('button', { name: 'Sign' }));
+        expect(await screen.findByRole('status')).not.toHaveTextContent('close this page');
+        await user.click(screen.getByRole('button', { name: 'See your split sheets and payouts' }));
+        expect(storeState.setModule).toHaveBeenCalledWith('collaborations');
+        unmount();
+
+        submitAgreementSignature.mockResolvedValueOnce({ agreementId: agreement.agreementId, status: 'executed' });
+        visit(`#t=${token}`);
+        await user.type(await screen.findByLabelText(/Type your name/), 'Ada Writer');
+        await user.click(screen.getByLabelText(/agree to sign it electronically/));
+        await user.click(screen.getByRole('button', { name: 'Sign' }));
+        expect(await screen.findByRole('status')).toHaveTextContent('You can close this page.');
+        expect(screen.queryByRole('button', { name: 'See your split sheets and payouts' })).toBeNull();
     });
 
     it('shows the server\'s reason for a dead link, but never internal error text', async () => {

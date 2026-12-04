@@ -4206,6 +4206,38 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('users/{userId}/collaborations (BOS plan §6.1 collaborator index)', () => {
+        const collaborationPath = ['users', BOB_UID, 'collaborations', `${ALICE_UID}_agr_${'a'.repeat(40)}`] as const;
+        const signoffPath = ['foundingArtistEvents', `${BOB_UID}_collaborator_signoff`] as const;
+        const seed = () => testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+            await setDoc(doc(ctx.firestore(), ...collaborationPath), { schemaVersion: 'collaboration.v1', ownerUid: ALICE_UID, agreementId: `agr_${'a'.repeat(40)}` });
+            await setDoc(doc(ctx.firestore(), ...signoffPath), { uid: BOB_UID, type: 'collaborator_signoff', source: 'collaborator_signoff', invitedByUid: ALICE_UID });
+        });
+
+        it('lets the collaborator read and list their own index but never write it', async () => {
+            if (requireEmulator()) return;
+            await seed();
+            const bob = verifiedCtx(BOB_UID).firestore();
+            await assertSucceeds(getDoc(doc(bob, ...collaborationPath)));
+            await assertSucceeds(getDocs(collection(bob, 'users', BOB_UID, 'collaborations')));
+            await assertFails(updateDoc(doc(bob, ...collaborationPath), { ownerUid: BOB_UID }));
+            await assertFails(setDoc(doc(bob, 'users', BOB_UID, 'collaborations', 'forged'), { ownerUid: ALICE_UID }));
+            await assertFails(deleteDoc(doc(bob, ...collaborationPath)));
+        });
+        it('hides the index from everyone else, including the inviting artist, and the signoff event from every client', async () => {
+            if (requireEmulator()) return;
+            await seed();
+            for (const context of [verifiedCtx(ALICE_UID), unauthCtx()]) {
+                await assertFails(getDoc(doc(context.firestore(), ...collaborationPath)));
+                await assertFails(getDocs(collection(context.firestore(), 'users', BOB_UID, 'collaborations')));
+            }
+            for (const context of [verifiedCtx(BOB_UID), verifiedCtx(ALICE_UID), unauthCtx()]) {
+                await assertFails(getDoc(doc(context.firestore(), ...signoffPath)));
+                await assertFails(setDoc(doc(context.firestore(), ...signoffPath), { uid: BOB_UID }));
+            }
+        });
+    });
+
     describe('users/{userId}/master_admin/{docId} (P1 server-owned lifecycle)', () => {
         const masterAdminPath = ['users', ALICE_UID, 'master_admin', 'a'.repeat(40)] as const;
 
