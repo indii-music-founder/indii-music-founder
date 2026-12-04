@@ -1,0 +1,70 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M90XWDXS6XDDVHQEQTYQ9T2R",
+  "strategy": "manual-commit",
+  "branch": "claude/sweep-stale-context-final",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".agent/HANDOFF_STATE.md",
+    ".agent/capabilities/catalog.json",
+    ".agent/capabilities/catalog.md",
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    ".agent/workflows/sweep.md",
+    ".cursorignore",
+    ".geminiignore",
+    ".windsurfignore",
+    "AGENTS.md",
+    "ANTIGRAVITY.md",
+    "CLAUDE.md",
+    "CODEX.md",
+    "GEMINI.md",
+    "docs/AGENT_SYSTEM_ARCHITECTURE.md",
+    "docs/CHAT_IMAGE_INTERACTION_PLAN.md",
+    "docs/CREATIVE_FINALIZATION_TOOLS_PLAN.md",
+    "docs/FOUNDERS_PROGRAM.md",
+    "docs/GEMINI_ENTERPRISE_AGENT_PLATFORM.md",
+    "docs/GEMINI_FILE_SEARCH_MULTIMODAL_PLAN.md",
+    "docs/NANO_BANANA_ECOSYSTEM.md",
+    "docs/PERSISTENCE_FIX_ROADMAP.md",
+    "docs/PROMPT_BUILDER_ROADMAP.md",
+    "docs/README.md",
+    "docs/UI_STATE.md",
+    "docs/agents/AGENT_ELEVATION_CHECKLIST.md",
+    "docs/agents/issue-tracker.md",
+    "docs/agents/triage-labels.md",
+    "docs/business-decisions/04_DSP_ONBOARDING_PLAYBOOK.md",
+    "docs/ip/PROPRIETARY_METHODS.md",
+    "docs/plans/boardroom-modernization-plan-2026-11-19.md",
+    "docs/specifications/SOCIAL_DROPS_IMPLEMENTATION.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 28,
+    "cache_creation_tokens": 13327,
+    "cache_read_tokens": 10316897,
+    "output_tokens": 8385,
+    "api_call_count": 14
+  },
+  "redaction": {
+    "replacements": 108,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 3,
+      "credentialed_uri": 0,
+      "entropy": 89,
+      "key_context": 16,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
