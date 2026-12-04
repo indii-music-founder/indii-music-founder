@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { installPresentModeShortcut, usePresentMode } from '@/core/presentMode';
 import { canCaptureSnapshot, captureAndShareSnapshot } from '@/services/share/snapshotService';
 import { MotionConfig } from 'motion/react';
@@ -30,10 +30,10 @@ import NewProjectModal from '@/modules/dashboard/components/NewProjectModal';
 import { BiometricGate } from '@/core/components/auth/BiometricGate';
 import { ResponsiveLayoutProvider } from '@/providers/ResponsiveLayoutProvider';
 import { ShareTargetHandler } from '@/core/components/ShareTargetHandler';
-import { readModuleDeepLinkFromLocation } from '@/utils/moduleDeepLink';
+import { useModuleDeepLink, useOnboardingRedirect } from '@/core/hooks/useOnboardingRouting';
 import { ApprovalManager } from '@/components/instruments/InstrumentApprovalModal';
 import { PWAInstallPrompt } from '@/components/PWAInstallPrompt';
-import { MODULE_DISPLAY_NAMES, STANDALONE_MODULES, type ModuleId } from '@/core/constants';
+import { MODULE_DISPLAY_NAMES, type ModuleId } from '@/core/constants';
 import { getGatedModuleIds } from '@/config/featureFlags';
 import { GatedModuleFallback } from '@/core/components/GatedModuleFallback';
 import { env } from '@/config/env';
@@ -189,14 +189,11 @@ const COMMERCIAL_MODULES = new Set<ModuleId>([
     'distribution', 'licensing', 'merch', 'publishing',
 ]);
 
-function useOnboardingRedirect() {
-    const { user, authLoading, currentModule, setModule, userProfile } = useStore(
+function useSentryUserContext() {
+    const { user, authLoading } = useStore(
         useShallow(s => ({
             user: s.user,
             authLoading: s.authLoading,
-            currentModule: s.currentModule,
-            setModule: s.setModule,
-            userProfile: s.userProfile,
         }))
     );
 
@@ -207,75 +204,6 @@ function useOnboardingRedirect() {
             clearSentryUser();
         }
     }, [user, authLoading]);
-
-    useEffect(() => {
-        if (authLoading || !user) return;
-
-        if (currentModule === 'onboarding') return;
-
-        if (STANDALONE_MODULES.includes(currentModule as ModuleId)) return;
-
-        if (env.skipOnboarding) return;
-
-        if (user.isAnonymous && COMMERCIAL_MODULES.has(currentModule as ModuleId)) {
-            return;
-        }
-
-        if (user.isAnonymous) return;
-
-        const profileStillPending = userProfile?.id === 'pending';
-        const hasExplicitlySkipped = typeof window !== 'undefined' && localStorage.getItem('onboarding_dismissed') === 'true';
-        const hasFounderPreviewPending = typeof window !== 'undefined' && localStorage.getItem('indii_founder_preview_pending') === 'true';
-
-        if ((profileStillPending || hasFounderPreviewPending) && !hasExplicitlySkipped) {
-            if (hasFounderPreviewPending) {
-                try {
-                    localStorage.setItem('indii_founder_funnel_active', 'true');
-                    localStorage.removeItem('indii_founder_preview_pending');
-                } catch {
-                    // ignore
-                }
-            }
-            setModule('onboarding');
-        }
-    }, [user, authLoading, currentModule, setModule, userProfile]);
-}
-
-/**
- * Honors a ?module=<id> deep link (e.g. the founder site's "Secure Founder
- * Access" button → founders-checkout paywall). Applies once the user is
- * authenticated; anonymous visitors keep the normal gate → login flow and the
- * link still lands them after sign-in. The founder-preview onboarding path
- * keeps priority — a pending walkthrough is never skipped by the deep link.
- */
-function useModuleDeepLink() {
-    const { user, authLoading, currentModule, setModule, userProfile } = useStore(
-        useShallow(s => ({
-            user: s.user,
-            authLoading: s.authLoading,
-            currentModule: s.currentModule,
-            setModule: s.setModule,
-            userProfile: s.userProfile,
-        }))
-    );
-
-    const deepLinkRef = useRef<ReturnType<typeof readModuleDeepLinkFromLocation> | undefined>(undefined);
-    if (deepLinkRef.current === undefined) {
-        deepLinkRef.current = readModuleDeepLinkFromLocation();
-    }
-
-    useEffect(() => {
-        const target = deepLinkRef.current;
-        if (!target || authLoading || !user || user.isAnonymous) return;
-        const onboardingPending =
-            userProfile?.id === 'pending' ||
-            (typeof window !== 'undefined' && localStorage.getItem('indii_founder_preview_pending') === 'true');
-        if (onboardingPending) return; // walkthrough first; link stays armed for next visit
-        if (currentModule !== target) {
-            setModule(target);
-        }
-        deepLinkRef.current = null;
-    }, [user, authLoading, userProfile, currentModule, setModule]);
 }
 
 function GuestGate({ onUpgrade }: { onUpgrade: () => void }) {
@@ -482,6 +410,7 @@ function PresentModeHint() {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcutsModal }: any) {
+    useSentryUserContext();
     useOnboardingRedirect();
     useModuleDeepLink();
 

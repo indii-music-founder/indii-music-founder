@@ -131,6 +131,7 @@ describe('ProfileSlice Persistence', () => {
 
         expect(getProfileFromStorage).toHaveBeenCalledWith('test-uid');
         expect(useStore.getState().userProfile).toEqual(mockProfile);
+        expect(useStore.getState().isNewProfile).toBe(false);
     });
 
     it('does not promote a profile to Founder based on its email address', async () => {
@@ -160,6 +161,7 @@ describe('ProfileSlice Persistence', () => {
         expect(getProfileFromStorage).toHaveBeenCalledWith('test-uid');
         expect(useStore.getState().userProfile).toEqual(expectedDefault);
         expect(saveProfileToStorage).toHaveBeenCalledWith(expectedDefault);
+        expect(useStore.getState().isNewProfile).toBe(true);
     });
 
     it('discards an in-flight profile load after an account boundary', async () => {
