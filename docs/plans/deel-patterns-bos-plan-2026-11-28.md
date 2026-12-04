@@ -1273,6 +1273,29 @@ math as the payout path (Jev p=0.88).
     - sending a returning collaborator-only account to this page instead of the studio.
 
   §6.1 is code-complete on the branch. Next: §6.2 on `claude/p5-benchmarks`.
+- **2026-12-04 (P5 units 4–5, benchmarks):** §6.1 merged as #1114 (squash `c9f71a84`). §6.2–6.3
+  on `claude/p5-benchmarks`, PR #1115:
+  - Consent: `benchmarkConsents/{uid}` plus history, server-only and versioned; the report
+    selects on `countingVersion`, so opted-out and old-version artists are never read.
+  - `getBenchmarkReport` (admin only; k from `BENCHMARK_MIN_ARTISTS`, floor 20) reads P4 events
+    only: release lead time, time to fully signed, committed ad spend per release.
+  - Settings → Privacy opt-in toggle; Founders Portal Benchmarks tab with the sample size beside
+    every metric.
+  - Evidence:
+    - §6.3 exit-gate tests: consent off makes no event reads and zero rows; k published at 20,
+      withheld at 19 and under a configured 25; a configured 3 is raised to 20; the 30% guard;
+      no uids in the output;
+    - Firestore emulator run with real transactions and queries: zero rows, publish at 20,
+      one opt-out drops below k;
+    - rules emulator 408/408; firebase + shared 324 files; admin-dashboard 113 tests;
+      renderer PrivacySection 6/6; typecheck, lint, file-size, test-quality, `build:studio`;
+      CI green on `5474733e`.
+  - Not built: ad spend against attributed outcome bands (no per-release outcome event); the
+    report lists it under `notYetMeasured`.
+  - Not verified: deploy, real accounts.
+
+  P5 is code-complete once #1115 merges. Remaining across the plan: deploys, real-account checks,
+  and the Stripe test-mode run with the owner's test keys.
 
 ---
 

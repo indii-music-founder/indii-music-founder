@@ -4945,9 +4945,9 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1768: P5 work card — collaborator funnel and opt-in benchmarks
 
-- **Status:** 🟡 PARTIAL (2026-12-04, not deployed). Collaborator funnel on `claude/p5-collaborator-funnel` (units 1–3, code-complete); benchmarks on `claude/p5-benchmarks` (the publish guard so far).
+- **Status:** 🟡 PARTIAL (2026-12-04, not deployed). Collaborator funnel (units 1–3) merged to `main` as #1114 (squash `c9f71a84`); benchmarks (guard, units 4–5) code-complete on `claude/p5-benchmarks`, PR #1115.
 - **Severity:** 🟢 FEATURE (BOS plan §6, phase P5; no money moves)
-- **Module:** `packages/firebase/src/legal/collaborations.ts`, `packages/firebase/src/legal/agreements.ts`, `packages/shared/src/benchmarks/benchmarkGuard.ts`
+- **Module:** `packages/firebase/src/legal/collaborations.ts`, `packages/firebase/src/legal/agreements.ts`, `packages/shared/src/benchmarks/benchmarkGuard.ts`, `packages/firebase/src/benchmarks/{benchmarks,benchmarkCallables}.ts`, `packages/admin-dashboard/src/components/modules/BenchmarksPanel.tsx`
 - **Evidence:** Checked against the code on 2026-12-04:
   - A collaborator cannot see anything they signed: agreements are owner-read only, signing links are server-only, and nothing indexes agreements by signer.
   - The signing page ends at "Signature recorded" with no way into the app.
@@ -4974,10 +4974,16 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   - "Set up my artist workspace" opens onboarding.
   - **After signing**, a collaborator sees "See your split sheets and payouts"; `signAgreement` now returns `collaborationId` for collaborators only. An owner signing their own line still just closes the page.
   - **Signed out**, the sign-in form on `/sign#t=` or `/collaborations` now says why it is there.
+- **Change (unit 4, benchmark consent and report):**
+  - `benchmarkConsents/{uid}` plus `history`: server-only (rules deny all client access), stamped with `BENCHMARK_CONSENT_VERSION`. `countingVersion` is set only while opted in under the current version; the report selects on that field alone, so no other artist's events are read.
+  - `getBenchmarkConsent` / `setBenchmarkConsent` (App Check, verified non-anonymous account, Arcjet; the caller's own choice only).
+  - `getBenchmarkReport`, for verified `@indii.music` administrators. k comes from the `BENCHMARK_MIN_ARTISTS` param (default 20, never below 20). It reads consenting artists' domain events only: release lead time (first `INGESTED`, then the next `DISTRIBUTION_READY`, per master), time to fully signed (first `agreement.signature_requested` to `agreement.signed`, per agreement), and committed ad spend per release. Each metric passes `summarizeBenchmark`; artist ids never leave memory; read caps set `truncated`.
+  - Settings → Privacy: "Contribute to artist benchmarks", off by default; an opt-in under an older version shows as off and asks again.
+- **Change (unit 5):** Founders Portal → Benchmarks tab. Every metric card shows its sample size ("n = X artists · Y observations", or why it is withheld). The client refuses a report whose metrics lack a sample size.
 - **Remaining:**
-  - Unit 4: opt-in benchmark consent and guarded aggregation from P4 events.
-  - Unit 5: the admin view showing sample size beside every metric.
   - Deploy, then check with real accounts per `.agent/REAL_USER_AUTHENTICITY.md`: a new collaborator signs up from a signing link (including email verification and Google sign-in keeping the `#t=` code), signs, opens their page, and starts payout setup.
   - Stripe leg of payout setup: with the owner's Stripe test keys, in the Stripe test-mode run.
   - Not built: money held for a collaborator who has no payout account (held amounts sit on the batch record, not in any payee event); routing a returning collaborator-only account to their page instead of the studio.
+  - Benchmarks: merge #1115, deploy, then a real account turns the opt-in on and off and a real `@indii.music` admin opens the Benchmarks tab (expect "not enough data" until 20 artists opt in).
+  - Not built: ad spend against attributed outcome bands. No event attributes streams or earnings to a release; the report lists this under `notYetMeasured` instead of estimating it.
 - **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.
