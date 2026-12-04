@@ -110,7 +110,12 @@ try {
             localCache: persistentLocalCache({
                 tabManager: persistentSingleTabManager({ forceOwnership: false })
             }),
-            experimentalForceLongPolling: true
+            // ISSUE-1753: forced long-polling closed every response after one
+            // batch, so a 434-document Files load arrived over ~15 sequential
+            // requests (~5.5 s). Auto-detection (the SDK default since 9.22)
+            // streams, and still falls back to long-polling when a proxy or
+            // antivirus buffers the connection.
+            experimentalAutoDetectLongPolling: true
         });
     } catch (persistentError) {
         // IndexedDB can be unavailable (Safari private browsing, storage-
@@ -120,7 +125,7 @@ try {
         // does doc(db, ...) with a TypeError at first use.
         logger.warn('[Firebase] Persistent Firestore cache unavailable — falling back to in-memory mode:', persistentError);
         db = initializeFirestore(app, {
-            experimentalForceLongPolling: true
+            experimentalAutoDetectLongPolling: true
         });
     }
     storage = getStorage(app);
