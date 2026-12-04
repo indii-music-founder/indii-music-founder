@@ -88,6 +88,7 @@
             "anomaly": "Anomalías",
             "audit": "Registros de Auditoría",
             "budget": "Presupuesto",
+            "releaseBudget": "Presupuesto del lanzamiento",
             "receipts": "OCR de Recibos",
             "recoupment": "Recuperación"
         }

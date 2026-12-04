@@ -3482,6 +3482,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Pre-release budget plans (BOS P3). Saved only by the saveBudgetPlan
+    // callable, which validates the figures and records budget_plan.saved in
+    // the same transaction; a client write would skip both.
+    match /users/{userId}/budget_plans/{releaseId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
     // Background-audit task queue carrying pre-filled reconciliation drafts.
     // Owner-scoped and schema-validated; every staged action MUST keep
     // requiresApproval == true — the engine drafts, the human executes.
