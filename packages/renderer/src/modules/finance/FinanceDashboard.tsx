@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { EarningsDashboard } from '@/modules/finance/components/EarningsDashboard';
 import { ExpenseTracker } from '@/modules/finance/components/ExpenseTracker';
 import { MerchandiseDashboard } from '@/modules/finance/components/MerchandiseDashboard';
-import { RoyaltiesPrediction } from '@/modules/finance/components/RoyaltiesPrediction';
+import { RoyaltyStatementSummary } from '@/modules/finance/components/RoyaltyStatementSummary';
 import { MultiCurrencyLedger } from '@/modules/finance/components/MultiCurrencyLedger';
 import { StripeConnectOnboarding } from '@/modules/finance/components/StripeConnectOnboarding';
 import { TaxFormCollection } from '@/modules/finance/components/TaxFormCollection';
@@ -246,7 +246,11 @@ export default function FinanceDashboard() {
                         </TabsContent>
                         <TabsContent value="royalties" className="mt-0 outline-none">
                             <ModuleErrorBoundary moduleName="Finance / Royalties">
-                                <RoyaltiesPrediction />
+                                <RoyaltyStatementSummary
+                                    earningsSummary={earningsSummary}
+                                    loading={earningsLoading}
+                                    onOpenStatements={() => handleTabChange('forensics')}
+                                />
                             </ModuleErrorBoundary>
                         </TabsContent>
                         <TabsContent value="forensics" className="mt-0 outline-none">

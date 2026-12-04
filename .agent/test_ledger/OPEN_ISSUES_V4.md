@@ -5042,13 +5042,19 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1771: Three finance and marketing views show invented numbers
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-04, branch `claude/finance-real-numbers-1771`: the three views no longer show invented figures; not deployed, not seen with a signed-in account)
 - **Severity:** 🟠 HIGH (breaks the no-placeholder-data rule on screens an artist reads as their own figures)
 - **Module:** `packages/renderer/src/modules/finance/components/RoyaltiesPrediction.tsx`, `MultiCurrencyLedger.tsx`, `packages/renderer/src/modules/marketing/components/MomentumTracker.tsx`
 - **Evidence:** `RoyaltiesPrediction.tsx:21,46-54` builds its chart from 280 streams a day per release, a 1.1% daily decay, a preset platform split and $0.004 a stream. `MultiCurrencyLedger.tsx:19` hardcodes exchange rates while `services/finance/MultiCurrencyService.ts` (rates supplied, refuses when unset) is unreachable. `MomentumTracker.tsx:77` sets ad spend to 0 with the comment "Mocked for now" although committed spend is recorded in `financeRecoupmentReservations`.
 - **Impact:** An artist sees projections, conversions and ad spend that do not come from their data.
 - **Fix:** Real inputs or an honest empty state on each. ISSUE-1786 replaces the prediction view.
 - **Acceptance:** With no statements uploaded, each view shows an empty state; with statements, every figure traces to a stored record.
+- **Change (2026-12-04):**
+  - **Royalties tab:** `RoyaltiesPrediction.tsx` is replaced by `RoyaltyStatementSummary.tsx`. It shows net revenue, streams and earned-per-stream from the artist's uploaded statements (the `earningsSummary` Finance already loads), by release and by service. With no statement it shows an empty state with a link to statement upload. No forecast is shown; the old "actual" history and forecast were computed from the release count.
+  - **Currency tab:** `MultiCurrencyLedger.tsx` had no data source: an always-empty table, fixed exchange rates and a sync button that only changed a timestamp. It now states that no conversion is shown because no rate source is connected.
+  - **Momentum chart:** the ad spend series, its axis, the "Total Ad Spend" tile and the "Organic %" tile (derived from the zero spend with a fixed multiplier) are removed. Streams, from real analytics, stay.
+- **Evidence:** 13 new unit tests across the three views; the Finance and Campaign suites pass. Structural only.
+- **Remaining:** deploy; view each tab with a genuine account, with and without an uploaded statement. Real ad spend returns to the momentum chart with ISSUE-1776 and ISSUE-1785; a forecast returns with ISSUE-1787 and ISSUE-1786. `services/finance/MultiCurrencyService.ts` is still unreachable.
 
 ### ISSUE-1772: Seven distributor adapters are claimed; four are registered
 
