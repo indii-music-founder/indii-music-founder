@@ -1,0 +1,228 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M8ZDMP5ZP98T3JAC2BXC7YNG",
+  "session_id": "c73b988d-de7e-4919-ac46-534a4566872e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-04T02:20:29.919154Z",
+  "branch": "claude/sweep-stale-context",
+  "checkpoints_count": 7,
+  "files_touched": [
+    ".agent/HANDOFF_STATE.md",
+    ".agent/capabilities/catalog.json",
+    ".agent/capabilities/catalog.md",
+    ".agent/capabilities/registry.json",
+    ".agent/skills/error_memory/ERROR_LEDGER.md",
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    ".agent/workflows/WIIL-skill.md",
+    ".agent/workflows/atb.md",
+    "ANTIGRAVITY.md",
+    "CLAUDE.md",
+    "CODEX.md",
+    "GEMINI.md",
+    "OPEN_ISSUES.md",
+    "docs/ARCJET_PROTECTION_MATRIX.md",
+    "docs/plans/deel-patterns-bos-plan-2026-11-28.md",
+    "electron.vite.config.ts",
+    "packages/firebase/firestore.rules",
+    "packages/firebase/src/execution/ad-adapters/base.adapter.ts",
+    "packages/firebase/src/functions/finance/__tests__/getReleaseBudgetActuals.test.ts",
+    "packages/firebase/src/functions/finance/__tests__/saveBudgetPlan.test.ts",
+    "packages/firebase/src/functions/finance/financeAdmission.test.ts",
+    "packages/firebase/src/functions/finance/getReleaseBudgetActuals.ts",
+    "packages/firebase/src/functions/finance/saveBudgetPlan.ts",
+    "packages/firebase/src/index.ts",
+    "packages/firebase/src/test/security/firestore.rules.test.ts",
+    "packages/renderer/src/assets/locales/en.json",
+    "packages/renderer/src/assets/locales/es.json",
+    "packages/renderer/src/locales/en.json",
+    "packages/renderer/src/locales/es.json",
+    "packages/renderer/src/modules/finance/FinanceDashboard.tsx",
+    "packages/renderer/src/modules/finance/components/LabelDealRecoupment.test.tsx",
+    "packages/renderer/src/modules/finance/components/LabelDealRecoupment.tsx",
+    "packages/renderer/src/modules/finance/components/PlanVsActualPanel.test.tsx",
+    "packages/renderer/src/modules/finance/components/PlanVsActualPanel.tsx",
+    "packages/renderer/src/modules/finance/components/ReleaseBudgetPlanner.test.tsx",
+    "packages/renderer/src/modules/finance/components/ReleaseBudgetPlanner.tsx",
+    "packages/renderer/src/modules/finance/components/releaseBudgetForm.test.ts",
+    "packages/renderer/src/modules/finance/components/releaseBudgetForm.ts",
+    "packages/renderer/src/services/finance/BudgetPlanService.test.ts",
+    "packages/renderer/src/services/finance/BudgetPlanService.ts",
+    "packages/renderer/src/services/finance/PayoutBatchService.ts",
+    "packages/renderer/vite.config.ts",
+    "packages/shared/src/finance/money.test.ts",
+    "packages/shared/src/finance/money.ts",
+    "packages/shared/src/finance/releaseBudget.test.ts",
+    "packages/shared/src/finance/releaseBudget.ts",
+    "packages/shared/src/finance/releaseBudgetActuals.test.ts",
+    "packages/shared/src/finance/releaseBudgetActuals.ts",
+    "packages/shared/src/index.ts"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "04174b15d841",
+  "checkpoint_transcript_start": 2650,
+  "transcript_lines_at_start": 2650,
+  "compact_transcript_start": 285,
+  "token_usage": {
+    "input_tokens": 86,
+    "cache_creation_tokens": 52828,
+    "cache_read_tokens": 24506272,
+    "output_tokens": 24113,
+    "api_call_count": 43,
+    "subagent_tokens": {
+      "input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "output_tokens": 0,
+      "api_call_count": 0
+    }
+  },
+  "redaction": {
+    "replacements": 87,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 3,
+      "credentialed_uri": 0,
+      "entropy": 70,
+      "key_context": 14,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01YE62v64k2FLrSgDiLUE7W5",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "plat"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "2687395da3b0",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 1234,
+        "end": 1235,
+        "entry_ids": [
+          "6f08f975-b14e-4124-862f-b5851fa3093b"
+        ],
+        "tool_use_id": "toolu_01YE62v64k2FLrSgDiLUE7W5"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01YE62v64k2FLrSgDiLUE7W5"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: plat",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01HE2afhEvjjm9R25RzwVZf5",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "3beaa90fe123",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 2069,
+        "end": 2070,
+        "entry_ids": [
+          "997d5793-425e-4814-9106-abbc2d62489d"
+        ],
+        "tool_use_id": "toolu_01HE2afhEvjjm9R25RzwVZf5"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01HE2afhEvjjm9R25RzwVZf5"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-end.md-2026-12-04T01:27:28.731583Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "end.md"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "f14772830404",
+      "timestamp": "2026-12-04T01:27:28.731583Z",
+      "native": {
+        "command": "/end.md"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/end.md",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-middle.md-2026-12-04T01:29:25.449041Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "middle.md"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "d23ae05a4d1b",
+      "timestamp": "2026-12-04T01:29:25.449041Z",
+      "native": {
+        "command": "/middle.md"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/middle.md",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-end.md-2026-12-04T01:33:12.410679Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "end.md"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "b6c9b0008368",
+      "timestamp": "2026-12-04T01:33:12.410679Z",
+      "native": {
+        "command": "/end.md"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/end.md",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 20
+  }
+}
