@@ -3412,6 +3412,11 @@ service cloud.firestore {
     match /agreementSigningLinks/{tokenHash} {
       allow read, write: if false;
     }
+    // Agreements this account signed for another artist (BOS plan §6.1): the signer reads; only the server writes.
+    match /users/{userId}/collaborations/{collaborationId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
     match /organizations/{orgId}/musicCatalogEntities/{recordId} {
       allow read, write: if false;
     }

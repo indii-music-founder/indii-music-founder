@@ -1174,6 +1174,44 @@ math as the payout path (Jev p=0.88).
   - deploy, then a real-account check of the planner;
   - the Stripe test-mode run for P1 (owner's Stripe test keys);
   - then P5.
+- **2026-12-04 (P3 merged):** PR #1106, squash `7d2e00ff` on `main`. Deploy and the
+  real-account check are still open.
+- **2026-12-04 (P5 started, work card ISSUE-1768):** §6. Two task branches from `main`:
+  `claude/p5-collaborator-funnel` (§6.1) and `claude/p5-benchmarks` (§6.2), each landing
+  on its own.
+  - **Benchmark publish guard** (`packages/shared/src/benchmarks/benchmarkGuard.ts`, on
+    `claude/p5-benchmarks`):
+    - a metric publishes only with at least 20 contributing artists (configurable
+      upward, never lower) and no artist above 30% of observations; otherwise it reads
+      "not enough data";
+    - quartiles are nearest-rank integers;
+    - `BENCHMARK_CONSENT_VERSION = '2026-12-04'`;
+    - 6 tests; no data source wired yet.
+  - **Unit 1, collaborator index at signing.** Signing another artist's sheet also writes,
+    in the same transaction:
+    - `users/{signerUid}/collaborations/{ownerUid}_{agreementId}` (pointers and song
+      title; the agreement's live status and share lines stay in the owner's record);
+    - once per account, `foundingArtistEvents/{signerUid}_collaborator_signoff` with
+      `source: 'collaborator_signoff'`, `invitedByUid` and the agreement id, no names.
+    - An owner signing their own line records neither.
+    - Rules: the signer reads the index; no client writes; the event stays server-only.
+  - Evidence:
+    - agreements 15/15 (4 new);
+    - rules emulator 409/409 (2 new);
+    - local Firestore emulator with the real Admin SDK: one collaborator signed two sheets
+      and got two index entries and one attribution event with a Firestore `Timestamp`;
+      the owner's own signature recorded nothing.
+  - Code found on the way, for the next units:
+    - signers cannot read what they signed;
+    - the signing page ends at "Signature recorded";
+    - a signed-out visitor to `/sign#t=` gets the login form with no sign-up path, and the
+      URL hash can be dropped;
+    - `createStripeConnectAccount` returns to `/finance/stripe/{refresh,success}`, which no
+      route handles;
+    - payout events name the payee only on `payout.transfer_*`;
+    - master lifecycle events carry no release link.
+
+  Next: unit 2, the collaborator view data.
 
 ---
 

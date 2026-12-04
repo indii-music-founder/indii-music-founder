@@ -4941,3 +4941,27 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Merge reconciliation (2026-12-04):** Renumbered from ISSUE-1764 because the onboarding-redirect fix on `main` independently used that ID; both findings are retained.
 - **Remaining:** deploy the two callables and the rules; check the screen with a real signed-in account per `.agent/REAL_USER_AUTHENTICITY.md`.
 - **Acceptance:** §5.3 exit gate: parity with the label-deal screen, integer-only money, every assumption labelled on screen, empty state when inputs are missing.
+
+### ISSUE-1768: P5 work card — collaborator funnel and opt-in benchmarks
+
+- **Status:** 🟡 PARTIAL (2026-12-04, not deployed). Collaborator funnel on `claude/p5-collaborator-funnel` (unit 1 of 3); benchmarks on `claude/p5-benchmarks` (the publish guard so far).
+- **Severity:** 🟢 FEATURE (BOS plan §6, phase P5; no money moves)
+- **Module:** `packages/firebase/src/legal/collaborations.ts`, `packages/firebase/src/legal/agreements.ts`, `packages/shared/src/benchmarks/benchmarkGuard.ts`
+- **Evidence:** Checked against the code on 2026-12-04:
+  - A collaborator cannot see anything they signed: agreements are owner-read only, signing links are server-only, and nothing indexes agreements by signer.
+  - The signing page ends at "Signature recorded" with no way into the app.
+  - Payout events name the payee only on `payout.transfer_*`, in the artist's server-only event log.
+  - There is no payee-facing payout setup screen; `StripeConnectOnboarding.tsx` is a stub.
+  - `foundingArtistEvents` has no collaborator source.
+- **Change (benchmark guard, on `claude/p5-benchmarks`):** Shared `summarizeBenchmark`. A metric publishes only with at least 20 contributing artists (configurable upward, never lower) and no single artist above 30% of observations; otherwise it reads "not enough data". Quartiles are nearest-rank integers. `BENCHMARK_CONSENT_VERSION` is `2026-12-04`. No data source is wired yet.
+- **Change (unit 1):** Signing another artist's split sheet now also writes, in the same transaction:
+  - `users/{signerUid}/collaborations/{ownerUid}_{agreementId}`: pointers and the song title only; the signer reads it, only the server writes it.
+  - Once per account, `foundingArtistEvents/{signerUid}_collaborator_signoff` with `source: 'collaborator_signoff'`, the inviting artist's uid and the agreement id; no names or emails.
+  - An owner signing their own line records neither.
+- **Remaining:**
+  - Unit 2: collaborator view data (their agreements, share lines, payout status).
+  - Unit 3: the collaborator screen, a way in from the signing page, and the upgrade to a full artist workspace.
+  - Unit 4: opt-in benchmark consent and guarded aggregation from P4 events.
+  - Unit 5: the admin view showing sample size beside every metric.
+  - Deploy, then check with real accounts per `.agent/REAL_USER_AUTHENTICITY.md`.
+- **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.

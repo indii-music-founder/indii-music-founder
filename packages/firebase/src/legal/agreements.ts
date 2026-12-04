@@ -8,6 +8,13 @@ import {
     type SplitSheetFields,
 } from '@indii/shared';
 import { recordDomainEventInTransaction } from '../functions/music/canonicalMusicCatalogStore';
+import {
+    COLLABORATION_SCHEMA_VERSION,
+    collaborationPath,
+    collaboratorSignoffEvent,
+    collaboratorSignoffEventPath,
+    type CollaborationRecord,
+} from './collaborations';
 
 /**
  * In-app agreement signing (docs/plans/deel-patterns-bos-plan-2026-11-28.md §3.3).
@@ -21,6 +28,9 @@ import { recordDomainEventInTransaction } from '../functions/music/canonicalMusi
  * - `agreementSigningLinks/{sha256(token)}`: server-only. The raw token exists
  *   only in the link handed to the owner; one active link per signer, single
  *   use, 14-day expiry. Reissuing a link revokes the previous one.
+ * - `users/{signerUid}/collaborations/{ownerUid}_{agreementId}` and, once per
+ *   account, `foundingArtistEvents/{signerUid}_collaborator_signoff`: written
+ *   when someone signs another artist's sheet (see ./collaborations.ts).
  *
  * A signature records: the signer's account, the name they typed (which must
  * match their name on the sheet), server time, and the text hash they were
@@ -298,6 +308,10 @@ export async function signAgreement(
         if (Object.values(agreement!.signers).some(other => other.signerUid === signerUid && other.signerId !== signer.signerId)) {
             throw new HttpsError('permission-denied', 'This account already signed this agreement for someone else.');
         }
+        // Collaborator funnel (§6.1): the last read, before any write.
+        const isCollaborator = signerUid !== agreement!.ownerUid;
+        const signoffReference = isCollaborator ? deps.firestore.doc(collaboratorSignoffEventPath(signerUid)) : undefined;
+        const firstSignoff = signoffReference ? !(await tx.get(signoffReference as never)).exists : false;
 
         const nowIso = nowDate.toISOString();
         const typedName = input.typedName.trim();
@@ -323,6 +337,24 @@ export async function signAgreement(
 
         tx.set(linkReference as never, plain({ ...link!, usedAt: nowIso }));
         tx.set(agreementReference as never, plain(agreement!));
+        if (isCollaborator) {
+            const collaboration: CollaborationRecord = {
+                schemaVersion: COLLABORATION_SCHEMA_VERSION,
+                ownerUid: agreement!.ownerUid,
+                agreementId: agreement!.agreementId,
+                releaseId: agreement!.releaseId,
+                signerId: signer.signerId,
+                holderName: signer.holderName,
+                songTitle: agreement!.fields.songTitle,
+                signedAt: nowIso,
+            };
+            tx.set(deps.firestore.doc(collaborationPath(signerUid, agreement!.ownerUid, agreement!.agreementId)) as never, plain(collaboration));
+            if (firstSignoff) {
+                tx.set(signoffReference as never, collaboratorSignoffEvent({
+                    signerUid, ownerUid: agreement!.ownerUid, agreementId: agreement!.agreementId, at: nowDate,
+                }));
+            }
+        }
         if (allSigned) {
             recordEvent(tx, deps, agreement!, 'agreement.signed', nowIso, {
                 releaseId: agreement!.releaseId,
