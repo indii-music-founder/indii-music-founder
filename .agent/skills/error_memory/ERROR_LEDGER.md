@@ -1,3 +1,10 @@
+## 2026-12-03 Service-boundary mock kept the old method after a component moved to a new one (SWARMGRAPH_TRACE_MOCK)
+
+- **SEVERITY:** Medium (main deploy run #2401 at `4cf4dd1b7` went red on unit-tests shard 17; no product bug).
+- **ERROR:** `QA_Visual.test.tsx` › "should handle rendering 50+ nodes without crashing" threw `TraceService.subscribeToSwarm is not a function`. #1097/#1098 moved `SwarmGraph.tsx` off a direct `onSnapshot` onto `TraceService.subscribeToSwarm`, but the test's `vi.mock` factory for `TraceService` still exposed only `getSwarmQuery` and drove traces through the `firebase/firestore` `onSnapshot` mock.
+- **FIX:** `069a7ed0f` adds `subscribeToSwarm: vi.fn()` to the mock and feeds traces through its callback. Verified on run #2402 (https://github.com/indii-music-founder/indii-music-founder/actions/runs/47179176819): every job green, including that test in shard 17.
+- **PREVENTION:** When a component switches to a new service method, `git grep` its tests' `vi.mock` factories for that service and add the method there in the same change. Mock the service boundary the component calls, not the SDK beneath it.
+
 ## 2026-12-03 JEV hint text overran its action button on phones (REMOTE_JEV_HINT_OVERFLOW)
 
 - **SEVERITY:** Low-medium (visible on every remote tab that shows a Jev hint with a long sentence).

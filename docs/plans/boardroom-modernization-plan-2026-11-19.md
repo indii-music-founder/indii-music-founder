@@ -120,7 +120,7 @@ Only change docs that tell agents where to write. Leave historical records alone
   - No Claude-only tool names.
   - Each phase lists its V4 issue IDs, the files it touches, and its verification commands.
   - Section 5, "Current State", is updated at the end of each phase. This follows `docs/CHAT_IMAGE_INTERACTION_PLAN.md`.
-- Add a row to the **Key Files Quick Reference** table in CLAUDE.md, copied to all five mirrors (Gemini reads `GEMINI.md`, Codex reads `CODEX.md`): "Living plan — Boardroom modernization; update Current State before ending any session that touches Boardroom."
+- Add a row to the **Key Files Quick Reference** table in CLAUDE.md, copied to its three mirrors (`GEMINI.md`, `CODEX.md`, `ANTIGRAVITY.md`): "Living plan — Boardroom modernization; update Current State before ending any session that touches Boardroom."
 - Add the same pointer to **`AGENTS.md`**, which Codex and most CLI agents read natively.
 
 **Verify Phase 1:**

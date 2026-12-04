@@ -73,7 +73,7 @@ Ask which Verified Stale items to archive or remove and how to resolve each Conf
 ## 5. Apply (only after approval)
 
 1. Move approved stale docs and plans into the root `archive/`, preserving relative paths. Remove approved stale code comments.
-2. Update conflicting instruction files per the user's decision. Edit `CLAUDE.md` first, then copy it verbatim to the five mirrors; keep `AGENTS.md` aligned separately. Prune superseded rules instead of appending new ones.
+2. Update conflicting instruction files per the user's decision. Edit `CLAUDE.md` first, then copy it verbatim to its three mirrors (`GEMINI.md`, `CODEX.md`, `ANTIGRAVITY.md`); keep `AGENTS.md` aligned separately. Prune superseded rules instead of appending new ones.
 3. Block re-reading of the root `archive/` (not `.agent/test_ledger/archive/`, which `CLAUDE.md` still points agents to):
    - Claude Code: a `PreToolUse` hook in `.claude/settings.json` denying `Read`, `Grep`, and `Glob` on `archive/**`.
    - Gemini CLI and Codex: add `archive/` to `.geminiignore` (and `.aiignore` if used), plus one line at the top of `CLAUDE.md` and its mirrors and `AGENTS.md`: do not read or search `archive/`.

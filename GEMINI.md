@@ -1,5 +1,7 @@
 # Agent Instructions
 
+> **Do not read or search the root `archive/` directory.** It holds retired, stale docs. (`.agent/test_ledger/archive/` is separate and stays readable.)
+
 > This file is mirrored across **CLAUDE.md**, **GEMINI.md**, **CODEX.md**, and **ANTIGRAVITY.md** to ensure architectural consistency across all AI environments. CLAUDE.md is the canonical source — edit it first, then copy verbatim to the other three.
 >
 > **Important:** All these agents can be active and cooperate simultaneously within the same session.
@@ -28,10 +30,11 @@
 ### Step 1 — Read the handoff
 
 ```bash
-cat .agent/HANDOFF_STATE.md
+cat .agent/HANDOFF_STATE.md                                  # shared handoff, committed with work
+cat .agent/checkpoints/local/HANDOFF_STATE.md 2>/dev/null   # this machine's last local snapshot
 ```
 
-Summarize what was last built, what branch you're on, and what's pending.
+The shared file carries the cross-agent, cross-machine handoff. The local snapshot is written by `checkpoint.sh`, is git-ignored, and exists only on the machine that wrote it. Summarize what was last built, what branch you're on, and what's pending.
 
 ### Step 2 — Detect machine state
 
@@ -57,10 +60,10 @@ git branch --show-current
 
 ### Step 4 — Session end (before every sign-off)
 
-Always run this before ending a session so the next machine picks up cleanly:
+Before ending a session, put anything the next agent or machine needs into `.agent/HANDOFF_STATE.md` and deliver it with your branch. Then record this machine's local snapshot (Claude Code's Stop hook also runs it):
 
 ```bash
-bash .claude/scripts/checkpoint.sh
+bash .claude/scripts/checkpoint.sh   # writes .agent/checkpoints/local/HANDOFF_STATE.md; never commits
 ```
 
 ---
@@ -667,23 +670,11 @@ The engineering skills (from Matt Pocock's suite) read three config files to und
 
 ### Issue Tracker
 
-**GitHub Issues** — issues live in `indii-music-founder/indii-music-founder` GitHub Issues. See `docs/agents/issue-tracker.md`.
-
-Skills use the `gh` CLI to create, list, and manage issues. Infer repo from `git remote -v` automatically.
+**Master ledger** — issues live in `.agent/test_ledger/OPEN_ISSUES_V4.md` (§8), not GitHub Issues; coding agents never use `gh issue`. See `docs/agents/issue-tracker.md`.
 
 ### Triage Labels
 
-**Canonical five-state triage vocabulary:**
-
-| Role | Label | Meaning |
-| --- | --- | --- |
-| Needs Eval | `triage/eval-needed` | Maintainer assessment required |
-| Awaiting Info | `triage/awaiting-info` | Blocked waiting on reporter |
-| Ready for Agent | `triage/ready-for-agent` | Fully specified, agent can pick up |
-| Ready for Human | `triage/ready-for-human` | Ready for human implementation |
-| Won't Fix | `wontfix` | Decided not to pursue |
-
-See `docs/agents/triage-labels.md` for full mapping.
+The five triage roles (Needs Eval, Awaiting Info, Ready for Agent, Ready for Human, Won't Fix) map onto the ledger statuses 🔴 OPEN / 🟡 PARTIAL / 🟢 WONTFIX and each entry's `Fix` / `Acceptance` lines. See `docs/agents/triage-labels.md` for the mapping.
 
 ### Domain Context
 
@@ -831,7 +822,7 @@ When Claude would invoke a named Skill tool, use the following Gemini-native app
 | `design-consultation` | Read `.jules/palette.md` + brand kit; provide design system recommendations grounded in existing tokens |
 | `design-review` | Use `.agent/skills/auto_qa/SKILL.md` for screenshots + `.jules/lens.md` for visual inspection |
 | `plan-eng-review` | Use `.agent/skills/agentic-harness-architect/SKILL.md`; apply all 12 architecture primitives |
-| `checkpoint` | Write current session state to `.agent/HANDOFF_STATE.md` with completed work, decisions, and next steps |
+| `checkpoint` | Write current session state to the shared `.agent/HANDOFF_STATE.md` with completed work, decisions, and next steps; `.claude/scripts/checkpoint.sh` adds the local-only snapshot |
 | `health` | Use `.agent/skills/health_audit/SKILL.md` for full spectrum audit |
 
 ## Skill routing (General Principles)

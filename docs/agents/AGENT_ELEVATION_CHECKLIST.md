@@ -62,8 +62,8 @@
 - [ ] Remove orphaned `skills/tools/description.txt` files whose implementation was
       deleted — the registry generator reads them and would resurrect stale entries.
 - [ ] Gap analysis: list 2–3 skills that would make this specialist genuinely
-      valuable; implement what's feasible now, file the rest as GitHub issues
-      (`triage/ready-for-agent`).
+      valuable; implement what's feasible now, file the rest as master-ledger entries
+      (`.agent/test_ledger/OPEN_ISSUES_V4.md`, Ready for Agent).
 
 ## Phase D — Wiring (only if the agent has no TS definition)
 
