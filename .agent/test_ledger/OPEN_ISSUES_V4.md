@@ -4949,7 +4949,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1768: No screen acknowledges a completed payment
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-04, branch `claude/founders-checkout-wiring`: founder seat and subscription returns built; credit pack and marketplace cannot be confirmed yet; not deployed, not run with a real payment)
 - **Severity:** 🔴 HIGH (a buyer who has just paid is returned to a page that says nothing)
 - **Module:** `packages/renderer/src/modules/finance`, `packages/renderer/src/modules/founders`, `packages/renderer/src/services/MembershipService.ts`, `packages/renderer/src/modules/marketplace`
 - **Depends on:** ISSUE-1424 (the founder leg can only be accepted once the seat checkout reaches the right callable)
@@ -4962,6 +4962,14 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Impact:** After paying $2,500, or any other amount, the artist sees an unchanged Finance page and cannot tell whether the payment went through.
 - **Fix:** One return handler in Finance. It must show the server's recorded state, not the URL parameter alone, because anyone can type the parameter: confirmed only when the entitlement, credit grant or order exists; "confirming" while the webhook is still landing; the cancelled case stated plainly. Then clear the parameter.
 - **Acceptance:** A genuine account completes each checkout in Stripe test mode and, on return, sees the confirmed state without reloading; typing `?payment=success` by hand shows no confirmation.
+- **Change (2026-12-04):** `PaymentReturnNotice` (`packages/renderer/src/components/shared/`), mounted in `core/App.tsx` above both the Studio and the phone Controller surface so it survives the switch between them; public pages (legal, tax form, pre-save) never show it.
+  - It reads the result once at first render and removes it from the address, keeping other parameters.
+  - **Founder seat:** listens to the buyer’s own user document and says "Payment received" only when `founderPaymentStatus` is `fulfilled`.
+  - **Subscription:** re-reads the billing record and confirms only on an active or trialing paid plan that is not the local fallback.
+  - Until the server record appears it says "Confirming your payment"; after 90 seconds, "Still waiting for confirmation"; if the record cannot be read, it says so. A cancelled checkout is stated plainly.
+  - **Credit pack and marketplace:** the notice says it cannot confirm these yet and claims nothing.
+- **Evidence:** 29 unit tests (decision logic 10, status reader 8, notice 11), including "typing the parameter never shows received". Local dev server, signed out, real CSS: the cancelled and confirming notices render at 1024 px and 375 px, the address is cleaned, no console errors. Signed-in confirmation was not exercised: it needs a real webhook.
+- **Remaining:** confirm a credit pack from `users/{uid}/credit_transactions` (the return URL carries no session id today) and a marketplace order from its order record; Stripe Connect return pages (ISSUE-1778); deploy; one genuine test-mode purchase per checkout.
 
 ## Connect-and-grow audit — 2026-12-03
 

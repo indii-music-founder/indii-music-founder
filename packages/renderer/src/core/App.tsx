@@ -45,6 +45,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PrintSpecDialog } from '@/components/ui/PrintSpecDialog';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { CelebrationMoment } from '@/components/share/CelebrationMoment';
+import { PaymentReturnNotice } from '@/components/shared/PaymentReturnNotice';
 import { usePresentMode } from '@/core/presentMode';
 
 const AppShell = lazy(() => import('@/core/AppShell'));
@@ -324,9 +325,15 @@ export default function App() {
         surface = <StudioApplication mobile={mobile} />;
     }
 
+    // ISSUE-1768: a buyer can return from Stripe on a phone, where the Controller
+    // surface replaces the Studio. The notice sits above both so it survives the
+    // switch. Public pages (legal, tax form, pre-save) never show it.
+    const isAccountSurface = !publicLegalPage && !isTaxFormUploadPage && !preSaveCampaignId;
+
     return (
         <>
             {surface}
+            {isAccountSurface && <PaymentReturnNotice />}
             {import.meta.env.DEV && shouldUseRemoteSurface && <DevPortWarning />}
         </>
     );
