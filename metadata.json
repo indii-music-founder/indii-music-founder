@@ -1,0 +1,89 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M910JEC946A06RAFB2AWENAR",
+  "strategy": "manual-commit",
+  "branch": "worktree-founders-checkout-wiring",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "ANTIGRAVITY.md",
+    "CLAUDE.md",
+    "CODEX.md",
+    "GEMINI.md",
+    "docs/ARCJET_PROTECTION_MATRIX.md",
+    "docs/plans/connect-and-grow-plan-2026-12-03.md",
+    "docs/plans/deel-patterns-bos-plan-2026-11-28.md",
+    "packages/firebase/firestore.rules",
+    "packages/firebase/src/functions/finance/payouts/__tests__/fakeFirestore.ts",
+    "packages/firebase/src/index.ts",
+    "packages/firebase/src/legal/agreementCallables.test.ts",
+    "packages/firebase/src/legal/agreementCallables.ts",
+    "packages/firebase/src/legal/agreements.test.ts",
+    "packages/firebase/src/legal/agreements.ts",
+    "packages/firebase/src/legal/collaborations.ts",
+    "packages/firebase/src/legal/collaboratorView.test.ts",
+    "packages/firebase/src/legal/collaboratorView.ts",
+    "packages/firebase/src/stripe/connect.ts",
+    "packages/firebase/src/stripe/stripeAdmission.test.ts",
+    "packages/firebase/src/test/security/firestore.rules.test.ts",
+    "packages/renderer/src/components/shared/PaymentReturnNotice.tsx",
+    "packages/renderer/src/config/locales/en-US.json",
+    "packages/renderer/src/core/App.tsx",
+    "packages/renderer/src/core/AppShell.tsx",
+    "packages/renderer/src/core/components/auth/LoginForm.tsx",
+    "packages/renderer/src/core/components/auth/authContextNotice.test.ts",
+    "packages/renderer/src/core/components/auth/authContextNotice.ts",
+    "packages/renderer/src/core/constants.ts",
+    "packages/renderer/src/core/moduleRegistry.ts",
+    "packages/renderer/src/core/theme/moduleColors.ts",
+    "packages/renderer/src/core/themes/ModuleTheme.ts",
+    "packages/renderer/src/modules/legal/collaborations/CollaborationsPage.test.tsx",
+    "packages/renderer/src/modules/legal/collaborations/CollaborationsPage.tsx",
+    "packages/renderer/src/modules/legal/signing/AgreementSigningPage.test.tsx",
+    "packages/renderer/src/modules/legal/signing/AgreementSigningPage.tsx",
+    "packages/renderer/src/services/legal/AgreementSigningService.ts",
+    "packages/renderer/src/services/legal/CollaboratorService.test.ts",
+    "packages/renderer/src/services/legal/CollaboratorService.ts",
+    "packages/renderer/src/services/payment/PaymentReturnStatusService.ts",
+    "packages/renderer/src/services/payment/paymentReturn.ts",
+    "packages/shared/src/legal/collaboratorView.ts",
+    "packages/shared/src/legal/index.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 54,
+    "cache_creation_tokens": 26883,
+    "cache_read_tokens": 16908885,
+    "output_tokens": 13611,
+    "api_call_count": 27,
+    "subagent_tokens": {
+      "input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "output_tokens": 0,
+      "api_call_count": 0
+    }
+  },
+  "redaction": {
+    "replacements": 140,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 127,
+      "key_context": 13,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
