@@ -30,7 +30,7 @@ Add a visible "Create account" toggle tab at the top of the form (like a sign-in
 Also: read the URL path at mount and push the appropriate `isSignUpMode` state. On sign-up success, call `setModule('onboarding')` directly if `userProfile` is new (no existing profile data).
 
 **1b. `src/core/store/slices/authSlice.ts`**
-After successful `signUpWithEmail`, automatically set `isSignUpMode: false` and ensure the new user state triggers the onboarding redirect in `useOnboardingRedirect` (it already does via `userProfile?.id === 'pending'` check — verify this path is intact).
+After successful `signUpWithEmail`, automatically set `isSignUpMode: false` and ensure the new user state triggers the onboarding redirect in `useOnboardingRedirect` (`core/hooks/useOnboardingRouting.ts`). Since ISSUE-1764 it fires once, after the profile loads, only when `loadUserProfile` created the profile (`isNewProfile`); `userProfile.id === 'pending'` means "still loading", never "new account".
 
 **1c. `landing-page/src/components/auth/LoginForm.tsx`**
 Add a "New to indii? **Create account →**" link that points to `/signup`. Ensure the landing page `SignupForm` redirects to the studio URL after successful signup (it already does at line 41, but verify it reads the correct `VITE_STUDIO_URL` env var).

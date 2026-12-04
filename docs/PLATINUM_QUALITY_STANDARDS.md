@@ -130,6 +130,8 @@ npm run typecheck && npm run lint && npm test -- --run && npm run build
 
 **Live status needs a source.** Model, quota, risk, and cost indicators must come from the run or service they describe. Treat missing observations as unavailable. Reserve zero for an observed zero.
 
+**Placeholders are not answers.** A store default such as `id: 'pending'`, `null` user or empty list means "not loaded yet". Never route, delete or decide on it; record the fact you need (`isNewProfile`, `authLoading`, loaded/failed) and decide once it is known. (See ERROR_LEDGER 2026-12-03 `PROFILE_PENDING_IS_NOT_NEW_ACCOUNT` and 2026-11-29 `AUTH_PENDING_IS_NOT_SIGNED_OUT`.)
+
 **Document readers need explicit outcomes.** Show pending, failed, and empty results separately. Scope content to the current selection and ignore results from earlier requests.
 
 **Creation rules cover the preceding read.** Exercise the client's complete create transaction against the rules, including reads of missing documents. Subscribe to child messages after the parent is saved; a direct write test alone cannot prove conversation creation.
