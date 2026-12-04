@@ -260,6 +260,13 @@ export {
     sendFoundingArtistMilestoneCampaign,
 } from './foundingArtist/communications';
 
+// Benchmarks across artists (BOS plan §6.2): opt-in consent and the guarded admin report.
+export {
+    getBenchmarkConsentCallable as getBenchmarkConsent,
+    setBenchmarkConsentCallable as setBenchmarkConsent,
+    getBenchmarkReportCallable as getBenchmarkReport,
+} from './benchmarks/benchmarkCallables';
+
 // Growth Intelligence Engine — Platform Analytics OAuth (Spotify, TikTok, Instagram)
 export { analyticsExchangeToken, analyticsFinalizeInstagramConnection, analyticsGetConnectionStatus, analyticsRefreshToken, analyticsRevokeToken, auditInstagramConnectionCallable, instagramAnalyticsProxy } from './analytics/platformTokenExchange';
 export { sendInstagramMessageCallable, replyInstagramCommentCallable, getInstagramMediaCommentsCallable } from './social/instagramMessaging';

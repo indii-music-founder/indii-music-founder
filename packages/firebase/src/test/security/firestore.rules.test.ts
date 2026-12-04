@@ -4059,6 +4059,19 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('benchmarkConsents (BOS plan §6.2 opt-in)', () => {
+        it('denies the artist direct reads and writes of their own choice and its history', async () => {
+            if (requireEmulator()) return;
+            const db = verifiedCtx(ALICE_UID).firestore();
+            const consent = doc(db, 'benchmarkConsents', ALICE_UID);
+
+            await assertFails(getDoc(consent));
+            await assertFails(setDoc(consent, { uid: ALICE_UID, optedIn: true, consentVersion: '2026-12-04', countingVersion: '2026-12-04' }));
+            await assertFails(getDoc(doc(db, 'benchmarkConsents', ALICE_UID, 'history', 'h1')));
+            await assertFails(setDoc(doc(db, 'benchmarkConsents', ALICE_UID, 'history', 'h1'), { optedIn: true }));
+        });
+    });
+
     describe('semantic catalog projections (P5 server-only)', () => {
         it('denies direct client reads and writes — the public JSON-LD API is the only reader', async () => {
             if (requireEmulator()) return;
