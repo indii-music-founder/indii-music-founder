@@ -1,3 +1,10 @@
+## 2026-12-03 Test mock stale after a component moved behind a service method (SWARMGRAPH_TRACE_MOCK)
+
+- **Evidence:** Main run #2401 (`4cf4dd1b`) failed only `unit-tests (17)`: `QA_Visual.test.tsx` "should handle rendering 50+ nodes without crashing" threw `TypeError: TraceService.subscribeToSwarm is not a function`. Run #2400 (`efa7f8a0`, #1097) was cancelled, so the breaking change had no CI result of its own.
+- **Cause:** #1097 moved `SwarmGraph.tsx` from `onSnapshot(TraceService.getSwarmQuery(...))` to `TraceService.subscribeToSwarm(...)`. The test still mocked `TraceService` with only `getSwarmQuery` and drove traces through the `firebase/firestore` `onSnapshot` mock, which the component no longer calls.
+- **Fix:** `069a7ed0f` mocks `subscribeToSwarm` and emits the traces through its callback asynchronously. Deploy run #2402 on that SHA succeeded.
+- **Prevention:** When a refactor moves an SDK call behind a service method, grep tests that `vi.mock` that service and update them in the same change. Confirm CI on each SHA of a stacked series; a cancelled predecessor hides its own failure.
+
 ## 2026-12-03 JEV hint text overran its action button on phones (REMOTE_JEV_HINT_OVERFLOW)
 
 - **SEVERITY:** Low-medium (visible on every remote tab that shows a Jev hint with a long sentence).

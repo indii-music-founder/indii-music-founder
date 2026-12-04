@@ -123,14 +123,21 @@ indii-music-founder/
 │   ├── shared/                 # Shared types and schemas
 │   ├── landing/                # Separate marketing site (React + Vite)
 │   ├── sdk/                    # SDKs
-│   └── mcp-server-local/       # Local MCP server
+│   ├── mcp-server-local/       # Local MCP server
+│   ├── mcp-server-harness/     # Harness MCP server (indii-harness-mcp)
+│   ├── video-compiler/         # Framework-neutral video project → HyperFrames composition compiler
+│   ├── render-worker/          # Cloud Run video render worker
+│   ├── rights-browser-worker/  # Hosted live-browser worker (Boardroom browser)
+│   ├── rights-session-broker/  # Session broker for the hosted browser
+│   ├── admin-dashboard/        # Standalone admin console (real usage, founders, waitlist)
+│   ├── engine-dsp/             # Python audio DSP service (alignment, BWF)
+│   └── raw-converter/          # Rust RAW → DNG conversion core
 ├── agents/                     # AI agent definitions (A2A Swarm Protocol)
 ├── execution/                  # Deterministic scripts for agent tools (Layer 3)
 ├── directives/                 # AI agent SOPs (Layer 1)
-├── e2e/                        # Playwright E2E tests (60+ spec files)
+├── e2e/                        # Playwright E2E tests (80+ spec files)
 ├── docs/                       # Documentation (specs, plans, design, testing)
 ├── .agent/                     # Agent system configuration and error memory
-├── docs/                       # Documentation (specs, plans, design, testing)
 ├── scripts/                    # Build and utility scripts
 ├── .github/workflows/          # CI/CD (deploy.yml)
 └── .agent/                     # Agent system configuration and error memory
@@ -145,17 +152,17 @@ indii-music-founder/
 | Category | Technology | Notes |
 |----------|-----------|-------|
 | Framework | React 18.3.1 | With lazy-loaded modules |
-| Build | Vite ^6.4.3 | Port 4242 for dev |
-| Styling | TailwindCSS 4.1.17 | With tailwind-merge, clsx |
-| State | Zustand 5.0.8 | Slice-based store pattern |
+| Build | Vite ^6.4.5 | Port 4242 for dev |
+| Styling | TailwindCSS 4.3.5 | With tailwind-merge, clsx |
+| State | Zustand 5.1.0 | Slice-based store pattern |
 | Animation | Motion 12.23.26 | |
 | Canvas | Fabric.js ^7.2.0 | Image editing |
 | Graph Editor | React Flow 11.11 | Workflow automation |
 | Audio | Wavesurfer.js 7.11.1 + Essentia.js 0.1.3 + Python (YAMNet ONNX) | Local-first analysis & visualization |
 | Video | HyperFrames CLI 0.8.10 + player 0.8.11 | Shared compiler, desktop adapter, web preview, and Cloud Run worker; Remotion is retired |
 | 3D | Three.js 0.182.0 | Via @react-three/fiber |
-| Charts | Recharts 3.6 | Data visualization |
-| Router | React Router 7.18.2 | URL sync |
+| Charts | Recharts 3.10 | Data visualization |
+| Router | React Router 7.18.5 | URL sync |
 | UI Kit | Radix UI + Lucide icons | Accessible primitives |
 | Validation | Zod 3.25 | Schema validation |
 
@@ -163,19 +170,19 @@ indii-music-founder/
 
 | Category | Technology | Notes |
 |----------|-----------|-------|
-| Functions | Firebase Functions ^7.2.5 (Gen 2) | Node.js 22 runtime |
-| AI | @google/genai ^2.12.0 + TypeSafe System One | Gemini generation and Jev judgments |
+| Functions | Firebase Functions ^7.4.0 (Gen 2) | Node.js 22 runtime |
+| AI | @google/genai ^3.4.0 + TypeSafe System One | Gemini generation and Jev judgments |
 | Jobs | Inngest ^3.54.2 | Background job orchestration |
 | Payments | Stripe 20.1 | Subscription billing |
 | Database | Firestore | With security rules |
 | Storage | Firebase Storage | With security rules |
 | Analytics | BigQuery | Revenue analytics |
 
-### Desktop (Electron 41.1.1)
+### Desktop (Electron ^41.10.7)
 
 | Component | Purpose |
 |-----------|---------|
-| Electron Forge 7.8 / Builder 26.0 | Packaging (DMG, NSIS, AppImage) |
+| Electron Builder 26.18 (via electron-vite) | Packaging (DMG, NSIS, AppImage) |
 | Keytar 7.9 | OS credential storage |
 | SSH2/SFTP | Distributor file uploads |
 | FFmpeg / FFProbe | Audio/video processing |
@@ -184,10 +191,10 @@ indii-music-founder/
 
 | Tool | Purpose |
 |------|---------|
-| Vitest 4.0.18 | Unit tests (jsdom environment) |
-| Playwright 1.58.2 | E2E tests (60+ specs) |
+| Vitest 4.1.12 | Unit tests (jsdom environment) |
+| Playwright 1.65.1 | E2E tests (80+ specs) |
 | Testing Library 16.3 | Component testing |
-| axe-core 4.11 | Accessibility testing |
+| axe-core 4.14 | Accessibility testing |
 
 ---
 
@@ -198,7 +205,6 @@ indii-music-founder/
 ```bash
 electron-vite dev              # Start Electron dev server
 npm run dev:web                # Start Vite dev server for web-only on :4243
-npm run desktop:dev            # Run Electron dev (requires :4242 running)
 ```
 
 ### Building
@@ -206,8 +212,7 @@ npm run desktop:dev            # Run Electron dev (requires :4242 running)
 ```bash
 npm run build                  # Typecheck + lint + Vite production build
 npm run build:studio           # Vite build only (no lint/typecheck)
-npm run build:landing          # Build landing page (cd landing-page)
-npm run build:all              # Build landing + studio
+npm run build:landing          # Build landing page (workspace packages/landing)
 npm run build:electron         # Bundle Electron main/preload with esbuild
 npm run build:desktop          # Full desktop app (all platforms)
 npm run build:desktop:mac      # macOS only (DMG/ZIP)
@@ -369,7 +374,7 @@ that the real customer path works.
 
 - Note: Google Antigravity is used for live browser testing alongside Playwright during pre-demo QA.
 
-- Test files in `/e2e/` directory (60+ specs)
+- Test files in `/e2e/` directory (80+ specs)
 - Categories: agent flows, chat interaction, creative persistence, mobile responsiveness, maestro workflows, chaos testing
 - Run: `npm run test:e2e`
 
@@ -380,11 +385,11 @@ that the real customer path works.
 **GitHub Actions** (`.github/workflows/deploy.yml`):
 
 1. Triggered on push to `main` or manual dispatch
-2. Node.js 22.x with npm caching
+2. Node.js 24.x with npm caching
 3. Steps: Lint -> Unit tests -> E2E tests -> Build landing -> Build studio -> Deploy to Firebase
 4. Two Firebase Hosting targets:
-   - `landing` -> `landing-page/dist`
-   - `app` -> `dist`
+   - `landing` -> `packages/landing/dist`
+   - `app` -> `dist/renderer`
 5. Required secrets: `GEMINI_API_KEY`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_PROJECT_ID`, `VERTEX_PROJECT_ID`, `VERTEX_LOCATION`, `FIREBASE_SERVICE_ACCOUNT`
 
 ### Build Pipeline (`npm run build`)
@@ -639,8 +644,8 @@ Ignorance of a skill's purpose or absence from `WIIL-skill.md` is NOT grounds fo
 
 | Target | Platform | Hosting |
 |--------|----------|---------|
-| Studio App | Web (SPA) | Firebase Hosting (`app` target) -> `dist/` |
-| Landing Page | Web | Firebase Hosting (`landing` target) -> `landing-page/dist/` |
+| Studio App | Web (SPA) | Firebase Hosting (`app` target) -> `dist/renderer/` |
+| Landing Page | Web | Firebase Hosting (`landing` target) -> `packages/landing/dist/` |
 | Desktop (macOS) | Electron | DMG/ZIP distribution |
 | Desktop (Windows) | Electron | NSIS installer |
 | Desktop (Linux) | Electron | AppImage |
