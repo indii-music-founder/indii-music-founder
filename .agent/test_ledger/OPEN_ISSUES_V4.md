@@ -4892,3 +4892,22 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** Found 2026-12-03 in production (https://app.indii.music, founder account, 1400x900), view-only. Opening /files and /marketing directly both ended on /onboarding with neither `onboarding_dismissed` nor `indii_founder_preview_pending` set. The redirect treated `userProfile.id === 'pending'` as a new account, but that value is the placeholder shown while Firestore is still answering; `loadUserProfile` gives a created profile the account's uid. So the redirect fired for returning artists during every cold load, and a new account only reached onboarding by the same race. Introduced 2026-03-11 (`7beeb1929`), whose stated intent was "never trap returning users".
 - **Fix:** `loadUserProfile` records `isNewProfile` (true only when it had to create the profile). The redirect waits until the profile has loaded, decides once per account, and sends only a new account to Onboarding; an explicit skip, a standalone page (checkout) and a `?module=` link still win, and the founder preview still starts at once. The Sentry user effect that shared the old hook is now its own hook. Tests: `useOnboardingRouting.test.ts` (6), `profileSlice.test.ts` (flag on load and on create).
 - **Acceptance:** On production, signed in, reload /files and /marketing: each stays on its page. A brand-new email account still opens on Onboarding once.
+
+### ISSUE-1765: The website and the app publish two contradictory Terms of Service
+
+- **Status:** 🔴 OPEN (2026-12-03; unified draft written, awaiting owner facts and attorney review)
+- **Severity:** 🟠 HIGH (new accounts agree to the app version while the website shows different governing law, refunds and dispute terms; existing users have accepted no version)
+- **Module:** `packages/landing/src/pages/Terms.tsx`, `packages/renderer/src/modules/legal/pages/LegalPages.tsx`, `packages/renderer/src/services/legal/termsAcceptance.ts`
+- **Evidence:** Read 2026-12-03. Website: "Last updated: April 2026", 15 sections, "the laws of the United States", AAA arbitration, no refunds for partial months. App: version `2026-04-15`, 11 sections, Michigan law, arbitration in Detroit, refunds within 14 days. The sign-up checkbox links to the app version.
+- **Work so far:** `docs/legal/TERMS_OF_SERVICE_DRAFT_2026-12-03.md` — one Terms text for both surfaces, with a dedicated section on samples and generated elements (library, cleared, interpolated, licensed beats and declared generated elements allowed; fully generated recordings refused; proof, tool-license, voice and content-identification rules; no penalty for honest disclosure; notice before removal), a no-training-on-your-music commitment, decisions for the owner (Part B), sources read (Part C) and publishing steps (Part D). Website copy now says the same: "100% human-made" claims replaced by "Human-led music" with generated samples welcome when declared (`PrinciplesSection.tsx`, `PassportSingularityHero.tsx`, `ArtistPassportPage.tsx`).
+- **Depends on:** owner answers to Part B (address, state of formation, DMCA agent registration, refund and age choices); attorney approval; ISSUE-1766.
+- **Acceptance:** One approved Terms text rendered by both `/terms` routes, a bumped `STUDIO_TERMS_VERSION`, and existing users asked to accept it at sign-in, verified in production.
+
+### ISSUE-1766: Dormant DMCA policy page lists a made-up agent address and phone number
+
+- **Status:** 🔴 OPEN (2026-12-03)
+- **Severity:** 🟡 MEDIUM (not routed today; publishing it would misstate the designated agent required by 17 U.S.C. § 512(c)(2))
+- **Module:** `packages/renderer/src/modules/legal/pages/LegalPages.tsx` (`DMCAPolicy`)
+- **Evidence:** Read 2026-12-03. The agent block shows "123 Innovation Drive, Suite 400, Detroit, MI 48226" and "(313) 555-0199". `DMCAPolicy` is exported but imported nowhere, so production does not show it. `docs/PRODUCTION_300.md` item 308 is checked as done, but no registration was found.
+- **Fix needed:** Owner registers the agent with the U.S. Copyright Office and supplies the real name, address and phone; replace the placeholders, then route the page and link it from the Terms (draft Section 11).
+- **Acceptance:** The published agent details match the Copyright Office directory entry.
