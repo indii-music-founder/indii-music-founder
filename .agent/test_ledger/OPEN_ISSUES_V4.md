@@ -4943,6 +4943,45 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Remaining:** deploy the two callables and the rules; check the screen with a real signed-in account per `.agent/REAL_USER_AUTHENTICITY.md`.
 - **Acceptance:** §5.3 exit gate: parity with the label-deal screen, integer-only money, every assumption labelled on screen, empty state when inputs are missing.
 
+### ISSUE-1768: P5 work card — collaborator funnel and opt-in benchmarks
+
+- **Status:** 🟡 PARTIAL (2026-12-04, not deployed). Collaborator funnel on `claude/p5-collaborator-funnel` (units 1–3, code-complete); benchmarks on `claude/p5-benchmarks` (the publish guard so far).
+- **Severity:** 🟢 FEATURE (BOS plan §6, phase P5; no money moves)
+- **Module:** `packages/firebase/src/legal/collaborations.ts`, `packages/firebase/src/legal/agreements.ts`, `packages/shared/src/benchmarks/benchmarkGuard.ts`
+- **Evidence:** Checked against the code on 2026-12-04:
+  - A collaborator cannot see anything they signed: agreements are owner-read only, signing links are server-only, and nothing indexes agreements by signer.
+  - The signing page ends at "Signature recorded" with no way into the app.
+  - Payout events name the payee only on `payout.transfer_*`, in the artist's server-only event log.
+  - There is no payee-facing payout setup screen; `StripeConnectOnboarding.tsx` is a stub.
+  - `foundingArtistEvents` has no collaborator source.
+- **Change (benchmark guard, on `claude/p5-benchmarks`):** Shared `summarizeBenchmark`. A metric publishes only with at least 20 contributing artists (configurable upward, never lower) and no single artist above 30% of observations; otherwise it reads "not enough data". Quartiles are nearest-rank integers. `BENCHMARK_CONSENT_VERSION` is `2026-12-04`. No data source is wired yet.
+- **Change (unit 1):** Signing another artist's split sheet now also writes, in the same transaction:
+  - `users/{signerUid}/collaborations/{ownerUid}_{agreementId}`: pointers and the song title only; the signer reads it, only the server writes it.
+  - Once per account, `foundingArtistEvents/{signerUid}_collaborator_signoff` with `source: 'collaborator_signoff'`, the inviting artist's uid and the agreement id; no names or emails.
+  - An owner signing their own line records neither.
+- **Change (unit 2):** `getCollaboratorView` callable (App Check, verified account, Arcjet; reads only; always the caller's own view):
+  - The agreements in the caller's index, each read live from the owner's record. It is shown only while that record still carries this account's signature; otherwise it reads `cancelled` (also after the artist restarts a sheet) or `unavailable`.
+  - Only the caller's own share lines, plus signed and total counts; no other names.
+  - The exact signed text, only for the one agreement asked for.
+  - Payouts from the owners' `payout.transfer_settled` / `payout.transfer_failed` events naming the caller: one line per batch, a settled retry wins, no error text, no other payees. Each payout is labelled with the songs the caller signed for that artist, not the artist's id.
+  - Whether a Stripe payout account is linked to the login (linked is not verified).
+  - At most 50 agreements and 100 payout events per artist; more is reported as truncated.
+- **Change (unit 3):** The collaborator's page at `/collaborations` (standalone, like `/sign`):
+  - The split sheets they signed, each with its status and their own shares.
+  - The exact signed text, loaded on request.
+  - Payouts to them: sent, or failed (the artist can retry).
+  - **Payout setup:** a button starts Stripe onboarding. `createStripeConnectAccount` takes an allowlisted `returnTo: 'collaborations'` and the client follows only `https://*.stripe.com` links; on return, `?payouts=return|refresh` is explained.
+  - "Set up my artist workspace" opens onboarding.
+  - **After signing**, a collaborator sees "See your split sheets and payouts"; `signAgreement` now returns `collaborationId` for collaborators only. An owner signing their own line still just closes the page.
+  - **Signed out**, the sign-in form on `/sign#t=` or `/collaborations` now says why it is there.
+- **Remaining:**
+  - Unit 4: opt-in benchmark consent and guarded aggregation from P4 events.
+  - Unit 5: the admin view showing sample size beside every metric.
+  - Deploy, then check with real accounts per `.agent/REAL_USER_AUTHENTICITY.md`: a new collaborator signs up from a signing link (including email verification and Google sign-in keeping the `#t=` code), signs, opens their page, and starts payout setup.
+  - Stripe leg of payout setup: with the owner's Stripe test keys, in the Stripe test-mode run.
+  - Not built: money held for a collaborator who has no payout account (held amounts sit on the batch record, not in any payee event); routing a returning collaborator-only account to their page instead of the studio.
+- **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.
+
 ### ISSUE-1794: Jev judgments inside agent executions bypass the run's token budget
 
 - **Status:** 🟡 PARTIAL (2026-12-04 — routing and tool judgments repaired on branch `claude/primitives-review-20261204`; the ad-matrix autorater fallback and context-pipeline skill judgments remain)

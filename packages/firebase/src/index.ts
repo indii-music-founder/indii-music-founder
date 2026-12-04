@@ -207,6 +207,8 @@ export {
     getAgreementForSigningCallable as getAgreementForSigning,
     signAgreementCallable as signAgreement,
     voidAgreementCallable as voidAgreement,
+    // BOS plan §6.1: a collaborator's signed agreements and payouts
+    getCollaboratorViewCallable as getCollaboratorView,
 } from './legal/agreementCallables';
 export { verifyMechanicalLicense, searchSongfile, requestMechanicalLicense } from './legal/mechanicalLicense';
 

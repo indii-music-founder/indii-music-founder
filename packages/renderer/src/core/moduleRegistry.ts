@@ -78,6 +78,7 @@ export const HIDDEN_MODULE_REASONS: Partial<Record<ModuleId, string>> = {
     'video-popout': 'video popout window',
     'founders-portal': 'post-checkout deep link',
     'sign': 'single-use signing link (/sign#t=…)',
+    'collaborations': 'collaborator page, reached after signing (/collaborations)',
     // Deliberate, prominent dedicated entry ("Back the Vision") — avoid a duplicate.
     'founders-checkout': 'dedicated founders CTA',
 };
@@ -123,6 +124,7 @@ const REGISTRY: Record<ModuleId, ModuleRegistryEntry> = {
     'founders-checkout': { id: 'founders-checkout', label: 'Back the Vision', group: 'Founders', icon: Gem },
     'founders-portal': { id: 'founders-portal', label: 'Founder Portal', group: 'Founders', icon: Gem },
     'sign': { id: 'sign', label: 'Sign Split Sheet', group: 'Tools', icon: FileText },
+    'collaborations': { id: 'collaborations', label: 'Your Split Sheets', group: 'Tools', icon: FileText },
     // Hidden-only entries (kept so the Record covers every ModuleId at compile time).
     'campaign': { id: 'campaign', label: 'Campaign Manager', group: "Manager's Office", icon: Target },
     'observability': { id: 'observability', label: 'Observability', group: 'Tools', icon: Activity },
