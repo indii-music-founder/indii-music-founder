@@ -9,7 +9,7 @@ vi.mock('@/core/store', async () => {
         user: { uid: string; isAnonymous: boolean } | null;
         authLoading: boolean;
         currentModule: string;
-        userProfile: { id: string };
+        userProfile: { id: string; uid?: string; homeModule?: string };
         isNewProfile: boolean;
         setModule: (module: string) => Promise<void>;
     }
@@ -25,7 +25,7 @@ vi.mock('@/core/store', async () => {
 });
 
 import { useStore } from '@/core/store';
-import { useModuleDeepLink, useOnboardingRedirect } from '@/core/hooks/useOnboardingRouting';
+import { useHomeModuleRedirect, useModuleDeepLink, useOnboardingRedirect } from '@/core/hooks/useOnboardingRouting';
 
 type Writable = { setState: (partial: Record<string, unknown>) => void; getState: () => Record<string, unknown> };
 const store = useStore as unknown as Writable;
@@ -100,5 +100,50 @@ describe('useOnboardingRedirect', () => {
         });
         act(() => profileLoaded(true));
         expect(currentModule()).toBe('founders-checkout');
+    });
+});
+
+describe('useHomeModuleRedirect (BOS plan §6.1)', () => {
+    beforeEach(() => {
+        window.history.replaceState(null, '', '/');
+        store.setState({
+            user: { uid: 'collab-1', isAnonymous: false },
+            authLoading: false,
+            currentModule: 'dashboard',
+            userProfile: { id: 'pending' },
+            isNewProfile: false,
+        });
+    });
+
+    it('opens an account born on a signing link on its split sheets, once the profile loads', () => {
+        renderHook(() => useHomeModuleRedirect());
+        expect(currentModule()).toBe('dashboard');
+
+        act(() => store.setState({ userProfile: { id: 'collab-1', uid: 'collab-1', homeModule: 'collaborations' } }));
+        expect(currentModule()).toBe('collaborations');
+
+        // Decided once: the person can open the studio afterwards.
+        act(() => store.setState({ currentModule: 'dashboard' }));
+        expect(currentModule()).toBe('dashboard');
+    });
+
+    it('keeps the studio for other accounts and for a collaborator who chose a workspace', () => {
+        renderHook(() => useHomeModuleRedirect());
+        act(() => store.setState({ userProfile: { id: 'collab-1', uid: 'collab-1', homeModule: 'studio' } }));
+        expect(currentModule()).toBe('dashboard');
+    });
+
+    it('lets a link to any other page win', () => {
+        store.setState({ currentModule: 'finance' });
+        renderHook(() => useHomeModuleRedirect());
+        act(() => store.setState({ userProfile: { id: 'collab-1', uid: 'collab-1', homeModule: 'collaborations' } }));
+        expect(currentModule()).toBe('finance');
+    });
+
+    it('lets a ?module= deep link win', () => {
+        window.history.replaceState(null, '', '/?module=founders-checkout');
+        renderHook(() => useHomeModuleRedirect());
+        act(() => store.setState({ userProfile: { id: 'collab-1', uid: 'collab-1', homeModule: 'collaborations' } }));
+        expect(currentModule()).toBe('dashboard');
     });
 });

@@ -66,9 +66,25 @@ export const CollaboratorPayoutSchema = z.object({
 }).strict();
 export type CollaboratorPayout = z.infer<typeof CollaboratorPayoutSchema>;
 
+/**
+ * Money staged for this collaborator that cannot be sent yet because their
+ * payout account is missing or Stripe still needs details. Nothing is sent to
+ * anyone in that batch until every payee can be paid.
+ */
+export const CollaboratorWaitingPayoutSchema = z.object({
+  payoutPeriod: z.string().max(40),
+  amountMicros: z.number().int().nonnegative(),
+  reason: z.enum(['no_payout_account', 'payout_account_not_ready']),
+  stagedAt: IsoTime,
+  fromSongs: z.array(z.string().max(500)),
+}).strict();
+export type CollaboratorWaitingPayout = z.infer<typeof CollaboratorWaitingPayoutSchema>;
+
 export const CollaboratorViewSchema = z.object({
   agreements: z.array(CollaboratorAgreementSchema),
   payouts: z.array(CollaboratorPayoutSchema),
+  /** Staged amounts waiting on this collaborator's payout setup. */
+  waiting: z.array(CollaboratorWaitingPayoutSchema).default([]),
   /** Whether a Stripe payout account is linked to this login. Linked is not the same as verified by Stripe. */
   payoutAccount: z.enum(['linked', 'not_linked']),
   truncated: z.boolean(),

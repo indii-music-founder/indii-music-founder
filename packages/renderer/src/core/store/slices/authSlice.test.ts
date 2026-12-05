@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createStore, type StoreApi } from 'zustand';
 import { createAuthSlice, AuthSlice } from '@/core/store/slices/authSlice';
 import type { UserCredential } from 'firebase/auth';
-import { signInWithPopup, signOut, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithCredential } from 'firebase/auth';
+import { signInWithPopup, signOut, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, signInWithCredential } from 'firebase/auth';
 import { setDoc } from 'firebase/firestore';
 
 // Mock Firebase Auth
@@ -18,6 +18,7 @@ vi.mock('firebase/auth', () => ({
     createUserWithEmailAndPassword: vi.fn(),
     signInAnonymously: vi.fn(),
     sendPasswordResetEmail: vi.fn(),
+    sendEmailVerification: vi.fn(),
     signInWithCredential: vi.fn(),
 }));
 
@@ -235,6 +236,16 @@ describe('AuthSlice', () => {
             expect(setDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
                 uid: 'new-artist', termsAcceptance: expect.objectContaining({ version: STUDIO_TERMS_VERSION, documentPath: '/terms', method: 'signup_checkbox' }),
             }), { merge: true });
+        });
+        it('sends the verification email as soon as the account exists, and a failure never fails sign-up', async () => {
+            const user = { uid: 'new-artist', email: 'new@example.com' };
+            vi.mocked(createUserWithEmailAndPassword).mockResolvedValueOnce({ user } as UserCredential);
+            vi.mocked(sendEmailVerification).mockRejectedValueOnce(Object.assign(new Error('quota'), { code: 'auth/too-many-requests' }));
+
+            await expect(useStore.getState().signUpWithEmail('new@example.com', 'password123', { version: STUDIO_TERMS_VERSION, accepted: true })).resolves.toBeUndefined();
+
+            expect(sendEmailVerification).toHaveBeenCalledWith(user);
+            expect(useStore.getState().authError).toBeNull();
         });
         it('should call Firebase createUserWithEmailAndPassword', async () => {
             vi.mocked(createUserWithEmailAndPassword).mockResolvedValueOnce({} as unknown as UserCredential);
@@ -459,6 +470,65 @@ describe('AuthSlice', () => {
 
             // Now the logout should have taken effect
             expect(useStore.getState().user).toBeNull();
+        });
+
+        it('refreshes the token before signing in an account whose address was just verified', async () => {
+            const { auth } = await import('@/services/firebase');
+            let authCallback: (user: unknown) => void = () => { };
+            vi.mocked(onAuthStateChanged).mockImplementation((_auth, cb) => {
+                authCallback = cb as (user: unknown) => void;
+                return () => { };
+            });
+            useStore.getState().initializeAuthListener();
+
+            // Firebase reloads the account at start-up (verified) but the cached token still says unverified.
+            let signedInAtRefresh: unknown = 'not refreshed';
+            const verifiedUser = {
+                uid: 'verified-uid',
+                email: 'artist@example.com',
+                emailVerified: true,
+                getIdTokenResult: vi.fn().mockResolvedValue({ claims: { email_verified: false } }),
+                getIdToken: vi.fn(async () => {
+                    signedInAtRefresh = useStore.getState().user;
+                    return 'fresh';
+                }),
+            };
+            (auth as unknown as Record<string, unknown>).currentUser = verifiedUser;
+            authCallback(verifiedUser);
+            await vi.advanceTimersByTimeAsync(500);
+
+            expect(verifiedUser.getIdToken).toHaveBeenCalledWith(true);
+            // Refreshed before the app saw the user, so its first server call carries the verified claim.
+            expect(signedInAtRefresh).toBeNull();
+            expect(useStore.getState().user).toBe(verifiedUser);
+            (auth as unknown as Record<string, unknown>).currentUser = null;
+        });
+
+        it('leaves the E2E mock user\'s token alone', async () => {
+            const { auth } = await import('@/services/firebase');
+            (window as unknown as Record<string, boolean>).FIREBASE_E2E_MOCK = true;
+            let authCallback: (user: unknown) => void = () => { };
+            vi.mocked(onAuthStateChanged).mockImplementation((_auth, cb) => {
+                authCallback = cb as (user: unknown) => void;
+                return () => { };
+            });
+            useStore.getState().initializeAuthListener();
+
+            const mockUser = {
+                uid: 'test-agent-123',
+                email: 'test@indii.com',
+                emailVerified: true,
+                getIdTokenResult: vi.fn().mockResolvedValue({ claims: {} }),
+                getIdToken: vi.fn().mockResolvedValue('mock-id-token'),
+            };
+            (auth as unknown as Record<string, unknown>).currentUser = mockUser;
+            authCallback(mockUser);
+            await vi.advanceTimersByTimeAsync(500);
+
+            expect(mockUser.getIdTokenResult).not.toHaveBeenCalled();
+            expect(mockUser.getIdToken).not.toHaveBeenCalled();
+            expect(useStore.getState().user).toBe(mockUser);
+            (auth as unknown as Record<string, unknown>).currentUser = null;
         });
 
         it('ignores a transient null that arrives while the login debounce is pending', async () => {
