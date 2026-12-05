@@ -85,6 +85,7 @@ describe('buildCollaboratorView (BOS plan §6.1)', () => {
                 ],
             }],
             payouts: [],
+            waiting: [],
             payoutAccount: 'not_linked',
             truncated: false,
         });
@@ -118,6 +119,44 @@ describe('buildCollaboratorView (BOS plan §6.1)', () => {
         expect(JSON.stringify(payouts)).not.toMatch(/stripe said no|99000000|uid-ben/);
     });
 
+    it('shows money waiting on this collaborator\'s payout setup from the latest staging, until a transfer to them is sent', async () => {
+        const { view, docs } = await signedByAda();
+        const events = 'users/owner-1/musicCatalogEvents';
+        const staged = (batch: string, revision: number, at: string, waiting: Array<[string, number, string]>, recipients = ['uid-owner', 'uid-ada', 'uid-ben']) =>
+            docs.set(`${events}/payout.batch_staged:${batch}:${revision}`, {
+                eventType: 'payout.batch_staged',
+                subject: { entityId: `payout_batch:${batch}`, entityType: 'payout_batch' },
+                occurredAt: at,
+                details: {
+                    payoutPeriod: batch === 'pb_1' ? '2026-10' : '2026-11',
+                    revision,
+                    recipientUids: recipients,
+                    waitingPayeeUids: waiting.map(([uid]) => uid),
+                    waitingAmountsMicros: waiting.map(([, amount]) => amount),
+                    waitingAccountStatuses: waiting.map(([, , status]) => status),
+                },
+            });
+        // pb_1: Ada had no account at revision 1, then a restaged revision 2 still waits on Stripe details.
+        staged('pb_1', 1, '2026-11-02T10:00:00.000Z', [['uid-ada', 7_000_000, 'missing'], ['uid-ben', 3_000_000, 'missing']]);
+        staged('pb_1', 2, '2026-11-05T10:00:00.000Z', [['uid-ada', 7_500_000, 'blocked']]);
+        // pb_2: waiting at revision 1, then paid.
+        staged('pb_2', 1, '2026-12-02T10:00:00.000Z', [['uid-ada', 4_000_000, 'missing']]);
+        docs.set(`${events}/settled`, transferEvent('payout.transfer_settled', 'pb_2', 'uid-ada', 1, '2026-12-03T10:00:00.000Z', 4_000_000));
+        // pb_3: Ada was waiting, but the latest revision can pay her.
+        staged('pb_3', 1, '2026-12-01T10:00:00.000Z', [['uid-ada', 1_000_000, 'missing']]);
+        staged('pb_3', 2, '2026-12-04T10:00:00.000Z', []);
+        // pb_4: Ada is not a recipient at all.
+        staged('pb_4', 1, '2026-12-04T11:00:00.000Z', [['uid-ben', 2_000_000, 'missing']], ['uid-owner', 'uid-ben']);
+
+        const { waiting } = await view();
+
+        expect(waiting).toEqual([
+            { payoutPeriod: '2026-10', amountMicros: 7_500_000, reason: 'payout_account_not_ready', stagedAt: '2026-11-05T10:00:00.000Z', fromSongs: ['Water Finds a Way'] },
+        ]);
+        expect(JSON.stringify(waiting)).not.toMatch(/uid-ben|3000000|2000000/);
+        expect((await view('uid-ben')).waiting).toEqual([]);
+    });
+
     it('reports a linked payout account from the login\'s own profile', async () => {
         const { view, docs } = await signedByAda();
         docs.set('users/uid-ada', { stripeConnectAccountId: 'acct_123' });
@@ -138,7 +177,7 @@ describe('buildCollaboratorView (BOS plan §6.1)', () => {
 
     it('is always the caller\'s own view: another account sees nothing, and an index entry the agreement does not back exposes nothing', async () => {
         const { view, docs, agreementId, collaborationId } = await signedByAda();
-        expect(await view('uid-ben')).toEqual({ agreements: [], payouts: [], payoutAccount: 'not_linked', truncated: false });
+        expect(await view('uid-ben')).toEqual({ agreements: [], payouts: [], waiting: [], payoutAccount: 'not_linked', truncated: false });
 
         docs.set(`users/uid-mallory/collaborations/${collaborationId}`, {
             ...docs.get(`users/uid-ada/collaborations/${collaborationId}`),

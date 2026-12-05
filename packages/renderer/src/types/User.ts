@@ -194,6 +194,8 @@ export interface UserProfile {
 
     // Social & Commerce
     accountType: 'fan' | 'artist' | 'label' | 'admin';
+    /** Where the app opens: 'collaborations' for an account born on a signing link, until it chooses a workspace (BOS plan §6.1). */
+    homeModule?: 'collaborations' | 'studio';
     socialStats?: SocialStats;
     shippingAddress?: ShippingAddress;
 

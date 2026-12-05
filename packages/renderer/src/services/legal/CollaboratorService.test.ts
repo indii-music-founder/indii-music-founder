@@ -20,7 +20,8 @@ describe('CollaboratorService', () => {
 
     it('loads the caller\'s view, asking for one agreement only when named', async () => {
         mocks.callable.mockResolvedValue({ data: view });
-        await expect(loadCollaboratorView()).resolves.toEqual(view);
+        // A server from before the waiting list existed still reads, with nothing waiting.
+        await expect(loadCollaboratorView()).resolves.toEqual({ ...view, waiting: [] });
         expect(httpsCallable).toHaveBeenLastCalledWith({}, 'getCollaboratorView');
         expect(mocks.callable).toHaveBeenLastCalledWith({});
         await loadCollaboratorView(`owner-1_agr_${'a'.repeat(40)}`);

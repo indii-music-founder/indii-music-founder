@@ -16,7 +16,7 @@ export interface FakeDocRef {
     create: (data: Data) => Promise<void>;
     update: (data: Data) => Promise<void>;
 }
-interface QuerySpec { path?: string; group?: string; field?: string; value?: unknown; count?: number; after?: string }
+interface QuerySpec { path?: string; group?: string; field?: string; op?: '==' | 'array-contains'; value?: unknown; count?: number; after?: string }
 export interface FakeQuery {
     __query: QuerySpec;
     limit: (count: number) => FakeQuery;
@@ -24,7 +24,7 @@ export interface FakeQuery {
     startAfter: (snap: FakeDocSnap) => FakeQuery;
     get: () => Promise<FakeQuerySnap>;
 }
-export interface FakeCollection extends FakeQuery { doc: (id?: string) => FakeDocRef; where: (field: string, op: '==', value: unknown) => FakeQuery }
+export interface FakeCollection extends FakeQuery { doc: (id?: string) => FakeDocRef; where: (field: string, op: '==' | 'array-contains', value: unknown) => FakeQuery }
 export interface FakeDocSnap { exists: boolean; id: string; ref: FakeDocRef; data: () => Data | undefined; get: (field: string) => unknown }
 export interface FakeQuerySnap { empty: boolean; size: number; docs: FakeDocSnap[] }
 
@@ -51,7 +51,11 @@ export function createFakeFirestore() {
         const matches = [...docs.keys()].sort()
             .filter(path => inScope(query, path))
             .filter(path => query.after === undefined || path > query.after)
-            .filter(path => query.field === undefined || fieldAt(docs.get(path), query.field) === query.value)
+            .filter(path => {
+                if (query.field === undefined) return true;
+                const value = fieldAt(docs.get(path), query.field);
+                return query.op === 'array-contains' ? Array.isArray(value) && value.includes(query.value) : value === query.value;
+            })
             .slice(0, query.count ?? Infinity)
             .map(snapshot);
         return { empty: matches.length === 0, size: matches.length, docs: matches };
@@ -85,7 +89,7 @@ export function createFakeFirestore() {
     const collectionRef = (path: string): FakeCollection => ({
         ...makeQuery({ path }),
         doc: (id?: string) => docRef(`${path}/${id ?? `auto${++autoId}`}`),
-        where: (field: string, _op: '==', value: unknown) => makeQuery({ path, field, value }),
+        where: (field: string, op: '==' | 'array-contains', value: unknown) => makeQuery({ path, field, op, value }),
     });
 
     const commits: Array<Array<[string, string, Data]>> = [];

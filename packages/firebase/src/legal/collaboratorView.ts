@@ -8,6 +8,7 @@ import {
     type CollaboratorShareLine,
     type CollaboratorView,
     type CollaboratorViewRequest,
+    type CollaboratorWaitingPayout,
 } from '@indii/shared';
 import { signerIdFor, type AgreementRecord } from './agreements';
 import { COLLABORATION_SCHEMA_VERSION, type CollaborationRecord } from './collaborations';
@@ -19,8 +20,11 @@ import { COLLABORATION_SCHEMA_VERSION, type CollaborationRecord } from './collab
  * - each owner's live agreement gives the status and this signer's share
  *   lines, and is shown only while it still names this account as the signer;
  * - each owner's `payout.transfer_settled` / `payout.transfer_failed` events
- *   naming this account as payee give the payouts. Other recipients, amounts
- *   and names never leave the server.
+ *   naming this account as payee give the payouts;
+ * - each owner's `payout.batch_staged` events listing this account as a
+ *   recipient give money waiting on this account's payout setup, from the
+ *   latest revision of each batch that has not since paid this account.
+ * Other recipients, amounts and names never leave the server.
  */
 
 type Data = Record<string, unknown>;
@@ -113,6 +117,51 @@ function parseTransferEvent(ownerUid: string, data: Data | undefined, uid: strin
     };
 }
 
+interface StagedEvent {
+    ownerUid: string;
+    batchKey: string;
+    revision: number;
+    waiting: Omit<CollaboratorWaitingPayout, 'fromSongs'> | null;
+}
+
+/** This account's line in a `payout.batch_staged` event; null when the event is malformed or does not list it. */
+function parseStagedEvent(ownerUid: string, data: Data | undefined, uid: string): StagedEvent | null {
+    if (!data || data.eventType !== 'payout.batch_staged' || !isRecord(data.details) || !isRecord(data.subject)) return null;
+    const { details, subject } = data;
+    const { payoutPeriod, revision, recipientUids, waitingPayeeUids, waitingAmountsMicros, waitingAccountStatuses } = details;
+    if (!isText(payoutPeriod, 40) || !Number.isSafeInteger(revision) || !isText(subject.entityId, 200) || !isText(data.occurredAt, 40)) return null;
+    if (!Array.isArray(recipientUids) || !recipientUids.includes(uid)) return null;
+    const batchKey = `${ownerUid}|${subject.entityId}`;
+    const index = Array.isArray(waitingPayeeUids) ? waitingPayeeUids.indexOf(uid) : -1;
+    if (index < 0) return { ownerUid, batchKey, revision: revision as number, waiting: null };
+    const amountMicros = Array.isArray(waitingAmountsMicros) ? waitingAmountsMicros[index] : undefined;
+    if (typeof amountMicros !== 'number' || !Number.isSafeInteger(amountMicros) || amountMicros < 0) return null;
+    const status = Array.isArray(waitingAccountStatuses) ? waitingAccountStatuses[index] : undefined;
+    return {
+        ownerUid,
+        batchKey,
+        revision: revision as number,
+        waiting: {
+            payoutPeriod,
+            amountMicros,
+            reason: status === 'missing' ? 'no_payout_account' : 'payout_account_not_ready',
+            stagedAt: data.occurredAt,
+        },
+    };
+}
+
+/** Per batch, the latest staged revision's waiting line, unless a transfer to this account has since been sent. */
+function stillWaiting(staged: StagedEvent[], transfers: TransferEvent[]): Array<StagedEvent & { waiting: NonNullable<StagedEvent['waiting']> }> {
+    const latest = new Map<string, StagedEvent>();
+    for (const event of staged) {
+        const current = latest.get(event.batchKey);
+        if (!current || event.revision > current.revision) latest.set(event.batchKey, event);
+    }
+    const sent = new Set(transfers.filter(transfer => transfer.payout.state === 'sent').map(transfer => transfer.batchKey));
+    return [...latest.values()].filter((event): event is StagedEvent & { waiting: NonNullable<StagedEvent['waiting']> } =>
+        event.waiting !== null && !sent.has(event.batchKey));
+}
+
 /** One line per batch: a settled transfer is final; otherwise the latest failed attempt. */
 function latestPerBatch(events: TransferEvent[]): TransferEvent[] {
     const byBatch = new Map<string, TransferEvent>();
@@ -153,18 +202,24 @@ export async function buildCollaboratorView(
     });
 
     const owners = [...new Set(entries.map(entry => entry.ownerUid))].sort();
-    const eventPages = await Promise.all(owners.map(ownerUid =>
-        firestore.collection(`users/${ownerUid}/musicCatalogEvents`)
-            .where('details.payeeUid', '==', uid)
-            .limit(MAX_COLLABORATOR_PAYOUT_EVENTS + 1)
-            .get()
-            .then(page => ({ ownerUid, page }))));
+    const eventPages = await Promise.all(owners.map(ownerUid => {
+        const events = firestore.collection(`users/${ownerUid}/musicCatalogEvents`);
+        return Promise.all([
+            events.where('details.payeeUid', '==', uid).limit(MAX_COLLABORATOR_PAYOUT_EVENTS + 1).get(),
+            events.where('details.recipientUids', 'array-contains', uid).limit(MAX_COLLABORATOR_PAYOUT_EVENTS + 1).get(),
+        ]).then(([transferPage, stagedPage]) => ({ ownerUid, transferPage, stagedPage }));
+    }));
     const transfers: TransferEvent[] = [];
-    for (const { ownerUid, page } of eventPages) {
-        if (page.size > MAX_COLLABORATOR_PAYOUT_EVENTS) truncated = true;
-        for (const doc of page.docs.slice(0, MAX_COLLABORATOR_PAYOUT_EVENTS)) {
+    const staged: StagedEvent[] = [];
+    for (const { ownerUid, transferPage, stagedPage } of eventPages) {
+        if (transferPage.size > MAX_COLLABORATOR_PAYOUT_EVENTS || stagedPage.size > MAX_COLLABORATOR_PAYOUT_EVENTS) truncated = true;
+        for (const doc of transferPage.docs.slice(0, MAX_COLLABORATOR_PAYOUT_EVENTS)) {
             const event = parseTransferEvent(ownerUid, doc.data(), uid);
             if (event) transfers.push(event);
+        }
+        for (const doc of stagedPage.docs.slice(0, MAX_COLLABORATOR_PAYOUT_EVENTS)) {
+            const event = parseStagedEvent(ownerUid, doc.data(), uid);
+            if (event) staged.push(event);
         }
     }
     const songsByOwner = new Map<string, string[]>();
@@ -178,12 +233,17 @@ export async function buildCollaboratorView(
         .map(event => ({ ...event.payout, fromSongs: [...(songsByOwner.get(event.ownerUid) ?? [])].sort() }))
         .sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : a.occurredAt > b.occurredAt ? -1 : 0));
 
+    const waiting = stillWaiting(staged, transfers)
+        .map(event => ({ ...event.waiting, fromSongs: [...(songsByOwner.get(event.ownerUid) ?? [])].sort() }))
+        .sort((a, b) => (a.stagedAt < b.stagedAt ? 1 : a.stagedAt > b.stagedAt ? -1 : 0));
+
     const user = userSnap?.exists ? userSnap.data() ?? {} : {};
     const linked = isText(user.stripeConnectAccountId, 200) || isText(user.stripeAccountId, 200);
 
     return CollaboratorViewSchema.parse({
         agreements: agreements.sort((a, b) => (a.signedAt < b.signedAt ? 1 : a.signedAt > b.signedAt ? -1 : 0)),
         payouts,
+        waiting,
         payoutAccount: linked ? 'linked' : 'not_linked',
         truncated,
     });

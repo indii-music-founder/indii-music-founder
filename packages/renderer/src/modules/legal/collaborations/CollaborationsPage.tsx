@@ -159,7 +159,19 @@ function PayoutAccount({ linked, returnState }: { linked: boolean; returnState: 
 }
 
 export default function CollaborationsPage() {
-    const { user, setModule } = useStore(useShallow(state => ({ user: state.user, setModule: state.setModule })));
+    const { user, setModule, userProfile, setUserProfile } = useStore(useShallow(state => ({
+        user: state.user,
+        setModule: state.setModule,
+        userProfile: state.userProfile,
+        setUserProfile: state.setUserProfile,
+    })));
+    // Choosing a workspace makes the studio this account's home from now on (BOS plan §6.1).
+    const setUpWorkspace = () => {
+        if (userProfile && userProfile.uid === user?.uid && userProfile.homeModule !== 'studio') {
+            setUserProfile({ ...userProfile, homeModule: 'studio' });
+        }
+        void setModule('onboarding');
+    };
     const returnState = useMemo(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('payouts')), []);
     const [view, setView] = useState<CollaboratorView | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -216,6 +228,28 @@ export default function CollaborationsPage() {
                         ? <p className="text-sm text-gray-400">You have not signed a split sheet for another artist yet.</p>
                         : <ul className="space-y-3">{view.agreements.map(agreement => <AgreementCard key={agreement.collaborationId} agreement={agreement} />)}</ul>}
                 </Section>
+                {view.waiting.length > 0 && (
+                    <Section title="Waiting for your payout setup">
+                        <ul className="space-y-2">
+                            {view.waiting.map(entry => (
+                                <li key={`${entry.stagedAt}:${entry.payoutPeriod}`} className="rounded-lg border border-amber-400/30 bg-amber-400/5 p-3 text-sm">
+                                    <div className="flex items-center justify-between gap-3">
+                                        <span className="font-semibold tabular-nums">{formatUsdMicros(entry.amountMicros)}</span>
+                                        <span className="text-amber-200 text-xs">
+                                            {entry.reason === 'no_payout_account' ? 'Needs your payout account' : 'Stripe needs more details from you'}
+                                        </span>
+                                    </div>
+                                    <p className="text-xs text-gray-400 mt-1">
+                                        Period {entry.payoutPeriod}{entry.fromSongs.length > 0 ? ` · ${entry.fromSongs.join(', ')}` : ''} · staged {formatDate(entry.stagedAt)}
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+                        <p className="text-xs text-gray-400 mt-2">
+                            Nothing in these payouts is sent to anyone until every person on them can be paid. Once your payout account is ready, the artist's next payout run includes you.
+                        </p>
+                    </Section>
+                )}
                 <Section title="Payouts to you">
                     {view.payouts.length === 0 ? (
                         <p className="text-sm text-gray-400">No payouts yet. Money reaches you when an artist pays out a period with earnings on a sheet you signed.</p>
@@ -241,7 +275,7 @@ export default function CollaborationsPage() {
                 <Section title="Your own music">
                     <div className="rounded-lg border border-white/10 bg-black/30 p-4">
                         <p className="text-sm">Set up your own artist workspace for your releases, splits and payouts.</p>
-                        <button type="button" onClick={() => void setModule('onboarding')} className="mt-3 rounded-lg border border-white/20 px-3 py-1.5 text-sm hover:bg-white/5">
+                        <button type="button" onClick={setUpWorkspace} className="mt-3 rounded-lg border border-white/20 px-3 py-1.5 text-sm hover:bg-white/5">
                             Set up my artist workspace
                         </button>
                     </div>
