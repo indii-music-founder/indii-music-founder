@@ -3077,3 +3077,10 @@ committing.
 - BUG: Earnings ingest accepts any period end `Date.parse` reads and stores it as given; the benchmark reader kept only `YYYY-MM-DD` and skipped the rest without a trace.
 - FIX: The reader turns any parseable period end into its calendar date (the date as written for a timestamp, else its UTC date).
 - PREVENTION: A reader of stored events must accept everything the writer accepts, or the writer must normalize. Test the reader with each form the writer lets through.
+
+## 2026-12-05 — Transfers drawn on a balance nothing funds (UNFUNDED_PLATFORM_TRANSFER)
+
+**SEVERITY:** High (no collaborator could ever be paid, or indii would pay them from its own money; ISSUE-1783)
+- BUG: `executePayoutBatch` created Stripe transfers with no `source_transaction`, so they drew on indii's platform balance. Royalties reach artists through their distributors, not through indii, and nothing put money into that balance. Unit tests could not see it: the transfer API was faked and always succeeded.
+- FIX: Approval stores what collaborators are owed plus card processing; the owner pays it through Stripe Checkout; the webhook marks the batch funded only after re-reading the session and matching owner, amount and currency; execution refuses until then and names the funding charge as each transfer's `source_transaction`. The owner's own share is kept, not transferred.
+- PREVENTION: Before any code moves money out (transfers, payouts, refunds), name where that money came in and check the two are linked (`source_transaction`, a recorded charge). A fake payment API that always succeeds proves the bookkeeping, not that the money exists.

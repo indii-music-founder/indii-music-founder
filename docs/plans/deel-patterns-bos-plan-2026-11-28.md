@@ -1369,6 +1369,24 @@ math as the payout path (Jev p=0.88).
     - 1.1× higher: 0.37 (no hint).
     Answers arrive as `{type: 'noul', noul}`, which the parser reads.
   - Not verified: the deployed `typesafeJudge` path from the app, and real accounts.
+- **2026-12-05 (P1 gap 5, funding collaborator payouts):** on `claude/p1-batch-funding`, ISSUE-1783.
+  - Owner decisions: the artist keeps their own share (their distributor already paid
+    them), and pays collaborators' shares by card with Stripe's fee added on top, so each
+    collaborator receives exactly their signed share.
+  - Staging marks the owner `kept_by_owner` (no Stripe account needed); approval records
+    the owner as `kept` and stores `funding` (owed cents, card processing, total).
+  - `createPayoutFundingCheckout` opens Stripe Checkout; the webhook's
+    `recordPayoutBatchFunding` re-reads the session from Stripe and marks the batch
+    funded only on an exact match (else `mismatch`, nothing sent);
+    `onPayoutBatchFunded` sends the transfers, each with the funding charge as
+    `source_transaction`. Execution refuses until funded.
+  - Finance panel: "Kept by you", "Pay collaborators $X + $Y card processing", the
+    return notice, a mismatch warning.
+  - Known limits: fees above 2.9% + 30¢ are absorbed by indii; no automatic reversal
+    if the funding charge is refunded or disputed after transfers; a duplicate paid
+    session is flagged for a refund by hand; USD only.
+  - Not verified: any real Stripe call (Checkout, `latest_charge`,
+    `source_transaction` transfers). This is the Stripe test-mode run, still last.
 
 ---
 

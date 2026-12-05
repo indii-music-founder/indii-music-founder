@@ -8,13 +8,16 @@ import {
     parseCarries,
     type StagedRecipient,
 } from './stagePayoutBatch.js';
+import { fundingQuote } from './payoutFunding.js';
 import { readStripeAccountId, verifyStripeAccount, type StripeAccountCheck } from './stripeAccounts.js';
 
 /**
  * Owner approval of a staged payout batch (BOS plan §4.2 step 3). Approval is
  * bound to the batch's content hash: it applies only to the exact figures the
  * owner reviewed, and only while nothing they depend on has changed. Approval
- * itself moves no money; executePayoutBatch makes the transfers.
+ * itself moves no money: the owner then funds collaborators' transfers through
+ * Stripe Checkout (payoutFunding.ts), and executePayoutBatch sends them. The
+ * owner's own share is kept and never transferred.
  */
 
 export const APPROVABLE_STATUS = 'staged_pending_approval';
@@ -43,13 +46,15 @@ export class ApprovalRefusal extends Error {
     }
 }
 
-export type TransferState = 'pending' | 'in_flight' | 'settled' | 'failed';
+/** `kept`: the owner's own share, which stays with them and is never transferred. */
+export type TransferState = 'pending' | 'in_flight' | 'settled' | 'failed' | 'kept';
 
 /** One payee's transfer, stored on the batch under transfers.{payeeUid}. */
 export interface PayeeTransfer {
     payeeUid: string;
     role: 'owner' | 'collaborator';
-    stripeAccountId: string;
+    /** Null for the owner's kept share. */
+    stripeAccountId: string | null;
     amountMicros: number;
     amountCents: number;
     state: TransferState;
@@ -93,7 +98,8 @@ export function recomputeContentHash(data: FirebaseFirestore.DocumentData): stri
 export function transfersFor(recipients: readonly StagedRecipient[]): Record<string, PayeeTransfer> {
     const transfers: Record<string, PayeeTransfer> = {};
     recipients.forEach(recipient => {
-        if (!recipient.stripeAccountId || recipient.accountStatus !== 'verified') {
+        const kept = recipient.role === 'owner' && recipient.accountStatus === 'kept_by_owner';
+        if (!kept && (!recipient.stripeAccountId || recipient.accountStatus !== 'verified')) {
             throw new ApprovalRefusal('PAYEE_NOT_READY', `Payee ${recipient.uid} has no verified Stripe account on this batch. Stage the batch again once they finish Stripe onboarding.`);
         }
         if (!Number.isSafeInteger(recipient.amountMicros) || recipient.amountMicros <= 0 || recipient.amountMicros % MICROS_PER_CENT !== 0) {
@@ -103,10 +109,10 @@ export function transfersFor(recipients: readonly StagedRecipient[]): Record<str
         transfers[recipient.uid] = {
             payeeUid: recipient.uid,
             role: recipient.role,
-            stripeAccountId: recipient.stripeAccountId,
+            stripeAccountId: kept ? null : recipient.stripeAccountId,
             amountMicros: recipient.amountMicros,
             amountCents: recipient.amountMicros / MICROS_PER_CENT,
-            state: 'pending',
+            state: kept ? 'kept' : 'pending',
             attempt: 1,
         };
     });
@@ -144,7 +150,7 @@ export async function approvePayoutBatch(
 
     // Ask Stripe again: an account can lose payouts (or owe tax details)
     // between staging and approval. One payee at a time, for rate limits.
-    const recipients = storedRecipients(firstData);
+    const recipients = storedRecipients(firstData).filter(recipient => recipient.accountStatus !== 'kept_by_owner');
     for (const recipient of recipients) {
         const current = await readStripeAccountId(firestore, recipient.uid);
         if (!current || current !== recipient.stripeAccountId) {
@@ -190,6 +196,8 @@ export async function approvePayoutBatch(
             approvedBy: ownerUid,
             approvedAt: nowIso,
             transfers,
+            // What the owner pays by card before anything is sent.
+            funding: fundingQuote(transfers),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         // Approval makes the batch final, so its carry-outs become the balances.
