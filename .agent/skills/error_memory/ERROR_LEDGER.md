@@ -3042,3 +3042,10 @@ committing.
 - BUG: Firebase reloads the account at start-up, so `user.emailVerified` turns true after the link is opened, but the cached ID token keeps `email_verified: false` for up to an hour. Server checks read the token.
 - FIX: On a confirmed sign-in whose account is verified, compare `getIdTokenResult().claims.email_verified`; if false, `getIdToken(true)` before setting the user (`utils/verifiedEmailToken.ts`).
 - PREVENTION: Any client flag that a server check reads from the token (verification, custom claims) needs a token refresh where it changes. Test real flows against the auth emulator: mocks hand back whatever `emailVerified` the test sets.
+
+## 2026-12-05 — Local timeout read as a proxy outage (LOCAL_TIMEOUT_GLOBAL_COOLDOWN)
+
+**SEVERITY:** Medium (one slow advisory judgment turned off every Jev judgment in the renderer for five minutes; found by review on PR #1121)
+- BUG: `invokeTypesafeJudge` raced the callable against its own `timeoutMs` and rejected with a plain `Error`. `noteJudgmentFailure` scopes the cooldown only for `functions/deadline-exceeded` (and invalid-argument/internal), so a local timeout opened the shared cooldown. The Boardroom judgments (3 s timeout) and the budget plausibility hint (5 s) both hit it.
+- FIX: The local timeout rejects with `code: 'functions/deadline-exceeded'`, the same code as the callable's own timeout.
+- PREVENTION: An error a helper raises in place of the SDK must carry the code the SDK would have given; a classifier keyed on codes will put a code-less error in the worst bucket. Test the timeout path through the real helper, not a hand-built error.

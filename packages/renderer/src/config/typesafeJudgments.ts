@@ -282,7 +282,11 @@ export async function invokeTypesafeJudge(
                 executeCall(),
                 new Promise<never>((_resolve, reject) => {
                     if (timeoutMs && timeoutMs > 0) {
-                        timeoutId = setTimeout(() => reject(new Error(`TypeSafe judge timed out after ${timeoutMs}ms`)), timeoutMs);
+                        // Carry the callable's own timeout code, so a slow judgment cools down only its own scope.
+                        timeoutId = setTimeout(() => reject(Object.assign(
+                            new Error(`TypeSafe judge timed out after ${timeoutMs}ms`),
+                            { code: 'functions/deadline-exceeded' },
+                        )), timeoutMs);
                     }
                     if (signal) {
                         onAbort = () => reject(new Error('Aborted'));
