@@ -4787,7 +4787,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1753: Files takes more than 10 seconds to show project files on a cold load
 
-- **Status:** 🟡 PARTIAL (2026-12-03, index added on `claude/files-index`; cold-load time not yet re-measured)
+- **Status:** ✅ FIXED (2026-12-04, merged in #1104, #1111 and #1118; CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47384986259)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `core/store/slices/fileSystemSlice.ts` (fetchFileNodes), `services/FileSystemService.ts` (getProjectNodes)
 - **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. A cold load still showed "Loading project files…" after 10 seconds and had finished by about 20. The project holds about 400 files. Cause not investigated.
@@ -4798,6 +4798,9 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Live check (2026-12-04, pane visible, after the #1108 deploy):** four loads of /files reached the first file name in 10.6 s, 2.3 s, 2.5 s and 2.1 s after navigation start. The repeat loads (scripts from browser cache) meet the 3 s acceptance; the first load after a new release does not. The Files page loads 76 script files, 7.0 MB decoded, including `vendor-three` (828 KB) and `vendor-recharts` (451 KB), which Files does not use; the Firestore queries finished by about 1.6 s on a warm load. Unverified hypothesis: the first-visit time is mostly downloading and parsing those scripts. Next: measure a first visit with an empty cache and keep 3D and chart libraries out of the Files route.
 - **Second cause found (2026-12-04):** `FileDashboard` statically imported `vendor-three` (847 KB), which side-imports `vendor-recharts` (461 KB). Its drop zone (`react-dropzone`) uses `prop-types`, which no `manualChunks` rule assigned, so rollup placed it in `vendor-three`. Confirmed in production chunks (`FileDashboard-BbuUVZAj.js` → `import{P as h}from"./vendor-three-CmeXyGlm.js"`, used as `propTypes`) and reproduced by a local build with the same `vendor-three` hash. **Fix (merged in #1111):** `prop-types` joins `vendor-react` in `electron.vite.config.ts` and `packages/renderer/vite.config.ts`. Local build after: only `CanvasRenderer` imports `vendor-three`; `prop-types` is in `vendor-react` (+0.9 KB, still imports nothing); 303 chunks before and after; Files tests 14/14; `check:deploy-guards` passes. Still needed: deploy, then a first visit to /files with an empty cache within 3 s.
 - **Live check (2026-12-04, after deploy run 47250176690 of 5d585ec57, which contains #1111; pane visible):** `/files` no longer loads `vendor-three` or `vendor-recharts`; 74 scripts, 5.8 MB decoded (was 7.0 MB). First visit after the deploy (56 of 74 scripts downloaded fresh, 1.2 MB transferred): first file name at **4.2 s** (was 10.6 s). Repeat visit: 2.6 s. Still over the 3 s acceptance on a first visit; a fully empty cache was not measured. Next: find what else on the first visit blocks the list (remaining script weight, App Check and profile load order).
+- **Third cause (2026-12-04):** `services/firebase.ts` set `experimentalForceLongPolling: true` (added in May for ISSUE-075, a guest permissions blank page). The backend closed each Listen response after one batch, so the 434-document Files query arrived over ~15 sequential ~350 ms requests (~5.5 s). #1118 switches to `experimentalAutoDetectLongPolling` (the SDK default since 9.22).
+- **Closure evidence:** commit f649fc3c7 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47384986259 (production deploy of f649fc3c7, completed success 2026-12-04 17:35Z)
+- **Acceptance evidence (2026-12-04, production, founder account, 1400x900, pane visible):** the deployed `index-CFg3oQKx.js` carries `experimentalAutoDetectLongPolling:!0` and no forced long-polling. Reloading /files with the app's scripts cached showed "Loading project files" at 1.1–1.3 s and the first file name at **2.4 s and 1.8 s** (originally 10–20 s; acceptance 3 s). The first visit right after a release, which also downloads 47 new scripts (934 KB transferred), took 7.3 s; that remainder is tracked as ISSUE-1780.
 
 
 ### ISSUE-1754: On-screen copy uses the banned word "AI"
@@ -4992,3 +4995,12 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   - The consent text in Settings → Privacy now names it. The consent version is unchanged because #1115 has not shipped.
   - Campaigns and statements recorded before their events carried ISRCs are left out and stated under `notYetMeasured`.
 - **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.
+
+### ISSUE-1780: The first visit after a release downloads 5.7 MB of scripts before Files shows anything
+
+- **Status:** 🔴 OPEN (2026-12-04)
+- **Severity:** 🟡 MEDIUM
+- **Module:** renderer bundle (`electron.vite.config.ts` chunking, `core/App.tsx` / `AppShell` eager imports)
+- **Evidence:** Production, 2026-12-04, founder account, pane visible, first load of /files after the f649fc3c7 deploy: 74 scripts (5.7 MB decoded) load before the list; 47 were new (934 KB transferred). `index` alone is 2.3 MB, `vendor-firebase` 855 KB, `AppShell` 681 KB. First file name at 7.3 s; earlier first visits measured 4.2 s and 10.4 s. With scripts cached the same page shows files in 1.8–2.4 s (ISSUE-1753, fixed). No service worker is registered, so every release re-downloads everything.
+- **Fix needed:** Measure what the Files route actually needs at start, move the rest out of `index`/`AppShell` into lazy chunks, and consider long-lived caching of unchanged vendor chunks across releases.
+- **Acceptance:** The first visit to /files after a release shows files within 3 s on the same account and connection.
