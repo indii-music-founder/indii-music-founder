@@ -4997,6 +4997,9 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   - New metric `ad_outcome_band` (unit `band`). Per promoted ISRC and currency, once its first commitment is 90 days old, it bands net earnings on that ISRC against all committed budget. Earnings count from statements in the campaign's currency whose period ends on or after the first commitment. The five bands (`AD_OUTCOME_BANDS`, shared) run from "Nothing earned yet" to "Two times the spend or more". An ISRC that a truncated statement may have left out is skipped. It goes through the same guard; the admin card shows band names, never ratios or amounts.
   - The consent text in Settings → Privacy now names it. The consent version is unchanged because #1115 has not shipped.
   - Campaigns and statements recorded before their events carried ISRCs are left out and stated under `notYetMeasured`.
+- **Review fixes (2026-12-05, PR #1115):**
+  - The admin dashboard now starts App Check (studio reCAPTCHA Enterprise key). Without it, production refused `getBenchmarkReport` and the existing founding-artist admin callables. Deploy step: the dashboard's host must be on that key's allowed domains.
+  - `ad_spend_committed_per_release` counts USD commitments only; other currencies are left out, not converted, and the report says so.
 - **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.
 
 ### ISSUE-1780: The first visit after a release downloads 5.7 MB of scripts before Files shows anything

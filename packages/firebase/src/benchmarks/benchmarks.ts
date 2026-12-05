@@ -38,7 +38,11 @@ export const MAX_BENCHMARK_EVENTS_PER_TYPE = 500;
 const ARTIST_READ_CONCURRENCY = 10;
 
 /** Plan items the events cannot answer yet; the report states them instead of estimating. */
+/** Ad spend per release is reported in this currency only; commitments in others are not converted and are left out. */
+export const AD_SPEND_REPORT_CURRENCY = 'USD';
+
 export const BENCHMARK_NOT_YET_MEASURED = [
+    `Ad spend per release counts ${AD_SPEND_REPORT_CURRENCY} commitments only; commitments in other currencies are left out, not converted.`,
     'Ad outcome bands leave out campaigns and earnings statements recorded before their events carried ISRCs (2026-12-04); those are not rebuilt from other records.',
 ];
 
@@ -155,11 +159,13 @@ export function timesToFullySigned(events: readonly BenchmarkEvent[]): number[] 
     return values;
 }
 
-/** Per release with committed ad spend: the total committed, in cents. */
+/** Per release with committed ad spend in `AD_SPEND_REPORT_CURRENCY`: the total committed, in cents. */
 export function adSpendPerRelease(events: readonly BenchmarkEvent[]): number[] {
     const totals = new Map<string, number>();
     for (const event of events) {
         if (event.eventType !== 'ad_spend.committed') continue;
+        const currency = typeof event.details?.currency === 'string' ? event.details.currency.trim().toUpperCase() : '';
+        if (currency !== AD_SPEND_REPORT_CURRENCY) continue;
         const releaseId = event.details?.releaseId;
         const cents = event.details?.committedCents;
         if (typeof releaseId !== 'string' || !releaseId || typeof cents !== 'number' || !Number.isSafeInteger(cents) || cents <= 0) continue;

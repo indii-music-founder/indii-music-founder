@@ -3042,3 +3042,17 @@ committing.
 - BUG: Firebase reloads the account at start-up, so `user.emailVerified` turns true after the link is opened, but the cached ID token keeps `email_verified: false` for up to an hour. Server checks read the token.
 - FIX: On a confirmed sign-in whose account is verified, compare `getIdTokenResult().claims.email_verified`; if false, `getIdToken(true)` before setting the user (`utils/verifiedEmailToken.ts`).
 - PREVENTION: Any client flag that a server check reads from the token (verification, custom claims) needs a token refresh where it changes. Test real flows against the auth emulator: mocks hand back whatever `emailVerified` the test sets.
+
+## 2026-12-05 — Callable checks App Check, client never sends it (CLIENT_WITHOUT_APP_CHECK)
+
+**SEVERITY:** High (every admin callable from the dashboard would be refused in production: the new Benchmarks tab and the existing founding-artist invite/update actions; found by review on PR #1115)
+- BUG: `validateAppCheckV2` rejects a callable request with no App Check token whenever enforcement is on (production). The admin dashboard's `src/firebase.ts` set up only App, Auth and Functions, so it never sent one. Unit tests could not see it: `ENFORCE_APP_CHECK` is off under Vitest and the client calls were mocked.
+- FIX: The dashboard starts App Check with the studio's reCAPTCHA Enterprise key (`VITE_FIREBASE_APP_CHECK_KEY`, read from the repo-root `.env`) and warns when it is missing. The dashboard's host must be on that key's allowed domains.
+- PREVENTION: When a new client (a second app, a dashboard, a worker) calls a callable, check that it initializes App Check if the callable calls `validateAppCheckV2`. Do not count a callable as working until a real deployed client has called it.
+
+## 2026-12-05 — Money summed across currencies (CROSS_CURRENCY_SUM)
+
+**SEVERITY:** Medium (the ad-spend benchmark would add USD and EUR commitments and show the total as USD; found by review on PR #1115)
+- BUG: `adSpendPerRelease` summed `committedCents` by release, ignoring the event's `currency`; the dashboard formats every `cents` value as USD.
+- FIX: The metric counts USD commitments only (`AD_SPEND_REPORT_CURRENCY`); others are left out, not converted, and the report says so under `notYetMeasured`.
+- PREVENTION: Any sum, percentile or comparison of money must key on currency or filter to one; a formatter that assumes a currency means the data must be in it.

@@ -23,8 +23,8 @@ function lifecycle(master: string, to: string, occurredAt: string, lifecycleVers
 function agreement(id: string, eventType: string, occurredAt: string): BenchmarkEvent {
     return { eventType, subject: { entityId: `agreement:${id}` }, occurredAt, details: {} };
 }
-function adSpend(releaseId: string, committedCents: number, occurredAt = '2026-11-01T00:00:00.000Z'): BenchmarkEvent {
-    return { eventType: 'ad_spend.committed', subject: { entityId: 'campaign:c' }, occurredAt, details: { releaseId, committedCents } };
+function adSpend(releaseId: string, committedCents: number, occurredAt = '2026-11-01T00:00:00.000Z', currency = 'USD'): BenchmarkEvent {
+    return { eventType: 'ad_spend.committed', subject: { entityId: 'campaign:c' }, occurredAt, details: { releaseId, committedCents, currency } };
 }
 
 /** An ad commitment promoting one ISRC, as `ad_spend.committed` records it. */
@@ -132,8 +132,18 @@ describe('benchmark metrics from domain events', () => {
             adSpend('r2', 0),
             adSpend('r3', -5),
             adSpend('r4', 1.5),
-            { eventType: 'ad_spend.committed', details: { committedCents: 100 } },
+            { eventType: 'ad_spend.committed', details: { committedCents: 100, currency: 'USD' } },
         ])).toEqual([12_500]);
+    });
+
+    it('counts only USD commitments, never adding or converting other currencies', () => {
+        expect(adSpendPerRelease([
+            adSpend('r1', 10_000),
+            adSpend('r1', 10_000, undefined, 'EUR'),
+            adSpend('r2', 5_000, undefined, 'eur'),
+            adSpend('r3', 7_000, undefined, ' usd '),
+            { eventType: 'ad_spend.committed', details: { releaseId: 'r4', committedCents: 100 } },
+        ])).toEqual([10_000, 7_000]);
     });
 });
 
@@ -285,7 +295,7 @@ describe('benchmark report (BOS plan §6.3 exit gate)', () => {
         expect(metric(report.metrics, 'ad_spend_committed_per_release').summary)
             .toMatchObject({ status: 'not_enough_data', reason: 'one_artist_dominates', contributingArtists: 20, observations: 39 });
         expect(JSON.stringify(report)).not.toMatch(/artist-\d/);
-        expect(report.notYetMeasured).toHaveLength(1);
+        expect(report.notYetMeasured).toHaveLength(2);
     });
 
     it('says the report is truncated when an artist has more events than one read takes', async () => {
