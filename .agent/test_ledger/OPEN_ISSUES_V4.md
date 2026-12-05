@@ -4941,7 +4941,11 @@ User changed active objective to fix/finish ALL media tools, superseding discove
     - the owner's share of actual net against the plan's costs;
     - caveats: unreconciled lines, no ISRC, committed is not delivered spend.
   - The panel can put committed ad spend into the plan as paid lines.
-- **Not built:** the optional Jev plausibility hint (§5.2, advisory only).
+- **Change (Jev plausibility hint, §5.2, on `claude/p3-plausibility-hint`):** `config/budgetAssumptionJudgments.ts` (`judgeBudgetAssumptionPlausibility`, one `noul` question). It lives outside the allowlisted `typesafeJudgments.ts` and reuses its `invokeTypesafeJudge`, `judgmentsAvailable` and `noteJudgmentFailure`.
+  - It looks only at a per-stream rate the artist typed as their own estimate, and only against their own statement rate. It needs at least 1,000 streams of history; without that it says nothing.
+  - Deterministic baseline first: an estimate three or more times above or below the artist's rate is flagged, in integers. Jev refines it: at least 0.7 flags, at most 0.3 clears (a stated reason, such as a sync fee, can explain the difference), anything between keeps the baseline. A failure or malformed answer keeps the baseline and starts the cooldown. Calls are debounced 800 ms with a 5 s timeout.
+  - The planner shows "Check this estimate: about N× higher/lower than your own statements ($X per stream)…" under the estimate. The number stays as typed and is saved as typed; nothing is substituted.
+  - Evidence: module 6/6 and planner 10/10 tests. Live Jev, sent the exact question (2026-12-04), gave 0.90 for 5× above and for 4× below with "My guess", 0.51 for 2.25× with a sync-fee reason, and 0.37 for 1.1×. The deployed app path is not yet checked.
 - **Merge reconciliation (2026-12-04):** Renumbered from ISSUE-1764 because the onboarding-redirect fix on `main` independently used that ID; both findings are retained.
 - **Remaining:** deploy the two callables and the rules; check the screen with a real signed-in account per `.agent/REAL_USER_AUTHENTICITY.md`.
 - **Acceptance:** §5.3 exit gate: parity with the label-deal screen, integer-only money, every assumption labelled on screen, empty state when inputs are missing.

@@ -5,6 +5,8 @@ import { BudgetPlanDocumentSchema } from '@indii/shared';
 import { ReleaseBudgetPlanner } from '@/modules/finance/components/ReleaseBudgetPlanner';
 
 const mocks = vi.hoisted(() => ({ getPlan: vi.fn(), getHistory: vi.fn(), save: vi.fn(), fetchReleases: vi.fn() }));
+// Jev refinement is off here, so the plausibility hint is the deterministic baseline.
+vi.mock('@/config/typesafeJudgments', () => ({ judgmentsAvailable: () => false, invokeTypesafeJudge: vi.fn(), noteJudgmentFailure: vi.fn() }));
 vi.mock('@/services/finance/BudgetPlanService', async importOriginal => ({
     ...(await importOriginal<typeof import('@/services/finance/BudgetPlanService')>()),
     getBudgetPlan: mocks.getPlan,
@@ -119,6 +121,27 @@ describe('ReleaseBudgetPlanner', () => {
         fireEvent.change(screen.getByLabelText('Cost 1 source'), { target: { value: 'actual' } });
         expect(screen.getByText('Built on paid and quoted figures')).toBeInTheDocument();
         expect(screen.getByText('100,000 streams')).toBeInTheDocument();
+    });
+
+    it('hints when the artist’s own estimate is far from their statements, and still uses the number as typed', async () => {
+        mocks.getHistory.mockResolvedValue({ perStreamMicros: 4_000, streams: 250_000, netMicros: 1_000_000_000, records: 30, unreviewedRecords: 0, truncated: false });
+        mocks.save.mockResolvedValue({ releaseId: 'rel_1', revision: 1, changed: true, summary: {} });
+        render(<ReleaseBudgetPlanner />);
+        await chooseRelease();
+        await waitFor(() => expect(screen.getByLabelText(/From your statements/)).not.toBeDisabled());
+        fillBudget();
+        fireEvent.change(screen.getByLabelText('Per-stream estimate in dollars'), { target: { value: '0.02' } });
+
+        const hint = await screen.findByRole('note', { name: 'Check this estimate' });
+        expect(hint).toHaveTextContent('about 5.0× higher than your own statements ($0.004 per stream)');
+        expect(screen.getByLabelText('Per-stream estimate in dollars')).toHaveValue('0.02');
+
+        fireEvent.click(screen.getByRole('button', { name: /Save budget/ }));
+        await waitFor(() => expect(mocks.save).toHaveBeenCalled());
+        expect(mocks.save.mock.calls[0]![0].budget.revenue).toEqual({ perStreamMicros: 20_000, source: 'user_estimate', assumptionLabel: 'Spotify, my guess' });
+
+        fireEvent.change(screen.getByLabelText('Per-stream estimate in dollars'), { target: { value: '0.005' } });
+        await waitFor(() => expect(screen.queryByRole('note', { name: 'Check this estimate' })).toBeNull());
     });
 
     it('loads a saved plan, and shows the server’s reason when it changed elsewhere', async () => {

@@ -25,6 +25,9 @@ vi.mock('@/config/featureFlags', () => ({
 }));
 
 import {
+    invokeTypesafeJudge,
+    judgmentsAvailable,
+    noteJudgmentFailure,
     judgeTransientError,
     JUDGMENT_FAILURE_COOLDOWN_MS,
     __resetJudgmentCooldownForTests,
@@ -82,6 +85,25 @@ describe('judgment failure cooldown', () => {
             }
         },
     );
+
+    it('cools down only the slow scope when the local timeout fires', async () => {
+        vi.useFakeTimers();
+        try {
+            mocks.httpsCallable.mockReturnValue(() => new Promise(() => {}));
+            const pending = invokeTypesafeJudge({ state: {}, questions: {} }, undefined, { timeoutMs: 5_000 });
+            const settled = pending.then(() => null, (error: unknown) => error);
+            await vi.advanceTimersByTimeAsync(5_000);
+            const error = await settled;
+            expect(error).toMatchObject({ code: 'functions/deadline-exceeded' });
+
+            noteJudgmentFailure(error, 'slow judgment', 'slowScope');
+            expect(judgmentsAvailable('slowScope')).toBe(false);
+            expect(judgmentsAvailable('otherScope')).toBe(true);
+            expect(judgmentsAvailable()).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 
     it('resumes judgment calls after the cooldown expires', async () => {
         vi.useFakeTimers();
