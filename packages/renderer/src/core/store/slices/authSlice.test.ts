@@ -504,6 +504,33 @@ describe('AuthSlice', () => {
             (auth as unknown as Record<string, unknown>).currentUser = null;
         });
 
+        it('leaves the E2E mock user\'s token alone', async () => {
+            const { auth } = await import('@/services/firebase');
+            (window as unknown as Record<string, boolean>).FIREBASE_E2E_MOCK = true;
+            let authCallback: (user: unknown) => void = () => { };
+            vi.mocked(onAuthStateChanged).mockImplementation((_auth, cb) => {
+                authCallback = cb as (user: unknown) => void;
+                return () => { };
+            });
+            useStore.getState().initializeAuthListener();
+
+            const mockUser = {
+                uid: 'test-agent-123',
+                email: 'test@indii.com',
+                emailVerified: true,
+                getIdTokenResult: vi.fn().mockResolvedValue({ claims: {} }),
+                getIdToken: vi.fn().mockResolvedValue('mock-id-token'),
+            };
+            (auth as unknown as Record<string, unknown>).currentUser = mockUser;
+            authCallback(mockUser);
+            await vi.advanceTimersByTimeAsync(500);
+
+            expect(mockUser.getIdTokenResult).not.toHaveBeenCalled();
+            expect(mockUser.getIdToken).not.toHaveBeenCalled();
+            expect(useStore.getState().user).toBe(mockUser);
+            (auth as unknown as Record<string, unknown>).currentUser = null;
+        });
+
         it('ignores a transient null that arrives while the login debounce is pending', async () => {
             // Regression: a token-refresh null blip landing inside the 500ms
             // login debounce used to fall through to the steady-state branch,

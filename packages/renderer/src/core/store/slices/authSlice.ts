@@ -500,7 +500,7 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
                 debounceTimer = setTimeout(async () => {
                     // A just-verified address must reach the server before the first call.
                     const pending = auth.currentUser || user;
-                    if (mayHaveStaleVerificationClaim(pending)) await refreshTokenIfEmailNewlyVerified(pending);
+                    if (!isE2EMock && mayHaveStaleVerificationClaim(pending)) await refreshTokenIfEmailNewlyVerified(pending);
                     const currentUser = auth.currentUser || user;
                     if (currentUser) {
                         logger.info('[Auth] Confirmed login after debounce. Setting authLoading to false.');
@@ -550,7 +550,8 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
             }
 
             logger.info(`[Auth] Steady state reached. Setting authLoading to false. User: ${user ? user.uid : 'null'}`);
-            if (user && mayHaveStaleVerificationClaim(user)) {
+            // The E2E mock user has no real token to refresh.
+            if (user && !isE2EMock && mayHaveStaleVerificationClaim(user)) {
                 await refreshTokenIfEmailNewlyVerified(user);
                 // Another sign-in or sign-out arrived while the token refreshed; it decides.
                 if (auth.currentUser?.uid !== user.uid) return;
