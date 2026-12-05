@@ -1352,6 +1352,23 @@ math as the payout path (Jev p=0.88).
     Publishing wizard needs the `VITE_INGESTION_*` variables (it fails closed by design).
   - Still open: everything behind Arcjet needs either a real key locally or the production
     pass after deploy; the Stripe leg waits for the Stripe test-mode run.
+- **2026-12-04 (P3 gap, Jev plausibility hint, §5.2):** on `claude/p3-plausibility-hint`.
+  - `judgeBudgetAssumptionPlausibility`, in `config/budgetAssumptionJudgments.ts`, uses one `noul`
+    question.
+  - It compares the artist's own per-stream estimate only with their own statement rate, and only
+    with at least 1,000 streams of history.
+  - Deterministic baseline: an estimate 3× or more away from that rate is flagged. Jev refines it:
+    at least 0.7 flags, at most 0.3 clears, failures keep the baseline. It is advisory: the
+    planner shows a hint beside the artist's own rate and saves their number as typed.
+  - Evidence: module tests 6/6; planner tests 10/10, including the hint and the unchanged saved
+    rate; typecheck, lint, file-size, test-quality.
+  - Live Jev, sent the module's exact question against a 250,000-stream history at $0.004:
+    - 5× higher, "My guess": noul 0.90 (flags);
+    - 4× lower, "My guess": 0.90 (flags);
+    - 2.25× higher with a sync-fee reason: 0.51 (baseline holds, no hint);
+    - 1.1× higher: 0.37 (no hint).
+    Answers arrive as `{type: 'noul', noul}`, which the parser reads.
+  - Not verified: the deployed `typesafeJudge` path from the app, and real accounts.
 
 ---
 
