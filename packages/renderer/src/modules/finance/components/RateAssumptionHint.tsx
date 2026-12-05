@@ -8,6 +8,7 @@ import {
 } from '@/config/budgetAssumptionJudgments';
 import type { HistoricalRate } from '@/services/finance/BudgetPlanService';
 import type { RateState } from '@/modules/finance/components/releaseBudgetForm';
+import { logger } from '@/utils/logger';
 
 /** Wait for typing to settle before asking Jev. */
 export const RATE_HINT_DEBOUNCE_MS = 800;
@@ -40,8 +41,10 @@ export function RateAssumptionHint({ rate, history }: { rate: RateState; history
         if (!inputs) return;
         let cancelled = false;
         const timer = setTimeout(() => {
-            // Never rejects: any failure returns the baseline.
-            void judgeBudgetAssumptionPlausibility(inputs.estimate, inputs.own).then(hint => { if (!cancelled) setRefined({ key: inputs.key, hint }); });
+            // The judge returns the baseline on any failure; anything that still escapes keeps the baseline shown.
+            judgeBudgetAssumptionPlausibility(inputs.estimate, inputs.own)
+                .then(hint => { if (!cancelled) setRefined({ key: inputs.key, hint }); })
+                .catch((error: unknown) => logger.warn('[RateAssumptionHint] Plausibility check failed; showing the baseline.', error));
         }, RATE_HINT_DEBOUNCE_MS);
         return () => {
             cancelled = true;
