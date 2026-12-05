@@ -3028,3 +3028,17 @@ committing.
 - BUG: `deploy.yml` used `cancel-in-progress: ${{ github.run_attempt == '1' }}`, so every first-attempt push to `main` cancelled the deploy already running. A full deploy takes ~20-25 minutes; parallel agent sessions merged every few minutes, so no deploy finished between 01:37 and 02:25 UTC on 2026-12-03/04, and cancelled runs could stop between the functions, rules, worker and hosting steps.
 - FIX: `cancel-in-progress: false`. GitHub keeps one pending run per concurrency group and replaces it with each newer push, so the running deploy finishes and the newest commit deploys next.
 - PREVENTION: For workflows that change production state, never cancel a running job; let the single pending slot absorb bursts. A `cancelled` deploy right after a merge is expected for the *pending* run only — if the run had already started steps, look here.
+
+## 2026-12-04 — Sign-up stub read as a stored profile (SIGNUP_STUB_READ_AS_PROFILE)
+
+**SEVERITY:** High (new email accounts got no Onboarding, no signing-link home, and lost their profile id: uploads, saves and earnings failed; ISSUE-1781)
+- BUG: `signUpWithEmail` and the auth listener write `users/{uid}` (address, terms, timestamps) before any profile exists. `loadUserProfile` treated "document exists" as "profile exists", so it never created the profile or set `isNewProfile`. Separately, the live listener set `userProfile` to `docSnap.data()`, which has no `id`; `saveProfileToStorage` then skipped every save and upload/catalog code read the artist as signed out. Unit tests passed because they mocked `getProfileFromStorage` as either a full profile or nothing.
+- FIX: `utils/accountStub.ts` recognises a document with only sign-in keys; the load creates the profile for it. The listener adds `id: docSnap.id`, as `getProfileFromStorage` already did.
+- PREVENTION: Same family as PROFILE_PENDING_IS_NOT_NEW_ACCOUNT: "a document exists" is not "a profile exists". When more than one writer touches a document, test the load against what each writer leaves behind, not only the full shape. Any code that maps `docSnap.data()` into a record keyed by `id` must add `id: docSnap.id`.
+
+## 2026-12-04 — Verified address, stale token (VERIFIED_EMAIL_STALE_TOKEN)
+
+**SEVERITY:** High (every callable answered 401 after verification until sign-out; ISSUE-1782)
+- BUG: Firebase reloads the account at start-up, so `user.emailVerified` turns true after the link is opened, but the cached ID token keeps `email_verified: false` for up to an hour. Server checks read the token.
+- FIX: On a confirmed sign-in whose account is verified, compare `getIdTokenResult().claims.email_verified`; if false, `getIdToken(true)` before setting the user (`utils/verifiedEmailToken.ts`).
+- PREVENTION: Any client flag that a server check reads from the token (verification, custom claims) needs a token refresh where it changes. Test real flows against the auth emulator: mocks hand back whatever `emailVerified` the test sets.

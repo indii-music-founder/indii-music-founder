@@ -1315,6 +1315,43 @@ math as the payout path (Jev p=0.88).
     states this.
   - Statement ingest matches tracks only by the hyphen-free ISRC as stored. That is existing
     behavior, noted and unchanged.
+- **2026-12-04 (local test-user pass, sign-up fixes; PR #1119):**
+  - **Pass 1:** Firebase emulators + the real UI on a local-only merge of `main`, #1115,
+    #1119 and #1121. Test users were created through Create Account and verified through
+    the emulator's link.
+    - Passed: sign-up and verification; P3 planner empty state and the hint's silence
+      without statement history; P1 payout review empty state.
+    - Blocked: every Arcjet-protected callable returned 503 (no `ARCJET_KEY` locally),
+      so split-sheet creation, `/collaborations` data, saving a plan, plan vs actual,
+      benchmark consent and the audio upload could not complete.
+    - Failed: a signing-link account reloaded at `/` opened the dashboard (gap 2).
+  - **Root causes, fixed on `claude/p5-collaborator-gaps`:**
+    - ISSUE-1781: the sign-up stub was read as a stored profile, so no profile was created
+      for new email accounts (no Onboarding, no `homeModule`); the live listener dropped
+      the profile id (uploads asked to sign in again, saves skipped); earnings subscribed
+      as `'pending'`.
+    - ISSUE-1782: no verification email at sign-up; a verified address kept getting 401
+      until sign-out because the cached token still said unverified.
+  - **Pass 2 (fix `fc336fb0`, new users artist2 and collab2), all pass:**
+    - A: a new artist lands on Onboarding (`isNewProfile` true, profile id set).
+    - B: a `VERIFY_EMAIL` code exists 3 s after Create Account, without Resend.
+    - C: after opening the link and reloading (no sign-out), calls pass the verified-user
+      check and reach Arcjet (503), including `getCollaboratorView`.
+    - D: the profile id survives the listener; the WAV upload no longer asks to sign in
+      again and stops at `processAudioIngestion` 503; zero "Unauthorized subscribe to
+      earnings".
+    - E: an account created on `/sign#t=…` opens `/collaborations` on a fresh load of `/`;
+      its stored document has `id`, `homeModule: "collaborations"` and the original terms
+      record.
+    - F: a returning account is not sent to Onboarding again.
+  - Unit evidence: renderer `core`, `providers`, `legal`, `onboarding`, `publishing`,
+    `settings`, `services/storage`, `utils`: 151 files, 924 tests; typecheck, eslint,
+    file-size, test-quality and ledger check pass.
+  - Local setup notes: `firebase-tools` sends emulator traffic through `HTTPS_PROXY` and
+    ignores `NO_PROXY`, so start the emulators with the proxy variables unset; the
+    Publishing wizard needs the `VITE_INGESTION_*` variables (it fails closed by design).
+  - Still open: everything behind Arcjet needs either a real key locally or the production
+    pass after deploy; the Stripe leg waits for the Stripe test-mode run.
 
 ---
 

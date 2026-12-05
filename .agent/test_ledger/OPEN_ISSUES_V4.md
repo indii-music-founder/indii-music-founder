@@ -4983,10 +4983,13 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   - `getBenchmarkReport`, for verified `@indii.music` administrators. k comes from the `BENCHMARK_MIN_ARTISTS` param (default 20, never below 20). It reads consenting artists' domain events only: release lead time (first `INGESTED`, then the next `DISTRIBUTION_READY`, per master), time to fully signed (first `agreement.signature_requested` to `agreement.signed`, per agreement), and committed ad spend per release. Each metric passes `summarizeBenchmark`; artist ids never leave memory; read caps set `truncated`.
   - Settings → Privacy: "Contribute to artist benchmarks", off by default; an opt-in under an older version shows as off and asks again.
 - **Change (unit 5):** Founders Portal → Benchmarks tab. Every metric card shows its sample size ("n = X artists · Y observations", or why it is withheld). The client refuses a report whose metrics lack a sample size.
+- **Change (gaps 1–2, on `claude/p5-collaborator-gaps`, PR #1119):**
+  - Money held for a collaborator with no payout account: `payout.batch_staged` carries the waiting payees and amounts as flat arrays; `/collaborations` shows "Waiting for your payout setup" with the amount and reason. Only the caller's own line leaves the server.
+  - An account first created on `/sign` or `/collaborations` is stored with `homeModule: 'collaborations'` and later opens on its split sheets from the default page.
+  - The local test-user pass (2026-12-04, emulators + real UI) found the home did not stick for email sign-ups: the profile was never created because the sign-up stub was read as a profile. Fixed under ISSUE-1781 on the same branch; the verification email and stale-token 401 on the signing path are ISSUE-1782.
 - **Remaining:**
   - Deploy, then check with real accounts per `.agent/REAL_USER_AUTHENTICITY.md`: a new collaborator signs up from a signing link (including email verification and Google sign-in keeping the `#t=` code), signs, opens their page, and starts payout setup.
   - Stripe leg of payout setup: with the owner's Stripe test keys, in the Stripe test-mode run.
-  - Not built: money held for a collaborator who has no payout account (held amounts sit on the batch record, not in any payee event); routing a returning collaborator-only account to their page instead of the studio.
   - Benchmarks: merge #1115, deploy, then a real account turns the opt-in on and off and a real `@indii.music` admin opens the Benchmarks tab (expect "not enough data" until 20 artists opt in).
 - **Change (ad spend against outcome bands, on `claude/p5-benchmarks`):**
   - `ad_spend.committed` events now carry the promoted `isrc`, in the hyphen-free form statements use (`functions/finance/statementIsrc.ts`, shared with plan vs actual).
@@ -5004,3 +5007,28 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence:** Production, 2026-12-04, founder account, pane visible, first load of /files after the f649fc3c7 deploy: 74 scripts (5.7 MB decoded) load before the list; 47 were new (934 KB transferred). `index` alone is 2.3 MB, `vendor-firebase` 855 KB, `AppShell` 681 KB. First file name at 7.3 s; earlier first visits measured 4.2 s and 10.4 s. With scripts cached the same page shows files in 1.8–2.4 s (ISSUE-1753, fixed). No service worker is registered, so every release re-downloads everything.
 - **Fix needed:** Measure what the Files route actually needs at start, move the rest out of `index`/`AppShell` into lazy chunks, and consider long-lived caching of unchanged vendor chunks across releases.
 - **Acceptance:** The first visit to /files after a release shows files within 3 s on the same account and connection.
+
+### ISSUE-1781: New email accounts load the sign-up stub as their profile and then lose the profile id
+
+- **Status:** 🟡 PARTIAL — change on branch `claude/p5-collaborator-gaps` (PR #1119), not merged or deployed (2026-12-04)
+- **Severity:** 🔴 HIGH
+- **Module:** renderer account hydration (`core/store/slices/profileSlice.ts`, `core/store/slices/financeSlice.ts`)
+- **Evidence:** Local test-user pass, 2026-12-04, Firebase emulators + the real UI, accounts created through Create Account and verified through the emulator's link.
+  - `signUpWithEmail` writes `users/{uid}` (address, terms acceptance, timestamps) before the profile exists. `loadUserProfile` read that stub as a stored profile, so a new email account never had its profile created: `isNewProfile` stayed false (no Onboarding) and a signing-link account got no `homeModule` (ISSUE-1768 gap 2 failed: reloading at `/` opened the dashboard).
+  - The live profile listener replaced the profile with `docSnap.data()`, which has no `id` field. From then on uploads said "Sign in again before uploading release files" (`useDDEXRelease.ts`), the Publishing catalog stayed empty, profile saves were skipped without a word (`saveProfileToStorage` needs `id`), and earnings never loaded.
+  - `fetchEarnings` subscribed as the placeholder id `'pending'` during load ("Unauthorized subscribe to earnings").
+- **Change:** `utils/accountStub.ts` recognises a document holding only what sign-in writes; `loadUserProfile` creates the profile for it (keeping address, name, photo and creation time; never rewriting the terms record) and marks it new. The listener keeps `id: docSnap.id`. `fetchEarnings` uses the signed-in account while the profile is the placeholder. Tests: `profileSlice.test.ts` (stub → created, new, signing-link home; fuller document still loads; listener keeps id), `accountStub.test.ts`, `financeSlice.test.ts`.
+- **Acceptance:** On the emulators, a new email account opens Onboarding, keeps its profile id after the live listener fires, can start a release upload without "Sign in again", and an account created on `/sign` opens on `/collaborations` after a reload at `/`. Then the same on production after deploy.
+- **Emulator evidence (2026-12-04, fix `fc336fb0`, new users artist2/collab2 through Create Account):** artist2 landed on Onboarding with `isNewProfile` true and the profile id set; after the live listener fired the id still matched the uid; the WAV upload no longer asked to sign in again (it stopped at `processAudioIngestion` 503, Arcjet without a local key); zero "Unauthorized subscribe to earnings". collab2, created on `/sign#t=…`, opened `/collaborations` on a fresh load of `/`; its `users/{uid}` has `id`, `homeModule: "collaborations"` and the original terms record. Signing back in as artist2 did not reopen Onboarding. Production check still to do.
+
+### ISSUE-1782: Sign-up sends no verification email, and a verified address still gets 401 until sign-out
+
+- **Status:** 🟡 PARTIAL — change on branch `claude/p5-collaborator-gaps` (PR #1119), not merged or deployed (2026-12-04)
+- **Severity:** 🔴 HIGH
+- **Module:** renderer auth (`core/store/slices/authSlice.ts`, `utils/verifiedEmailToken.ts`)
+- **Evidence:** Local test-user pass, 2026-12-04, emulators + real UI.
+  - Create Account sent no verification email; the person had to find Settings → Account & Security → "Resend Verification Email". The signing page still says "check your inbox for the link".
+  - After verifying, every callable returned 401 "A verified signed-in user is required." until sign-out and sign-in. Firebase reloads the account at start-up (`emailVerified` true) but keeps the cached ID token (`email_verified: false`) for up to an hour, and nothing forced a refresh.
+- **Change:** `signUpWithEmail` sends the verification email once the account exists (a failure is logged; sign-up still succeeds). When the auth listener confirms a sign-in whose account is verified but whose token is not, it refreshes the token before the app sees the user (5 s cap; failure keeps the old token). Tests: `authSlice.test.ts`, `verifiedEmailToken.test.ts`.
+- **Acceptance:** On the emulators, Create Account produces a verification link; after opening it and reloading, callables no longer answer 401. Then the same on production after deploy.
+- **Emulator evidence (2026-12-04, fix `fc336fb0`):** a `VERIFY_EMAIL` code for artist2 existed 3 s after Create Account, without Resend. After opening the link and reloading (no sign-out), `getCollaboratorView`, `getSubscription`, `getUsageStats` and `issueStudioExecutorLease` all passed the verified-user check and reached Arcjet (503 without a local key) instead of 401. Production check still to do.
