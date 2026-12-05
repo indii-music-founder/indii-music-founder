@@ -3304,6 +3304,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Benchmark opt-in (BOS plan §6.2) and its history: server-only, read and
+    // written through the consent callables so the version is always stamped.
+    match /benchmarkConsents/{uid}/{document=**} {
+      allow read, write: if false;
+    }
+
     // =========================================================================
     // Founders program
     // =========================================================================

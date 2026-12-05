@@ -107,6 +107,8 @@ export * from './finance/shareUnits.js';
 export * from './finance/allocateMicros.js';
 export * from './finance/releaseBudget.js';
 export * from './finance/releaseBudgetActuals.js';
+export * from './benchmarks/benchmarkGuard.js';
+export * from './benchmarks/benchmarkReport.js';
 export * from './finance/money.js';
 export * from './legal/index.js';
 export * from './distribution/mandatoryMetadata.js';

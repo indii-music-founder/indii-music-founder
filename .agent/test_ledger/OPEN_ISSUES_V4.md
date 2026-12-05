@@ -4952,9 +4952,9 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1768: P5 work card — collaborator funnel and opt-in benchmarks
 
-- **Status:** 🟡 PARTIAL (2026-12-04, not deployed). Collaborator funnel on `claude/p5-collaborator-funnel` (units 1–3, code-complete); benchmarks on `claude/p5-benchmarks` (the publish guard so far).
+- **Status:** 🟡 PARTIAL (2026-12-04, not deployed). Collaborator funnel (units 1–3) merged to `main` as #1114 (squash `c9f71a84`); benchmarks (guard, units 4–5) code-complete on `claude/p5-benchmarks`, PR #1115.
 - **Severity:** 🟢 FEATURE (BOS plan §6, phase P5; no money moves)
-- **Module:** `packages/firebase/src/legal/collaborations.ts`, `packages/firebase/src/legal/agreements.ts`, `packages/shared/src/benchmarks/benchmarkGuard.ts`
+- **Module:** `packages/firebase/src/legal/collaborations.ts`, `packages/firebase/src/legal/agreements.ts`, `packages/shared/src/benchmarks/benchmarkGuard.ts`, `packages/firebase/src/benchmarks/{benchmarks,benchmarkCallables}.ts`, `packages/admin-dashboard/src/components/modules/BenchmarksPanel.tsx`
 - **Evidence:** Checked against the code on 2026-12-04:
   - A collaborator cannot see anything they signed: agreements are owner-read only, signing links are server-only, and nothing indexes agreements by signer.
   - The signing page ends at "Signature recorded" with no way into the app.
@@ -4981,15 +4981,31 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   - "Set up my artist workspace" opens onboarding.
   - **After signing**, a collaborator sees "See your split sheets and payouts"; `signAgreement` now returns `collaborationId` for collaborators only. An owner signing their own line still just closes the page.
   - **Signed out**, the sign-in form on `/sign#t=` or `/collaborations` now says why it is there.
+- **Change (unit 4, benchmark consent and report):**
+  - `benchmarkConsents/{uid}` plus `history`: server-only (rules deny all client access), stamped with `BENCHMARK_CONSENT_VERSION`. `countingVersion` is set only while opted in under the current version; the report selects on that field alone, so no other artist's events are read.
+  - `getBenchmarkConsent` / `setBenchmarkConsent` (App Check, verified non-anonymous account, Arcjet; the caller's own choice only).
+  - `getBenchmarkReport`, for verified `@indii.music` administrators. k comes from the `BENCHMARK_MIN_ARTISTS` param (default 20, never below 20). It reads consenting artists' domain events only: release lead time (first `INGESTED`, then the next `DISTRIBUTION_READY`, per master), time to fully signed (first `agreement.signature_requested` to `agreement.signed`, per agreement), and committed ad spend per release. Each metric passes `summarizeBenchmark`; artist ids never leave memory; read caps set `truncated`.
+  - Settings → Privacy: "Contribute to artist benchmarks", off by default; an opt-in under an older version shows as off and asks again.
+- **Change (unit 5):** Founders Portal → Benchmarks tab. Every metric card shows its sample size ("n = X artists · Y observations", or why it is withheld). The client refuses a report whose metrics lack a sample size.
 - **Change (gaps 1–2, on `claude/p5-collaborator-gaps`, PR #1119):**
   - Money held for a collaborator with no payout account: `payout.batch_staged` carries the waiting payees and amounts as flat arrays; `/collaborations` shows "Waiting for your payout setup" with the amount and reason. Only the caller's own line leaves the server.
   - An account first created on `/sign` or `/collaborations` is stored with `homeModule: 'collaborations'` and later opens on its split sheets from the default page.
   - The local test-user pass (2026-12-04, emulators + real UI) found the home did not stick for email sign-ups: the profile was never created because the sign-up stub was read as a profile. Fixed under ISSUE-1781 on the same branch; the verification email and stale-token 401 on the signing path are ISSUE-1782.
 - **Remaining:**
-  - Unit 4: opt-in benchmark consent and guarded aggregation from P4 events.
-  - Unit 5: the admin view showing sample size beside every metric.
   - Deploy, then check with real accounts per `.agent/REAL_USER_AUTHENTICITY.md`: a new collaborator signs up from a signing link (including email verification and Google sign-in keeping the `#t=` code), signs, opens their page, and starts payout setup.
   - Stripe leg of payout setup: with the owner's Stripe test keys, in the Stripe test-mode run.
+  - Benchmarks: merge #1115, deploy, then a real account turns the opt-in on and off and a real `@indii.music` admin opens the Benchmarks tab (expect "not enough data" until 20 artists opt in).
+- **Change (ad spend against outcome bands, on `claude/p5-benchmarks`):**
+  - `ad_spend.committed` events now carry the promoted `isrc`, in the hyphen-free form statements use (`functions/finance/statementIsrc.ts`, shared with plan vs actual).
+  - Each statement's ingest event (`royalty_ledger.updated:{batch}:1`) now carries `isrcs`, `isrcNetMicros` (parallel arrays, ISRC order, at most 100) and `isrcsTruncated`.
+  - New metric `ad_outcome_band` (unit `band`). Per promoted ISRC and currency, once its first commitment is 90 days old, it bands net earnings on that ISRC against all committed budget. Earnings count from statements in the campaign's currency whose period ends on or after the first commitment. The five bands (`AD_OUTCOME_BANDS`, shared) run from "Nothing earned yet" to "Two times the spend or more". An ISRC that a truncated statement may have left out is skipped. It goes through the same guard; the admin card shows band names, never ratios or amounts.
+  - The consent text in Settings → Privacy now names it. The consent version is unchanged because #1115 has not shipped.
+  - Campaigns and statements recorded before their events carried ISRCs are left out and stated under `notYetMeasured`.
+- **Review fixes (2026-12-05, PR #1115):**
+  - The admin dashboard now starts App Check (studio reCAPTCHA Enterprise key). Without it, production refused `getBenchmarkReport` and the existing founding-artist admin callables. Deploy step: the dashboard's host must be on that key's allowed domains.
+  - `ad_spend_committed_per_release` counts USD commitments only; other currencies are left out, not converted, and the report says so.
+  - Account deletion now removes `benchmarkConsents/{uid}` with its history (`account/userKeyedRootDocuments.ts`).
+  - Ad outcome bands read statement period ends written as timestamps or other parseable dates, as ingest accepts them.
 - **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.
 
 ### ISSUE-1780: The first visit after a release downloads 5.7 MB of scripts before Files shows anything

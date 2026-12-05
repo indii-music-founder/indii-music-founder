@@ -1273,6 +1273,48 @@ math as the payout path (Jev p=0.88).
     - sending a returning collaborator-only account to this page instead of the studio.
 
   §6.1 is code-complete on the branch. Next: §6.2 on `claude/p5-benchmarks`.
+- **2026-12-04 (P5 units 4–5, benchmarks):** §6.1 merged as #1114 (squash `c9f71a84`). §6.2–6.3
+  on `claude/p5-benchmarks`, PR #1115:
+  - Consent: `benchmarkConsents/{uid}` plus history, server-only and versioned; the report
+    selects on `countingVersion`, so opted-out and old-version artists are never read.
+  - `getBenchmarkReport` (admin only; k from `BENCHMARK_MIN_ARTISTS`, floor 20) reads P4 events
+    only: release lead time, time to fully signed, committed ad spend per release.
+  - Settings → Privacy opt-in toggle; Founders Portal Benchmarks tab with the sample size beside
+    every metric.
+  - Evidence:
+    - §6.3 exit-gate tests: consent off makes no event reads and zero rows; k published at 20,
+      withheld at 19 and under a configured 25; a configured 3 is raised to 20; the 30% guard;
+      no uids in the output;
+    - Firestore emulator run with real transactions and queries: zero rows, publish at 20,
+      one opt-out drops below k;
+    - rules emulator 408/408; firebase + shared 324 files; admin-dashboard 113 tests;
+      renderer PrivacySection 6/6; typecheck, lint, file-size, test-quality, `build:studio`;
+      CI green on `5474733e`.
+  - Not built: ad spend against attributed outcome bands (no per-release outcome event); the
+    report lists it under `notYetMeasured`.
+  - Not verified: deploy, real accounts.
+
+  P5 is code-complete once #1115 merges. Remaining across the plan: deploys, real-account checks,
+  and the Stripe test-mode run with the owner's test keys.
+- **2026-12-04 (P5 gaps 1–3):** Owner direction: finish what was left as "not built".
+  - Gaps 1–2 are on `claude/p5-collaborator-gaps`, PR #1119:
+    - the collaborator page shows money waiting on their payout setup, from `payout.batch_staged`
+      payee readiness;
+    - an account created from a signing link opens on `/collaborations`.
+  - Gap 3, ad spend against outcome bands, is on `claude/p5-benchmarks` (#1115):
+    - `ad_spend.committed` now carries the promoted ISRC;
+    - each statement's ingest event now carries net micros per ISRC;
+    - metric `ad_outcome_band` bands earnings since the first commitment against committed spend,
+      in the same currency, for campaigns at least 90 days old;
+    - band names only, behind the same guard; the consent text names it.
+  - Evidence: firebase + shared 327 files, admin-dashboard 113 tests, renderer settings 63,
+    typecheck, lint, file-size, test-quality. A Firestore emulator run through the real
+    ad-commit and statement-ingest code: nothing before 90 days, published at 20 artists, no ids
+    or ISRCs in the report, one opt-out drops below k.
+  - Not covered: campaigns and statements recorded before their events carried ISRCs. The report
+    states this.
+  - Statement ingest matches tracks only by the hyphen-free ISRC as stored. That is existing
+    behavior, noted and unchanged.
 - **2026-12-04 (local test-user pass, sign-up fixes; PR #1119):**
   - **Pass 1:** Firebase emulators + the real UI on a local-only merge of `main`, #1115,
     #1119 and #1121. Test users were created through Create Account and verified through
