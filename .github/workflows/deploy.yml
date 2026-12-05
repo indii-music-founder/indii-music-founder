@@ -342,6 +342,8 @@ jobs:
           VITE_SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           VITE_TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           VITE_META_APP_ID: ${{ secrets.VITE_META_APP_ID }}
+          # ISSUE-1784: without the DSN, SentryService skips init and production reports no errors.
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_ENABLE_GOOGLE_MAPS: "true"
           VITE_USE_FINE_TUNED_AGENTS: "true"
           VITE_INGESTION_SYSTEM_IDENTIFIER: indii-studio
