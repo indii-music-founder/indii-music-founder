@@ -187,6 +187,19 @@ describe('ad outcome bands (BOS plan §6.2)', () => {
         ], NOW_MS)).toEqual([]);
     });
 
+    it('reads period ends written as timestamps or other parseable dates, as ingest accepts them', () => {
+        const band = (periodEnd: string) => adOutcomeBands([
+            promoted('USABC2600001', 10_000, COMMITTED),
+            statement('s', periodEnd, { USABC2600001: 150_000_000 }),
+        ], NOW_MS);
+        expect(band('2026-09-30T00:00:00.000Z')).toEqual([3]);
+        expect(band('2026-09-30T23:30:00-05:00')).toEqual([3]);
+        expect(band('Sep 30, 2026')).toEqual([3]);
+        // Still before the campaign, however it is written.
+        expect(band('2026-07-31T00:00:00.000Z')).toEqual([0]);
+        expect(band('not a date')).toEqual([0]);
+    });
+
     it('counts only statements in the campaign currency, and skips an ISRC a truncated statement may have left out', () => {
         expect(adOutcomeBands([
             promoted('USABC2600001', 10_000, COMMITTED),

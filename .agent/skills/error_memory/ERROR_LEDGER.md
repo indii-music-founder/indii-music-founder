@@ -3063,3 +3063,17 @@ committing.
 - BUG: `adSpendPerRelease` summed `committedCents` by release, ignoring the event's `currency`; the dashboard formats every `cents` value as USD.
 - FIX: The metric counts USD commitments only (`AD_SPEND_REPORT_CURRENCY`); others are left out, not converted, and the report says so under `notYetMeasured`.
 - PREVENTION: Any sum, percentile or comparison of money must key on currency or filter to one; a formatter that assumes a currency means the data must be in it.
+
+## 2026-12-05 — New per-user root collection missed by account deletion (ERASURE_MISSES_NEW_ROOT)
+
+**SEVERITY:** High (a deleted account's benchmark consent and history would survive, still naming the uid and keeping it counted as opted in; found by review on PR #1115)
+- BUG: `benchmarkConsents/{uid}` is a new root document keyed by uid. `requestAccountDeletion` recursively deletes only the root documents it lists, and the list was not updated.
+- FIX: The list now lives in `account/userKeyedRootDocuments.ts`, with `benchmarkConsents` in it and a test.
+- PREVENTION: Any new root collection keyed by or naming a uid must be added to account deletion in the same change; search `requestAccountDeletion` before adding one.
+
+## 2026-12-05 — Reader stricter than the writer it reads (READER_STRICTER_THAN_WRITER)
+
+**SEVERITY:** Medium (statements with a timestamp period end would be dropped, so campaigns with earnings read as "Nothing earned yet"; found by review on PR #1115)
+- BUG: Earnings ingest accepts any period end `Date.parse` reads and stores it as given; the benchmark reader kept only `YYYY-MM-DD` and skipped the rest without a trace.
+- FIX: The reader turns any parseable period end into its calendar date (the date as written for a timestamp, else its UTC date).
+- PREVENTION: A reader of stored events must accept everything the writer accepts, or the writer must normalize. Test the reader with each form the writer lets through.

@@ -5004,6 +5004,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Review fixes (2026-12-05, PR #1115):**
   - The admin dashboard now starts App Check (studio reCAPTCHA Enterprise key). Without it, production refused `getBenchmarkReport` and the existing founding-artist admin callables. Deploy step: the dashboard's host must be on that key's allowed domains.
   - `ad_spend_committed_per_release` counts USD commitments only; other currencies are left out, not converted, and the report says so.
+  - Account deletion now removes `benchmarkConsents/{uid}` with its history (`account/userKeyedRootDocuments.ts`).
+  - Ad outcome bands read statement period ends written as timestamps or other parseable dates, as ingest accepts them.
 - **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.
 
 ### ISSUE-1780: The first visit after a release downloads 5.7 MB of scripts before Files shows anything

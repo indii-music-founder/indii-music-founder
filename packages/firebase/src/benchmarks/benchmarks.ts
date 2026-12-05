@@ -202,6 +202,20 @@ function promotedIsrcs(events: readonly BenchmarkEvent[]): Map<string, PromotedI
     return promoted;
 }
 
+/**
+ * A statement's period end as a calendar date. Ingest accepts any date
+ * `Date.parse` reads, so a timestamp keeps the date it was written with and
+ * other forms fall back to their UTC date.
+ */
+function periodEndDate(value: unknown): string | null {
+    if (typeof value !== 'string') return null;
+    const text = value.trim();
+    const ms = Date.parse(text);
+    if (!Number.isFinite(ms)) return null;
+    const written = text.slice(0, 10);
+    return DATE_PATTERN.test(written) ? written : new Date(ms).toISOString().slice(0, 10);
+}
+
 /** Net earnings per ISRC from each statement's ingest event (`royalty_ledger.updated` carrying `isrcs`), once per statement. */
 function statementNets(events: readonly BenchmarkEvent[]): StatementNet[] {
     const statements = new Map<string, StatementNet>();
@@ -209,10 +223,11 @@ function statementNets(events: readonly BenchmarkEvent[]): StatementNet[] {
         if (event.eventType !== 'royalty_ledger.updated') continue;
         const subject = event.subject?.entityId;
         const details = event.details ?? {};
-        const { isrcs, isrcNetMicros, currencyCode, periodEnd } = details;
+        const { isrcs, isrcNetMicros, currencyCode } = details;
+        const periodEnd = periodEndDate(details.periodEnd);
         if (typeof subject !== 'string' || statements.has(subject)) continue;
         if (!Array.isArray(isrcs) || !Array.isArray(isrcNetMicros) || isrcs.length !== isrcNetMicros.length) continue;
-        if (typeof currencyCode !== 'string' || !CURRENCY_PATTERN.test(currencyCode) || typeof periodEnd !== 'string' || !DATE_PATTERN.test(periodEnd)) continue;
+        if (typeof currencyCode !== 'string' || !CURRENCY_PATTERN.test(currencyCode) || periodEnd === null) continue;
         const netByIsrc = new Map<string, number>();
         isrcs.forEach((isrc, index) => {
             const net = isrcNetMicros[index];

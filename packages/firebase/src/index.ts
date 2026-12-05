@@ -268,6 +268,7 @@ export {
     setBenchmarkConsentCallable as setBenchmarkConsent,
     getBenchmarkReportCallable as getBenchmarkReport,
 } from './benchmarks/benchmarkCallables';
+import { userKeyedRootDocuments } from './account/userKeyedRootDocuments';
 
 // Growth Intelligence Engine — Platform Analytics OAuth (Spotify, TikTok, Instagram)
 export { analyticsExchangeToken, analyticsFinalizeInstagramConnection, analyticsGetConnectionStatus, analyticsRefreshToken, analyticsRevokeToken, auditInstagramConnectionCallable, instagramAnalyticsProxy } from './analytics/platformTokenExchange';
@@ -2884,10 +2885,7 @@ export const requestAccountDeletion = onCall(
         let deletedDocs = 0;
 
         // Step 2 — Recursively delete user-keyed root documents & subcollections
-        for (const rootDocRef of [
-            db.collection('users').doc(userId),
-            db.collection('registrations').doc(userId),
-        ]) {
+        for (const rootDocRef of userKeyedRootDocuments(db, userId)) {
             try {
                 await db.recursiveDelete(rootDocRef);
                 deletedDocs++;
