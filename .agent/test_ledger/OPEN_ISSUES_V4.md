@@ -5059,6 +5059,16 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Tests:** payouts 64/64, including `payoutFunding.test.ts` (fee math, quote, Checkout reuse/expiry/processing, refusals, funded/already funded/not paid/ignored/mismatch/wrong payer/duplicate), `fundPayoutBatch.test.ts`, `webhookHandler.payout-funding.test.ts`, renderer `PayoutBatchService.test.ts` and `PayoutBatchesPanel.test.tsx`.
 - **Acceptance:** In Stripe test mode, a genuine owner approves a batch, pays the Checkout, and each collaborator's connected account receives exactly their share from that charge while the owner's share moves nowhere; a cancelled Checkout charges and sends nothing.
 
+### ISSUE-1784: Production Studio never reports errors to Sentry, because the build gets no DSN
+
+- **Status:** 🟡 PARTIAL — env line added on `claude/launch-accounts-readiness` (2026-12-05); the `VITE_SENTRY_DSN` GitHub secret is not yet set, not deployed
+- **Severity:** 🟠 HIGH (production crashes and failed calls are invisible; source maps upload to Sentry with nothing to attach to)
+- **Module:** `.github/workflows/deploy.yml` (Build studio app), `packages/renderer/src/services/observability/SentryService.ts`
+- **Evidence:** Found by reading the code on 2026-12-05. `initSentry()` returns early when `import.meta.env.VITE_SENTRY_DSN` is empty. The "Build studio app" step passes about two dozen `VITE_*` values but not `VITE_SENTRY_DSN`; no workflow references it. The same workflow uploads source maps with `SENTRY_AUTH_TOKEN`. Not observed in the Sentry dashboard (no access from this session).
+- **Change:** `deploy.yml` passes `VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}` to the studio build. With the secret unset, behaviour is unchanged.
+- **Owner step:** add the `VITE_SENTRY_DSN` Actions secret (the DSN is a public identifier). Before that, choose a Sentry plan or sample rate: replay records 10% of sessions and 100% of error sessions, with `sendDefaultPii: true` and consent gating.
+- **Acceptance:** After deploy, a deliberate test error in production (signed-in test user who consented to error tracking) appears in Sentry with a symbolicated stack.
+
 ### ISSUE-1785: Signing in downloads every memory, and opening a conversation downloads every file ever attached to it
 
 - **Status:** 🟡 PARTIAL — change in PR #1125 (2026-12-06). Measured on local emulators with a made-up account only; the production check under Acceptance is still to do.
