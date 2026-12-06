@@ -758,6 +758,8 @@
     "e2eTestPaths": [
       "e2e/boardroom-swarm.spec.ts",
       "e2e/boardroom-real-user-scenario.spec.ts",
+      "e2e/boardroom-real-user-scenario-legal.spec.ts",
+      "e2e/boardroom-real-user-scenario-roster.spec.ts",
       "e2e/chat-interaction.spec.ts"
     ],
     "connectedDepartments": [

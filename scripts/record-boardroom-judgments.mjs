@@ -37,7 +37,7 @@ const PROMPTS = [
     'Imagery and dates are locked. Trigger rollout.',
     'Generate rollout materials and schedule drafts',
     'We are done. Clear the boardroom table.',
-    // boardroom-real-user-scenario.spec.ts
+    // boardroom-real-user-scenario{,-legal,-roster}.spec.ts (one turn per test)
     "Let's bring in Marketing and Finance",
     'How much should we spend on this campaign?',
     "Let's bring in Legal to check the agreements",
