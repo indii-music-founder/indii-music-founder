@@ -1,5 +1,4 @@
 {
-  "packages/admin-dashboard/src/components/modules/ProspectsPanel.tsx": 1479,
   "packages/firebase/src/functions/billing/enforceOperationCost.ts": 1637,
   "packages/firebase/src/functions/creative/gateway.ts": 2561,
   "packages/renderer/src/modules/creative/components/InfiniteCanvas.tsx": 1625,
