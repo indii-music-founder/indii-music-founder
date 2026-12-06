@@ -94,6 +94,8 @@ jobs:
     - name: Frontend API boundary guard
       run: npm run security:frontend-api-boundary
 
+  # Typecheck, then the canonical music unit tests (seconds; a job of their own
+  # spent a minute restoring dependencies and held one of the runners).
   typecheck:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -115,23 +117,6 @@ jobs:
       run: npm run typecheck
       env:
         NODE_OPTIONS: "--max-old-space-size=4096"
-
-  unit-tests:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-    - uses: actions/checkout@v5
-
-    - name: Use Node.js
-      uses: actions/setup-node@v5
-      with:
-        node-version: '24.x'
-
-    - uses: ./.github/actions/node-deps
 
     - name: Canonical music unit tests
       run: npx vitest run packages/shared/src/schemas/musicEntity.test.ts packages/shared/src/schemas/musicEntityCompatibility.test.ts packages/shared/src/schemas/musicRelationship.test.ts packages/shared/src/distribution/ddexStandardsRegistry.test.ts packages/shared/src/distribution/ecmContracts.test.ts
@@ -161,9 +146,13 @@ jobs:
         with:
           node-version: '24.x'
       - uses: ./.github/actions/node-deps
-      - name: Cache Playwright browsers
+        with:
+          # The dev server reads @indii/shared and @indii/video-compiler from source.
+          build-shared: 'false'
+      # main's pipeline (deploy.yml, e2e-staging) saves this cache.
+      - name: Restore Playwright browsers
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ hashFiles('**/package-lock.json') }}
@@ -232,15 +221,6 @@ jobs:
         [System.IO.File]::WriteAllBytes("win_cert.pfx", $certBytes)
         Import-PfxCertificate -FilePath win_cert.pfx -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText)
         Remove-Item win_cert.pfx -Force
-
-    - name: Restore frontend build caches
-      uses: actions/cache@v4
-      with:
-        path: |
-          node_modules/.vite
-          packages/*/node_modules/.vite
-          packages/*/.next/cache
-        key: frontend-build-node24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/package-lock.json') }}
 
     - name: Build Electron App
       run: npm run build
@@ -328,7 +308,7 @@ jobs:
   # docs-only pull request, red when any job failed or was cancelled.
   ci-gate:
     if: always()
-    needs: [changes, setup-matrix, lint-and-format, typecheck, unit-tests, e2e-and-integration, build]
+    needs: [changes, setup-matrix, lint-and-format, typecheck, e2e-and-integration, build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -3,8 +3,15 @@ description: >-
   Restores node_modules (and the built shared packages) from the cache that the
   main-branch pipeline saves (deploy.yml, setup job), and runs npm ci only when
   package-lock.json changed and no cache exists for it yet, then rebuilds the
-  shared packages from the checked-out source. Run actions/setup-node first. Keep `path` and `key` identical to deploy.yml: a cache is found only
-  when both match.
+  shared packages from the checked-out source. Run actions/setup-node first.
+  Keep `path` and `key` identical to deploy.yml: a cache is found only when both
+  match.
+inputs:
+  build-shared:
+    description: >-
+      Rebuild packages/shared and packages/video-compiler. 'false' where only Vite
+      reads them, from source.
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -34,5 +41,6 @@ runs:
     # was saved; npm ci's prepare script used to rebuild them. Rebuild what the
     # checked-out source changed (incremental, about a second when nothing did).
     - name: Build shared packages
+      if: inputs.build-shared == 'true'
       shell: bash
       run: npx tsc -b packages/shared packages/video-compiler
