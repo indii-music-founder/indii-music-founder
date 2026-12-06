@@ -21,6 +21,7 @@ export function receipt(id: string, isrc: string, recording: Array<{ collaborato
 export function seedPayees(fake: Fake) {
     fake.docs.set(`users/${OWNER}`, { stripeConnectAccountId: 'acct_owner' });
     fake.docs.set('users/u-ben', { stripeConnectAccountId: 'acct_ben' });
+    fake.docs.set('users/u-cy', { stripeConnectAccountId: 'acct_cy' });
 }
 
 export function seedEarning(fake: Fake, id: string, netRevenueMicros: number, opts: { isrc?: string; month?: string; recouped?: number } = {}) {
@@ -35,9 +36,16 @@ export function seedEarning(fake: Fake, id: string, netRevenueMicros: number, op
     }
 }
 
-/** Ada (the owner) 60%, Ben 40%, both signed; release rel-1 has a schedule naming the receipt. */
-export function seedScheduledRelease(fake: Fake, terms: { cadence?: string; minimumPayoutMicros?: number } = {}) {
-    fake.docs.set(`users/${OWNER}/admin_ledger/led_v1_aaaaaaaa01`, receipt('led_v1_aaaaaaaa01', 'US-ABC-26-00001', [
+/**
+ * Ada (the owner) 60%, Ben 40%, both signed; release rel-1 has a schedule
+ * naming the receipt. With `withCy`, Ada 50%, Ben 30% and Cy 20%.
+ */
+export function seedScheduledRelease(fake: Fake, terms: { cadence?: string; minimumPayoutMicros?: number; withCy?: boolean } = {}) {
+    fake.docs.set(`users/${OWNER}/admin_ledger/led_v1_aaaaaaaa01`, receipt('led_v1_aaaaaaaa01', 'US-ABC-26-00001', terms.withCy ? [
+        { collaboratorId: 'Ada', shareBasisUnits: 500_000, payeeUid: OWNER },
+        { collaboratorId: 'Ben', shareBasisUnits: 300_000, payeeUid: 'u-ben' },
+        { collaboratorId: 'Cy', shareBasisUnits: 200_000, payeeUid: 'u-cy' },
+    ] : [
         { collaboratorId: 'Ada', shareBasisUnits: 600_000, payeeUid: OWNER },
         { collaboratorId: 'Ben', shareBasisUnits: 400_000, payeeUid: 'u-ben' },
     ]));
@@ -45,6 +53,6 @@ export function seedScheduledRelease(fake: Fake, terms: { cadence?: string; mini
         schemaVersion: 'payout-schedule.v1', ownerUid: OWNER, releaseId: 'rel-1',
         cadence: terms.cadence ?? 'monthly', minimumPayoutMicros: terms.minimumPayoutMicros ?? 0,
         receipts: [{ masterHash: 'm1', ledgerReceiptId: 'led_v1_aaaaaaaa01', isrc: 'US-ABC-26-00001' }],
-        payeeUids: ['u-ben', OWNER], createdAt: '2026-02-02T00:00:00.000Z', updatedAt: '2026-02-02T00:00:00.000Z',
+        payeeUids: terms.withCy ? ['u-ben', 'u-cy', OWNER] : ['u-ben', OWNER], createdAt: '2026-02-02T00:00:00.000Z', updatedAt: '2026-02-02T00:00:00.000Z',
     });
 }

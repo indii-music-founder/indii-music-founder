@@ -62,6 +62,7 @@ import {
     type AgentVisualIconKey,
 } from '@/services/agent/AgentVisualIdentity';
 import { displaySenderId } from '@/services/commands/entryCommandSender';
+import { DeferredAttachment } from '@/core/components/chat/DeferredAttachment';
 
 /**
  * Canonical mapping between typed AgentVisualIconKey identifiers and Lucide icons.
@@ -721,6 +722,8 @@ export const MessageItem = memo(({ msg, avatarUrl, variant = 'default' }: Messag
                                 <div className="absolute inset-0 bg-green-500/20 blur opacity-0 group-hover/att:opacity-100 transition-opacity rounded-xl"></div>
                                 {att.loadFailed ? (
                                     <p role="alert" className="w-24 text-xs text-amber-200">Attachment could not be loaded. Reopen this conversation to retry.</p>
+                                ) : att.deferred ? (
+                                    <DeferredAttachment messageId={msg.id} filename={att.filename} />
                                 ) : att.mimeType && !att.mimeType.startsWith('image/') ? (
                                     <div className="w-24 h-24 rounded-xl border border-white/10 shadow-lg relative z-10 flex flex-col items-center justify-center bg-gray-900/50 p-2 text-center overflow-hidden">
                                         <div className="flex-1 flex items-center justify-center">

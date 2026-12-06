@@ -13,6 +13,7 @@ import { ThoughtChain } from '@/core/components/chat/ThoughtChain';
 import { PersonaResponseActions } from '@/core/components/chat/PersonaResponseActions';
 import { resolveAgentVisualIdentity } from '@/services/agent/AgentVisualIdentity';
 import { displaySenderId } from '@/services/commands/entryCommandSender';
+import { DeferredAttachment } from '@/core/components/chat/DeferredAttachment';
 import { buildAttachmentDataUri } from '@/modules/boardroom/components/boardroomAttachmentDataUri';
 import { AGENT_ICONS } from '@/modules/boardroom/constants/agentIcons';
 
@@ -188,6 +189,12 @@ function BoardroomMessageRowInner({
                                         <p role="alert" className="text-xs text-amber-200">
                                             Attachment could not be loaded. Reopen this conversation to retry.
                                         </p>
+                                    ) : att.deferred ? (
+                                        <DeferredAttachment
+                                            messageId={msg.id}
+                                            filename={att.filename}
+                                            className="min-w-[160px] rounded-lg border border-white/10 bg-black/20 px-3 py-6 text-center text-xs text-white/60 motion-safe:animate-pulse"
+                                        />
                                     ) : mimeType.startsWith('image/') && dataUri ? (
                                         <img
                                             src={dataUri}
