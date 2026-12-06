@@ -21,8 +21,9 @@ import {
  * in AgentLoopService) call this callable with { state, questions } and get
  * the TypeSafe answers object back verbatim.
  *
- * Judgments defined in the renderer's single reviewable constants file:
- * packages/renderer/src/config/typesafeJudgments.ts
+ * Judgments defined in the renderer's single reviewable constants module:
+ * packages/renderer/src/config/typesafeJudgments.ts and its parts in
+ * packages/renderer/src/config/typesafeJudgments/
  *
  * Transport lives in ./typesafeClient (shared with server-side audit workers).
  * This callable keeps the validation and HttpsError policy mapping.

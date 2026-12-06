@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "d3c0dee0d6961ee8b3b0c6aea9ed7a7ce726dc9c5165a5d44d91945bef1b9a4c",
+  "sourceDigest": "7e2ded2d3684ddd20d717729f546c5fc5b16283902c809bb05a20964f29eba0a",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
@@ -794,9 +794,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "node --test scripts/check-file-size-budget.test.mjs && node scripts/check-file-size-budget.mjs",
-      "descriptionHash": "0171853b890e01587dc0f595b5fee0a3ee8c7d5dcbce60eafcfcf0c97bb90412",
-      "contentHash": "f806c943c7b7402e98d2ca6ee330fa77c93015e4437672773173a9da25ef2722",
+      "description": "node --test scripts/check-file-size-budget.test.mjs scripts/codemods/split-module.test.mjs && node scripts/check-file-size-budget.mjs",
+      "descriptionHash": "c678da8b198707cb8b6401eb52cb95691be370ccbc6a84a2c4a85db347e565be",
+      "contentHash": "fecac2ebfc9a9e44d37733b0c335b79b59aa1a799e68d3a3f228fc8f821dac45",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [

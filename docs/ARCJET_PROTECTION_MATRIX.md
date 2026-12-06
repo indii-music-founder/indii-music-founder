@@ -86,7 +86,7 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `functions/finance/savePayoutSchedule.ts:147` | `savePayoutSchedule` | `onCall` | Present | Present |
 | `functions/finance/setRecoupmentBalance.ts:125` | `setRecoupmentBalance` | `onCall` | Present | Present |
 | `functions/finance/submitTaxForm.ts:159` | `submitTaxForm` | `onRequest` | Present | Present |
-| `functions/intelligence/typesafeJudge.ts:79` | `typesafeJudge` | `onCall` | Present | Present |
+| `functions/intelligence/typesafeJudge.ts:80` | `typesafeJudge` | `onCall` | Present | Present |
 | `functions/knowledge/query.ts:33` | `queryKnowledgeBase` | `onCall` | Present | Present |
 | `functions/knowledge/upload.ts:29` | `createKnowledgeUpload` | `onCall` | Present | Present |
 | `functions/knowledge/upload.ts:120` | `finalizeKnowledgeUpload` | `onCall` | Present | Present |
@@ -182,8 +182,8 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `legal/pandadocProxy.ts:356` | `pandadocGetSigningLink` | `onCall` | Present | Present |
 | `legal/pandadocWebhook.ts:48` | `pandadocWebhook` | `onRequest` | Present | Present |
 | `lib/audio.ts:52` | `(factory/helper)` | `onCall` | Present | Present |
-| `lib/image_generation.ts:869` | `(factory/helper)` | `onCall` | Present | Present |
-| `lib/image_generation.ts:940` | `(factory/helper)` | `onCall` | Present | Present |
+| `lib/image_generation/part2.ts:19` | `(factory/helper)` | `onCall` | Present | Present |
+| `lib/image_generation/part2.ts:90` | `(factory/helper)` | `onCall` | Present | Present |
 | `lib/marketing.ts:182` | `executeCampaign` | `onCall` | Present | Present |
 | `lib/marketing.ts:385` | `dispatchSocialPost` | `onCall` | Present | Present |
 | `lib/marketing.ts:503` | `createInfluencerBounty` | `onCall` | Present | Present |
@@ -237,7 +237,7 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `stripe/splitEscrow.ts:237` | `signEscrow` | `onCall` | Present | Present |
 | `stripe/splitEscrow.ts:335` | `releaseEscrow` | `onCall` | Present | Present |
 | `stripe/taxForms.ts:14` | `requestTaxForms` | `onCall` | Present | Present |
-| `stripe/webhookHandler.ts:1234` | `stripeWebhook` | `onRequest` | Present | Present |
+| `stripe/webhookHandler/part2.ts:462` | `stripeWebhook` | `onRequest` | Present | Present |
 | `subscription/activateFounderPass.ts:205` | `activateFounderPass` | `onCall` | Present | Present |
 | `subscription/cancelSubscription.ts:16` | `cancelSubscription` | `onCall` | Present | Present |
 | `subscription/createCheckoutSession.ts:21` | `createCheckoutSession` | `onCall` | Present | Present |

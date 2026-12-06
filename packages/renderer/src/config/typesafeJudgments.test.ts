@@ -7,7 +7,7 @@ import { ExecutionTokenBudget } from '@/services/agent/governance/ExecutionToken
  * the constants file.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
 
 const mocks = vi.hoisted(() => ({
@@ -181,44 +181,50 @@ describe('Boardroom webpage relevance contract', () => {
 
 describe('TypeSafe HTTP question contract', () => {
     it('defines ordered criteria for every Score and criteria for every Choice', () => {
-        const file = readFileSync('packages/renderer/src/config/typesafeJudgments.ts', 'utf8');
-        const source = ts.createSourceFile('typesafeJudgments.ts', file, ts.ScriptTarget.Latest, true);
+        // The module is split into parts under config/typesafeJudgments/ (file-size budget).
+        const dir = 'packages/renderer/src/config/typesafeJudgments';
+        const files = ['packages/renderer/src/config/typesafeJudgments.ts',
+            ...readdirSync(dir).filter(name => name.endsWith('.ts')).map(name => `${dir}/${name}`)];
         let scoreCount = 0;
         let choiceCount = 0;
-        const visit = (node: ts.Node): void => {
-            if (ts.isObjectLiteralExpression(node)) {
-                const get = (name: string) => {
-                    const property = node.properties.find(p => p.name?.getText(source) === name);
-                    return property && ts.isPropertyAssignment(property) ? property.initializer :
-                        property && ts.isShorthandPropertyAssignment(property) ? property.name : undefined;
-                };
-                const type = get('type')?.getText(source);
-                if (type === "'score' as const") {
-                    scoreCount++;
-                    const criteria = get('criteria');
-                    if (criteria && ts.isArrayLiteralExpression(criteria)) {
-                        expect(criteria.elements.length).toBeGreaterThanOrEqual(2);
-                        expect(criteria.elements.length).toBeLessThanOrEqual(10);
-                    } else {
-                        expect(criteria?.getText(source)).toBe('IMPORTANCE_LEVELS');
+        for (const path of files) {
+            const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
+            const visit = (node: ts.Node): void => {
+                if (ts.isObjectLiteralExpression(node)) {
+                    const get = (name: string) => {
+                        const property = node.properties.find(p => p.name?.getText(source) === name);
+                        return property && ts.isPropertyAssignment(property) ? property.initializer :
+                            property && ts.isShorthandPropertyAssignment(property) ? property.name : undefined;
+                    };
+                    const type = get('type')?.getText(source);
+                    if (type === "'score' as const") {
+                        scoreCount++;
+                        const criteria = get('criteria');
+                        if (criteria && ts.isArrayLiteralExpression(criteria)) {
+                            expect(criteria.elements.length).toBeGreaterThanOrEqual(2);
+                            expect(criteria.elements.length).toBeLessThanOrEqual(10);
+                        } else {
+                            expect(criteria?.getText(source)).toBe('IMPORTANCE_LEVELS');
+                        }
+                        expect(get('levels')).toBeUndefined();
+                        expect(get('range')).toBeUndefined();
                     }
-                    expect(get('levels')).toBeUndefined();
-                    expect(get('range')).toBeUndefined();
-                }
-                if (type === "'choice' as const") {
-                    choiceCount++;
-                    const criteria = get('criteria');
-                    expect(criteria, `Choice at line ${source.getLineAndCharacterOfPosition(node.pos).line + 1}`).toBeDefined();
-                    if (criteria) {
-                        expect(ts.isStringLiteral(criteria) || ts.isNoSubstitutionTemplateLiteral(criteria) || ts.isTemplateExpression(criteria)).toBe(false);
-                        expect(ts.isCallExpression(criteria) && criteria.expression.getText(source).endsWith('.join')).toBe(false);
+                    if (type === "'choice' as const") {
+                        choiceCount++;
+                        const criteria = get('criteria');
+                        expect(criteria, `Choice at ${path}:${source.getLineAndCharacterOfPosition(node.pos).line + 1}`).toBeDefined();
+                        if (criteria) {
+                            expect(ts.isStringLiteral(criteria) || ts.isNoSubstitutionTemplateLiteral(criteria) || ts.isTemplateExpression(criteria)).toBe(false);
+                            expect(ts.isCallExpression(criteria) && criteria.expression.getText(source).endsWith('.join')).toBe(false);
+                        }
+                        expect(get('options')).toBeUndefined();
                     }
-                    expect(get('options')).toBeUndefined();
                 }
-            }
-            ts.forEachChild(node, visit);
-        };
-        visit(source);
+                ts.forEachChild(node, visit);
+            };
+            visit(source);
+        }
+        expect(files.length).toBeGreaterThan(1);
         expect(scoreCount).toBeGreaterThanOrEqual(40);
         expect(choiceCount).toBeGreaterThanOrEqual(40);
     });

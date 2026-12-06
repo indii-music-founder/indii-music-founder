@@ -8,7 +8,7 @@
  *   NODE_USE_ENV_PROXY=1 node scripts/record-boardroom-judgments.mjs
  *
  * Uses the shipped question definitions (bundled from
- * packages/renderer/src/config/typesafeJudgments.ts), so a question change is
+ * packages/renderer/src/config/typesafeJudgments.ts and its parts), so a question change is
  * picked up on the next recording. Auth: TYPESAFE_API_KEY if set; in agent
  * sandboxes the egress proxy injects the credential. The key is never printed
  * or written. Writes e2e/fixtures/boardroomJudgments.json.
