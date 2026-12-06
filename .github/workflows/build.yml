@@ -133,13 +133,13 @@ jobs:
       # Structural E2E requests are intercepted by the test fixture; Firebase
       # still needs a non-empty project ID to construct valid document paths.
       VITE_FIREBASE_PROJECT_ID: mock-project
-    # Ten shards, two Playwright workers each. scripts/e2e-shard.mjs gives each
+    # Twelve shards, two Playwright workers each. scripts/e2e-shard.mjs gives each
     # shard spec files by recorded run time (e2e/shard-durations.json), so no
     # shard draws several of the minute-long scenarios.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
