@@ -33,7 +33,7 @@ env:
 jobs:
   validate-docs-and-policy:
     name: Validate Docs, Policies and Flowcharts
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v5
         with:
