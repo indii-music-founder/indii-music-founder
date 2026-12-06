@@ -8,14 +8,20 @@ const report = {
             { file: 'a.spec.ts', tests: [{ status: 'expected', results: [{ duration: 4000 }] }] },
             { file: 'a.spec.ts', tests: [{ status: 'flaky', results: [{ duration: 9000 }, { duration: 2000 }] }] },
         ],
-        suites: [{ specs: [{ file: 'b.spec.ts', tests: [{ status: 'skipped', results: [] }] }] }],
+        suites: [{
+            specs: [
+                { file: 'b.spec.ts', tests: [{ status: 'skipped', results: [] }] },
+                { file: 'c.spec.ts', tests: [{ status: 'skipped', results: [{ duration: 11000 }] }] },
+            ],
+        }],
     }],
 };
 
 test('reads tests and seconds per file from a Playwright JSON report', () => {
-    assert.deepEqual([...testsPerFile(report)], [['e2e/a.spec.ts', 2], ['e2e/b.spec.ts', 1]]);
-    // The last attempt counts; skipped tests take no time.
-    assert.deepEqual([...secondsPerFile(report)], [['e2e/a.spec.ts', 6]]);
+    assert.deepEqual([...testsPerFile(report)], [['e2e/a.spec.ts', 2], ['e2e/b.spec.ts', 1], ['e2e/c.spec.ts', 1]]);
+    // The last attempt counts. A test skipped before it starts takes no time; one that
+    // skips itself after loading the page (test.skip() in its body) takes as long as it ran.
+    assert.deepEqual([...secondsPerFile(report)], [['e2e/a.spec.ts', 6], ['e2e/c.spec.ts', 11]]);
 });
 
 test('every selected file goes to exactly one shard, longest first to the least-loaded shard', () => {

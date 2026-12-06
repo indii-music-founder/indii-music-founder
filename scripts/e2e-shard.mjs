@@ -42,7 +42,11 @@ export function testsPerFile(report) {
     return counts;
 }
 
-/** Seconds each spec file took in a Playwright JSON report (last attempt of each test). */
+/**
+ * Seconds each spec file took in a Playwright JSON report (last attempt of each test).
+ * Skipped tests count too: one that calls test.skip() after loading the page has run
+ * for as long as that took (campaign, marketplace and social do ~10 s each).
+ */
 export function secondsPerFile(report) {
     const seconds = new Map();
     const visit = (suite) => {
@@ -50,7 +54,7 @@ export function secondsPerFile(report) {
             const file = path.posix.join('e2e', spec.file);
             for (const test of spec.tests) {
                 const last = test.results.at(-1);
-                if (!last || test.status === 'skipped') continue;
+                if (!last) continue;
                 seconds.set(file, (seconds.get(file) ?? 0) + last.duration / 1000);
             }
         }

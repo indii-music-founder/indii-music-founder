@@ -115,10 +115,12 @@ test.describe('ISSUE-777 Verification: Image Mode Payload Capture', () => {
             }
         };
 
-        // Output size 1k (might be a select or radio)
-        // We will just try to click text=1K or similar if we don't know the selector
-        const size1k = page.locator('text=1K').first(); // bypass-strict: text appears in multiple DOM containers or preview cards
-        if (await size1k.isVisible()) await size1k.click();
+        // Output size 1K. The payload check below always expects '1k', so wait for the
+        // button: an instant isVisible() skipped the click on a slow runner and sent the
+        // default 2K.
+        const size1k = page.getByRole('button', { name: '1K', exact: true });
+        await expect(size1k).toBeVisible({ timeout: 10_000 });
+        await size1k.click();
 
         await page.locator('[data-testid="direct-batch-3"]').click().catch(() => console.log('batch-3 not found'));
         await page.locator('[data-testid="direct-response-image_and_text"]').click().catch(() => console.log('response not found'));
