@@ -463,6 +463,39 @@ describe('AlwaysOnMemoryEngine', () => {
             expect(status).toHaveProperty('totalInsights');
             expect(status).toHaveProperty('memoriesByTier');
         });
+
+        it('tallies tiers and categories with count queries, never by downloading memories', async () => {
+            const firestore = await import('firebase/firestore');
+            vi.mocked(firestore.where).mockImplementation(((field: string, _op: string, value: unknown) => ({ field, value })) as never);
+            vi.mocked(firestore.query).mockImplementation(((_ref: unknown, ...filters: unknown[]) => filters) as never);
+            const counts: Record<string, number> = {
+                '': 40, // active memories
+                'tier=shortTerm': 9, 'tier=longTerm': 5, 'tier=archived': 1,
+                'category=goal': 12, 'category=business': 3,
+                'consolidated=false': 7,
+            };
+            mockGetCountFromServer.mockImplementation(async (filters: Array<{ field: string; value: unknown }> = []) => {
+                const key = filters.filter(f => f?.field && f.field !== 'isActive').map(f => `${f.field}=${f.value}`).join('&');
+                return { data: () => ({ count: counts[key] ?? 0 }) };
+            });
+            mockGetDocs.mockClear();
+
+            try {
+                const status = await engine.getStatus();
+
+                expect(status.totalMemories).toBe(40);
+                expect(status.unconsolidatedCount).toBe(7);
+                // 40 active minus the 15 in stored tiers: untiered memories count as working.
+                expect(status.memoriesByTier).toEqual({ working: 25, shortTerm: 9, longTerm: 5, archived: 1 });
+                expect(status.memoriesByCategory).toEqual({ goal: 12, business: 3 });
+                expect(mockGetDocs).not.toHaveBeenCalled();
+            } finally {
+                vi.mocked(firestore.where).mockReset();
+                vi.mocked(firestore.query).mockReset();
+                mockGetCountFromServer.mockReset();
+                mockGetCountFromServer.mockResolvedValue({ data: () => ({ count: 0 }) });
+            }
+        });
     });
 
     describe('Clear All', () => {

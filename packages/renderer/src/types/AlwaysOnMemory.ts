@@ -146,6 +146,17 @@ export type AlwaysOnMemoryCategory =
     | 'insight'         // System-generated cross-cutting insights
     | 'summary';        // Consolidated memory summary
 
+/** Every category a memory can be saved under, for code that must enumerate them. */
+export const ALWAYS_ON_MEMORY_CATEGORIES = [
+    'preference', 'fact', 'context', 'goal', 'skill', 'interaction', 'feedback',
+    'relationship', 'creative', 'business', 'technical', 'insight', 'summary',
+] as const satisfies readonly AlwaysOnMemoryCategory[];
+
+// Compile-time check that the list above names every category.
+type _AllCategoriesListed = Exclude<AlwaysOnMemoryCategory, typeof ALWAYS_ON_MEMORY_CATEGORIES[number]> extends never ? true : never;
+const _allCategoriesListed: _AllCategoriesListed = true;
+void _allCategoriesListed;
+
 /**
  * Memory source — where the memory came from
  */
