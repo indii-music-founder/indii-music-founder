@@ -40,8 +40,31 @@ type Snapshot = {
     env: Record<string, string | undefined>;
 };
 
-let baseline: Snapshot | undefined;
-let frames: AnimationFrameClock | null = null;
+type FirebaseAppRegistry = { getApps(): unknown[]; deleteApp(app: unknown): Promise<void> };
+
+/**
+ * Everything this runner remembers between files. A file that calls
+ * `vi.resetModules()` also drops this module, and Vitest loads a fresh copy of
+ * it for the next file it sends the worker. Module-level variables would then
+ * start empty: the fresh copy would take its clean snapshot from the state the
+ * previous file left (a deleted `process.env.NODE_ENV` became the "clean"
+ * value for the rest of the worker) and patch the timers a second time. So
+ * the state lives once per process, on globalThis under a registry symbol,
+ * which the reset leaves alone.
+ */
+type RunnerState = {
+    baseline?: Snapshot;
+    frames: AnimationFrameClock | null;
+    pendingTimers: Set<unknown>;
+    firebaseApps: FirebaseAppRegistry | null;
+    registeredMocks?: Set<unknown>;
+};
+const STATE_KEY = Symbol.for('indii.vitest.recyclingRunner');
+const state: RunnerState = ((globalThis as Record<symbol, RunnerState | undefined>)[STATE_KEY] ??= {
+    frames: null,
+    pendingTimers: new Set(),
+    firebaseApps: null,
+});
 
 // Vitest's own per-run state lives on globalThis; it is set before each file
 // and must not be rolled back to the first file's.
@@ -55,8 +78,6 @@ const isVitestKey = (key: PropertyKey) =>
  * cancel the previous file's; zero-delay ones are left to finish, since
  * libraries such as React's scheduler rely on those running.
  */
-const pendingTimers = new Set<unknown>();
-
 function trackTimers(): void {
     const realSetTimeout = globalThis.setTimeout;
     const realSetInterval = globalThis.setInterval;
@@ -68,23 +89,23 @@ function trackTimers(): void {
         }
         const handle: unknown = Reflect.apply(realSetTimeout, this, [
             function (this: unknown, ...callArgs: unknown[]) {
-                pendingTimers.delete(handle);
+                state.pendingTimers.delete(handle);
                 return Reflect.apply(callback, this, callArgs);
             },
             delay,
             ...args,
         ]);
-        pendingTimers.add(handle);
+        state.pendingTimers.add(handle);
         return handle;
     };
     const setIntervalTracked = function (this: unknown, ...args: unknown[]) {
         const handle: unknown = Reflect.apply(realSetInterval, this, args);
-        pendingTimers.add(handle);
+        state.pendingTimers.add(handle);
         return handle;
     };
     const clearTracked = (realClear: (handle?: never) => void) =>
         function (this: unknown, handle?: unknown) {
-            pendingTimers.delete(handle);
+            state.pendingTimers.delete(handle);
             return Reflect.apply(realClear, this, [handle]);
         };
     // Keep extras such as setTimeout's util.promisify form.
@@ -105,22 +126,19 @@ function trackTimers(): void {
  * down the way the SDK does on `deleteApp`. The SDK's app registry is loaded
  * once, before any file can mock it, so it is the one every file shares.
  */
-type FirebaseAppRegistry = { getApps(): unknown[]; deleteApp(app: unknown): Promise<void> };
-let firebaseApps: FirebaseAppRegistry | null = null;
-
 async function loadFirebaseAppRegistry(): Promise<void> {
     try {
         const registry = (await import('firebase/app')) as unknown as Partial<FirebaseAppRegistry>;
         if (typeof registry.getApps === 'function' && typeof registry.deleteApp === 'function') {
-            firebaseApps = registry as FirebaseAppRegistry;
+            state.firebaseApps = registry as FirebaseAppRegistry;
         }
     } catch {
-        firebaseApps = null;
+        state.firebaseApps = null;
     }
 }
 
 async function deleteFirebaseApps(): Promise<void> {
-    const registry = firebaseApps;
+    const registry = state.firebaseApps;
     const apps = registry?.getApps() ?? [];
     if (!registry || apps.length === 0) return;
     // A service that never finishes shutting down must not stall the run.
@@ -131,11 +149,11 @@ async function deleteFirebaseApps(): Promise<void> {
 }
 
 function cancelLeftoverTimers(): void {
-    for (const handle of pendingTimers) {
+    for (const handle of state.pendingTimers) {
         clearTimeout(handle as never);
         clearInterval(handle as never);
     }
-    pendingTimers.clear();
+    state.pendingTimers.clear();
 }
 
 /**
@@ -145,8 +163,6 @@ function cancelLeftoverTimers(): void {
  * mocks' closures, and make each clear slower. It is not exported; the one
  * place it is walked is `vi.clearAllMocks()`, so find it there once.
  */
-let registeredMocks: Set<unknown> | undefined;
-
 function findRegisteredMocks(): Set<unknown> | undefined {
     const forEach = Set.prototype.forEach;
     const walked: Set<unknown>[] = [];
@@ -268,26 +284,26 @@ export default class RecyclingRunner extends VitestTestRunner {
         if (process.env.VITEST_RECYCLE_TRACE) {
             appendFileSync(`${process.env.VITEST_RECYCLE_TRACE}/${process.pid}.txt`, `${paths.join('\n')}\n`);
         }
-        if (!baseline) {
+        if (!state.baseline) {
             trackTimers();
-            frames = installAnimationFrameClock();
+            state.frames = installAnimationFrameClock();
             await loadFirebaseAppRegistry();
-            registeredMocks = findRegisteredMocks();
-            baseline = takeSnapshot();
+            state.registeredMocks = findRegisteredMocks();
+            state.baseline = takeSnapshot();
             return;
         }
         vi.useRealTimers();
         cancelLeftoverTimers();
         // The previous file's queued frames are drawn while its modules are still
         // loaded: a library waiting for one (motion's frame loop) learns it ran.
-        frames?.drawQueuedFrames();
+        state.frames?.drawQueuedFrames();
         await this.settlePreviousFile();
         await deleteFirebaseApps();
         cancelLeftoverTimers();
         vi.unstubAllGlobals();
         vi.unstubAllEnvs();
-        registeredMocks?.clear();
-        restoreGlobals(baseline);
+        state.registeredMocks?.clear();
+        restoreGlobals(state.baseline);
         resetDocument();
         this.internals.moduleRunner.mocker?.reset();
         resetModuleGraph(this.internals.workerState.evaluatedModules);
