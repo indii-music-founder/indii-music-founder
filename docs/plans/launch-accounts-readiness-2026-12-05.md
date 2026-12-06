@@ -103,10 +103,10 @@ The secret-scanning policy holds (no true secrets found), but this is a disclosu
    - reCAPTCHA admin domain (2a);
    - add the `VITE_SENTRY_DSN` secret (6);
    - Resend domain verification (4a);
-   - Apple and Microsoft enrollment (both take days, so start now).
+   - Apple and Microsoft enrollment (both take days, so start now);
+   - **Arcjet subscription (5):** move the production key to a paid plan sized to launch traffic. The owner asked on 2026-12-06 for this within days.
 2. **Before any invite wave:**
    - Resend Pro (4b);
-   - Arcjet plan check (5);
    - submit the social OAuth app reviews (§2).
 3. **Stripe:**
    - test-mode run with genuine test users (covers PR #1122 funding);
@@ -123,3 +123,6 @@ The secret-scanning policy holds (no true secrets found), but this is a disclosu
   - Inventory written from repository evidence only. No dashboard was checked.
   - ISSUE-1784 (Sentry DSN missing from the production build) is opened. The `deploy.yml` env line is added on `claude/launch-accounts-readiness`, but the secret is not yet set.
   - Every account plan and secret value is **unverified** until someone with the dashboards fills in this section.
+- **2026-12-06:**
+  - Owner decision: set up the Arcjet subscription in the next few days. It moved from "before any invite wave" to step 1 of §5. To do: choose the plan in the Arcjet dashboard against the request quota (one decision per callable request, 236 guarded triggers), and confirm that the production `ARCJET_KEY` in Secret Manager belongs to that account.
+  - Arcjet is not yet listed in `compliance/vendors/vendor-inventory.md`.
