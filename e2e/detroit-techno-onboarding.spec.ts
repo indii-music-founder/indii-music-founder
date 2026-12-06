@@ -109,91 +109,295 @@ authedTest.describe('Detroit Techno Onboarding & Studio Flow Stress Test', () =>
     authedTest.use({ viewport: { width: 1440, height: 900 } });
     authedTest.setTimeout(1800000); // 30 minutes total timeout for long execution loop
 
-    authedTest('Scenario: Full Detroit Techno Artist Journey', async ({ authedPage: page }) => {
-        // Enable console log proxying
-        page.on('console', msg => console.log(`[Techno E2E] BROWSER: ${msg.text()}`));
-        page.on('pageerror', err => console.error(`[Techno E2E] BROWSER ERROR: ${err.message}`));
+    // One test per persona: each journey starts on a fresh page and the five run
+    // in parallel when the shard has more than one worker.
+    authedTest.describe.configure({ mode: 'parallel' });
 
-        // Auto-accept confirmation dialogs (e.g. unsaved changes on navigation)
-        page.on('dialog', async dialog => {
-            console.log(`[Techno E2E] Auto-accepting dialog: [${dialog.type()}] "${dialog.message()}"`);
-            await dialog.accept();
-        });
+    personas.forEach((persona, pIdx) => {
+        authedTest(`Scenario: Detroit Techno Artist Journey (${persona.displayName})`, async ({ authedPage: page }) => {
+            // Enable console log proxying
+            page.on('console', msg => console.log(`[Techno E2E] BROWSER: ${msg.text()}`));
+            page.on('pageerror', err => console.error(`[Techno E2E] BROWSER ERROR: ${err.message}`));
 
-        let onboardingTurn = 0;
-        let currentPersona = personas[0]!;
+            // Auto-accept confirmation dialogs (e.g. unsaved changes on navigation)
+            page.on('dialog', async dialog => {
+                console.log(`[Techno E2E] Auto-accepting dialog: [${dialog.type()}] "${dialog.message()}"`);
+                await dialog.accept();
+            });
 
-        const nextOnboardingResponse = () => {
-            let text = "";
-            const functionCalls: any[] = [];
+            let onboardingTurn = 0;
+            const currentPersona = persona;
 
-            onboardingTurn++;
-            console.log(`[Techno E2E] Processing AI Turn ${onboardingTurn} for ${currentPersona.displayName}`);
+            const nextOnboardingResponse = () => {
+                let text = "";
+                const functionCalls: any[] = [];
 
-            if (onboardingTurn === 1) {
-                text = `${currentPersona.displayName} — I respect that. Detroit is the birthplace of techno, the birthplace of machine soul. Raw analog drums and industrial warehouse vibes have a permanent place in music history. Since you're forging this path, where are you at in your career right now?`;
-                functionCalls.push({ name: "updateProfile", args: { bio: currentPersona.bio, brand_description: currentPersona.brandDescription } });
-                functionCalls.push({ name: "askMultipleChoice", args: { question_type: "career_stage", options: ["Just starting out", "Building momentum", "Established", "Industry veteran"] } });
-            } else if (onboardingTurn === 2) {
-                text = `Got it, building momentum is the sweet spot. That's when the raw hustle starts to pay off. As you push forward with ${currentPersona.displayName}, what's the immediate target?`;
-                functionCalls.push({ name: "updateProfile", args: { career_stage: "Building momentum" } });
-                functionCalls.push({ name: "askMultipleChoice", args: { question_type: "goals", options: ["Grow fanbase", "Touring", "Sync licensing", "Label deal"] } });
-            } else if (onboardingTurn === 3) {
-                text = `Touring is where underground techno lives. The sweat, the shadows, the sound systems. To get you on those lineups, your visual brand needs to match that raw warehouse energy. What's the visual aesthetic style we are building around?`;
-                functionCalls.push({ name: "updateProfile", args: { goals: ["Grow fanbase", "Touring"] } });
-                functionCalls.push({ name: "askMultipleChoice", args: { question_type: "aesthetic_style", options: ["Minimalist", "Analog Film", "Monochrome", "Cinematic", "Retro Print", "Documentary"] } });
-            } else if (onboardingTurn === 4) {
-                text = `${currentPersona.aestheticStyle} industrial. Spot on. No clutter, just raw impact — like a concrete warehouse at 4 AM. And to enforce this, I'm setting a strict guard: no neon, no cyberpunk cliches, no cartoon gloss. What color vibe represents ${currentPersona.displayName}?`;
-                functionCalls.push({ name: "updateProfile", args: { aesthetic_style: currentPersona.aestheticStyle, negative_prompt: "no neon, no cyberpunk, no bright cartoon colors, no glossy synthwave" } });
-                functionCalls.push({ name: "askMultipleChoice", args: { question_type: "color_vibe", options: ["Black & White", "Muted & Earthy", "High Contrast", "Warm tones", "Cool tones"] } });
-            } else if (onboardingTurn === 5) {
-                text = `Nice choice. Charcoal, rust orange, slate gray, and analog amber. It feels tactile, like vacuum tubes and warehouse metal. Let's lock down the typography to match. What font style fits ${currentPersona.displayName}?`;
-                functionCalls.push({ name: "updateProfile", args: { colors: currentPersona.colors } });
-                functionCalls.push({ name: "askMultipleChoice", args: { question_type: "font_style", options: ["Bold & Geometric", "Elegant Serif", "Clean Sans-Serif", "Tech/Mono", "Handwritten"] } });
-            } else if (onboardingTurn === 6) {
-                text = `${currentPersona.fonts} typography is perfect. Keep it industrial. Now let's handle the plumbing. How are we getting this music out? Who are you distributing with?`;
-                functionCalls.push({ name: "updateProfile", args: { fonts: currentPersona.fonts } });
-                functionCalls.push({ name: "askMultipleChoice", args: { question_type: "distributor", options: ["Symphonic", "CD Baby", "DistroKid", "TuneCore"] } });
-            } else if (onboardingTurn === 7) {
-                text = `${currentPersona.distributor} is a solid choice. Excellent indie focus and strong support. Let's save that. Now, let's talk about what we're releasing next. What is the title of the track or project we're preparing?`;
-                functionCalls.push({ name: "updateProfile", args: { distributor: currentPersona.distributor } });
-                functionCalls.push({ name: "shareDistributorInfo", args: { distributor_name: currentPersona.distributor } });
-            } else if (onboardingTurn === 8) {
-                text = `'${currentPersona.releaseTitle}' — that's a classic title. For an EP format, how many tracks are we talking about?`;
-                functionCalls.push({ name: "updateProfile", args: { release_title: currentPersona.releaseTitle } });
-                functionCalls.push({ name: "askMultipleChoice", args: { question_type: "release_type", options: ["Single", "EP (3-6 tracks)", "Album (7+ tracks)", "Remix", "DJ Mix"] } });
-            } else if (onboardingTurn === 9) {
-                text = `Alright, a solid EP rollout. To help plan the marketing campaigns, what's the primary mood of '${currentPersona.releaseTitle}'?`;
-                functionCalls.push({ name: "updateProfile", args: { release_type: "EP (3-6 tracks)" } });
-                functionCalls.push({ name: "askMultipleChoice", args: { question_type: "mood", options: ["Dark & moody", "Euphoric", "Introspective", "High-energy", "Chill"] } });
-            } else {
-                text = `High-energy machine rhythms. Perfect. That's the engine of the Motor City. We've got the core brand kit, colors, fonts, distributor, and your upcoming EP set up. Let's enter the studio!`;
-                functionCalls.push({ name: "updateProfile", args: { release_mood: "High-energy", release_genre: "Techno", release_themes: "motor city nights, warehouse energy, machine rhythms" } });
-                functionCalls.push({ name: "finishOnboarding", args: {} });
-            }
+                onboardingTurn++;
+                console.log(`[Techno E2E] Processing AI Turn ${onboardingTurn} for ${currentPersona.displayName}`);
 
-            return { text, functionCalls };
-        };
+                if (onboardingTurn === 1) {
+                    text = `${currentPersona.displayName} — I respect that. Detroit is the birthplace of techno, the birthplace of machine soul. Raw analog drums and industrial warehouse vibes have a permanent place in music history. Since you're forging this path, where are you at in your career right now?`;
+                    functionCalls.push({ name: "updateProfile", args: { bio: currentPersona.bio, brand_description: currentPersona.brandDescription } });
+                    functionCalls.push({ name: "askMultipleChoice", args: { question_type: "career_stage", options: ["Just starting out", "Building momentum", "Established", "Industry veteran"] } });
+                } else if (onboardingTurn === 2) {
+                    text = `Got it, building momentum is the sweet spot. That's when the raw hustle starts to pay off. As you push forward with ${currentPersona.displayName}, what's the immediate target?`;
+                    functionCalls.push({ name: "updateProfile", args: { career_stage: "Building momentum" } });
+                    functionCalls.push({ name: "askMultipleChoice", args: { question_type: "goals", options: ["Grow fanbase", "Touring", "Sync licensing", "Label deal"] } });
+                } else if (onboardingTurn === 3) {
+                    text = `Touring is where underground techno lives. The sweat, the shadows, the sound systems. To get you on those lineups, your visual brand needs to match that raw warehouse energy. What's the visual aesthetic style we are building around?`;
+                    functionCalls.push({ name: "updateProfile", args: { goals: ["Grow fanbase", "Touring"] } });
+                    functionCalls.push({ name: "askMultipleChoice", args: { question_type: "aesthetic_style", options: ["Minimalist", "Analog Film", "Monochrome", "Cinematic", "Retro Print", "Documentary"] } });
+                } else if (onboardingTurn === 4) {
+                    text = `${currentPersona.aestheticStyle} industrial. Spot on. No clutter, just raw impact — like a concrete warehouse at 4 AM. And to enforce this, I'm setting a strict guard: no neon, no cyberpunk cliches, no cartoon gloss. What color vibe represents ${currentPersona.displayName}?`;
+                    functionCalls.push({ name: "updateProfile", args: { aesthetic_style: currentPersona.aestheticStyle, negative_prompt: "no neon, no cyberpunk, no bright cartoon colors, no glossy synthwave" } });
+                    functionCalls.push({ name: "askMultipleChoice", args: { question_type: "color_vibe", options: ["Black & White", "Muted & Earthy", "High Contrast", "Warm tones", "Cool tones"] } });
+                } else if (onboardingTurn === 5) {
+                    text = `Nice choice. Charcoal, rust orange, slate gray, and analog amber. It feels tactile, like vacuum tubes and warehouse metal. Let's lock down the typography to match. What font style fits ${currentPersona.displayName}?`;
+                    functionCalls.push({ name: "updateProfile", args: { colors: currentPersona.colors } });
+                    functionCalls.push({ name: "askMultipleChoice", args: { question_type: "font_style", options: ["Bold & Geometric", "Elegant Serif", "Clean Sans-Serif", "Tech/Mono", "Handwritten"] } });
+                } else if (onboardingTurn === 6) {
+                    text = `${currentPersona.fonts} typography is perfect. Keep it industrial. Now let's handle the plumbing. How are we getting this music out? Who are you distributing with?`;
+                    functionCalls.push({ name: "updateProfile", args: { fonts: currentPersona.fonts } });
+                    functionCalls.push({ name: "askMultipleChoice", args: { question_type: "distributor", options: ["Symphonic", "CD Baby", "DistroKid", "TuneCore"] } });
+                } else if (onboardingTurn === 7) {
+                    text = `${currentPersona.distributor} is a solid choice. Excellent indie focus and strong support. Let's save that. Now, let's talk about what we're releasing next. What is the title of the track or project we're preparing?`;
+                    functionCalls.push({ name: "updateProfile", args: { distributor: currentPersona.distributor } });
+                    functionCalls.push({ name: "shareDistributorInfo", args: { distributor_name: currentPersona.distributor } });
+                } else if (onboardingTurn === 8) {
+                    text = `'${currentPersona.releaseTitle}' — that's a classic title. For an EP format, how many tracks are we talking about?`;
+                    functionCalls.push({ name: "updateProfile", args: { release_title: currentPersona.releaseTitle } });
+                    functionCalls.push({ name: "askMultipleChoice", args: { question_type: "release_type", options: ["Single", "EP (3-6 tracks)", "Album (7+ tracks)", "Remix", "DJ Mix"] } });
+                } else if (onboardingTurn === 9) {
+                    text = `Alright, a solid EP rollout. To help plan the marketing campaigns, what's the primary mood of '${currentPersona.releaseTitle}'?`;
+                    functionCalls.push({ name: "updateProfile", args: { release_type: "EP (3-6 tracks)" } });
+                    functionCalls.push({ name: "askMultipleChoice", args: { question_type: "mood", options: ["Dark & moody", "Euphoric", "Introspective", "High-energy", "Chill"] } });
+                } else {
+                    text = `High-energy machine rhythms. Perfect. That's the engine of the Motor City. We've got the core brand kit, colors, fonts, distributor, and your upcoming EP set up. Let's enter the studio!`;
+                    functionCalls.push({ name: "updateProfile", args: { release_mood: "High-energy", release_genre: "Techno", release_themes: "motor city nights, warehouse energy, machine rhythms" } });
+                    functionCalls.push({ name: "finishOnboarding", args: {} });
+                }
 
-        // 1. Intercept AI API calls (Vertex/Gemini)
-        await page.route(/.*(firebasevertexai|generativelanguage)\.googleapis\.com.*/, async (route) => {
-            const url = route.request().url();
-            console.log(`[Techno E2E] Intercepted GenAI URL: ${url}`);
+                return { text, functionCalls };
+            };
 
-            if (route.request().method() === "OPTIONS") {
-                await route.fulfill({
-                    status: 204,
-                    headers: {
-                        "Access-Control-Allow-Origin": "*",
-                        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-                        "Access-Control-Allow-Headers": "*"
-                    }
-                });
-                return;
-            }
+            // 1. Intercept AI API calls (Vertex/Gemini)
+            await page.route(/.*(firebasevertexai|generativelanguage)\.googleapis\.com.*/, async (route) => {
+                const url = route.request().url();
+                console.log(`[Techno E2E] Intercepted GenAI URL: ${url}`);
 
-            // Image generation models (imagen or generateImages)
-            if (url.includes('generateImages') || url.includes('imagen') || url.includes('predict')) {
+                if (route.request().method() === "OPTIONS") {
+                    await route.fulfill({
+                        status: 204,
+                        headers: {
+                            "Access-Control-Allow-Origin": "*",
+                            "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+                            "Access-Control-Allow-Headers": "*"
+                        }
+                    });
+                    return;
+                }
+
+                // Image generation models (imagen or generateImages)
+                if (url.includes('generateImages') || url.includes('imagen') || url.includes('predict')) {
+                    await route.fulfill({
+                        status: 200,
+                        headers: {
+                            "Access-Control-Allow-Origin": "*",
+                            "Access-Control-Allow-Credentials": "true",
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            candidates: [
+                                {
+                                    content: {
+                                        parts: [
+                                            {
+                                                inlineData: {
+                                                    mimeType: 'image/png',
+                                                    data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+                                                },
+                                            },
+                                        ],
+                                        role: 'model',
+                                    },
+                                },
+                            ],
+                        }),
+                    });
+                    return;
+                }
+
+                // Otherwise, handle onboarding text chat conversation sequentially
+                let text = "";
+                const functionCalls: any[] = [];
+
+                onboardingTurn++;
+                console.log(`[Techno E2E] Processing AI Turn ${onboardingTurn} for ${currentPersona.displayName}`);
+
+                if (onboardingTurn === 1) {
+                    text = `${currentPersona.displayName} — I respect that. Detroit is the birthplace of techno, the birthplace of machine soul. Raw analog drums and industrial warehouse vibes have a permanent place in music history. Since you're forging this path, where are you at in your career right now?`;
+                    functionCalls.push({
+                        name: "updateProfile",
+                        args: {
+                            bio: currentPersona.bio,
+                            brand_description: currentPersona.brandDescription
+                        }
+                    });
+                    functionCalls.push({
+                        name: "askMultipleChoice",
+                        args: {
+                            question_type: "career_stage",
+                            options: ["Just starting out", "Building momentum", "Established", "Industry veteran"]
+                        }
+                    });
+                } else if (onboardingTurn === 2) {
+                    text = `Got it, building momentum is the sweet spot. That's when the raw hustle starts to pay off. As you push forward with ${currentPersona.displayName}, what's the immediate target?`;
+                    functionCalls.push({
+                        name: "updateProfile",
+                        args: {
+                            career_stage: "Building momentum"
+                        }
+                    });
+                    functionCalls.push({
+                        name: "askMultipleChoice",
+                        args: {
+                            question_type: "goals",
+                            options: ["Grow fanbase", "Touring", "Sync licensing", "Label deal"]
+                        }
+                    });
+                } else if (onboardingTurn === 3) {
+                    text = `Touring is where underground techno lives. The sweat, the shadows, the sound systems. To get you on those lineups, your visual brand needs to match that raw warehouse energy. What's the visual aesthetic style we are building around?`;
+                    functionCalls.push({
+                        name: "updateProfile",
+                        args: {
+                            goals: ["Grow fanbase", "Touring"]
+                        }
+                    });
+                    functionCalls.push({
+                        name: "askMultipleChoice",
+                        args: {
+                            question_type: "aesthetic_style",
+                            options: ["Minimalist", "Analog Film", "Monochrome", "Cinematic", "Retro Print", "Documentary"]
+                        }
+                    });
+                } else if (onboardingTurn === 4) {
+                    text = `${currentPersona.aestheticStyle} industrial. Spot on. No clutter, just raw impact — like a concrete warehouse at 4 AM. And to enforce this, I'm setting a strict guard: no neon, no cyberpunk cliches, no cartoon gloss. What color vibe represents ${currentPersona.displayName}?`;
+                    functionCalls.push({
+                        name: "updateProfile",
+                        args: {
+                            aesthetic_style: currentPersona.aestheticStyle,
+                            negative_prompt: "no neon, no cyberpunk, no bright cartoon colors, no glossy synthwave"
+                        }
+                    });
+                    functionCalls.push({
+                        name: "askMultipleChoice",
+                        args: {
+                            question_type: "color_vibe",
+                            options: ["Black & White", "Muted & Earthy", "High Contrast", "Warm tones", "Cool tones"]
+                        }
+                    });
+                } else if (onboardingTurn === 5) {
+                    text = `Nice choice. Charcoal, rust orange, slate gray, and analog amber. It feels tactile, like vacuum tubes and warehouse metal. Let's lock down the typography to match. What font style fits ${currentPersona.displayName}?`;
+                    functionCalls.push({
+                        name: "updateProfile",
+                        args: {
+                            colors: currentPersona.colors
+                        }
+                    });
+                    functionCalls.push({
+                        name: "askMultipleChoice",
+                        args: {
+                            question_type: "font_style",
+                            options: ["Bold & Geometric", "Elegant Serif", "Clean Sans-Serif", "Tech/Mono", "Handwritten"]
+                        }
+                    });
+                } else if (onboardingTurn === 6) {
+                    text = `${currentPersona.fonts} typography is perfect. Keep it industrial. Now let's handle the plumbing. How are we getting this music out? Who are you distributing with?`;
+                    functionCalls.push({
+                        name: "updateProfile",
+                        args: {
+                            fonts: currentPersona.fonts
+                        }
+                    });
+                    functionCalls.push({
+                        name: "askMultipleChoice",
+                        args: {
+                            question_type: "distributor",
+                            options: ["Symphonic", "CD Baby", "DistroKid", "TuneCore"]
+                        }
+                    });
+                } else if (onboardingTurn === 7) {
+                    text = `${currentPersona.distributor} is a solid choice. Excellent indie focus and strong support. Let's save that. Now, let's talk about what we're releasing next. What is the title of the track or project we're preparing?`;
+                    functionCalls.push({
+                        name: "updateProfile",
+                        args: {
+                            distributor: currentPersona.distributor
+                        }
+                    });
+                    functionCalls.push({
+                        name: "shareDistributorInfo",
+                        args: {
+                            distributor_name: currentPersona.distributor
+                        }
+                    });
+                } else if (onboardingTurn === 8) {
+                    text = `'${currentPersona.releaseTitle}' — that's a classic title. For an EP format, how many tracks are we talking about?`;
+                    functionCalls.push({
+                        name: "updateProfile",
+                        args: {
+                            release_title: currentPersona.releaseTitle
+                        }
+                    });
+                    functionCalls.push({
+                        name: "askMultipleChoice",
+                        args: {
+                            question_type: "release_type",
+                            options: ["Single", "EP (3-6 tracks)", "Album (7+ tracks)", "Remix", "DJ Mix"]
+                        }
+                    });
+                } else if (onboardingTurn === 9) {
+                    text = `Alright, a solid EP rollout. To help plan the marketing campaigns, what's the primary mood of '${currentPersona.releaseTitle}'?`;
+                    functionCalls.push({
+                        name: "updateProfile",
+                        args: {
+                            release_type: "EP (3-6 tracks)"
+                        }
+                    });
+                    functionCalls.push({
+                        name: "askMultipleChoice",
+                        args: {
+                            question_type: "mood",
+                            options: ["Dark & moody", "Euphoric", "Introspective", "High-energy", "Chill"]
+                        }
+                    });
+                } else {
+                    text = `High-energy machine rhythms. Perfect. That's the engine of the Motor City. We've got the core brand kit, colors, fonts, distributor, and your upcoming EP set up. Let's enter the studio!`;
+                    functionCalls.push({
+                        name: "updateProfile",
+                        args: {
+                            release_mood: "High-energy",
+                            release_genre: "Techno",
+                            release_themes: "motor city nights, warehouse energy, machine rhythms"
+                        }
+                    });
+                    functionCalls.push({
+                        name: "finishOnboarding",
+                        args: {}
+                    });
+                }
+
+                const response = {
+                    candidates: [
+                        {
+                            content: {
+                                role: "model",
+                                parts: functionCalls.map(fc => ({ functionCall: fc })).concat({ text })
+                            },
+                            finishReason: "STOP"
+                        }
+                    ]
+                };
+
                 await route.fulfill({
                     status: 200,
                     headers: {
@@ -201,332 +405,128 @@ authedTest.describe('Detroit Techno Onboarding & Studio Flow Stress Test', () =>
                         "Access-Control-Allow-Credentials": "true",
                         "Content-Type": "application/json"
                     },
-                    body: JSON.stringify({
-                        candidates: [
-                            {
-                                content: {
-                                    parts: [
-                                        {
-                                            inlineData: {
-                                                mimeType: 'image/png',
-                                                data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-                                            },
-                                        },
-                                    ],
-                                    role: 'model',
-                                },
-                            },
-                        ],
-                    }),
+                    body: JSON.stringify(response)
                 });
-                return;
-            }
+            });
 
-            // Otherwise, handle onboarding text chat conversation sequentially
-            let text = "";
-            const functionCalls: any[] = [];
+            // 2. Mock Cloud Functions (support both production URLs and local emulator ports)
+            await page.route(/.*(cloudfunctions\.net|:5001)\/.*/, async (route) => {
+                const url = route.request().url();
+                console.log(`[Techno E2E] Intercepted Cloud Function: ${url}`);
 
-            onboardingTurn++;
-            console.log(`[Techno E2E] Processing AI Turn ${onboardingTurn} for ${currentPersona.displayName}`);
+                if (route.request().method() === "OPTIONS") {
+                    await route.fulfill({
+                        status: 204,
+                    });
+                    return;
+                }
 
-            if (onboardingTurn === 1) {
-                text = `${currentPersona.displayName} — I respect that. Detroit is the birthplace of techno, the birthplace of machine soul. Raw analog drums and industrial warehouse vibes have a permanent place in music history. Since you're forging this path, where are you at in your career right now?`;
-                functionCalls.push({
-                    name: "updateProfile",
-                    args: {
-                        bio: currentPersona.bio,
-                        brand_description: currentPersona.brandDescription
-                    }
-                });
-                functionCalls.push({
-                    name: "askMultipleChoice",
-                    args: {
-                        question_type: "career_stage",
-                        options: ["Just starting out", "Building momentum", "Established", "Industry veteran"]
-                    }
-                });
-            } else if (onboardingTurn === 2) {
-                text = `Got it, building momentum is the sweet spot. That's when the raw hustle starts to pay off. As you push forward with ${currentPersona.displayName}, what's the immediate target?`;
-                functionCalls.push({
-                    name: "updateProfile",
-                    args: {
-                        career_stage: "Building momentum"
-                    }
-                });
-                functionCalls.push({
-                    name: "askMultipleChoice",
-                    args: {
-                        question_type: "goals",
-                        options: ["Grow fanbase", "Touring", "Sync licensing", "Label deal"]
-                    }
-                });
-            } else if (onboardingTurn === 3) {
-                text = `Touring is where underground techno lives. The sweat, the shadows, the sound systems. To get you on those lineups, your visual brand needs to match that raw warehouse energy. What's the visual aesthetic style we are building around?`;
-                functionCalls.push({
-                    name: "updateProfile",
-                    args: {
-                        goals: ["Grow fanbase", "Touring"]
-                    }
-                });
-                functionCalls.push({
-                    name: "askMultipleChoice",
-                    args: {
-                        question_type: "aesthetic_style",
-                        options: ["Minimalist", "Analog Film", "Monochrome", "Cinematic", "Retro Print", "Documentary"]
-                    }
-                });
-            } else if (onboardingTurn === 4) {
-                text = `${currentPersona.aestheticStyle} industrial. Spot on. No clutter, just raw impact — like a concrete warehouse at 4 AM. And to enforce this, I'm setting a strict guard: no neon, no cyberpunk cliches, no cartoon gloss. What color vibe represents ${currentPersona.displayName}?`;
-                functionCalls.push({
-                    name: "updateProfile",
-                    args: {
-                        aesthetic_style: currentPersona.aestheticStyle,
-                        negative_prompt: "no neon, no cyberpunk, no bright cartoon colors, no glossy synthwave"
-                    }
-                });
-                functionCalls.push({
-                    name: "askMultipleChoice",
-                    args: {
-                        question_type: "color_vibe",
-                        options: ["Black & White", "Muted & Earthy", "High Contrast", "Warm tones", "Cool tones"]
-                    }
-                });
-            } else if (onboardingTurn === 5) {
-                text = `Nice choice. Charcoal, rust orange, slate gray, and analog amber. It feels tactile, like vacuum tubes and warehouse metal. Let's lock down the typography to match. What font style fits ${currentPersona.displayName}?`;
-                functionCalls.push({
-                    name: "updateProfile",
-                    args: {
-                        colors: currentPersona.colors
-                    }
-                });
-                functionCalls.push({
-                    name: "askMultipleChoice",
-                    args: {
-                        question_type: "font_style",
-                        options: ["Bold & Geometric", "Elegant Serif", "Clean Sans-Serif", "Tech/Mono", "Handwritten"]
-                    }
-                });
-            } else if (onboardingTurn === 6) {
-                text = `${currentPersona.fonts} typography is perfect. Keep it industrial. Now let's handle the plumbing. How are we getting this music out? Who are you distributing with?`;
-                functionCalls.push({
-                    name: "updateProfile",
-                    args: {
-                        fonts: currentPersona.fonts
-                    }
-                });
-                functionCalls.push({
-                    name: "askMultipleChoice",
-                    args: {
-                        question_type: "distributor",
-                        options: ["Symphonic", "CD Baby", "DistroKid", "TuneCore"]
-                    }
-                });
-            } else if (onboardingTurn === 7) {
-                text = `${currentPersona.distributor} is a solid choice. Excellent indie focus and strong support. Let's save that. Now, let's talk about what we're releasing next. What is the title of the track or project we're preparing?`;
-                functionCalls.push({
-                    name: "updateProfile",
-                    args: {
-                        distributor: currentPersona.distributor
-                    }
-                });
-                functionCalls.push({
-                    name: "shareDistributorInfo",
-                    args: {
-                        distributor_name: currentPersona.distributor
-                    }
-                });
-            } else if (onboardingTurn === 8) {
-                text = `'${currentPersona.releaseTitle}' — that's a classic title. For an EP format, how many tracks are we talking about?`;
-                functionCalls.push({
-                    name: "updateProfile",
-                    args: {
-                        release_title: currentPersona.releaseTitle
-                    }
-                });
-                functionCalls.push({
-                    name: "askMultipleChoice",
-                    args: {
-                        question_type: "release_type",
-                        options: ["Single", "EP (3-6 tracks)", "Album (7+ tracks)", "Remix", "DJ Mix"]
-                    }
-                });
-            } else if (onboardingTurn === 9) {
-                text = `Alright, a solid EP rollout. To help plan the marketing campaigns, what's the primary mood of '${currentPersona.releaseTitle}'?`;
-                functionCalls.push({
-                    name: "updateProfile",
-                    args: {
-                        release_type: "EP (3-6 tracks)"
-                    }
-                });
-                functionCalls.push({
-                    name: "askMultipleChoice",
-                    args: {
-                        question_type: "mood",
-                        options: ["Dark & moody", "Euphoric", "Introspective", "High-energy", "Chill"]
-                    }
-                });
-            } else {
-                text = `High-energy machine rhythms. Perfect. That's the engine of the Motor City. We've got the core brand kit, colors, fonts, distributor, and your upcoming EP set up. Let's enter the studio!`;
-                functionCalls.push({
-                    name: "updateProfile",
-                    args: {
-                        release_mood: "High-energy",
-                        release_genre: "Techno",
-                        release_themes: "motor city nights, warehouse energy, machine rhythms"
-                    }
-                });
-                functionCalls.push({
-                    name: "finishOnboarding",
-                    args: {}
-                });
-            }
+                const mockSubscriptionPayload = {
+                    id: 'mock-sub-global',
+                    userId: 'test-user-uid-e2e',
+                    tier: 'pro_monthly',
+                    status: 'active',
+                    currentPeriodStart: Date.now(),
+                    currentPeriodEnd: Date.now() + 30 * 86400000,
+                    cancelAtPeriodEnd: false,
+                    createdAt: Date.now(),
+                    updatedAt: Date.now()
+                };
 
-            const response = {
-                candidates: [
-                    {
-                        content: {
-                            role: "model",
-                            parts: functionCalls.map(fc => ({ functionCall: fc })).concat({ text })
+                const mockUsagePayload = {
+                    tier: 'pro_monthly',
+                    resetDate: Date.now() + 30 * 86400000,
+                    imagesGenerated: 0,
+                    imagesRemaining: 100,
+                    imagesPerMonth: 100,
+                    videoDurationSeconds: 0,
+                    videoDurationMinutes: 0,
+                    videoRemainingMinutes: 10,
+                    videoTotalMinutes: 10,
+                    aiChatTokensUsed: 0,
+                    aiChatTokensRemaining: 100000,
+                    aiChatTokensPerMonth: 100000,
+                    storageUsedGB: 0,
+                    storageRemainingGB: 10,
+                    storageTotalGB: 10,
+                    projectsCreated: 0,
+                    projectsRemaining: 10,
+                    maxProjects: 10,
+                    teamMembersUsed: 1,
+                    teamMembersRemaining: 4,
+                    maxTeamMembers: 5
+                };
+
+                if (url.includes('generateContentStream')) {
+                    await route.fulfill({
+                        status: 200,
+                        headers: {
+                            "Access-Control-Allow-Origin": "*",
+                            "Access-Control-Allow-Credentials": "true",
                         },
-                        finishReason: "STOP"
-                    }
-                ]
-            };
+                        // The stream client reads SSE frames and requires a terminal
+                        // {complete:true} frame before it settles billing.
+                        contentType: 'text/event-stream',
+                        body: `data: ${JSON.stringify(nextOnboardingResponse())}\n\ndata: ${JSON.stringify({ complete: true })}\n\n`,
+                    });
+                    return;
+                }
 
-            await route.fulfill({
-                status: 200,
-                headers: {
-                    "Access-Control-Allow-Origin": "*",
-                    "Access-Control-Allow-Credentials": "true",
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(response)
+                if (url.includes('getSubscription')) {
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({ result: mockSubscriptionPayload, data: mockSubscriptionPayload }),
+                    });
+                    return;
+                }
+
+                if (url.includes('getUsageStats')) {
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({ result: mockUsagePayload, data: mockUsagePayload }),
+                    });
+                    return;
+                }
+
+                if (url.includes('initiateDelivery')) {
+                    const res = { deliveryId: 'delivery-techno-001', status: 'queued', distributor: 'Symphonic' };
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({ result: res, data: res }),
+                    });
+                    return;
+                }
+
+                if (url.includes('getDeliveryStatus')) {
+                    const res = { deliveryId: 'delivery-techno-001', status: 'delivered', distributor: 'Symphonic', deliveredAt: new Date().toISOString() };
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({ result: res, data: res }),
+                    });
+                    return;
+                }
+
+                if (url.includes('validateDDEX')) {
+                    const res = { valid: true, errors: [], warnings: ['Cover art warning'] };
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify({ result: res, data: res }),
+                    });
+                    return;
+                }
+
+                // Fallback success for other functions (returns mock doc ID to prevent UPC/ISRC recordAssignment failures)
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ result: { id: 'mock-doc-id', success: true } }),
+                });
             });
-        });
-
-        // 2. Mock Cloud Functions (support both production URLs and local emulator ports)
-        await page.route(/.*(cloudfunctions\.net|:5001)\/.*/, async (route) => {
-            const url = route.request().url();
-            console.log(`[Techno E2E] Intercepted Cloud Function: ${url}`);
-
-            if (route.request().method() === "OPTIONS") {
-                await route.fulfill({
-                    status: 204,
-                });
-                return;
-            }
-
-            const mockSubscriptionPayload = {
-                id: 'mock-sub-global',
-                userId: 'test-user-uid-e2e',
-                tier: 'pro_monthly',
-                status: 'active',
-                currentPeriodStart: Date.now(),
-                currentPeriodEnd: Date.now() + 30 * 86400000,
-                cancelAtPeriodEnd: false,
-                createdAt: Date.now(),
-                updatedAt: Date.now()
-            };
-
-            const mockUsagePayload = {
-                tier: 'pro_monthly',
-                resetDate: Date.now() + 30 * 86400000,
-                imagesGenerated: 0,
-                imagesRemaining: 100,
-                imagesPerMonth: 100,
-                videoDurationSeconds: 0,
-                videoDurationMinutes: 0,
-                videoRemainingMinutes: 10,
-                videoTotalMinutes: 10,
-                aiChatTokensUsed: 0,
-                aiChatTokensRemaining: 100000,
-                aiChatTokensPerMonth: 100000,
-                storageUsedGB: 0,
-                storageRemainingGB: 10,
-                storageTotalGB: 10,
-                projectsCreated: 0,
-                projectsRemaining: 10,
-                maxProjects: 10,
-                teamMembersUsed: 1,
-                teamMembersRemaining: 4,
-                maxTeamMembers: 5
-            };
-
-            if (url.includes('generateContentStream')) {
-                await route.fulfill({
-                    status: 200,
-                    headers: {
-                        "Access-Control-Allow-Origin": "*",
-                        "Access-Control-Allow-Credentials": "true",
-                    },
-                    // The stream client reads SSE frames and requires a terminal
-                    // {complete:true} frame before it settles billing.
-                    contentType: 'text/event-stream',
-                    body: `data: ${JSON.stringify(nextOnboardingResponse())}\n\ndata: ${JSON.stringify({ complete: true })}\n\n`,
-                });
-                return;
-            }
-
-            if (url.includes('getSubscription')) {
-                await route.fulfill({
-                    status: 200,
-                    contentType: 'application/json',
-                    body: JSON.stringify({ result: mockSubscriptionPayload, data: mockSubscriptionPayload }),
-                });
-                return;
-            }
-
-            if (url.includes('getUsageStats')) {
-                await route.fulfill({
-                    status: 200,
-                    contentType: 'application/json',
-                    body: JSON.stringify({ result: mockUsagePayload, data: mockUsagePayload }),
-                });
-                return;
-            }
-
-            if (url.includes('initiateDelivery')) {
-                const res = { deliveryId: 'delivery-techno-001', status: 'queued', distributor: 'Symphonic' };
-                await route.fulfill({
-                    status: 200,
-                    contentType: 'application/json',
-                    body: JSON.stringify({ result: res, data: res }),
-                });
-                return;
-            }
-
-            if (url.includes('getDeliveryStatus')) {
-                const res = { deliveryId: 'delivery-techno-001', status: 'delivered', distributor: 'Symphonic', deliveredAt: new Date().toISOString() };
-                await route.fulfill({
-                    status: 200,
-                    contentType: 'application/json',
-                    body: JSON.stringify({ result: res, data: res }),
-                });
-                return;
-            }
-
-            if (url.includes('validateDDEX')) {
-                const res = { valid: true, errors: [], warnings: ['Cover art warning'] };
-                await route.fulfill({
-                    status: 200,
-                    contentType: 'application/json',
-                    body: JSON.stringify({ result: res, data: res }),
-                });
-                return;
-            }
-
-            // Fallback success for other functions (returns mock doc ID to prevent UPC/ISRC recordAssignment failures)
-            await route.fulfill({
-                status: 200,
-                contentType: 'application/json',
-                body: JSON.stringify({ result: { id: 'mock-doc-id', success: true } }),
-            });
-        });
-
-        // Loop through all 5 personas
-        for (let pIdx = 0; pIdx < personas.length; pIdx++) {
-            currentPersona = personas[pIdx]!;
-            onboardingTurn = 0;
 
             console.log(`\n======================================================`);
             console.log(`[Techno E2E] Starting Journey for Persona [${pIdx + 1}/${personas.length}]: ${currentPersona.displayName}`);
@@ -908,9 +908,6 @@ authedTest.describe('Detroit Techno Onboarding & Studio Flow Stress Test', () =>
             expect(finalProfile.goals).toContain("Touring");
 
             console.log(`[Techno E2E] Persona loop for ${currentPersona.displayName} completed and verified successfully!\n`);
-            await page.waitForTimeout(3000);
-        }
-
-        console.log('[Techno E2E] All 5 Detroit Techno/House Artist Journeys completed and verified successfully!');
+        });
     });
 });

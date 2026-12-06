@@ -85,11 +85,8 @@ jobs:
       uses: actions/setup-node@v5
       with:
         node-version: '24.x'
-        cache: 'npm'
-        cache-dependency-path: '**/package-lock.json'
 
-    - name: Install dependencies
-      run: npm ci --prefer-offline --no-audit --no-fund
+    - uses: ./.github/actions/node-deps
 
     - name: Lint
       run: npm run lint
@@ -111,11 +108,8 @@ jobs:
       uses: actions/setup-node@v5
       with:
         node-version: '24.x'
-        cache: 'npm'
-        cache-dependency-path: '**/package-lock.json'
 
-    - name: Install dependencies
-      run: npm ci --prefer-offline --no-audit --no-fund
+    - uses: ./.github/actions/node-deps
 
     - name: Typecheck
       run: npm run typecheck
@@ -136,11 +130,8 @@ jobs:
       uses: actions/setup-node@v5
       with:
         node-version: '24.x'
-        cache: 'npm'
-        cache-dependency-path: '**/package-lock.json'
 
-    - name: Install dependencies
-      run: npm ci --prefer-offline --no-audit --no-fund
+    - uses: ./.github/actions/node-deps
 
     - name: Canonical music unit tests
       run: npx vitest run packages/shared/src/schemas/musicEntity.test.ts packages/shared/src/schemas/musicEntityCompatibility.test.ts packages/shared/src/schemas/musicRelationship.test.ts packages/shared/src/distribution/ddexStandardsRegistry.test.ts packages/shared/src/distribution/ecmContracts.test.ts
@@ -157,18 +148,19 @@ jobs:
       # Structural E2E requests are intercepted by the test fixture; Firebase
       # still needs a non-empty project ID to construct valid document paths.
       VITE_FIREBASE_PROJECT_ID: mock-project
+    # Ten shards, two Playwright workers each. scripts/e2e-shard.mjs gives each
+    # shard spec files by recorded run time (e2e/shard-durations.json), so no
+    # shard draws several of the minute-long scenarios.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '24.x'
-          cache: npm
-          cache-dependency-path: '**/package-lock.json'
-      - run: npm ci --prefer-offline --no-audit --no-fund
+      - uses: ./.github/actions/node-deps
       - name: Build shared packages
         run: npx tsc -b packages/shared packages/video-compiler
       - name: Cache Playwright browsers
@@ -181,7 +173,14 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
       - name: Run local Playwright structural tests
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: |
+          mapfile -t files < <(node scripts/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }})
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "No spec files assigned to this shard."
+            exit 0
+          fi
+          printf 'Spec files in this shard:\n'; printf '  %s\n' "${files[@]}"
+          npm run test:e2e -- --workers=2 "${files[@]}"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -189,8 +188,11 @@ jobs:
           path: playwright-report/
           retention-days: 2
 
+  # Runs alongside lint, typecheck and tests rather than after them: ci-gate
+  # still requires every job, so nothing merges unless all of them pass.
   build:
-    needs: [lint-and-format, typecheck, unit-tests, setup-matrix]
+    needs: [changes, setup-matrix]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -201,22 +203,24 @@ jobs:
     steps:
     - uses: actions/checkout@v5
 
+    # The system packages are needed only by the electron-builder step below, so
+    # they install in the background while dependencies restore and the app builds.
+    - name: Start installing system dependencies (Linux)
+      if: runner.os == 'Linux'
+      run: |
+        (
+          sudo apt-get update &&
+          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libgbm1 libpangocairo-1.0-0 libxss1 libgtk-3-0 libsecret-1-dev &&
+          { sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2; }
+          echo $? > "$RUNNER_TEMP/apt.status"
+        ) > "$RUNNER_TEMP/apt.log" 2>&1 &
+
     - name: Use Node.js
       uses: actions/setup-node@v5
       with:
         node-version: '24.x'
-        cache: 'npm'
-        cache-dependency-path: '**/package-lock.json'
 
-    - name: Install system dependencies (Linux)
-      if: runner.os == 'Linux'
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libgbm1 libpangocairo-1.0-0 libxss1 libgtk-3-0 libsecret-1-dev
-        sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2
-
-    - name: Install dependencies
-      run: npm ci
+    - uses: ./.github/actions/node-deps
 
     - name: Build shared package
       run: npx tsc -b packages/shared
@@ -272,6 +276,14 @@ jobs:
         RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         VITE_DDEX_DPID_SPOTIFY: ${{ secrets.VITE_DDEX_DPID_SPOTIFY }}
         PRINTFUL_API_KEY: ${{ secrets.PRINTFUL_API_KEY }}
+
+    - name: Finish installing system dependencies (Linux)
+      if: runner.os == 'Linux'
+      timeout-minutes: 5
+      run: |
+        until [[ -f "$RUNNER_TEMP/apt.status" ]]; do sleep 1; done
+        cat "$RUNNER_TEMP/apt.log"
+        exit "$(cat "$RUNNER_TEMP/apt.status")"
 
     - name: Verify unsigned Linux package resources
       if: runner.os == 'Linux'
