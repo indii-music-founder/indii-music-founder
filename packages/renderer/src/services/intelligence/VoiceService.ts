@@ -55,7 +55,9 @@ export class VoiceService {
 
     private get synthesis(): SpeechSynthesis | null {
         if (typeof window === 'undefined') return null;
-        const globalSynthesis = (global as unknown as { speechSynthesis?: SpeechSynthesis }).speechSynthesis;
+        // `globalThis`, never Node's `global`: a browser has no `global`, and naming it
+        // here threw "global is not defined" on every speak/stop (ISSUE-1786).
+        const globalSynthesis = (globalThis as unknown as { speechSynthesis?: SpeechSynthesis }).speechSynthesis;
         return window.speechSynthesis || globalSynthesis || null;
     }
 
