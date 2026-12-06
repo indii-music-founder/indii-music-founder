@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { createCallable } from 'react-call';
 import { DistributorAdapter } from '@/services/distribution/types/distributor';
-import { DistributorService } from '@/services/distribution/DistributorService';
+import { importWithRetry } from '@/utils/dynamicImport';
 import { X, Lock, Save, Loader2, AlertCircle, Globe, Terminal, ShieldCheck, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { logger } from '@/utils/logger';
@@ -61,6 +61,8 @@ const ConnectDistributorModal = createCallable<ConnectDistributorModalProps, boo
 
             logger.debug(`[ConnectDistributorModal] Connecting to adapter: ${adapter.id}`);
             // This will attempt the real connection via the adapter's connect method (which uses sftp IPC)
+            // This dialog is always mounted; the adapters behind the service load on connect (ISSUE-1780).
+            const { DistributorService } = await importWithRetry(() => import('@/services/distribution/DistributorService'));
             await DistributorService.connect(adapter.id, credentials);
             logger.debug('[ConnectDistributorModal] Connection successful');
 

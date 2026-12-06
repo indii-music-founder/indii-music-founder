@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { buildLiveMomentNote, collectRemoteAgentResponses, isValidCoordinate, MAX_REMOTE_AGENT_RESPONSES, shouldProcessStudioCommand } from '@/hooks/useRemoteCommandListener';
+import { buildLiveMomentNote, collectRemoteAgentResponses, isValidCoordinate } from '@/services/remote/rendererExecutionAdapter';
+import { MAX_REMOTE_AGENT_RESPONSES, shouldProcessStudioCommand } from '@/services/remote/studioExecutorContracts';
 import { resolveRemoteConversationMode } from '@/services/agent/AgentService';
 import { useStore } from '@/core/store';
 

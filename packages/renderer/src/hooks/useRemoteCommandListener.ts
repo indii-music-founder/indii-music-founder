@@ -12,8 +12,10 @@
  * Single-executor invariant (plan §12): exactly one Core runs per mounted
  * Studio surface; unmount stops it deterministically.
  *
- * Compatibility re-exports below keep every previously exported symbol
- * importable from this module.
+ * The Core and its execution adapter pull in the whole agent runtime, so they
+ * are loaded on demand, once the first screen is up after sign-in, rather
+ * than with the app's first script (ISSUE-1780). Import the adapter's helpers from
+ * `@/services/remote/rendererExecutionAdapter`, not from this module.
  */
 
 import { useEffect } from 'react';
@@ -22,25 +24,10 @@ import { useShallow } from 'zustand/react/shallow';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '@/services/firebase';
 import { logger } from '@/utils/logger';
-import { createDefaultStudioExecutorCore } from '@/services/remote/studioExecutorCore.wiring';
 import type { StudioExecutorCore } from '@/services/remote/StudioExecutorCore';
 import { isAnonymousOrDemoUser } from '@/utils/authGuards';
-
-// Compatibility re-exports — implementations moved to the executor modules.
-export {
-    isValidCoordinate,
-    saveCaptureNoteDirectly,
-    buildLiveMomentNote,
-    buildComputerTaskInstruction,
-    validateComputerTaskDispatch,
-    resolveShowMeResponse,
-    collectRemoteAgentResponses,
-} from '@/services/remote/rendererExecutionAdapter';
-export type { ShowMeResponse } from '@/services/remote/rendererExecutionAdapter';
-export {
-    MAX_REMOTE_AGENT_RESPONSES,
-} from '@/services/remote/studioExecutorContracts';
-export { shouldProcessStudioCommand } from '@/services/remote/studioExecutorContracts';
+import { importWithRetry } from '@/utils/dynamicImport';
+import { afterFirstScreen } from '@/core/startup/firstScreen';
 
 export function useRemoteCommandListener(executorSurfaceEnabled = true): void {
     const { user } = useStore(useShallow(state => ({ user: state.user })));
@@ -62,14 +49,30 @@ export function useRemoteCommandListener(executorSurfaceEnabled = true): void {
     useEffect(() => {
         if (!shouldEnableRelay) return;
 
-        let core: StudioExecutorCore | null = createDefaultStudioExecutorCore();
-        core.start();
-        logger.info('[RemoteRelay/Firestore] ⚡ Studio Executor Core mounted');
+        let stopped = false;
+        let core: StudioExecutorCore | null = null;
+        const cancelDeferredStart = afterFirstScreen(() => {
+            importWithRetry(() => import('@/services/remote/studioExecutorCore.wiring'))
+                .then(({ createDefaultStudioExecutorCore }) => {
+                    // Signed out or unmounted while the executor was loading: never start it.
+                    if (stopped) return;
+                    core = createDefaultStudioExecutorCore();
+                    core.start();
+                    logger.info('[RemoteRelay/Firestore] ⚡ Studio Executor Core mounted');
+                })
+                .catch((error: unknown) => {
+                    logger.error('[RemoteRelay/Firestore] Studio Executor Core failed to load; remote commands will not run on this surface:', error);
+                });
+        });
 
         return () => {
-            void core?.stop();
-            core = null;
-            logger.info('[RemoteRelay/Firestore] ⏸️ Studio Executor Core stopped');
+            stopped = true;
+            cancelDeferredStart();
+            if (core) {
+                void core.stop();
+                core = null;
+                logger.info('[RemoteRelay/Firestore] ⏸️ Studio Executor Core stopped');
+            }
         };
     }, [shouldEnableRelay]);
 }

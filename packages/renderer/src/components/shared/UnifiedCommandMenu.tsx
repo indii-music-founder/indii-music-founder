@@ -8,13 +8,14 @@ import {
 } from 'lucide-react';
 import { useGlobalShortcut } from '@/hooks/useGlobalShortcut';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { useBugReport } from '@/modules/debug';
+import { useBugReport } from '@/modules/debug/useBugReport';
 import { useGodMode } from '@/hooks/useGodMode';
 import { getCommandMenuModules, HIDDEN_MODULE_REASONS, type ModuleRegistryEntry } from '@/core/moduleRegistry';
 import { type ModuleId } from '@/core/constants';
 import { useGatedModules } from '@/config/featureFlags';
 import { useOrganizationAccess } from '@/core/context/OrganizationAccessContext';
-import { judgeCommandIntent, type CommandIntentJudgment } from '@/config/typesafeJudgments';
+import type { CommandIntentJudgment } from '@/config/typesafeJudgments';
+import { loadTypesafeJudgments } from '@/config/typesafeJudgmentsLoader';
 
 function CommandMenuFocusScope({ children }: { children: React.ReactNode }) {
     // cmdk mounts its portal after the parent dialog's layout effects.
@@ -102,6 +103,7 @@ export function UnifiedCommandMenu() {
         setSuggestedIntent(null);
         const timer = setTimeout(async () => {
             try {
+                const { judgeCommandIntent } = await loadTypesafeJudgments();
                 const verdict = await judgeCommandIntent(trimmed);
                 if (!active) return;
                 if (verdict && verdict.targetModule && verdict.targetModule !== 'none') {

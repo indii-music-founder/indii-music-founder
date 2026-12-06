@@ -2,7 +2,9 @@ import React, { useCallback } from 'react';
 import { AudioLines, Sparkles } from 'lucide-react';
 import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
-import { liveConversationService, type LiveConversationStartOptions } from '@/services/intelligence/LiveConversationService';
+import type { LiveConversationStartOptions } from '@/services/intelligence/LiveConversationService';
+import { importWithRetry } from '@/utils/dynamicImport';
+import { logger } from '@/utils/logger';
 import { resolveAgentVisualIdentity } from '@/services/agent/AgentVisualIdentity';
 import { resolveAgentVoice } from '@/services/agent/AgentVoiceRegistry';
 import { cn } from '@/lib/utils';
@@ -46,11 +48,19 @@ export const LiveConversationButton = React.forwardRef<HTMLButtonElement, LiveCo
     const handleClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
         e.stopPropagation();
         if (disabled) return;
-        if (storeSlice.isLiveActive) {
-            void liveConversationService.handlePrimaryAction();
-        } else {
-            void liveConversationService.startSession(startOptions);
-        }
+        const wasLive = storeSlice.isLiveActive;
+        // The service imports the agent runtime; it is fetched on the first click, not with the button.
+        importWithRetry(() => import('@/services/intelligence/LiveConversationService'))
+            .then(async ({ liveConversationService }) => {
+                if (wasLive) {
+                    await liveConversationService.handlePrimaryAction();
+                } else {
+                    await liveConversationService.startSession(startOptions);
+                }
+            })
+            .catch((error: unknown) => {
+                logger.error('[LiveConversation] Could not start or stop the conversation:', error);
+            });
     }, [disabled, storeSlice.isLiveActive, startOptions]);
 
     const sizeClasses = sizeVariant === 'docked'

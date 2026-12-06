@@ -1,7 +1,8 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Zap } from 'lucide-react';
 import { logger } from '@/utils/logger';
-import { judgeCrashTriage, CrashTriageResult } from '@/config/typesafeJudgments';
+import type { CrashTriageResult } from '@/config/typesafeJudgments';
+import { loadTypesafeJudgments } from '@/config/typesafeJudgmentsLoader';
 
 interface Props {
     key?: React.Key;
@@ -48,11 +49,11 @@ export class ModuleErrorBoundary extends Component<Props, State> {
         }
 
         // Fast-path Jev System One crash classification
-        judgeCrashTriage({
+        loadTypesafeJudgments().then(({ judgeCrashTriage }) => judgeCrashTriage({
             moduleName,
             errorMessage: error.message || 'Unknown runtime error',
             componentStack: errorInfo.componentStack || undefined,
-        }).then((triage) => {
+        })).then((triage) => {
             if (triage && this._isMounted && this.state.hasError) {
                 this.setState({ triage });
             }

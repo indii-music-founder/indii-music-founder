@@ -48,8 +48,10 @@ describe('memory account boundary', () => {
         signedInAs('artist-a');
     });
 
-    it('clears account-owned memory state when the engine stops', () => {
+    it('clears account-owned memory state when the engine stops', async () => {
         const store = createStore<MemoryAgentSlice>()(createMemoryAgentSlice);
+        store.getState().startMemoryEngine('artist-a');
+        await vi.waitFor(() => expect(alwaysOnMemoryEngine.start).toHaveBeenCalledWith('artist-a'));
         store.setState({
             alwaysOnMemories: [{ id: 'old-memory' } as MemoryAgentSlice['alwaysOnMemories'][number]],
             alwaysOnInsights: [{ id: 'old-insight' } as MemoryAgentSlice['alwaysOnInsights'][number]],
@@ -76,6 +78,7 @@ describe('memory account boundary', () => {
         );
 
         const pending = store.getState().loadAlwaysOnMemories();
+        await vi.waitFor(() => expect(alwaysOnMemoryEngine.getAllMemories).toHaveBeenCalled());
         signedInAs('artist-b');
         store.getState().stopMemoryEngine();
         finishRead([{ id: 'artist-a-memory' } as MemoryAgentSlice['alwaysOnMemories'][number]]);
@@ -92,6 +95,7 @@ describe('memory account boundary', () => {
         );
 
         const pending = store.getState().refreshAlwaysOnEngineStatus();
+        await vi.waitFor(() => expect(alwaysOnMemoryEngine.getStatus).toHaveBeenCalled());
         signedInAs('artist-b');
         store.getState().stopMemoryEngine();
         finishStatus({ ...store.getState().alwaysOnEngineStatus, isRunning: true, totalMemories: 5 });
@@ -99,6 +103,46 @@ describe('memory account boundary', () => {
 
         expect(store.getState().alwaysOnEngineStatus.isRunning).toBe(false);
         expect(store.getState().alwaysOnEngineStatus.totalMemories).toBe(0);
+    });
+
+    it('never starts an engine that was stopped while it was still loading', async () => {
+        const store = createStore<MemoryAgentSlice>()(createMemoryAgentSlice);
+
+        store.getState().startMemoryEngine('artist-a');
+        store.getState().stopMemoryEngine();
+        await store.getState().refreshAlwaysOnEngineStatus();
+
+        expect(alwaysOnMemoryEngine.start).not.toHaveBeenCalled();
+    });
+
+    it('does not start the engine for an account that signed out while it was loading', async () => {
+        const store = createStore<MemoryAgentSlice>()(createMemoryAgentSlice);
+
+        store.getState().startMemoryEngine('artist-a');
+        signedInAs('artist-b');
+        await store.getState().refreshAlwaysOnEngineStatus();
+
+        expect(alwaysOnMemoryEngine.start).not.toHaveBeenCalled();
+    });
+
+    it('holds a read made right after a start until the engine is running', async () => {
+        const store = createStore<MemoryAgentSlice>()(createMemoryAgentSlice);
+        let running = false;
+        vi.mocked(alwaysOnMemoryEngine.start).mockImplementationOnce(async () => {
+            await new Promise(resolve => { setTimeout(resolve, 20); });
+            running = true;
+        });
+        const runningAtRead: boolean[] = [];
+        vi.mocked(alwaysOnMemoryEngine.getAllMemories).mockImplementationOnce(async () => {
+            runningAtRead.push(running);
+            return [{ id: 'memory-1' } as MemoryAgentSlice['alwaysOnMemories'][number]];
+        });
+
+        store.getState().startMemoryEngine('artist-a');
+        await store.getState().loadAlwaysOnMemories();
+
+        expect(runningAtRead).toEqual([true]);
+        expect(store.getState().alwaysOnMemories.map(memory => memory.id)).toEqual(['memory-1']);
     });
 
     it('transitions linked directive to IN_PROGRESS when memory inbox item is approved', async () => {

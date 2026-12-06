@@ -2,7 +2,7 @@ import { StateCreator } from 'zustand';
 import { logger } from '@/utils/logger';
 import { AgentFeedbackEvent, AgentActionContext, FeedbackRating } from '@/types/agent-feedback';
 import { Timestamp } from 'firebase/firestore';
-import { alwaysOnMemoryEngine } from '@/services/agent/memory/AlwaysOnMemoryEngine';
+import { importWithRetry } from '@/utils/dynamicImport';
 import { auth } from '@/services/firebase';
 
 export interface AgentFeedbackSlice {
@@ -54,6 +54,8 @@ export const createAgentFeedbackSlice: StateCreator<AgentFeedbackSlice> = (set, 
                 : `User ${rating === 'positive' ? 'approved' : 'rejected'} agent action: ${currentFeedbackContext.actionType}`;
 
             // Keep the widget open if the memory pipeline fails or skips the rule.
+            // The engine is fetched when feedback is first sent, not with the store (ISSUE-1780).
+            const { alwaysOnMemoryEngine } = await importWithRetry(() => import('@/services/agent/memory/AlwaysOnMemoryEngine'));
             await alwaysOnMemoryEngine.saveFeedback(userId, ruleText, rating);
 
             const newEvent: AgentFeedbackEvent = {

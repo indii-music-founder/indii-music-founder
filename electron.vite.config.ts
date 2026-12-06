@@ -340,10 +340,10 @@ export default defineConfig({
                         if (pkg === 'firebase' || pkg.startsWith('@firebase/')) {
                             return 'vendor-firebase';
                         }
-                        // Lucide icons
-                        if (pkg === 'lucide-react') {
-                            return 'vendor-lucide';
-                        }
+                        // Lucide icons are deliberately NOT grouped: one `vendor-lucide`
+                        // chunk put every icon the app uses anywhere (144 KB) in front of
+                        // the first screen. Left alone, each icon is bundled with the
+                        // code that draws it (ISSUE-1780).
                         // PDFJS Dist
                         if (pkg === 'pdfjs-dist') {
                             return 'vendor-pdfjs';

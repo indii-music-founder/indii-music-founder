@@ -8,7 +8,8 @@
 
 import { StateCreator } from 'zustand';
 import { logger } from '@/utils/logger';
-import { alwaysOnMemoryEngine } from '@/services/agent/memory/AlwaysOnMemoryEngine';
+import type { AlwaysOnMemoryEngine } from '@/services/agent/memory/AlwaysOnMemoryEngine';
+import { importWithRetry } from '@/utils/dynamicImport';
 import type {
     AlwaysOnMemory,
     AlwaysOnMemoryCategory,
@@ -91,6 +92,49 @@ const defaultEngineStatus: AlwaysOnEngineStatus = {
 // SLICE CREATOR
 // ============================================================================
 
+/**
+ * The engine and its ingestion, consolidation and query pipeline are fetched
+ * on first use instead of with the store, which every screen loads (ISSUE-1780).
+ */
+let loadedMemoryEngine: AlwaysOnMemoryEngine | null = null;
+/** Bumped by every stop, so a start that was still loading when the engine was stopped never runs. */
+let memoryEngineStops = 0;
+/** The most recent start, settled once the engine is running (or the start was dropped or failed). */
+let memoryEngineStart: Promise<void> = Promise.resolve();
+
+let memoryEngineLoad: Promise<AlwaysOnMemoryEngine> | null = null;
+
+/** One load shared by every caller; a failed load is forgotten so the next call tries again. */
+function loadMemoryEngine(): Promise<AlwaysOnMemoryEngine> {
+    memoryEngineLoad ??= importWithRetry(() => import('@/services/agent/memory/AlwaysOnMemoryEngine'))
+        .then(({ alwaysOnMemoryEngine }) => {
+            loadedMemoryEngine = alwaysOnMemoryEngine;
+            return alwaysOnMemoryEngine;
+        })
+        .catch((error: unknown) => {
+            memoryEngineLoad = null;
+            throw error;
+        });
+    return memoryEngineLoad;
+}
+
+/**
+ * The engine, once a start requested before this call has finished. The engine
+ * answers with nothing until it is started, so a read made right after
+ * `startMemoryEngine` has to wait for it, as it did when starting was synchronous.
+ */
+export async function loadStartedMemoryEngine(): Promise<AlwaysOnMemoryEngine> {
+    const engine = await loadMemoryEngine();
+    await memoryEngineStart;
+    return engine;
+}
+
+/** The engine for an action `userId` started, or null when the account changed while it was loading. */
+async function memoryEngineFor(userId: string): Promise<AlwaysOnMemoryEngine | null> {
+    const engine = await loadStartedMemoryEngine();
+    return auth.currentUser?.uid === userId ? engine : null;
+}
+
 export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get) => ({
     // Initial state
     alwaysOnMemories: [],
@@ -116,7 +160,11 @@ export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get)
     // Engine Lifecycle
     startMemoryEngine: (userId: string) => {
         if (auth.currentUser?.uid !== userId) return;
-        alwaysOnMemoryEngine.start(userId).then(() => {
+        const stops = memoryEngineStops;
+        memoryEngineStart = loadMemoryEngine().then(async (alwaysOnMemoryEngine) => {
+            // Stopped or signed out while the engine was loading: this start is stale.
+            if (stops !== memoryEngineStops || auth.currentUser?.uid !== userId) return;
+            await alwaysOnMemoryEngine.start(userId);
             alwaysOnMemoryEngine.getStatus().then(status => {
                 if (auth.currentUser?.uid !== userId) return;
                 set({ alwaysOnEngineStatus: status });
@@ -126,7 +174,9 @@ export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get)
     },
 
     stopMemoryEngine: () => {
-        alwaysOnMemoryEngine.stop();
+        memoryEngineStops++;
+        // Only this slice starts the engine, so one that was never loaded here has nothing to stop.
+        loadedMemoryEngine?.stop();
         set({
             alwaysOnMemories: [],
             alwaysOnInsights: [],
@@ -144,6 +194,8 @@ export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get)
         try {
             const userId = auth.currentUser?.uid;
             if (!userId) return;
+            const alwaysOnMemoryEngine = await memoryEngineFor(userId);
+            if (!alwaysOnMemoryEngine) return;
             const { memoryFilterCategory, memoryFilterTier } = get();
 
             // Fetch using the singleton's getAllMemories (filters applied client-side)
@@ -185,6 +237,8 @@ export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get)
         try {
             const userId = auth.currentUser?.uid;
             if (!userId) return;
+            const alwaysOnMemoryEngine = await memoryEngineFor(userId);
+            if (!alwaysOnMemoryEngine) return;
             const insights = await alwaysOnMemoryEngine.getInsights(50);
             if (auth.currentUser?.uid === userId) set({ alwaysOnInsights: insights });
         } catch (error: unknown) {
@@ -258,6 +312,8 @@ export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get)
         try {
             const userId = auth.currentUser?.uid;
             if (!userId) return;
+            const alwaysOnMemoryEngine = await memoryEngineFor(userId);
+            if (!alwaysOnMemoryEngine) return;
             const status = await alwaysOnMemoryEngine.getStatus();
             if (auth.currentUser?.uid === userId) set({ alwaysOnEngineStatus: status });
         } catch (error: unknown) {
@@ -270,6 +326,8 @@ export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get)
         try {
             const userId = auth.currentUser?.uid;
             if (!userId) return '';
+            const alwaysOnMemoryEngine = await memoryEngineFor(userId);
+            if (!alwaysOnMemoryEngine) return '';
             // ingest() returns a human-readable result string, not an ID
             const resultMsg = await alwaysOnMemoryEngine.ingest(text, source || 'user_input');
             if (auth.currentUser?.uid !== userId) return '';
@@ -291,6 +349,8 @@ export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get)
         try {
             const userId = auth.currentUser?.uid;
             if (!userId) return;
+            const alwaysOnMemoryEngine = await memoryEngineFor(userId);
+            if (!alwaysOnMemoryEngine) return;
             set(state => ({
                 alwaysOnEngineStatus: {
                     ...state.alwaysOnEngineStatus,
@@ -317,7 +377,9 @@ export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get)
             try {
                 const userId = auth.currentUser?.uid;
                 if (!userId) return;
-                const status = await alwaysOnMemoryEngine.getStatus();
+                const engine = await memoryEngineFor(userId);
+                if (!engine) return;
+                const status = await engine.getStatus();
                 if (auth.currentUser?.uid === userId) set({ alwaysOnEngineStatus: status });
             } catch (__e: unknown) { /* non-blocking */ }
         }
@@ -327,6 +389,8 @@ export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get)
         try {
             const userId = auth.currentUser?.uid;
             if (!userId) return;
+            const alwaysOnMemoryEngine = await memoryEngineFor(userId);
+            if (!alwaysOnMemoryEngine) return;
             await alwaysOnMemoryEngine.deleteMemory(memoryId);
             if (auth.currentUser?.uid !== userId) return;
             set(state => ({
@@ -344,6 +408,8 @@ export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get)
         try {
             const userId = auth.currentUser?.uid;
             if (!userId) return 'Memory engine is not available for this account.';
+            const alwaysOnMemoryEngine = await memoryEngineFor(userId);
+            if (!alwaysOnMemoryEngine) return 'Memory query ended after the account changed.';
             const answer = await alwaysOnMemoryEngine.query(question);
             return auth.currentUser?.uid === userId
                 ? answer
@@ -358,6 +424,8 @@ export const createMemoryAgentSlice: StateCreator<MemoryAgentSlice> = (set, get)
         try {
             const userId = auth.currentUser?.uid;
             if (!userId) return;
+            const alwaysOnMemoryEngine = await memoryEngineFor(userId);
+            if (!alwaysOnMemoryEngine) return;
             await alwaysOnMemoryEngine.clearAll();
             if (auth.currentUser?.uid !== userId) return;
             set({

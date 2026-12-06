@@ -46,6 +46,7 @@ import { PrintSpecDialog } from '@/components/ui/PrintSpecDialog';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { CelebrationMoment } from '@/components/share/CelebrationMoment';
 import { usePresentMode } from '@/core/presentMode';
+import { FirstScreenMarker } from '@/core/startup/FirstScreenMarker';
 
 const AppShell = lazy(() => import('@/core/AppShell'));
 const BugReportDialog = lazy(() => import('@/modules/debug/BugReportDialog').then(m => ({ default: m.BugReportDialog })));
@@ -110,6 +111,7 @@ function UnauthenticatedApp() {
     return (
         <Suspense fallback={<LoadingFallback />}>
             <LoginFormLazy />
+            <FirstScreenMarker />
         </Suspense>
     );
 }

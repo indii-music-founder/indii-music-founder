@@ -52,17 +52,16 @@ import { SubscriptionTier } from '@/services/subscription/SubscriptionTier';
 import { useSubscription } from '@/modules/finance/hooks/useSubscription';
 import { UpdaterMonitor } from '@/core/components/UpdaterMonitor';
 import { CookieConsentBanner } from '@/components/shared/CookieConsentBanner';
-import { FirstRunTour } from '@/components/shared/FirstRunTour';
 import { BusinessActivityTracker } from '@/services/business-harness/BusinessActivityTracker';
 import { AgentFeedbackWidget } from '@/components/ui/AgentFeedbackWidget';
 import { TaskPlanWidget } from '@/core/components/TaskPlanWidget';
 import { AgentCanvasPanel } from '@/core/components/AgentCanvasPanel';
-import ChatOverlay from '@/core/components/ChatOverlay';
 import { importWithRetry } from '@/utils/dynamicImport';
+import { useOpenedOnce } from '@/hooks/useOpenedOnce';
+import { FirstScreenMarker } from '@/core/startup/FirstScreenMarker';
+import { useAfterFirstScreen } from '@/core/startup/useAfterFirstScreen';
 import { setSentryUser, clearSentryUser } from '@/services/observability/SentryService';
 import { OrganizationAccessProvider, useOrganizationAccess } from '@/core/context/OrganizationAccessContext';
-import { SettingsModal } from '@/modules/settings/components/SettingsModal';
-import { QuickNotesDrawer } from '@/modules/notes/components/QuickNotesDrawer';
 import { SmartNextActionBanner } from '@/components/layout/SmartNextActionBanner';
 
 // ============================================================================
@@ -124,6 +123,13 @@ const MeetingRoomsModule = lazyWithRetry(() => import('@/modules/meeting-rooms/M
 
 // Lazy-load AudioVisualizer to defer Three.js initialization until component is rendered
 const AudioVisualizer = lazyWithRetry(() => import('@/components/shared/AudioVisualizer').then(m => ({ default: m.AudioVisualizer })));
+
+// Opened on demand, or not needed for the first screen: fetched when first shown
+// instead of with the shell (ISSUE-1780).
+const ChatOverlay = lazyWithRetry(() => import('@/core/components/ChatOverlay'));
+const SettingsModal = lazyWithRetry(() => import('@/modules/settings/components/SettingsModal'));
+const QuickNotesDrawer = lazyWithRetry(() => import('@/modules/notes/components/QuickNotesDrawer'));
+const FirstRunTour = lazyWithRetry(() => import('@/components/shared/FirstRunTour').then(m => ({ default: m.FirstRunTour })));
 
 const BoardroomModule = lazyWithRetry(() => import('@/modules/boardroom/BoardroomModule').then(m => ({ default: m.BoardroomModule })));
 const TransmissionMonitor = lazyWithRetry(() => import('@/modules/distribution/components/TransmissionMonitor').then(m => ({ default: m.TransmissionMonitor })));
@@ -359,11 +365,23 @@ function ModuleRenderer({
         }
     }
 
+    // The marker sits beside the module itself, not beside the loading and gate
+    // screens above, so background work waits for the module's own content.
     if (moduleId === 'creative') {
-        return <ModuleComponent initialMode={isVideoCreativeRoute ? 'video' : 'image'} />;
+        return (
+            <>
+                <ModuleComponent initialMode={isVideoCreativeRoute ? 'video' : 'image'} />
+                <FirstScreenMarker />
+            </>
+        );
     }
 
-    return <ModuleComponent />;
+    return (
+        <>
+            <ModuleComponent />
+            <FirstScreenMarker />
+        </>
+    );
 }
 
 /** Brief "you're presenting" pill + quiet watermark + Electron snapshot action. */
@@ -443,6 +461,9 @@ function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcut
         }))
     );
     const userId = useStore(s => s.user?.uid);
+    const settingsOpenedOnce = useOpenedOnce(isSettingsOpen);
+    const quickNotesOpenedOnce = useOpenedOnce(isQuickNotesOpen);
+    const firstScreenShown = useAfterFirstScreen();
 
     // Global settings shortcut (Cmd+, / Ctrl+,)
     useGlobalShortcut({
@@ -644,7 +665,11 @@ function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcut
                 {!presenting && (
                     <>
                         <CookieConsentBanner />
-                        <FirstRunTour />
+                        {firstScreenShown && (
+                            <Suspense fallback={null}>
+                                <FirstRunTour />
+                            </Suspense>
+                        )}
                         <AgentFeedbackWidget />
                         <TaskPlanWidget />
                     </>
@@ -656,7 +681,9 @@ function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcut
 
                 {isAgentOpen && conversationMode !== 'boardroom' && (
                     <ErrorBoundary>
-                        <ChatOverlay onClose={toggleAgentWindow} />
+                        <Suspense fallback={null}>
+                            <ChatOverlay onClose={toggleAgentWindow} />
+                        </Suspense>
                     </ErrorBoundary>
                 )}
 
@@ -668,8 +695,16 @@ function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcut
                 <ConnectDistributorModal />
                 <CreateCampaignDialog />
                 <NewProjectModal />
-                <SettingsModal isOpen={isSettingsOpen} onClose={() => setSettingsOpen(false)} />
-                <QuickNotesDrawer isOpen={isQuickNotesOpen} onClose={() => setQuickNotesOpen(false)} />
+                {settingsOpenedOnce && (
+                    <Suspense fallback={null}>
+                        <SettingsModal isOpen={isSettingsOpen} onClose={() => setSettingsOpen(false)} />
+                    </Suspense>
+                )}
+                {quickNotesOpenedOnce && (
+                    <Suspense fallback={null}>
+                        <QuickNotesDrawer isOpen={isQuickNotesOpen} onClose={() => setQuickNotesOpen(false)} />
+                    </Suspense>
+                )}
             </GlobalDropZone>
         </div>
     );

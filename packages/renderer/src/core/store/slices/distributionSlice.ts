@@ -1,7 +1,6 @@
 import { StateCreator } from 'zustand';
 import { DistributorConnection, DistributorId, DashboardRelease, DistributorCredentials } from '@/services/distribution/types/distributor';
-import { DistributorService } from '@/services/distribution/DistributorService';
-
+import { importWithRetry } from '@/utils/dynamicImport';
 import { DistributionSyncService } from '@/services/distribution/DistributionSyncService';
 import type { StoreState } from '@/core/store/types';
 import { getE2ELocalStorageValue, isFirebaseE2EMockEnabled } from '@/utils/e2eMode';
@@ -23,6 +22,13 @@ export interface DistributionSlice {
     setReleases: (releases: DashboardRelease[]) => void;
     subscribeToReleases: () => () => void;
 }
+
+/**
+ * The distributor adapters, delivery and DDEX parsing behind DistributorService
+ * are fetched when distributors are first read, not with the store (ISSUE-1780).
+ */
+const loadDistributorService = () =>
+    importWithRetry(() => import('@/services/distribution/DistributorService')).then(module => module.DistributorService);
 
 export const createDistributionSlice: StateCreator<DistributionSlice> = (set, get) => ({
     distributionTab: 'releases',
@@ -58,6 +64,7 @@ export const createDistributionSlice: StateCreator<DistributionSlice> = (set, ge
         set((state) => ({ distribution: { ...state.distribution, loading: true } }));
 
         try {
+            const DistributorService = await loadDistributorService();
             const available = DistributorService.getRegisteredDistributors();
 
             // Attempt to auto-connect using stored credentials for all available distributors
@@ -94,6 +101,7 @@ export const createDistributionSlice: StateCreator<DistributionSlice> = (set, ge
         set((state) => ({ distribution: { ...state.distribution, isConnecting: true, error: null } }));
 
         try {
+            const DistributorService = await loadDistributorService();
             await DistributorService.connect(distributorId, credentials);
 
             // Refresh connections after successful connect
