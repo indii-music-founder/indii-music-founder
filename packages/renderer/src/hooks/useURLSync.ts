@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useStore } from '@/core/store';
-import { isValidModule } from '@/core/constants';
+import { isValidModule, type ModuleId } from '@/core/constants';
 import { useShallow } from 'zustand/react/shallow';
 
 interface URLSyncOptions {
@@ -31,6 +31,18 @@ const ROUTE_ALIASES: Record<string, string> = {
 
 function resolvePathModule(pathSegment: string): string {
     return ROUTE_ALIASES[pathSegment] ?? pathSegment;
+}
+
+/**
+ * The module a signed-in load of `pathname` shows once the URL is synced into
+ * the store (`/` is the dashboard). Null for public routes and paths that name
+ * no module: those keep whatever module the store already holds.
+ */
+export function moduleForPath(pathname: string): ModuleId | null {
+    const firstSegment = pathname.split('/').filter(Boolean)[0] || '';
+    if (PUBLIC_ROUTE_SEGMENTS.has(firstSegment)) return null;
+    const target = resolvePathModule(firstSegment || 'dashboard');
+    return isValidModule(target) ? target : null;
 }
 
 /**

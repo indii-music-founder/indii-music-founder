@@ -63,7 +63,20 @@
       href="https://firebasestorage.googleapis.com"
       crossorigin="anonymous"
     />
-    <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com" />
+    <!-- ISSUE-1788: reopening while signed in waits on Firebase Auth's account
+         check (identitytoolkit) and, after an hour away, its token refresh
+         (securetoken) before the first screen. Open those connections while
+         the page loads. Auth's fetches send no credentials, hence anonymous. -->
+    <link
+      rel="preconnect"
+      href="https://identitytoolkit.googleapis.com"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preconnect"
+      href="https://securetoken.googleapis.com"
+      crossorigin="anonymous"
+    />
 
     <title>indii.music — music business at the speed of you</title>
 
