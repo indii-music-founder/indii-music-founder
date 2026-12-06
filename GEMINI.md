@@ -371,6 +371,7 @@ that the real customer path works.
 - Firebase services are fully mocked (auth, firestore, storage, functions, messaging, app-check, AI)
 - indii Conductor replaced AgentZeroService (Native Node.js/TypeScript orchestrator) — see `src/services/agent/orchestration/AgentGraphService.ts`
 - Run: `npm test` (watch) or `npm test -- --run` (CI)
+- Worker processes are reused from file to file (`vitest.recycling-runner.ts` resets modules, mocks, globals and the document between files). `npm test -- --run` (`scripts/vitest-run.mjs`) re-runs any failed file in a fresh process and reports the result of that second pass; a file that fails only in the first pass leaks state from an earlier file — fix the leak, never add it to an ignore list. `VITEST_ISOLATE=1` runs everything one fresh process per file, as before.
 
 ### E2E Tests (Playwright)
 

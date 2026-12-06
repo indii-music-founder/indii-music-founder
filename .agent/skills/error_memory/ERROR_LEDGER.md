@@ -3084,3 +3084,10 @@ committing.
 - BUG: `executePayoutBatch` created Stripe transfers with no `source_transaction`, so they drew on indii's platform balance. Royalties reach artists through their distributors, not through indii, and nothing put money into that balance. Unit tests could not see it: the transfer API was faked and always succeeded.
 - FIX: Approval stores what collaborators are owed plus card processing; the owner pays it through Stripe Checkout; the webhook marks the batch funded only after re-reading the session and matching owner, amount and currency; execution refuses until then and names the funding charge as each transfer's `source_transaction`. The owner's own share is kept, not transferred.
 - PREVENTION: Before any code moves money out (transfers, payouts, refunds), name where that money came in and check the two are linked (`source_transaction`, a recorded charge). A fake payment API that always succeeds proves the bookkeeping, not that the money exists.
+
+## 2026-12-06 — Test file fails only after another file ran in the same worker (TEST_FILE_STATE_LEAK)
+
+**SEVERITY:** Low (test time only; the product is unaffected; ISSUE-1789)
+- BUG: Worker processes are now reused between test files. A file that changes something `vitest.recycling-runner.ts` cannot reset — library-internal state cached by a `node_modules` package, a deleted `process.env` key read at import time, timers or promises still running — can make a later file in the same worker fail although it passes alone.
+- FIX: `npm test -- --run` re-runs each failed file in a fresh process and lists the ones that pass there. To find the culprit, run the files the worker ran before it, in order, with `VITEST_MAX_WORKERS=1`, and halve the list until one earlier file is left; then make that file undo what it changed (`vi.unstubAllEnvs`/`vi.stubEnv` instead of deleting env keys, `afterEach` restores, no timers left running).
+- PREVENTION: Tests change global state only through `vi.stubGlobal`/`vi.stubEnv`/`vi.spyOn`, which the runner undoes, or restore it themselves in `afterEach`. Never mark a file that fails only in the first pass as skipped or ignored.

@@ -39,9 +39,8 @@ if (typeof window !== 'undefined') {
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore - testing-library/jest-dom types not found in this environment
     await import('@testing-library/jest-dom');
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore - fake-indexeddb types not found in this environment
-    await import('fake-indexeddb/auto');
+    // A fresh fake IndexedDB per test file (workers are reused between files).
+    await (await import('@/test/installFakeIndexedDb')).installFakeIndexedDb();
 
     // Mock ResizeObserver
     // Mock ResizeObserver

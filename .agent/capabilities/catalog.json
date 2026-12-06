@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "0aca84f9b0315930ea990043a4924e46ffa32f553c596f9e3fd6ee5842c27289",
+  "sourceDigest": "60c68098b03637515d38701785999e7bbc56bd977d4e37aa197d0219e58eba1f",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
@@ -2221,9 +2221,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "vitest",
-      "descriptionHash": "a9127f3d34365221cd20a3b712012600645aed15172d49c939fe39ebbb0474e5",
-      "contentHash": "14c0523d23aa54eb71fdfa001043d388205edd7f0a9666150481229ebbed4fdf",
+      "description": "node scripts/vitest-run.mjs",
+      "descriptionHash": "8a5b528ec4f4bde6d26727f4b4abb7c4593c750fd00ecbf0698ab0ef0eff8052",
+      "contentHash": "bd4d1ae500a7640b696f032c7d20eb0b5bcebdd31560357c7d3cf8d00bc41a40",
       "state": "certified",
       "authority": "local-execution",
       "prerequisites": [
@@ -2340,9 +2340,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "vitest --run",
-      "descriptionHash": "4427d027ddafaf82fdaae1f9069ae681551b21359aeaa68de4f92bcfb8610bc2",
-      "contentHash": "a08bb417509d3c5877de2dbc47a2c6347e719c5319fa7867fefb6767bb18244b",
+      "description": "node scripts/vitest-run.mjs --run",
+      "descriptionHash": "3cbf6a58ae38b82db2cee554104b70cdfa2bb523040387a01829d553becc3e41",
+      "contentHash": "e216025c6280436840cee45e7738233dd1ac172619133b07a8f9602a171d21aa",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [
