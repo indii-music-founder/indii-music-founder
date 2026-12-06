@@ -158,7 +158,6 @@ describe('RenderService', () => {
         // package directory.
         const files = await Promise.all([
             readFile(resolve(__dirname, '../RenderService.ts'), 'utf8'),
-            readFile(resolve(__dirname, '../ParallelRenderOrchestrator.ts'), 'utf8'),
             readFile(resolve(__dirname, '../VeoTimelineIngestBridge.ts'), 'utf8'),
             // __tests__ → video → services → src → packages/renderer
             readFile(resolve(__dirname, '../../../../vite.config.ts'), 'utf8'),

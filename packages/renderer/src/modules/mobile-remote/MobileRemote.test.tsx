@@ -112,16 +112,6 @@ vi.mock('motion/react', () => {
     };
 });
 
-vi.mock('@/modules/mobile-remote/components/StatusDashboard', () => ({
-    default: ({ onTabChange }: { onTabChange?: (tab: string) => void }) => (
-        <div>
-            <button type="button" onClick={() => onTabChange?.('road')}>
-                Home Dashboard
-            </button>
-        </div>
-    ),
-}));
-
 vi.mock('@/modules/mobile-remote/components/QuickCaptureView', async () => {
     const { useToast } = await vi.importActual<typeof import('@/core/context/ToastContext')>(
         '@/core/context/ToastContext'

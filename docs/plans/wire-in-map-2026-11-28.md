@@ -145,13 +145,13 @@ These were removed on `claude/prune-unreachable-renderer` (deleted 2026-11-28 un
 
 | Lines | File (under `packages/renderer/src/`) | Status |
 | ---: | --- | --- |
-| 102 | `utils/test-harness.ts` | ✔ verified: do not wire. It is a store backdoor that skips the agent to force views; dev-only. |
-| — | `services/distribution/proprietary-ingestion/DDEXStressTest.ts` | ✔ verified: stub that only returns `SKIPPED` |
-| — | `modules/distribution/verify-ui.ts` | ✔ verified: dry-run dev script, not app code |
-| — | `services/security/verify-credentials.ts` | ✔ verified: dev script with fake credentials, not app code |
-| — | `lib/promptSanitizer.ts` | Possible twin of `services/intelligence/utils/InputSanitizer`; compare before wiring |
-| — | `services/intelligence/observability/TraceService.ts` | Twin of live `services/agent/observability/TraceService.ts` |
-| — | `components/shared/GlobalKeyboardShortcuts2.tsx` | Twin of live `components/shared/GlobalKeyboardShortcuts.tsx` |
+| 102 | `utils/test-harness.ts` | ✔ verified: do not wire. It is a store backdoor that skips the agent to force views; dev-only. Removed (ISSUE-1794). |
+| — | `services/distribution/proprietary-ingestion/DDEXStressTest.ts` | ✔ verified: stub that only returns `SKIPPED` Removed (ISSUE-1794). |
+| — | `modules/distribution/verify-ui.ts` | ✔ verified: dry-run dev script, not app code Removed (ISSUE-1794). |
+| — | `services/security/verify-credentials.ts` | ✔ verified: dev script with fake credentials, not app code Removed (ISSUE-1794). |
+| — | `lib/promptSanitizer.ts` | Possible twin of `services/intelligence/utils/InputSanitizer`; compare before wiring Removed (ISSUE-1794). |
+| — | `services/intelligence/observability/TraceService.ts` | Twin of live `services/agent/observability/TraceService.ts` Removed (ISSUE-1794). |
+| — | `components/shared/GlobalKeyboardShortcuts2.tsx` | Twin of live `components/shared/GlobalKeyboardShortcuts.tsx` Removed (ISSUE-1794). |
 | — | `hooks/useReducedMotion.ts`, `hooks/useVirtualList.ts`, `hooks/useLazyLoad.tsx`, `hooks/useKeyboardNav.ts`, `hooks/useSessionTimeout.ts` | Generic hooks; wire where a screen needs them |
 | — | `lib/formatters.ts`, `utils/geocode.ts`, `utils/classNameUtils.ts`, `core/config/branding.ts` | Generic helpers; wire where a screen needs them |
 | — | `services/analytics/analytics-queries.ts`, `services/agent/tools/shared/ToolValidator.ts`, `services/agent/specialists/debug-tools.ts`, `modules/registration/adapters/automationResult.ts` | Unverified; check for a live caller before wiring |
@@ -163,6 +163,9 @@ All 129 original candidates are accounted for below. This is a source audit, not
 
 already connected: 15 | needs implementation: 60 | alternative retained: 32 | connected: 5 | development only: 5 | reusable helper: 12
 
+
+**2026-12-06 (ISSUE-1794):** 38 candidates below were deleted at the owner's request: 32 marked "alternative retained", 5 "development only", and `WikiLinter`, marked "already connected" but reached only through `WikiCompiler`, which nothing imports (also deleted). Candidates marked "needs implementation" and "reusable helper" stay for wiring. Git history keeps the removed files.
+
 | Candidate | State | Evidence / remaining contract |
 | --- | --- | --- |
 | `modules/dashboard/components/RecentProjects.tsx` | already connected | Production import: `modules/dashboard/components/CustomDashboardWidgets.tsx` |
@@ -170,44 +173,44 @@ already connected: 15 | needs implementation: 60 | alternative retained: 32 | co
 | `modules/debug/useErrorReporting.ts` | already connected | Production import: `core/App.tsx`, `modules/debug/useBugReport.ts`, `modules/debug/index.ts` |
 | `services/marketing/CommunityWebhookService.ts` | needs implementation | Needs authenticated backend dispatch and platform configuration; browser CSP blocks hosts and errors are swallowed. |
 | `core/components/SidecarStatus.tsx` | needs implementation | No production writer supplies sidecar health; cannot claim healthy. |
-| `modules/dashboard/components/ChatMessages.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `components/layout/ModuleDashboard.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/dashboard/components/ChatMessages.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `components/layout/ModuleDashboard.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `components/shared/SessionTimeoutOverlay.tsx` | needs implementation | Click-to-dismiss curtain is not reauthentication. |
 | `modules/merchandise/hooks/usePerformanceMonitor.ts` | needs implementation | Only dormant PerformanceOverlay imports it; dev-only diagnostics measure RAF cadence, not canvas rendering FPS. |
 | `modules/dashboard/components/OrganizationSelector.tsx` | needs implementation | Organization switching remains intentionally dev-gated. |
 | `core/components/ApiKeyErrorModal.tsx` | needs implementation | Client API-key entry was removed; backend admission owns credentials. |
 | `modules/observability/components/CircuitBreakerPanel.tsx` | already connected | Production import: `modules/observability/ObservabilityDashboard.tsx` |
 | `components/shared/DoNotSellToggle.tsx` | already connected | Production import: `modules/settings/settings-panel/PrivacySection.tsx` |
-| `modules/creative/components/veo/VeoSettingsPanel.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/creative/components/veo/VeoSettingsPanel.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `modules/settings/components/DownloadHub.tsx` | already connected | Production import: `modules/settings/settings-panel/DesktopSection.tsx` |
-| `modules/publishing/hooks/useDistributorConnections.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `modules/creative/components/ImageSubMenu.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/publishing/hooks/useDistributorConnections.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/creative/components/ImageSubMenu.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `modules/social/components/UserProfileHeader.tsx` | already connected | Production import: `modules/social/components/SocialFeed.tsx` |
 | `hooks/useLanguage.ts` | already connected | Production import: `components/shared/LanguageSelector.tsx` |
-| `modules/merchandise/components/RecentDesignItem.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/merchandise/components/RecentDesignItem.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `modules/marketing/components/IntelligenceEnhancePostModal.tsx` | already connected | Production import: `modules/marketing/components/EditableCopyModal.tsx` |
 | `services/legal/ContractSnippetStore.ts` | needs implementation | Root contract_snippets has no rules contract; seed clauses grant perpetual blanket rights. Requires reviewed owner-scoped library. |
 | `components/agent/ReflectionPanel.tsx` | needs implementation | Starts paid refinement without cancellation/account fencing; existing reflection service is consumed by agent execution. |
-| `modules/core/components/CinematicTransition.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/core/components/CinematicTransition.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `modules/dashboard/components/DataStorageManager.tsx` | already connected | Production import: `modules/dashboard/components/CustomDashboardWidgets.tsx` |
 | `services/creative/EPKGeneratorService.ts` | needs implementation | creative EPK portal is a separate unwired persistence path; live marketing EPKGenerator exporter and publicist service already exist. |
 | `modules/dashboard/components/StatsRibbon.tsx` | already connected | Production import: `modules/dashboard/components/CustomDashboardWidgets.tsx` |
-| `modules/publishing/components/MultiDistributorProgress.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `modules/merchandise/components/ScenarioBuilder.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/publishing/components/MultiDistributorProgress.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/merchandise/components/ScenarioBuilder.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `services/intelligence/OCRService.ts` | needs implementation | Local CDN OCR path differs from backend ReceiptOCRService; no secure upload/processing consumer. |
-| `modules/publishing/hooks/useEarnings.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/publishing/hooks/useEarnings.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `service-worker.ts` | needs implementation | Vite PWA owns service-worker registration; do not register a second worker. |
 | `modules/marketing/hooks/useTrackIngestion.ts` | needs implementation | No reachable production consumer confirmed. Must establish host, data authority and failure behavior before connecting. |
 | `services/agent/orchestration/NegotiationOrchestrator.ts` | needs implementation | Single-agent AGREED substring ends bilateral negotiation; cannot represent agreement or human consent. |
 | `modules/dashboard/components/KnowledgeBaseList.tsx` | already connected | Production import: `modules/dashboard/components/CustomDashboardWidgets.tsx` |
 | `services/security/PrivateVaultService.ts` | needs implementation | Only dormant CEOSyncService consumes it; do not add a second vault without verified recovery semantics. |
 | `services/video/VideoRenderOrchestrator.ts` | needs implementation | Superseded by explicit editor render through RenderService/private canonical project compilation. |
-| `modules/creative/video/components/BriefingStep.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/creative/video/components/BriefingStep.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `services/audio/AudioVisualDirectionService.ts` | needs implementation | Separate acoustic-to-token judgment needs an explicit creative host and artist consent to apply direction. |
 | `services/image/IntelligenceImagePromptService.ts` | needs implementation | Alternative prompt builders; EditingService already owns editing modes and prompt sanitation. |
 | `services/knowledge/SamplePlatforms.ts` | needs implementation | sample_platforms data has no production catalog/curation contract. |
 | `services/agent/orchestration/MastraService.ts` | needs implementation | Legacy linear graph adapter; WorkflowLab and orchestration/AgentGraphService are live graph authoring/execution. |
-| `modules/core/components/RateLimitBackpressure.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/core/components/RateLimitBackpressure.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `services/legal/DigitalSignatureService.ts` | needs implementation | Legacy external-envelope path; current split-sheet signing uses AgreementSigningService and server-owned receipts. |
 | `services/audio/CopyrightFilterService.ts` | needs implementation | Registry access explicitly throws; needs secured fingerprint registry integration, not a clearance promise. |
 | `services/marketing/PrintDispatchService.ts` | needs implementation | Writes print_jobs/promoter_pitches but has no confirmed dispatch contract; live print pipeline owns print work. |
@@ -222,14 +225,14 @@ already connected: 15 | needs implementation: 60 | alternative retained: 32 | co
 | `services/distribution/BatchDeliveryService.ts` | needs implementation | No authenticated recipient-specific batch dispatcher; local filesystem APIs alone do not prove delivery. |
 | `services/finance/MultiCurrencyService.ts` | needs implementation | No trusted rate feed writes setRates; Finance MultiCurrencyLedger is the live surface. |
 | `services/legal/PandaDocService.ts` | needs implementation | Only dormant DigitalSignatureService and LODService reference it. No artist signing consumer; current split sheets are in-app. |
-| `components/agent/StreamingAgentCard.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `services/publishing/LODService.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `components/agent/StreamingAgentCard.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/publishing/LODService.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `services/agent/AgentAPIClient.ts` | needs implementation | Unauthenticated /api/agent/{id}/trigger path lacks matching gateway; live AgentService owns execution. |
 | `services/collaboration/CollaborationService.ts` | needs implementation | Separate session model is not wired to current Meeting Rooms membership/rules contract. |
 | `services/distribution/SubmissionTriageService.ts` | needs implementation | REJECT_SILENT/AUTO_APPROVE guesses cannot substitute for release admission; no submission review consumer. |
 | `services/distribution/distrokid/DistroKidPackageBuilder.ts` | needs implementation | Legacy browser filesystem package path; current DistributionService and package builder registry own packaging. |
 | `services/agent/AgentContextBridge.ts` | needs implementation | Legacy instrument quota/client approval bridge; current AgentExecutor/ToolPoolAssembler owns tools and server authority. |
-| `types/UserMemory.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `types/UserMemory.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `services/distribution/cdbaby/CDBabyPackageBuilder.ts` | needs implementation | Legacy browser filesystem package path; current distributor adapter owns packaging. |
 | `services/security/CEOSyncService.ts` | needs implementation | Bulk client backup/restore requires validated owner-scoped schema, encrypted object rules, conflict and overwrite UX. |
 | `components/shared/LanguageSelector.tsx` | already connected | Production import: `modules/settings/settings-panel/AppearanceSection.tsx` |
@@ -251,36 +254,36 @@ already connected: 15 | needs implementation: 60 | alternative retained: 32 | co
 | `services/analytics/EventBusService.ts` | needs implementation | Duplicate analytics bus; core/events and server BOS event relay are current consumers. |
 | `hooks/usePowerMonitor.ts` | connected | Connected: background CanvasRenderer battery/reduced-motion frame loop. |
 | `services/agent/memory/MemorySearch.ts` | needs implementation | Scores only a recent bounded subset and swallows read failure; dashboard and AlwaysOnMemoryEngine already provide live memory retrieval. |
-| `services/agent/memory/WikiLinter.ts` | already connected | `services/agent/memory/WikiCompiler.ts` invokes lint. |
+| `services/agent/memory/WikiLinter.ts` | removed (ISSUE-1794) | `services/agent/memory/WikiCompiler.ts` invokes lint. |
 | `services/distribution/types/persistence.ts` | needs implementation | No reachable production consumer confirmed. Must establish host, data authority and failure behavior before connecting. |
 | `services/legal/LegalArchiverService.ts` | needs implementation | Root legal_agreements collection lacks a deployed read/write contract; current immutable agreement records live under users/{uid}/agreements. |
 | `services/distribution/symphonic/SymphonicPackageBuilder.ts` | needs implementation | Legacy browser filesystem package path; current distributor adapter owns packaging. |
-| `modules/distribution/components/ReleaseStatusList.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `core/theme/departmentRegistry.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `services/intelligence/graph/types.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `modules/desktop/components/DesktopWidget.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `modules/core/components/GodModeCanvas.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `modules/core/components/GenerativeUIMorpher.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `services/intelligence/graph/AgentGraphService.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `modules/publicist/components/StatsTicker.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/distribution/components/ReleaseStatusList.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `core/theme/departmentRegistry.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/intelligence/graph/types.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/desktop/components/DesktopWidget.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/core/components/GodModeCanvas.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/core/components/GenerativeUIMorpher.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/intelligence/graph/AgentGraphService.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/publicist/components/StatsTicker.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `modules/touring/services/TourGeoService.ts` | needs implementation | Synthetic generated heatmap data is not a real audience source. |
 | `services/audio/export/DAWExportService.ts` | needs implementation | No artist export host; verify generated file interoperability before adding another exporter. |
 | `services/agent/WorkflowCoordinator.ts` | needs implementation | Returns DELEGATED_TO_AGENT sentinel without execution; superseded by AgentService. |
-| `hooks/useGestures.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `modules/creative/video/components/IdeaStep.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `hooks/useE2EEncryption.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `modules/merchandise/components/MerchCanvas.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `modules/publishing/components/EarningsBreakdown.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `hooks/useGestures.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/creative/video/components/IdeaStep.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `hooks/useE2EEncryption.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/merchandise/components/MerchCanvas.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `modules/publishing/components/EarningsBreakdown.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `hooks/useNetworkQuality.ts` | connected | Connected: Files video preload and DailyItem hover preview honor Data Saver. |
 | `modules/distribution/components/TerritoryRightsPanel.tsx` | needs implementation | Delivery mapper ignores territory-specific splits; requires signed rights model and server/DSP mapping before exposing override controls. |
-| `services/design/templates.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `utils/test-harness.ts` | development only | Debug/stress harness or stub; not an artist-facing feature. |
-| `services/distribution/proprietary-ingestion/DDEXStressTest.ts` | development only | Debug/stress harness or stub; not an artist-facing feature. |
-| `modules/distribution/verify-ui.ts` | development only | Debug/stress harness or stub; not an artist-facing feature. |
-| `services/security/verify-credentials.ts` | development only | Debug/stress harness or stub; not an artist-facing feature. |
-| `lib/promptSanitizer.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `services/intelligence/observability/TraceService.ts` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
-| `components/shared/GlobalKeyboardShortcuts2.tsx` | alternative retained | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/design/templates.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `utils/test-harness.ts` | removed (ISSUE-1794) | Debug/stress harness or stub; not an artist-facing feature. |
+| `services/distribution/proprietary-ingestion/DDEXStressTest.ts` | removed (ISSUE-1794) | Debug/stress harness or stub; not an artist-facing feature. |
+| `modules/distribution/verify-ui.ts` | removed (ISSUE-1794) | Debug/stress harness or stub; not an artist-facing feature. |
+| `services/security/verify-credentials.ts` | removed (ISSUE-1794) | Debug/stress harness or stub; not an artist-facing feature. |
+| `lib/promptSanitizer.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `services/intelligence/observability/TraceService.ts` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
+| `components/shared/GlobalKeyboardShortcuts2.tsx` | removed (ISSUE-1794) | No production import; current module implements this surface. Retained for comparison; no automatic replacement. |
 | `hooks/useReducedMotion.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
 | `hooks/useVirtualList.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
 | `hooks/useLazyLoad.tsx` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
@@ -292,5 +295,5 @@ already connected: 15 | needs implementation: 60 | alternative retained: 32 | co
 | `core/config/branding.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
 | `services/analytics/analytics-queries.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
 | `services/agent/tools/shared/ToolValidator.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |
-| `services/agent/specialists/debug-tools.ts` | development only | Debug/stress harness or stub; not an artist-facing feature. |
+| `services/agent/specialists/debug-tools.ts` | removed (ISSUE-1794) | Debug/stress harness or stub; not an artist-facing feature. |
 | `modules/registration/adapters/automationResult.ts` | reusable helper | No current production import. Retained; use only where its contract is required, rather than add a duplicate behavior. |

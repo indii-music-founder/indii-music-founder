@@ -325,11 +325,11 @@ function oneIndexedScore(answer: unknown, fallback: number): number {
 
 // ---------------------------------------------------------------------------
 // Judgment 1: transient infrastructure failure vs logical failure
-// (consumer: services/agent/orchestration/AgentLoopService.ts)
+// (no consumer in the app: AgentLoopService, which never ran, was removed in ISSUE-1794)
 // ---------------------------------------------------------------------------
 
 /**
- * The deterministic baseline (previously AgentLoopService.isTransientError).
+ * The deterministic baseline (formerly AgentLoopService.isTransientError).
  * Always available: no network, no flag. The judgment only refines this.
  */
 export function heuristicTransientError(error: unknown): boolean {
@@ -1855,7 +1855,7 @@ export async function judgeSemanticCatalogFilter(
 }
 
 // ---------------------------------------------------------------------------
-// Judgment 20: instant palette & visual token extraction (consumer: DynamicThemeService)
+// Judgment 20: instant palette & visual token extraction (no consumer in the app: DynamicThemeService, never imported, was removed in ISSUE-1794)
 // ---------------------------------------------------------------------------
 
 export interface ThemeTokens {
@@ -9164,7 +9164,7 @@ export async function judgeCanvasTextCandidates(regions: CanvasTextRegion[]): Pr
 }
 
 // ---------------------------------------------------------------------------
-// Judgment 76: Statement Column Loss & Financial Drift (consumer: CompatibilityDriftMonitor)
+// Judgment 76: Statement Column Loss & Financial Drift (no consumer in the app: the renderer's CompatibilityDriftMonitor, never imported, was removed in ISSUE-1794)
 // ---------------------------------------------------------------------------
 
 export interface StatementColumnLossJudgment {
