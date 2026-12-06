@@ -5,6 +5,5 @@
   "packages/renderer/src/modules/creative/hooks/useCreativeCanvas.ts": 1512,
   "packages/renderer/src/modules/creative/services/CanvasOperationsService.ts": 1935,
   "packages/renderer/src/services/agent/AgentService.ts": 2532,
-  "packages/renderer/src/services/agent/BaseAgent.ts": 2104,
-  "packages/renderer/src/services/intelligence/FirebaseIntelligenceService.ts": 1515
+  "packages/renderer/src/services/agent/BaseAgent.ts": 2104
 }
