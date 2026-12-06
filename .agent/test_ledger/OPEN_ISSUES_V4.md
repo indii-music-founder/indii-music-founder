@@ -5068,12 +5068,13 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1784: Production Studio never reports errors to Sentry, because the build gets no DSN
 
-- **Status:** 🟡 PARTIAL — env line added on `claude/launch-accounts-readiness` (2026-12-05); the `VITE_SENTRY_DSN` GitHub secret is not yet set, not deployed
+- **Status:** 🟡 PARTIAL — deployed (2026-12-06): the env line merged in #1123 (501e596) and four production deploys have run since. The `VITE_SENTRY_DSN` secret already existed (set 2026-05-31); only the workflow line was missing. The Acceptance check in the Sentry dashboard is still to do
 - **Severity:** 🟠 HIGH (production crashes and failed calls are invisible; source maps upload to Sentry with nothing to attach to)
 - **Module:** `.github/workflows/deploy.yml` (Build studio app), `packages/renderer/src/services/observability/SentryService.ts`
 - **Evidence:** Found by reading the code on 2026-12-05. `initSentry()` returns early when `import.meta.env.VITE_SENTRY_DSN` is empty. The "Build studio app" step passes about two dozen `VITE_*` values but not `VITE_SENTRY_DSN`; no workflow references it. The same workflow uploads source maps with `SENTRY_AUTH_TOKEN`. Not observed in the Sentry dashboard (no access from this session).
 - **Change:** `deploy.yml` passes `VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}` to the studio build. With the secret unset, behaviour is unchanged.
 - **Owner step:** add the `VITE_SENTRY_DSN` Actions secret (the DSN is a public identifier). Before that, choose a Sentry plan or sample rate: replay records 10% of sessions and 100% of error sessions, with `sendDefaultPii: true` and consent gating.
+- **Correction (2026-12-06):** the secret was not missing. `gh secret list` (names only, from the owner's machine) shows `VITE_SENTRY_DSN` set on 2026-05-31, with `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT`. The production deploy log of 2026-12-06 13:01 UTC (1323938) shows `VITE_SENTRY_DSN: ***` (set and masked) in the studio build and runs the Sentry source-map upload. So production builds have carried the DSN since 501e596. Not checked: whether events reach the dashboard; capture is consent-gated.
 - **Acceptance:** After deploy, a deliberate test error in production (signed-in test user who consented to error tracking) appears in Sentry with a symbolicated stack.
 
 ### ISSUE-1785: Signing in downloads every memory, and opening a conversation downloads every file ever attached to it
