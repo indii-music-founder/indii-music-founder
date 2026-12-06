@@ -125,5 +125,5 @@ The secret-scanning policy holds (no true secrets found), but this is a disclosu
   - Every account plan and secret value is **unverified** until someone with the dashboards fills in this section.
 - **2026-12-06:**
   - Owner decision: set up the Arcjet subscription in the next few days. It moved from "before any invite wave" to step 1 of §5. To do: choose the plan in the Arcjet dashboard against the request quota (one decision per callable request, 236 guarded triggers), and confirm that the production `ARCJET_KEY` in Secret Manager belongs to that account.
-  - Arcjet is not yet listed in `compliance/vendors/vendor-inventory.md`.
+  - Arcjet added to `compliance/vendors/vendor-inventory.md` as Tier 1 (callables return 503 without it). Its security review is pending: request Arcjet's SOC 2 report or security documentation when buying the plan.
   - Sentry (6): the `VITE_SENTRY_DSN` secret was not missing. It has existed since 2026-05-31; only the `deploy.yml` line was, and #1123 added it. The 2026-12-06 13:01 UTC production deploy log shows the build received it (masked) and ran the source-map upload. Still to check: a test error appears in the dashboard.
