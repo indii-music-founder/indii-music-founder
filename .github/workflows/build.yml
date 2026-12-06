@@ -28,7 +28,7 @@ jobs:
   # Decides whether this pull request touches anything the heavy jobs test.
   # Docs-only changes (the patterns the old `paths-ignore` list held) skip them.
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       pull-requests: read
@@ -59,22 +59,25 @@ jobs:
           fi
 
   setup-matrix:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
       - id: set-matrix
+        env:
+          # The Linux build leg follows the same CI_RUNNER switch as the other jobs (unset = GitHub-hosted).
+          LINUX_RUNNER: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.build_all }}" == "true" ]]; then
             echo 'matrix=["macos-latest", "windows-latest"]' >> "$GITHUB_OUTPUT"
           else
-            echo 'matrix=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+            echo "matrix=[\"${LINUX_RUNNER}\"]" >> "$GITHUB_OUTPUT"
           fi
 
   lint-and-format:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -100,7 +103,7 @@ jobs:
   typecheck:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -125,7 +128,7 @@ jobs:
   unit-tests:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -148,7 +151,7 @@ jobs:
   e2e-and-integration:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -322,7 +325,7 @@ jobs:
   ci-gate:
     if: always()
     needs: [changes, setup-matrix, lint-and-format, typecheck, unit-tests, e2e-and-integration, build]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Require every job to pass or be skipped
@@ -345,7 +348,7 @@ jobs:
   deploy-founder-downloads:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_all }}
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
 
