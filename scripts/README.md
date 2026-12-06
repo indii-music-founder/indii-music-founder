@@ -56,15 +56,11 @@
 | `verify-rag-filedata.ts`     | `npx tsx scripts/verify-rag-filedata.ts`     | Verify RAG file ingestion                |
 | `verify-rag-filesearch.ts`   | `npx tsx scripts/verify-rag-filesearch.ts`   | Verify RAG search quality                |
 | `verify-storage-live.ts`     | `npx tsx scripts/verify-storage-live.ts`     | Live Firebase Storage read/write test    |
-| `verify-ddex-roadmap.ts`     | `npx tsx scripts/verify-ddex-roadmap.ts`     | DDEX pipeline completeness check         |
 | `verify-symphonic.ts`        | `npx tsx scripts/verify-symphonic.ts`        | Symphonic distributor integration test   |
 | `verify-gemini-image-gen.ts` | `npx tsx scripts/verify-gemini-image-gen.ts` | Gemini image generation smoke test       |
 | `verify-google-ai.js`        | `node scripts/verify-google-ai.js`           | Google AI API connectivity check         |
 | `verify-sonic-hash.ts`       | `npx tsx scripts/verify-sonic-hash.ts`       | Audio DNA hash verification              |
-| `verify-gold-standard.ts`    | `npx tsx scripts/verify-gold-standard.ts`    | Full feature gold-standard test suite    |
-| `verify-2026-roadmap.ts`     | `npx tsx scripts/verify-2026-roadmap.ts`     | Check 2026 roadmap feature readiness     |
 | `verify-deep-dive.ts`        | `npx tsx scripts/verify-deep-dive.ts`        | Deep feature verification sweep          |
-| `verify-touched-features.ts` | `npx tsx scripts/verify-touched-features.ts` | Smoke test for recently changed features |
 | `verify-profile-art.ts`      | `npx tsx scripts/verify-profile-art.ts`      | Artist profile art generation test       |
 
 ---
@@ -123,7 +119,6 @@
 | `test-rag.ts`           | `npx tsx scripts/test-rag.ts`           | Test RAG query pipeline               |
 | `test-pdf-rag.ts`       | `npx tsx scripts/test-pdf-rag.ts`       | Test PDF document ingestion           |
 | `test-music-biz-rag.ts` | `npx tsx scripts/test-music-biz-rag.ts` | Test music business knowledge queries |
-| `test-chunker.ts`       | `npx tsx scripts/test-chunker.ts`       | Test document chunking strategy       |
 | `test-files-api.ts`     | `npx tsx scripts/test-files-api.ts`     | Test Gemini Files API                 |
 
 ---
@@ -188,7 +183,6 @@
 | Script                   | Runner                                   | Purpose                                |
 | ------------------------ | ---------------------------------------- | -------------------------------------- |
 | `generate-changelog.sh`  | `npm run changelog`                      | Generate CHANGELOG.md from git history |
-| `verify-2026-roadmap.ts` | `npx tsx scripts/verify-2026-roadmap.ts` | Roadmap feature gap report             |
 | `test-users.json`        | N/A                                      | Test user fixture data file            |
 
 ---
