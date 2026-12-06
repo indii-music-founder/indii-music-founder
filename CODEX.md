@@ -278,6 +278,7 @@ import { AgentDef } from '@agents/creative';             // agents/*
 ### Module System
 
 - `packages/renderer/src/core/App.tsx` lazy-loads `AppShell`; feature modules are **lazy-loaded** in `packages/renderer/src/core/AppShell.tsx`
+- `packages/renderer/src/main.tsx` picks the startup: `core/startup/bootSignIn.tsx` draws the sign-in form alone for a signed-out visitor (no saved session, not a phone or public page; see `core/startup/signInFastPath.ts`) and loads the Studio behind it; everyone else gets `core/startup/bootStudio.tsx`. The form reaches the store only through `core/components/auth/loginAuthBridge.ts`, so it must not import `@/core/store`, Firebase or `motion`.
 - Module components mapped in the `MODULE_COMPONENTS` record by `ModuleId` (`AppShell.tsx`)
 - Standalone modules (no chrome/sidebar) defined in `STANDALONE_MODULES`
 - Each module lives in `src/modules/<name>/` with its own components, hooks, and types
