@@ -133,6 +133,9 @@ jobs:
       # Structural E2E requests are intercepted by the test fixture; Firebase
       # still needs a non-empty project ID to construct valid document paths.
       VITE_FIREBASE_PROJECT_ID: mock-project
+      # playwright.config.ts adds a JSON reporter writing here; uploaded below so
+      # e2e/shard-durations.json can be refreshed from CI's own timings.
+      E2E_TIMINGS_JSON: e2e-timings/shard-${{ matrix.shard }}.json
     # Twelve shards, two Playwright workers each. scripts/e2e-shard.mjs gives each
     # shard spec files by recorded run time (e2e/shard-durations.json), so no
     # shard draws several of the minute-long scenarios.
@@ -168,6 +171,14 @@ jobs:
           fi
           printf 'Spec files in this shard:\n'; printf '  %s\n' "${files[@]}"
           npm run test:e2e -- --workers=2 "${files[@]}"
+      - name: Upload e2e timings
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-timings-${{ matrix.shard }}
+          path: e2e-timings/
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -285,7 +296,10 @@ jobs:
       env:
         CSC_IDENTITY_AUTO_DISCOVERY: false
 
+    # About 210 MB that no job or person downloads on a pull request (21 s of
+    # upload); kept for pushes and manual runs.
     - name: Upload Artifacts
+      if: github.event_name != 'pull_request'
       uses: actions/upload-artifact@v4
       with:
         name: release-${{ matrix.os }}

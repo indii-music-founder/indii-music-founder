@@ -11,8 +11,11 @@
  *     `npm run test:e2e` would select, and every selected file is in exactly one shard.
  *
  *   node scripts/e2e-shard.mjs --update <playwright-json-report>...
- *     Rewrites e2e/shard-durations.json from JSON reports
- *     (`npm run test:e2e -- --reporter=json > report.json`).
+ *     Rewrites e2e/shard-durations.json from JSON reports. Every CI e2e shard
+ *     uploads one as the artifact e2e-timings-<shard>, so from a green run:
+ *       gh run download <run-id> -p 'e2e-timings-*' -D /tmp/e2e-timings
+ *       node scripts/e2e-shard.mjs --update $(find /tmp/e2e-timings -name '*.json')
+ *     Locally: `npm run test:e2e -- --reporter=json > report.json`.
  *
  * Playwright's own `--shard` splits by test count, so one shard drew the 4-minute
  * onboarding journey and the 2-minute Boardroom scenario while another drew
