@@ -10,11 +10,11 @@ import {
     judgeOrchestrationComplexity,
     judgeSpecialistAgentRoute,
     judgeCreativeJourneyIntent,
-    judgeCatalogCollisionRisk,
     invokeTypesafeJudge,
     BOARDROOM_JUDGMENT_TIMEOUT_MS,
     __resetJudgmentCooldownForTests,
 } from '@/config/typesafeJudgments';
+import { oneIndexedScore } from '@/config/typesafeJudgments/part01';
 import { ExecutionTokenBudget } from '@/services/agent/governance/ExecutionTokenBudget';
 
 // Boundary/abstention checks, not semantic accuracy or production acceptance.
@@ -74,21 +74,12 @@ describe('invokeTypesafeJudge & answer shape hardening', () => {
         expect((await judgeCreativeJourneyIntent(context)).intent).toBe('album_artwork');
     });
 
-    it('rejects wrong types in oneIndexedScore', async () => {
-        mocks.call.mockResolvedValueOnce({
-            data: {
-                answers: {
-                    disposition: { type: 'choice', choice: 'DELUXE_EDITION', confidence: 0.95 },
-                    confidence: { type: 'choice', score: 0 },
-                },
-            },
-        });
-        const res = await judgeCatalogCollisionRisk({
-            incomingTitle: 'Lunar Eclipse (Deluxe)',
-            incomingIsrc: 'USABC2600077',
-            existingCatalog: [{ id: 'trk_1', title: 'Lunar Eclipse', isrc: 'USABC2600001' }],
-        });
-        expect(res.collisionConfidence).toBe(5);
+    it('rejects wrong types in oneIndexedScore', () => {
+        expect(oneIndexedScore({ type: 'choice', score: 0 }, 5)).toBe(5);
+        expect(oneIndexedScore({ type: 'score', score: 0 }, 5)).toBe(1);
+        expect(oneIndexedScore({ score: 4 }, 2)).toBe(5);
+        expect(oneIndexedScore({ score: 7 }, 2)).toBe(2);
+        expect(oneIndexedScore([0], 3)).toBe(3);
     });
 
     it('resolves hung Boardroom/routing judgments to null on timeout or abort (ISSUE-1675)', async () => {

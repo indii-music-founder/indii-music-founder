@@ -755,7 +755,6 @@ export async function judgeCreatorIncidentClassification(input: {
     }
 }
 
-
 // Judgment 82: Boardroom Executive Mission & Swarm Seating Intent
 // ---------------------------------------------------------------------------
 

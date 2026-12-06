@@ -4,19 +4,19 @@ This document is the authoritative repo guide and trigger checklist for knowing 
 
 ---
 
-## 1. Current State: Complete Coverage (Judgments 1–75)
+## 1. Current State (December 2026)
 
-As of September 2026, **75 typed judgments** are active across indii, backed by:
-- **Central Registry:** All questions, options, criteria, and probability thresholds are consolidated in [`packages/renderer/src/config/typesafeJudgments.ts`](file:///Volumes/X%20SSD%202025/Users/narrowchannel/Desktop/indii-music-founder/packages/renderer/src/config/typesafeJudgments.ts).
+**61 typed judgments** are defined; **54** are called from shipped code. Judgment numbers (1–75) are historical labels, not a count.
+- **Central Registry:** All questions, options, criteria, and probability thresholds are consolidated in [`packages/renderer/src/config/typesafeJudgments.ts`](../../packages/renderer/src/config/typesafeJudgments.ts), which re-exports the parts under `packages/renderer/src/config/typesafeJudgments/`.
 - **Execution Gateway:** Securely proxied through the server-side `typesafeJudge` Firebase Cloud Function.
 - **Fail-Safe Offline Contract:** Every judgment implements an instantaneous, 100% deterministic offline fallback.
-- **Test Integrity:** Every judgment is unit-tested in [`packages/renderer/src/config/typesafeJudgments.test.ts`](file:///Volumes/X%20SSD%202025/Users/narrowchannel/Desktop/indii-music-founder/packages/renderer/src/config/typesafeJudgments.test.ts) (189 passing tests).
+- **Test Integrity:** Every judgment is unit-tested in [`packages/renderer/src/config/typesafeJudgments.test.ts`](../../packages/renderer/src/config/typesafeJudgments.test.ts) and its sibling `typesafeJudgments.*.test.ts` files.
 
-### Recent Additions (Judgments 72–75):
-- **Judgment 72 (`judgeMotionIntensityPreset`):** Video Camera Motion Intensity & Preset Resolution (`SLOW_DRIFT`, `DYNAMIC_TRACKING`, `KINETIC_WHIP`, `STATIC_LOCK`).
-- **Judgment 73 (`judgeStemSeparationRecipe`):** Audio Stem Separation Recipe Resolution (`TWO_STEM_VOCAL_INST`, `FOUR_STEM_CLASSIC`, `FIVE_STEM_DETAILED`, `PASS_THROUGH`).
-- **Judgment 74 (`judgeDawTitleSanitization`):** Fast DAW Filename & Stem Metadata Sanitization (`Original`, `Radio Edit`, `Remix`, `Instrumental`, etc. + explicit detection).
-- **Judgment 75 (`judgeCatalogCollisionRisk`):** Release Catalog Collision & Remaster Disambiguation (`IDENTICAL_COLLISION`, `INTENTIONAL_REMASTER`, `DELUXE_EDITION`, `NEW_CANONICAL_TRACK`).
+### Defined but not yet called (kept for planned work)
+`judgeTransientError` (with `heuristicTransientError`), `judgeStatementColumnLoss`, `judgeDDEXPreFlight`, `judgeSplitSheetRightsClearance`, `judgeFanToMerchSku`, `judgeAestheticMoodTagging`, `judgeUploadCopyrightRisk`. Wire one into a real caller, or delete it; do not count it as active.
+
+### Removed (ISSUE-1794, December 2026)
+36 judgments with no caller in shipped code were deleted with their tests, including Judgments 72–75 (`judgeMotionIntensityPreset`, `judgeStemSeparationRecipe`, `judgeDawTitleSanitization`, `judgeCatalogCollisionRisk`). Recover any of them from git history if a feature needs it.
 
 ---
 

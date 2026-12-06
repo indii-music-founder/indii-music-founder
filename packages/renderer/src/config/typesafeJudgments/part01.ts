@@ -447,7 +447,6 @@ export async function judgeTransientError(
 // hence the confidence gate. See .agent/observations/typesafe-shadow-experiments.md.
 // ---------------------------------------------------------------------------
 
-
 /** Jev confidence must be at/above this to override the deterministic inference. */
 export const FOUNDRY_COLUMN_MIN_CONFIDENCE = 0.8;
 
