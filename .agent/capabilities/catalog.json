@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "5cfeab99980b7b447f17e702a1a2fcd2c6e227166b73aeaba7686a64793d6355",
+  "sourceDigest": "0aca84f9b0315930ea990043a4924e46ffa32f553c596f9e3fd6ee5842c27289",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
@@ -8,7 +8,7 @@
   "counts": {
     "certified": 38,
     "conditional": 77,
-    "quarantined": 101,
+    "quarantined": 103,
     "deprecated": 1
   },
   "capabilities": [
@@ -997,6 +997,36 @@
       "conflicts": []
     },
     {
+      "id": "script:npm:check:typecheck-projects",
+      "name": "npm run check:typecheck-projects",
+      "kind": "script",
+      "registry": "package.json",
+      "path": "package.json",
+      "mutable": true,
+      "available": true,
+      "description": "node --test scripts/typecheck.test.mjs",
+      "descriptionHash": "97bafb018818a733e511c7dbf30f0e8273b7acc5b631617172bf57015cd6cfea",
+      "contentHash": "a5b3dbabb66bc80e987607095baa132f8f30bc71e2d38955a337d11cf7aca58b",
+      "state": "quarantined",
+      "authority": "local-execution",
+      "prerequisites": [
+        "Dependencies are installed",
+        "The script exists in package.json"
+      ],
+      "outputs": [
+        "Process exit code and script output"
+      ],
+      "verification": [
+        "Require exit code zero and inspect the relevant result"
+      ],
+      "failure": "Report the first logged root cause; do not mutate unrelated files.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Re-run only when the script is documented as repeat-safe.",
+      "authenticity": "Local command success is local evidence only.",
+      "reason": "Package script has not been explicitly reviewed for automatic routing.",
+      "conflicts": []
+    },
+    {
       "id": "script:npm:check:user-copy",
       "name": "npm run check:user-copy",
       "kind": "script",
@@ -1685,9 +1715,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "npm run check:brace-resolution && npm run check:grpc-resolution && npm run check:test-quality && npm run validate:ci-node-runtime && npm run check:arcjet-inventory && npm run validate:mainline-workflows && npm run validate:capabilities && npm run check:functions && npm run check:deploy-guards && npm run security:frontend-api-boundary && npm run security:vertex-only && npm run security:vertex-routing && npm run check:workflow-exits && npm run check:user-copy && npm run check:file-size && eslint packages/main/src packages/renderer/src packages/shared/src packages/firebase/src packages/landing/src packages/sdk/src && eslint --config packages/admin-dashboard/eslint.config.js packages/admin-dashboard/src packages/admin-dashboard/server.ts",
-      "descriptionHash": "7ed4d246a44296903e65ea43d7c4d03768aa39b0a5de05388b2059f8b9d544df",
-      "contentHash": "03d316624d44747578ef278a1e1f9ea962165faee75fc4d15b10a6a0f4bf4f66",
+      "description": "npm run check:brace-resolution && npm run check:grpc-resolution && npm run check:test-quality && npm run validate:ci-node-runtime && npm run check:arcjet-inventory && npm run validate:mainline-workflows && npm run validate:capabilities && npm run check:functions && npm run check:deploy-guards && npm run security:frontend-api-boundary && npm run security:vertex-only && npm run security:vertex-routing && npm run check:workflow-exits && npm run check:user-copy && npm run check:file-size && npm run check:typecheck-projects && eslint packages/main/src packages/renderer/src packages/shared/src packages/firebase/src packages/landing/src packages/sdk/src && eslint --config packages/admin-dashboard/eslint.config.js packages/admin-dashboard/src packages/admin-dashboard/server.ts",
+      "descriptionHash": "774e57576ae899b29892d0973c04e3057d90c5a72a53c1d560804a60af40949f",
+      "contentHash": "8443db9824fdfaf9e1c0b7299d34eaa594875a1ade7f85d4d517442353f2440b",
       "state": "certified",
       "authority": "local-execution",
       "prerequisites": [
@@ -2818,9 +2848,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "tsc -b packages/shared && tsc -b packages/video-compiler && tsc -b packages/main && tsc -b packages/renderer && tsc -b packages/firebase && tsc -b packages/render-worker && tsc -b packages/sdk && tsc -b packages/admin-dashboard && npm run typecheck:firebase-tests && npm run typecheck -w packages/rights-session-broker && npm run typecheck -w packages/rights-browser-worker",
-      "descriptionHash": "66c9c3d271d434590823b0101d1f49b3f5b205ad50e288ffff8055eb8cfc1f12",
-      "contentHash": "1d1062ff748eb59d79918535586aaeef9367ea25f7136ddec0a4af480ae31884",
+      "description": "node scripts/typecheck.mjs",
+      "descriptionHash": "f59692bae8b1e2cf1e9cb0f6b9eaf1d4780684156d8e6a3031588567fa219d6d",
+      "contentHash": "ec3b29035277f1beb20599f9dce5d41307292cb02c751ca7f54716d0e6291689",
       "state": "certified",
       "authority": "local-execution",
       "prerequisites": [
@@ -2910,6 +2940,36 @@
       "description": "tsc -b packages/renderer",
       "descriptionHash": "30bce51bb4f5756b56af3a8a2539334fba03e54b6dac7394229c3660631f13d4",
       "contentHash": "0bd645bf0d234251066f1d539ff75275c8450c4733e611a9bc54a2dd672a6d22",
+      "state": "quarantined",
+      "authority": "local-execution",
+      "prerequisites": [
+        "Dependencies are installed",
+        "The script exists in package.json"
+      ],
+      "outputs": [
+        "Process exit code and script output"
+      ],
+      "verification": [
+        "Require exit code zero and inspect the relevant result"
+      ],
+      "failure": "Report the first logged root cause; do not mutate unrelated files.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Re-run only when the script is documented as repeat-safe.",
+      "authenticity": "Local command success is local evidence only.",
+      "reason": "Package script has not been explicitly reviewed for automatic routing.",
+      "conflicts": []
+    },
+    {
+      "id": "script:npm:typecheck:tsc",
+      "name": "npm run typecheck:tsc",
+      "kind": "script",
+      "registry": "package.json",
+      "path": "package.json",
+      "mutable": true,
+      "available": true,
+      "description": "tsc -b packages/shared && tsc -b packages/video-compiler && tsc -b packages/main && tsc -b packages/renderer && tsc -b packages/firebase && tsc -b packages/render-worker && tsc -b packages/sdk && tsc -b packages/admin-dashboard && npm run typecheck:firebase-tests && npm run typecheck -w packages/rights-session-broker && npm run typecheck -w packages/rights-browser-worker",
+      "descriptionHash": "66c9c3d271d434590823b0101d1f49b3f5b205ad50e288ffff8055eb8cfc1f12",
+      "contentHash": "f0e3f3a32907c7dc77d7ab93de8c68f6d7c78f5cd6ffebe09b528d44e9843a43",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [

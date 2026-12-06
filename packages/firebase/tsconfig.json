@@ -1,7 +1,6 @@
 {
     "compileOnSave": true,
     "compilerOptions": {
-        "baseUrl": ".",
         "composite": true,
         "esModuleInterop": true,
         "forceConsistentCasingInFileNames": true,

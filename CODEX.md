@@ -235,7 +235,8 @@ npm run test:e2e               # Run Playwright E2E tests
 ```bash
 npm run lint                   # ESLint check (.ts, .tsx)
 npm run lint:fix               # Auto-fix lint issues
-npm run typecheck              # TypeScript type checking (tsc --noEmit)
+npm run typecheck              # All 12 TS projects in one parallel native (TS 7) build; nothing written to dist (scripts/typecheck.mjs)
+npm run typecheck:tsc          # The same projects with tsc 5.9, one after another (slow reference run)
 npm run effect:diagnostics     # Effect Language Service diagnostics
 npm run effect:tsgo            # Effect-patched tsgo typecheck
 npm run effect:sync-repo       # Clone or update @repos/effect reference source

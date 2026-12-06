@@ -27,19 +27,18 @@
         "name": "@effect/language-service"
       }
     ],
-    "baseUrl": ".",
     "paths": {
       "@/*": [
-        "packages/renderer/src/*"
+        "./packages/renderer/src/*"
       ],
       "@agents/*": [
-        "agents/*"
+        "./agents/*"
       ],
       "@shared/*": [
-        "packages/shared/src/*"
+        "./packages/shared/src/*"
       ],
       "@indii/shared": [
-        "packages/shared/src/index.ts"
+        "./packages/shared/src/index.ts"
       ]
     }
   },

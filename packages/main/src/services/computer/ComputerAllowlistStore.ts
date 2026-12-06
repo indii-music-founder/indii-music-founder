@@ -35,7 +35,6 @@ export class ComputerAllowlistStore {
     }
 
     getAll(): string[] {
-        // @ts-expect-error — electron-store's type defs don't surface Conf's inherited get/set
         return this.store.get('apps', []);
     }
 
@@ -49,14 +48,12 @@ export class ComputerAllowlistStore {
         if (!trimmed) return;
         const current = this.getAll();
         if (!current.some(e => e.toLowerCase() === trimmed.toLowerCase())) {
-            // @ts-expect-error — electron-store's type defs don't surface Conf's inherited get/set
             this.store.set('apps', [...current, trimmed]);
         }
     }
 
     remove(app: string): void {
         const needle = app.trim().toLowerCase();
-        // @ts-expect-error — electron-store's type defs don't surface Conf's inherited get/set
         this.store.set('apps', this.getAll().filter(e => e.toLowerCase() !== needle));
     }
 }

@@ -22,10 +22,10 @@
         "noUnusedParameters": false,
         "noFallthroughCasesInSwitch": true,
         "noUncheckedIndexedAccess": true,
-        "baseUrl": ".",
+        "types": ["google.maps"],
         "paths": {
             "@/*": [
-                "src/*"
+                "./src/*"
             ],
             "@agents/*": [
                 "../../agents/*"
