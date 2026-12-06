@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatUsdMicros, payoutErrorMessage, toPayoutBatchView } from '@/services/finance/PayoutBatchService';
+import {
+    awaitingFunding,
+    formatUsdMicros,
+    isStripeCheckoutUrl,
+    payoutErrorMessage,
+    payoutFundingReturnUrls,
+    toPayoutBatchView,
+} from '@/services/finance/PayoutBatchService';
 
 const OWNER = 'owner-uid-1234';
 const COLLAB = 'collab-uid-9876';
@@ -91,5 +98,37 @@ describe('payoutErrorMessage', () => {
         expect(payoutErrorMessage({ code: 'functions/internal', message: 'stack trace at line 4' })).toMatch(/Nothing was paid/);
         expect(payoutErrorMessage(new Error('boom'))).toMatch(/Nothing was paid/);
         expect(payoutErrorMessage(null)).toMatch(/Nothing was paid/);
+    });
+});
+
+describe('payout funding', () => {
+    it('reads the owner kept share and the card payment still due', () => {
+        const view = toPayoutBatchView('batch-3', {
+            status: 'approved',
+            recipients: [{ uid: OWNER, role: 'owner', amountMicros: 52_000_000, accountStatus: 'kept_by_owner' }],
+            transfers: { [OWNER]: { state: 'kept' } },
+            funding: { state: 'checkout_open', owedCents: 4000, feeCents: 151, totalCents: 4151, attempt: 1, checkoutSessionId: 'cs_1' },
+        }, OWNER);
+        expect(view.recipients[0]).toMatchObject({ accountStatus: 'kept_by_owner', transferState: 'kept' });
+        expect(view.funding).toEqual({ state: 'checkout_open', owedCents: 4000, feeCents: 151, totalCents: 4151 });
+        expect(awaitingFunding(view)).toBe(true);
+        expect(awaitingFunding({ funding: { ...view.funding!, state: 'funded' } })).toBe(false);
+        expect(toPayoutBatchView('batch-4', { funding: { state: 'made_up' } }, OWNER).funding).toBeUndefined();
+    });
+
+    it('returns to Finance on an origin the server accepts', () => {
+        expect(payoutFundingReturnUrls({ origin: 'https://app.indii.music', hostname: 'app.indii.music' })).toEqual({
+            successUrl: 'https://app.indii.music/finance?payout_funding=paid',
+            cancelUrl: 'https://app.indii.music/finance?payout_funding=cancelled',
+        });
+        expect(payoutFundingReturnUrls({ origin: 'http://localhost:4243', hostname: 'localhost' }).successUrl).toBe('http://localhost:4243/finance?payout_funding=paid');
+        expect(payoutFundingReturnUrls({ origin: 'app://indii', hostname: 'indii' }).successUrl).toBe('https://app.indii.music/finance?payout_funding=paid');
+    });
+
+    it('opens only Stripe hosted Checkout', () => {
+        expect(isStripeCheckoutUrl('https://checkout.stripe.com/c/pay/cs_1')).toBe(true);
+        expect(isStripeCheckoutUrl('https://checkout.stripe.com.evil.test/c/pay')).toBe(false);
+        expect(isStripeCheckoutUrl('http://checkout.stripe.com/c/pay')).toBe(false);
+        expect(isStripeCheckoutUrl('javascript:alert(1)')).toBe(false);
     });
 });

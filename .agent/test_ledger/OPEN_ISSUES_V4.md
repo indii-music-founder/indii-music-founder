@@ -5042,9 +5042,26 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** On the emulators, Create Account produces a verification link; after opening it and reloading, callables no longer answer 401. Then the same on production after deploy.
 - **Emulator evidence (2026-12-04, fix `fc336fb0`):** a `VERIFY_EMAIL` code for artist2 existed 3 s after Create Account, without Resend. After opening the link and reloading (no sign-out), `getCollaboratorView`, `getSubscription`, `getUsageStats` and `issueStudioExecutorLease` all passed the verified-user check and reached Arcjet (503 without a local key) instead of 401. Production check still to do.
 
+### ISSUE-1783: Approved payouts drew on indii's own Stripe balance, which nothing funded
+
+- **Status:** 🟡 PARTIAL — change on branch `claude/p1-batch-funding`, not merged or deployed (2026-12-05)
+- **Severity:** 🟠 HIGH (fails closed: with an empty platform balance every transfer is refused, so no collaborator could be paid; with a funded balance indii would pay collaborators out of its own money)
+- **Module:** `packages/firebase/src/functions/finance/payouts/` (`stagePayoutBatch.ts`, `approvePayoutBatch.ts`, `executePayoutBatch.ts`, new `payoutFunding.ts`), `functions/finance/fundPayoutBatch.ts`, `stripe/webhookHandler.ts`, renderer `PayoutBatchesPanel.tsx` / `PayoutBatchService.ts`
+- **Evidence:** Found by reading the code (BOS plan gap 5). `executePayoutBatch` called `stripe.transfers.create` with no `source_transaction`, so every transfer came from indii's platform balance. Royalties reach the artist through their distributor, not through indii, and nothing put money into that balance. The owner's own share was also sent as a transfer, which required the artist to have a Stripe Connect account to pay themselves.
+- **Change (owner decisions 2026-12-05: "Collaborators only", "Artist pays on top"):**
+  - The owner's own share is kept: staged as `kept_by_owner` with no Stripe account check, recorded as transfer state `kept`, and never transferred.
+  - Approval stores `funding`: what collaborators are owed in cents plus a "Card processing" line, the smallest fee that leaves the full amount after Stripe's standard 2.9% + 30¢.
+  - `createPayoutFundingCheckout` (App Check, verified email, Arcjet, indii-only return URLs) opens Stripe Checkout for that amount; an open session is reused, an expired one is replaced under a new idempotency key.
+  - The webhook routes `metadata.type = payout_batch_funding` to `recordPayoutBatchFunding`, which reads the session back from Stripe and marks the batch funded only when the session, owner, amount and currency match; anything else is recorded as `mismatch` and sends nothing. No sale conversion is emitted for it. The five purchase routes now share one `Map` (a metadata type such as `constructor` cannot reach `Object.prototype`).
+  - Execution refuses (`PayoutFundingRequired`) until funding is recorded, then each transfer names the funding charge as `source_transaction`. `onPayoutBatchFunded` sends the transfers when funding turns `funded`; "Send unpaid payments" still resumes.
+  - The Finance panel shows "Kept by you", a "Pay collaborators $X + $Y card processing" step that only ever opens `https://checkout.stripe.com`, the return notice, and a mismatch warning.
+- **Known limits:** a card whose real fee is above 2.9% + 30¢ (international, Amex) leaves the difference to indii; a refund or dispute of the funding charge after transfers is not reversed automatically; a second paid session for a funded batch is logged and listed on the batch for a refund by hand; USD only.
+- **Tests:** payouts 64/64, including `payoutFunding.test.ts` (fee math, quote, Checkout reuse/expiry/processing, refusals, funded/already funded/not paid/ignored/mismatch/wrong payer/duplicate), `fundPayoutBatch.test.ts`, `webhookHandler.payout-funding.test.ts`, renderer `PayoutBatchService.test.ts` and `PayoutBatchesPanel.test.tsx`.
+- **Acceptance:** In Stripe test mode, a genuine owner approves a batch, pays the Checkout, and each collaborator's connected account receives exactly their share from that charge while the owner's share moves nowhere; a cancelled Checkout charges and sends nothing.
+
 ### ISSUE-1785: Signing in downloads every memory, and opening a conversation downloads every file ever attached to it
 
-- **Status:** 🟡 PARTIAL — change on a branch, not merged or deployed (2026-12-05). Measured on local emulators with a made-up account only; production not measured.
+- **Status:** 🟡 PARTIAL — change in PR #1125 (2026-12-06). Measured on local emulators with a made-up account only; the production check under Acceptance is still to do.
 - **Severity:** 🟡 MEDIUM
 - **Module:** renderer memory status (`services/agent/memory/AlwaysOnMemoryEngine.ts`), conversation stream (`services/agent/SessionService.ts`, `core/store/slices/agent/agentSessionSlice.ts`), chat views (`core/components/chat/ChatMessage.tsx`, `modules/boardroom/components/BoardroomMessageRow.tsx`)
 - **Evidence:** Firebase emulators + the real UI, 2026-12-05, cold load (empty browser profile), dashboard landing. The account is synthetic: 500 memories with 768-number embeddings, 120 conversations, an active thread of 200 messages with 16 attached images of 120 KB, a second thread of 400 messages with 30. Bytes are what the browser received from the Firestore and Storage emulators.
