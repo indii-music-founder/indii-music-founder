@@ -35,10 +35,14 @@ import type {
     AlwaysOnMemoryScope,
 } from '@/types/AlwaysOnMemory';
 import {
+    ALWAYS_ON_MEMORY_CATEGORIES,
     DEFAULT_ENGINE_CONFIG,
     DEFAULT_CONSOLIDATION_CONFIG,
 } from '@/types/AlwaysOnMemory';
 import { isFirebaseE2EMockEnabled } from '@/utils/e2eMode';
+
+/** Tiers counted by query. 'working' is the remainder: a memory saved without a tier is a working memory. */
+const STORED_MEMORY_TIERS = ['shortTerm', 'longTerm', 'archived'] as const satisfies readonly MemoryTier[];
 
 // ============================================================================
 // ENGINE
@@ -579,21 +583,25 @@ If appropriate, suggest that the user can ingest relevant information to build a
             if (!this.isCurrentOwner(userId, ownerVersion)) return staleStatus;
             status.totalInsights = insightSnap.data().count;
 
-            // Get tier breakdown (fetch a sample to estimate)
-            const tierSample = await getDocs(
-                query(memoryRef, where('isActive', '==', true), limit(1000))
-            );
+            // Tier and category breakdowns are server-side counts. Reading the
+            // documents themselves (up to 1,000, each with its embedding) just
+            // to tally two fields downloaded megabytes on every app start.
+            const activeCount = (field: 'tier' | 'category', value: string) =>
+                getCountFromServer(query(memoryRef, where('isActive', '==', true), where(field, '==', value)))
+                    .then(snapshot => snapshot.data().count);
+            const [tierCounts, categoryCounts] = await Promise.all([
+                Promise.all(STORED_MEMORY_TIERS.map(tier => activeCount('tier', tier))),
+                Promise.all(ALWAYS_ON_MEMORY_CATEGORIES.map(category => activeCount('category', category))),
+            ]);
             if (!this.isCurrentOwner(userId, ownerVersion)) return staleStatus;
-            for (const doc of tierSample.docs) {
-                const data = doc.data();
-                const tier = (data.tier || 'working') as MemoryTier;
-                status.memoriesByTier[tier] = (status.memoriesByTier[tier] || 0) + 1;
-
-                const category = data.category as AlwaysOnMemoryCategory;
-                if (category) {
-                    status.memoriesByCategory[category] = (status.memoriesByCategory[category] || 0) + 1;
-                }
-            }
+            STORED_MEMORY_TIERS.forEach((tier, index) => { status.memoriesByTier[tier] = tierCounts[index] ?? 0; });
+            // A memory saved without a tier is a working memory.
+            const tiered = tierCounts.reduce((sum, count) => sum + count, 0);
+            status.memoriesByTier.working = Math.max(0, status.totalMemories - tiered);
+            ALWAYS_ON_MEMORY_CATEGORIES.forEach((category, index) => {
+                const count = categoryCounts[index] ?? 0;
+                if (count > 0) status.memoriesByCategory[category] = count;
+            });
         } catch (error: unknown) {
             logger.error('[AlwaysOnMemoryEngine] Status fetch failed:', error);
         }
