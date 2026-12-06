@@ -21,32 +21,8 @@ export const pandadocWebhookSecret = defineSecret("PANDADOC_WEBHOOK_SECRET");
 export const shopifyWebhookSecret = defineSecret("SHOPIFY_WEBHOOK_SECRET");
 export const resendApiKey = defineSecret("RESEND_API_KEY");
 
-// ---------------------------------------------------------------------------
-// Founders Program
-// ---------------------------------------------------------------------------
-// Fine-grained GitHub PAT scoped to contents:write on this repo only.
-// Used by activateFounderPass to commit new founder entries to src/config/founders.ts.
-// Required secret in GCP Secret Manager: GITHUB_TOKEN_FOUNDERS
-export const githubTokenFounders = defineSecret("GITHUB_TOKEN_FOUNDERS");
 export const clearbitApiKey = defineSecret("CLEARBIT_API_KEY");
 export const apolloApiKey = defineSecret("APOLLO_API_KEY");
-
-/**
- * Helper to safely retrieve the GitHub Token for the Founders Program.
- */
-export function getGithubTokenFounders(): string {
-    const envKey = process.env.GITHUB_TOKEN_FOUNDERS;
-    if (envKey && envKey.trim().length > 0) return envKey;
-
-    try {
-        const secret = githubTokenFounders.value();
-        if (secret && secret.trim().length > 0) return secret;
-    } catch {
-        if (process.env.GITHUB_TOKEN_FOUNDERS) return process.env.GITHUB_TOKEN_FOUNDERS;
-    }
-
-    throw new Error("GitHub Token for Founders Program not found. Please set GITHUB_TOKEN_FOUNDERS secret or environment variable.");
-}
 
 // ---------------------------------------------------------------------------
 // Bug Reporter — GitHub Issues Integration
