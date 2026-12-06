@@ -3091,3 +3091,10 @@ committing.
 - BUG: Worker processes are now reused between test files. A file that changes something `vitest.recycling-runner.ts` cannot reset — library-internal state cached by a `node_modules` package, a deleted `process.env` key read at import time, timers or promises still running — can make a later file in the same worker fail although it passes alone.
 - FIX: `npm test -- --run` re-runs each failed file in a fresh process and lists the ones that pass there. To find the culprit, run the files the worker ran before it, in order, with `VITEST_MAX_WORKERS=1`, and halve the list until one earlier file is left; then make that file undo what it changed (`vi.unstubAllEnvs`/`vi.stubEnv` instead of deleting env keys, `afterEach` restores, no timers left running).
 - PREVENTION: Tests change global state only through `vi.stubGlobal`/`vi.stubEnv`/`vi.spyOn`, which the runner undoes, or restore it themselves in `afterEach`. Never mark a file that fails only in the first pass as skipped or ignored.
+
+## 2026-12-06 — Optional field written to Firestore as undefined (FIRESTORE_UNDEFINED_FIELD)
+
+**SEVERITY:** High (after onboarding, every cloud save of the artist profile was rejected; ISSUE-1790)
+- BUG: `mergeArtistContext` and its callers built `{ artistEntityId: base?.artistEntityId, … }`. With no id the key held `undefined`; Zod keeps such a key, and Firestore (no `ignoreUndefinedProperties` on the client) rejects the whole document: `Unsupported field value: undefined (found in field artistContext.artistEntityId)`. Unit tests compared objects with `toEqual`, which treats a missing key and an undefined one as equal.
+- FIX: spread the field only when it has a value (`...entityIdField(id)`), and test with `'key' in object` / a recursive undefined check.
+- PREVENTION: Any object that reaches `setDoc`/`updateDoc` must not carry undefined values: build optional fields with a conditional spread, never `key: maybeUndefined`. In tests of such objects use `'key' in obj` or `toStrictEqual`, not `toEqual`.
