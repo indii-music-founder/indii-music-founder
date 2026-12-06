@@ -729,6 +729,7 @@ These commands form the backbone of the agent's development workflow. When a use
 - `/go` — Universal recursive execution loop for task continuation. (`.agent/workflows/go.md`)
 - `/pp` (or `/PP`) — Perfect Primitive: audit, test-first hardening, sibling sweep, and mainline delivery for foundational primitives across Antigravity, Codex, and Claude. (`.agent/workflows/pp.md`, `.claude/commands/pp.md`)
 - `/atb` — All the Bugs: real-user QA and repair loop from reproduced failure to deployed UI verification, portable across Claude, Codex, and Antigravity. (`.agent/workflows/atb.md`, `.claude/commands/atb.md`)
+- `/lean` — Measured speed and dead weight: faster tests, CI, page downloads and startup, and removal of unreached code and test-state leaks, from a measured baseline to a re-measurement on the real system, without weakening tests. (`.agent/workflows/lean.md`, `.claude/commands/lean.md`)
 - `/get-git` — Git sync, local validation, and background scheduling. (`.agent/workflows/get-git.md`)
 - `/c` — Continuous coordination engine (autonomous supervisor). (`.agent/workflows/c.md`)
 - `/away` — Autonomous CI monitor & merge loop. (`.agent/workflows/away.md`)

@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "7e2ded2d3684ddd20d717729f546c5fc5b16283902c809bb05a20964f29eba0a",
+  "sourceDigest": "63b4573c872dbfdb9eae512910a4dc68881f0aea78c220648d548ace7fcb5d5d",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
   "dynamicOverlayRule": "At runtime, merge only tools actually exposed by the current host. Session tools inherit active authority and require the same contract checks.",
   "counts": {
     "certified": 38,
-    "conditional": 77,
+    "conditional": 79,
     "quarantined": 104,
     "deprecated": 1
   },
@@ -3642,6 +3642,34 @@
       "conflicts": []
     },
     {
+      "id": "skill:owned:lean",
+      "name": "lean",
+      "kind": "skill",
+      "registry": ".agent/skills",
+      "path": ".agent/skills/lean/SKILL.md",
+      "mutable": true,
+      "available": true,
+      "description": "Run Lean, the measured speed and dead-weight loop, to make tests, CI, page downloads or startup faster, or to remove unreached code, broken scripts and test-state leaks. Use for /lean or a request to speed something up or slim it down.",
+      "descriptionHash": "6ea44337deb77bd1a2d66337c41a07d524f94ed6e6f16f1dfc3e8c792b6fa95f",
+      "contentHash": "40d0a147244f30b8b1d5d8dc2ef44f2564d33755ae4e866cfc006e4bbff036fa",
+      "state": "conditional",
+      "authority": "inherits-active-request",
+      "prerequisites": [
+        "The request matches Lean and the canonical /lean workflow is available"
+      ],
+      "outputs": [
+        "The skill-defined artifact, result, or evidence"
+      ],
+      "verification": [
+        "The adapter loads workflow:lean and follows its measurement and evidence requirements"
+      ],
+      "failure": "Stop after bounded retries and return the useful error plus a safe fallback.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Re-read current state before repeating; never duplicate external writes.",
+      "authenticity": "Do not promote mocks, fixtures, or local structure into a live claim.",
+      "conflicts": []
+    },
+    {
       "id": "skill:owned:pp",
       "name": "pp",
       "kind": "skill",
@@ -6267,6 +6295,36 @@
       "conflicts": []
     },
     {
+      "id": "workflow:lean",
+      "name": "lean",
+      "kind": "workflow",
+      "registry": ".agent/workflows",
+      "path": ".agent/workflows/lean.md",
+      "mutable": true,
+      "available": true,
+      "description": "Lean — measured speed and dead-weight loop. Makes the app, its tests and its CI faster and lighter by measuring the real system, removing the biggest real cost one verifiable unit at a time, re-measuring, and recording numbers. Decides by what is best for users. Portable across Claude, Codex, and Gemini Antigravity.",
+      "descriptionHash": "7f687a4c4a1c08ae969175f9212fec587eb367531f414ba6ee0fbf58711ffb8a",
+      "contentHash": "7196723ff74d7eded107da629f6325b86d873e585b9ad66cd3f511fdae23f214",
+      "state": "conditional",
+      "authority": "inherits-active-request",
+      "prerequisites": [
+        "A speed, size or dead-weight target is named or chosen by measured cost",
+        "branch-safety.md and ERROR_LEDGER.md have been read"
+      ],
+      "outputs": [
+        "The workflow-defined result and its decisive evidence"
+      ],
+      "verification": [
+        "A measured baseline and a re-measurement on the real system cite run ids or builds; modelled figures are labelled",
+        "No test is skipped, disabled or quarantined, and deletions are confirmed unreached by every entry point"
+      ],
+      "failure": "Stop after bounded retries, report the exact blocker, and use a certified fallback.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Reassess repository and external state before repeating.",
+      "authenticity": "Classify structural, simulated, local-real, and production-real evidence separately.",
+      "conflicts": []
+    },
+    {
       "id": "workflow:mega",
       "name": "mega",
       "kind": "workflow",
@@ -6662,7 +6720,7 @@
       "available": true,
       "description": "Human-facing index of indii slash workflows. The generated capability catalog owns health, authority, availability, and automatic-selection state.",
       "descriptionHash": "d8b9d6ac930b9110ffb76b3e8ae4e2e9a897f762c8839c9fb08d2f6ad9294fe3",
-      "contentHash": "5ab43a39be233a0569f2c6a18ea262c88c524479cd2224d4dc9f0233b053a975",
+      "contentHash": "60e92125e46035371b7fa3a2a62bf9eb732f162bf9c7e1df0c92e3ce54a494e6",
       "state": "certified",
       "authority": "read-only-index",
       "prerequisites": [
