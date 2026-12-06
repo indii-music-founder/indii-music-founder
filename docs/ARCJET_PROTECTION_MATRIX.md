@@ -4,8 +4,8 @@ Generated from current source with `npm run inventory:arcjet`. Check freshness w
 
 This replaces the earlier blanket compliance claim. **No row is a runtime protection certification.**
 
-- Trigger declarations: **235** across **115** source files.
-- Declarations with both a local guard-call reference and an ARCJET_KEY option reference: **235**.
+- Trigger declarations: **236** across **116** source files.
+- Declarations with both a local guard-call reference and an ARCJET_KEY option reference: **236**.
 - Declarations missing at least one of those local references: **0**. These require review; absence of local evidence does not prove the absence of imported middleware.
 
 Scope: non-test TypeScript under `packages/firebase/src`; `onCall`, `onRequest` (including namespace/v1 chains) and imported `defineCallable` / `defineHttps` wrappers. Factory declarations are included and labeled. Event triggers are outside this HTTP inventory; that exclusion makes no IAM or caller-authentication guarantee. This is a source inventory, not a deployed export list.
@@ -75,8 +75,9 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `functions/distribution/distributionRecords.ts:378` | `requestDistributionTakedown` | `onCall` | Present | Present |
 | `functions/distribution/distributionRecords.ts:435` | `createSftpIngestionRecord` | `onCall` | Present | Present |
 | `functions/distribution/distributionRecords.ts:457` | `updateSftpIngestionRecord` | `onCall` | Present | Present |
-| `functions/finance/approvePayoutBatch.ts:51` | `approvePayoutBatch` | `onCall` | Present | Present |
+| `functions/finance/approvePayoutBatch.ts:70` | `approvePayoutBatch` | `onCall` | Present | Present |
 | `functions/finance/calculateRoyaltyAllocations.ts:377` | `calculateRoyaltyAllocations` | `onCall` | Present | Present |
+| `functions/finance/fundPayoutBatch.ts:51` | `createPayoutFundingCheckout` | `onCall` | Present | Present |
 | `functions/finance/getReleaseBudgetActuals.ts:192` | `getReleaseBudgetActuals` | `onCall` | Present | Present |
 | `functions/finance/ingestEarningsReport.ts:459` | `ingestEarningsReport` | `onCall` | Present | Present |
 | `functions/finance/parseAndIngestReport.ts:26` | `parseAndIngestRoyaltyReport` | `onCall` | Present | Present |
@@ -134,34 +135,34 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `functions/video/relayVideoRenderJob.ts:70` | `completeVideoRenderJob` | `onCall` | Present | Present |
 | `functions/video/retrySessionProxyJob.ts:144` | `retrySessionProxyJob` | `onCall` | Present | Present |
 | `functions/webhooks/dispatcher.ts:443` | `createWebhook` | `onRequest` | Present | Present |
-| `index.ts:504` | `triggerVideoJob` | `onCall` | Present | Present |
-| `index.ts:728` | `triggerLongFormVideoJob` | `onCall` | Present | Present |
-| `index.ts:901` | `renderVideo` | `onCall` | Present | Present |
-| `index.ts:1187` | `inngestApi` | `onRequest` | Present | Present |
-| `index.ts:1278` | `generateContentStream` | `onRequest` | Present | Present |
-| `index.ts:1811` | `ragProxy` | `onRequest` | Present | Present |
-| `index.ts:1899` | `listGKEClusters` | `onCall` | Present | Present |
-| `index.ts:1970` | `getGKEClusterStatus` | `onCall` | Present | Present |
-| `index.ts:2015` | `scaleGKENodePool` | `onCall` | Present | Present |
-| `index.ts:2060` | `listGCEInstances` | `onCall` | Present | Present |
-| `index.ts:2104` | `restartGCEInstance` | `onCall` | Present | Present |
-| `index.ts:2150` | `runChaosMeshTests` | `onCall` | Present | Present |
-| `index.ts:2194` | `configureCircuitBreaker` | `onCall` | Present | Present |
-| `index.ts:2239` | `configureWebSocketKeepalive` | `onCall` | Present | Present |
-| `index.ts:2283` | `runContentionTest` | `onCall` | Present | Present |
-| `index.ts:2327` | `configureSentryCrashReporting` | `onCall` | Present | Present |
-| `index.ts:2370` | `triggerWatchdogRecovery` | `onCall` | Present | Present |
-| `index.ts:2414` | `configureLogicalSharding` | `onCall` | Present | Present |
-| `index.ts:2458` | `provisionQASandbox` | `onCall` | Present | Present |
-| `index.ts:2502` | `scrubOrphanedMedia` | `onCall` | Present | Present |
-| `index.ts:2555` | `executeBigQueryQuery` | `onCall` | Present | Present |
-| `index.ts:2608` | `getBigQueryTableSchema` | `onCall` | Present | Present |
-| `index.ts:2653` | `listBigQueryDatasets` | `onCall` | Present | Present |
-| `index.ts:2746` | `exportUserData` | `onCall` | Present | Present |
-| `index.ts:2838` | `requestAccountDeletion` | `onCall` | Present | Present |
-| `index.ts:3066` | `healthCheck` | `onRequest` | Present | Present |
-| `index.ts:3113` | `healthCheckWest1` | `onRequest` | Present | Present |
-| `index.ts:3158` | `enrichFanData` | `onCall` | Present | Present |
+| `index.ts:505` | `triggerVideoJob` | `onCall` | Present | Present |
+| `index.ts:729` | `triggerLongFormVideoJob` | `onCall` | Present | Present |
+| `index.ts:902` | `renderVideo` | `onCall` | Present | Present |
+| `index.ts:1188` | `inngestApi` | `onRequest` | Present | Present |
+| `index.ts:1279` | `generateContentStream` | `onRequest` | Present | Present |
+| `index.ts:1812` | `ragProxy` | `onRequest` | Present | Present |
+| `index.ts:1900` | `listGKEClusters` | `onCall` | Present | Present |
+| `index.ts:1971` | `getGKEClusterStatus` | `onCall` | Present | Present |
+| `index.ts:2016` | `scaleGKENodePool` | `onCall` | Present | Present |
+| `index.ts:2061` | `listGCEInstances` | `onCall` | Present | Present |
+| `index.ts:2105` | `restartGCEInstance` | `onCall` | Present | Present |
+| `index.ts:2151` | `runChaosMeshTests` | `onCall` | Present | Present |
+| `index.ts:2195` | `configureCircuitBreaker` | `onCall` | Present | Present |
+| `index.ts:2240` | `configureWebSocketKeepalive` | `onCall` | Present | Present |
+| `index.ts:2284` | `runContentionTest` | `onCall` | Present | Present |
+| `index.ts:2328` | `configureSentryCrashReporting` | `onCall` | Present | Present |
+| `index.ts:2371` | `triggerWatchdogRecovery` | `onCall` | Present | Present |
+| `index.ts:2415` | `configureLogicalSharding` | `onCall` | Present | Present |
+| `index.ts:2459` | `provisionQASandbox` | `onCall` | Present | Present |
+| `index.ts:2503` | `scrubOrphanedMedia` | `onCall` | Present | Present |
+| `index.ts:2556` | `executeBigQueryQuery` | `onCall` | Present | Present |
+| `index.ts:2609` | `getBigQueryTableSchema` | `onCall` | Present | Present |
+| `index.ts:2654` | `listBigQueryDatasets` | `onCall` | Present | Present |
+| `index.ts:2747` | `exportUserData` | `onCall` | Present | Present |
+| `index.ts:2839` | `requestAccountDeletion` | `onCall` | Present | Present |
+| `index.ts:3067` | `healthCheck` | `onRequest` | Present | Present |
+| `index.ts:3114` | `healthCheckWest1` | `onRequest` | Present | Present |
+| `index.ts:3159` | `enrichFanData` | `onCall` | Present | Present |
 | `legal/agreementCallables.ts:80` | `createSplitSheetAgreementCallable` | `onCall` | Present | Present |
 | `legal/agreementCallables.ts:85` | `requestAgreementSignaturesCallable` | `onCall` | Present | Present |
 | `legal/agreementCallables.ts:90` | `getAgreementForSigningCallable` | `onCall` | Present | Present |
@@ -236,7 +237,7 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `stripe/splitEscrow.ts:237` | `signEscrow` | `onCall` | Present | Present |
 | `stripe/splitEscrow.ts:335` | `releaseEscrow` | `onCall` | Present | Present |
 | `stripe/taxForms.ts:14` | `requestTaxForms` | `onCall` | Present | Present |
-| `stripe/webhookHandler.ts:1257` | `stripeWebhook` | `onRequest` | Present | Present |
+| `stripe/webhookHandler.ts:1234` | `stripeWebhook` | `onRequest` | Present | Present |
 | `subscription/activateFounderPass.ts:205` | `activateFounderPass` | `onCall` | Present | Present |
 | `subscription/cancelSubscription.ts:16` | `cancelSubscription` | `onCall` | Present | Present |
 | `subscription/createCheckoutSession.ts:21` | `createCheckoutSession` | `onCall` | Present | Present |

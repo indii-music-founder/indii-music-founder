@@ -17,6 +17,7 @@ import { confirmPrintfulOrder } from '../pod/printfulApi';
 import { printfulApiKey } from '../config/secrets';
 import { buildConversionEventId } from '@indii/shared';
 import { shouldAdvanceDisputeSummary, type DisputeLifecycleEventType } from './disputeLifecycle';
+import { PAYOUT_FUNDING_CHECKOUT_TYPE, recordPayoutBatchFunding } from '../functions/finance/payouts/payoutFunding';
 
 function maskId(id: string): string {
   if (!id) return '';
@@ -473,60 +474,36 @@ export async function emitSaleConversion(session: Stripe.Checkout.Session): Prom
   });
 }
 
+// A Map, so a metadata type such as "constructor" never reaches Object.prototype.
+const PURCHASE_HANDLERS = new Map<string, (session: Stripe.Checkout.Session) => Promise<void>>([
+  ['micro_transaction', session => handleMicroTransactionCheckoutCompleted(session)],
+  ['marketplace_purchase', session => handleMarketplacePurchaseCompleted(session)],
+  ['licensing_purchase', session => handleLicensingCheckoutCompleted(session)],
+  ['founder_seat', session => handleFounderSeatCheckoutCompleted(session)],
+  ['pod_order', session => handlePodOrderPaid(session)],
+]);
+
 async function handleCheckoutCompleted(event: Stripe.Event): Promise<void> {
   const session = event.data.object as Stripe.Checkout.Session;
 
-  // Route micro-transactions separately.
-  if (session.metadata?.type === 'micro_transaction') {
-    await handleMicroTransactionCheckoutCompleted(session);
-    try {
-      await emitSaleConversion(session);
-    } catch (err) {
-      logger.warn('[handleCheckoutCompleted] Sale conversion emission failed for micro_transaction', { error: err });
-    }
+  // A payout batch's funding is the artist paying their collaborators, not a
+  // sale: record it and emit no sale conversion.
+  if (session.metadata?.type === PAYOUT_FUNDING_CHECKOUT_TYPE) {
+    const outcome = await recordPayoutBatchFunding(session.id);
+    logger.info('[handleCheckoutCompleted] Payout batch funding', { sessionId: session.id, outcome });
     return;
   }
 
-  // Route marketplace purchases separately.
-  if (session.metadata?.type === 'marketplace_purchase') {
-    await handleMarketplacePurchaseCompleted(session);
+  // One-time purchases each have their own handler (founder seats: ISSUE-866;
+  // POD orders: the ISSUE-1407 paid gate), then emit a sale conversion.
+  const purchaseType = session.metadata?.type;
+  const purchaseHandler = purchaseType ? PURCHASE_HANDLERS.get(purchaseType) : undefined;
+  if (purchaseHandler) {
+    await purchaseHandler(session);
     try {
       await emitSaleConversion(session);
     } catch (err) {
-      logger.warn('[handleCheckoutCompleted] Sale conversion emission failed for marketplace_purchase', { error: err });
-    }
-    return;
-  }
-
-  // Route licensing purchases separately.
-  if (session.metadata?.type === 'licensing_purchase') {
-    await handleLicensingCheckoutCompleted(session);
-    try {
-      await emitSaleConversion(session);
-    } catch (err) {
-      logger.warn('[handleCheckoutCompleted] Sale conversion emission failed for licensing_purchase', { error: err });
-    }
-    return;
-  }
-
-  // Route founder seat purchases separately (ISSUE-866).
-  if (session.metadata?.type === 'founder_seat') {
-    await handleFounderSeatCheckoutCompleted(session);
-    try {
-      await emitSaleConversion(session);
-    } catch (err) {
-      logger.warn('[handleCheckoutCompleted] Sale conversion emission failed for founder_seat', { error: err });
-    }
-    return;
-  }
-
-  // Route POD (Printful) order payment — the ISSUE-1407 paid gate.
-  if (session.metadata?.type === 'pod_order') {
-    await handlePodOrderPaid(session);
-    try {
-      await emitSaleConversion(session);
-    } catch (err) {
-      logger.warn('[handleCheckoutCompleted] Sale conversion emission failed for pod_order', { error: err });
+      logger.warn(`[handleCheckoutCompleted] Sale conversion emission failed for ${purchaseType}`, { error: err });
     }
     return;
   }
