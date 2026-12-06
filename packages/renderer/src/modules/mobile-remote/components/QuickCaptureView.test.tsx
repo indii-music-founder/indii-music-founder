@@ -1,7 +1,8 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import QuickCaptureView, { pickSupportedAudioMimeType, audioExtensionForMimeType, downloadCapturedMedia } from '@/modules/mobile-remote/components/QuickCaptureView';
+import QuickCaptureView from '@/modules/mobile-remote/components/QuickCaptureView';
+import { pickSupportedAudioMimeType, audioExtensionForMimeType, downloadCapturedMedia } from '@/modules/mobile-remote/components/captureMedia';
 
 /**
  * ISSUE-985: minimal fakes for the Web Audio recording APIs jsdom doesn't
