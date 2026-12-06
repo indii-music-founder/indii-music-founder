@@ -136,13 +136,15 @@ jobs:
       # playwright.config.ts adds a JSON reporter writing here; uploaded below so
       # e2e/shard-durations.json can be refreshed from CI's own timings.
       E2E_TIMINGS_JSON: e2e-timings/shard-${{ matrix.shard }}.json
-    # Twelve shards, two Playwright workers each. scripts/e2e-shard.mjs gives each
-    # shard spec files by recorded run time (e2e/shard-durations.json), so no
-    # shard draws several of the minute-long scenarios.
+    # Sixteen shards, two Playwright workers each (runners are free on this public
+    # repository; each shard spends about a minute restoring dependencies).
+    # scripts/e2e-shard.mjs gives each shard spec files by recorded run time
+    # (e2e/shard-durations.json), simulating Playwright's in-order hand-out to the
+    # two workers so no long scenario starts late.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -164,7 +166,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run local Playwright structural tests
         run: |
-          mapfile -t files < <(node scripts/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }})
+          mapfile -t files < <(node scripts/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }} 2)
           if [[ ${#files[@]} -eq 0 ]]; then
             echo "No spec files assigned to this shard."
             exit 0

@@ -2,8 +2,9 @@
 /**
  * Splits the structural Playwright suite across CI shards by recorded run time.
  *
- *   node scripts/e2e-shard.mjs <index> <total>
- *     Prints the spec files shard <index> (1-based) of <total> runs, one per line,
+ *   node scripts/e2e-shard.mjs <index> <total> [workers]
+ *     Prints the spec files shard <index> (1-based) of <total> runs on <workers>
+ *     Playwright workers (default 2), one per line,
  *     as patterns for the Playwright command line (which reads each argument as a
  *     regular expression over the file path, so `v1.spec.ts` would also match
  *     `v10.spec.ts`): dots escaped, anchored at the end. The file list comes from
@@ -19,9 +20,10 @@
  *
  * Playwright's own `--shard` splits by test count, so one shard drew the 4-minute
  * onboarding journey and the 2-minute Boardroom scenario while another drew
- * one-second checks. Files are assigned longest first, each to the shard with the
- * least time so far. A file with no recorded time counts as its number of tests
- * times the median recorded time per test.
+ * one-second checks. Files are assigned longest first, each to the shard that would
+ * then finish soonest, simulating how Playwright hands files to its workers in path
+ * order (so a long file is not placed where it would start late). A file with no
+ * recorded time counts as its number of tests times the median recorded time per test.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -68,28 +70,72 @@ export function secondsPerFile(report) {
 }
 
 /**
- * Splits files across `total` shards, longest first, each to the least-loaded shard.
+ * Seconds a shard takes on `workers` Playwright workers. Playwright hands spec files
+ * out in path order, each to the first free worker; the tests of a parallel-mode file
+ * go out one at a time. A long file late in the order therefore starts late.
+ * @param {{ file: string, seconds: number, tests: number, parallel: boolean }[]} units
+ */
+export function shardSeconds(units, workers) {
+    const free = Array.from({ length: workers }, () => 0);
+    const ordered = [...units].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+    for (const unit of ordered) {
+        const jobs = unit.parallel && unit.tests > 1
+            ? Array.from({ length: unit.tests }, () => unit.seconds / unit.tests)
+            : [unit.seconds];
+        for (const job of jobs) {
+            const worker = free.indexOf(Math.min(...free));
+            free[worker] += job;
+        }
+    }
+    return Math.max(0, ...free);
+}
+
+/**
+ * Splits files across `total` shards of `workers` Playwright workers each: longest
+ * file first, each to the shard that would then finish soonest (shardSeconds), the
+ * smaller total breaking ties, then the earlier shard.
  * @param {Map<string, number>} testCounts selected tests per file
  * @param {{ files: Record<string, number>, testsPerFile?: Record<string, number> }} recorded
+ * @param {number} total shards
+ * @param {{ workers?: number, parallelFiles?: Set<string> }} [options]
+ *   parallelFiles: files whose tests run in parallel mode (test.describe.configure)
  * @returns {string[][]} files per shard, shard 1 first
  */
-export function assignShards(testCounts, recorded, total) {
+export function assignShards(testCounts, recorded, total, { workers = 2, parallelFiles = new Set() } = {}) {
     const perTest = Object.entries(recorded.files)
         .filter(([file]) => (recorded.testsPerFile?.[file] ?? 0) > 0)
         .map(([file, seconds]) => seconds / recorded.testsPerFile[file])
         .sort((a, b) => a - b);
     const medianPerTest = perTest.length > 0 ? perTest[Math.floor(perTest.length / 2)] : 5;
     const weighted = [...testCounts.entries()]
-        .map(([file, count]) => ({ file, seconds: recorded.files[file] ?? count * medianPerTest }))
+        .map(([file, count]) => ({
+            file,
+            seconds: recorded.files[file] ?? count * medianPerTest,
+            tests: count,
+            parallel: parallelFiles.has(file),
+        }))
         .sort((a, b) => b.seconds - a.seconds || a.file.localeCompare(b.file));
-    const shards = Array.from({ length: total }, () => ({ seconds: 0, files: [] }));
-    for (const { file, seconds } of weighted) {
-        let target = shards[0];
-        for (const shard of shards) if (shard.seconds < target.seconds) target = shard;
-        target.files.push(file);
-        target.seconds += seconds;
+    const shards = Array.from({ length: total }, () => ({ units: [], seconds: 0 }));
+    for (const unit of weighted) {
+        let target = null;
+        let targetFinish = Infinity;
+        for (const shard of shards) {
+            const finish = shardSeconds([...shard.units, unit], workers);
+            if (finish < targetFinish || (finish === targetFinish && shard.seconds < target.seconds)) {
+                target = shard;
+                targetFinish = finish;
+            }
+        }
+        target.units.push(unit);
+        target.seconds += unit.seconds;
     }
-    return shards.map((shard) => shard.files.sort());
+    return shards.map((shard) => shard.units.map((unit) => unit.file).sort());
+}
+
+/** Spec files (relative to the repo root) that put their tests in parallel mode. */
+function filesInParallelMode(files) {
+    return new Set(files.filter((file) =>
+        /describe\.configure\(\s*\{[^}]*mode:\s*['"]parallel['"]/.test(readFileSync(path.join(root, file), 'utf8'))));
 }
 
 /** A Playwright command-line filter that matches this one file (relative to the repo root) and no other. */
@@ -128,11 +174,15 @@ function main(argv) {
     }
     const index = Number(argv[0]);
     const total = Number(argv[1]);
-    if (!Number.isInteger(index) || !Number.isInteger(total) || index < 1 || index > total) {
-        throw new Error('Usage: node scripts/e2e-shard.mjs <index> <total>');
+    const workers = Number(argv[2] ?? 2);
+    if (!Number.isInteger(index) || !Number.isInteger(total) || index < 1 || index > total
+        || !Number.isInteger(workers) || workers < 1) {
+        throw new Error('Usage: node scripts/e2e-shard.mjs <index> <total> [workers, default 2]');
     }
     const recorded = JSON.parse(readFileSync(DURATIONS_PATH, 'utf8'));
-    const files = assignShards(listSelectedTests(), recorded, total)[index - 1];
+    const selected = listSelectedTests();
+    const parallelFiles = filesInParallelMode([...selected.keys()]);
+    const files = assignShards(selected, recorded, total, { workers, parallelFiles })[index - 1];
     console.log(files.map(exactFilePattern).join('\n'));
 }
 
