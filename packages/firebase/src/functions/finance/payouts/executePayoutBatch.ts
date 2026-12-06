@@ -2,6 +2,7 @@ import * as admin from 'firebase-admin';
 import { stripe } from '../../../stripe/config.js';
 import { recordDomainEventInTransaction } from '../../music/canonicalMusicCatalogStore.js';
 import { EXECUTION_STATUSES, type PayeeTransfer } from './approvePayoutBatch.js';
+import { fundingCleared, PayoutFundingRequired, type PayoutFunding } from './payoutFunding.js';
 
 /**
  * Transfers for an approved payout batch (BOS plan §4.2 step 4). Safe to run
@@ -15,6 +16,10 @@ import { EXECUTION_STATUSES, type PayeeTransfer } from './approvePayoutBatch.js'
  * - After an unknown outcome (timeout, network, Stripe 5xx) the next run first
  *   looks for the transfer by its transfer group before creating anything,
  *   because Stripe keeps idempotency keys for only 24 hours.
+ * - Nothing is sent until the owner's funding payment is recorded
+ *   (payoutFunding.ts); each transfer then draws on that charge
+ *   (`source_transaction`), never on indii's own balance. The owner's kept
+ *   share is never transferred.
  */
 
 export const CLAIM_LEASE_MS = 2 * 60 * 1000;
@@ -26,6 +31,8 @@ export interface TransferRequest {
     description: string;
     metadata: Record<string, string>;
     idempotencyKey: string;
+    /** The funding charge the transfer draws on. */
+    sourceTransaction?: string;
 }
 
 export interface TransferApi {
@@ -43,6 +50,7 @@ export const stripeTransferApi: TransferApi = {
             transfer_group: request.transferGroup,
             description: request.description,
             metadata: request.metadata,
+            ...(request.sourceTransaction ? { source_transaction: request.sourceTransaction } : {}),
         }, { idempotencyKey: request.idempotencyKey });
         return { id: transfer.id };
     },
@@ -87,10 +95,10 @@ export interface ExecutionResult {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
-/** Batch status from its payees' transfer states. */
+/** Batch status from its payees' transfer states. The owner's kept share counts as done. */
 export function statusFromTransfers(transfers: Record<string, PayeeTransfer>): 'settled' | 'partially_settled' | 'executing' {
-    const states = Object.values(transfers).map(transfer => transfer.state);
-    if (states.length > 0 && states.every(state => state === 'settled')) return 'settled';
+    const states = Object.values(transfers).map(transfer => transfer.state).filter(state => state !== 'kept');
+    if (states.every(state => state === 'settled')) return 'settled';
     return states.some(state => state === 'settled') ? 'partially_settled' : 'executing';
 }
 
@@ -105,6 +113,8 @@ export async function executePayoutBatch(payoutBatchId: string, deps: ExecuteDep
     if (!initial.exists || !EXECUTION_STATUSES.has(String(initialData.status))) {
         throw new Error(`Payout batch ${payoutBatchId} is not approved; no transfer was attempted.`);
     }
+    if (!fundingCleared(initialData)) throw new PayoutFundingRequired(payoutBatchId);
+    const sourceTransaction = (initialData.funding as PayoutFunding | undefined)?.chargeId;
     const ownerUid = String(initialData.artistId);
     const transferGroup = String(initialData.transferGroupId);
     const payoutPeriod = String(initialData.payoutPeriod);
@@ -161,7 +171,7 @@ export async function executePayoutBatch(payoutBatchId: string, deps: ExecuteDep
         // 1. Claim. A settled payee is skipped; a fresh claim by another run is left alone.
         let claimed: { transfer: PayeeTransfer; lookFirst: boolean } | 'busy' | null = null;
         await updatePayee(payeeUid, current => {
-            if (current.state === 'settled') { claimed = null; return null; }
+            if (current.state === 'settled' || current.state === 'kept') { claimed = null; return null; }
             const nowMs = now().getTime();
             if (current.state === 'in_flight' && current.claimedAt && nowMs - Date.parse(current.claimedAt) < CLAIM_LEASE_MS) { claimed = 'busy'; return null; }
             const next: PayeeTransfer = {
@@ -191,8 +201,9 @@ export async function executePayoutBatch(payoutBatchId: string, deps: ExecuteDep
             const existing = lookFirst ? await api.findExisting(transferGroup, metadata) : null;
             const sent = existing ?? await api.create({
                 amountCents: transfer.amountCents,
-                destination: transfer.stripeAccountId,
+                destination: String(transfer.stripeAccountId),
                 transferGroup,
+                ...(sourceTransaction ? { sourceTransaction } : {}),
                 description: `indii royalty payout ${payoutPeriod}`,
                 metadata,
                 idempotencyKey: `${payoutBatchId}:${payeeUid}:${transfer.attempt}`,
@@ -215,6 +226,15 @@ export async function executePayoutBatch(payoutBatchId: string, deps: ExecuteDep
         }
     }
 
-    const final = await batchRef.get();
-    return { payoutBatchId, status: String(final.get('status')), payees };
+    // A batch whose only line is the owner's kept share moves no money; the
+    // loop wrote nothing for it, so set its status from its transfers here.
+    const status = await firestore.runTransaction(async transaction => {
+        const snap = await transaction.get(batchRef);
+        const current = String(snap.get('status'));
+        const next = statusFromTransfers((snap.get('transfers') ?? {}) as Record<string, PayeeTransfer>);
+        if (current === next || !EXECUTION_STATUSES.has(current)) return current;
+        transaction.update(batchRef, { status: next, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+        return next;
+    });
+    return { payoutBatchId, status, payees };
 }

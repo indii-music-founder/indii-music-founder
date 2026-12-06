@@ -74,9 +74,18 @@ export interface StagedRecipient {
     role: 'owner' | 'collaborator';
     amountMicros: number;
     stripeAccountId: string | null;
-    accountStatus: 'verified' | 'blocked' | 'missing';
+    /**
+     * `kept_by_owner`: the artist's own share. Their distributor already paid
+     * them, so it is not transferred and needs no Stripe account (BOS plan
+     * §4.2; the artist funds only collaborators' payouts).
+     */
+    accountStatus: 'verified' | 'blocked' | 'missing' | 'kept_by_owner';
     blockReason?: string;
 }
+
+/** Whether a staged recipient still needs a payout-capable Stripe account. */
+export const needsPayoutAccount = (recipient: Pick<StagedRecipient, 'accountStatus'>) =>
+    recipient.accountStatus !== 'verified' && recipient.accountStatus !== 'kept_by_owner';
 
 /** Event details hold at most this many entries per array (MusicDomainEventSchema). */
 const MAX_EVENT_ARRAY = 100;
@@ -87,7 +96,7 @@ const MAX_EVENT_ARRAY = 100;
  * show a payee money that waits on their own payout setup (BOS plan §6.1).
  */
 export function payeeReadiness(recipients: readonly StagedRecipient[]) {
-    const waiting = recipients.filter(recipient => recipient.accountStatus !== 'verified').slice(0, MAX_EVENT_ARRAY);
+    const waiting = recipients.filter(needsPayoutAccount).slice(0, MAX_EVENT_ARRAY);
     return {
         recipientUids: recipients.slice(0, MAX_EVENT_ARRAY).map(recipient => recipient.uid),
         recipientsTruncated: recipients.length > MAX_EVENT_ARRAY,
@@ -426,9 +435,14 @@ export async function stagePayoutBatch(
     }
 
     // Verify each payee's own Stripe account, one at a time (Stripe rate
-    // limits). Any payee who cannot be paid blocks the whole batch.
+    // limits). Any payee who cannot be paid blocks the whole batch. The
+    // owner's own share is kept, so it needs no account.
     const recipients: StagedRecipient[] = [];
     for (const total of totals) {
+        if (total.role === 'owner') {
+            recipients.push({ ...total, stripeAccountId: null, accountStatus: 'kept_by_owner' });
+            continue;
+        }
         const stripeAccountId = await readStripeAccountId(firestore, total.uid);
         if (!stripeAccountId) {
             recipients.push({ ...total, stripeAccountId: null, accountStatus: 'missing', blockReason: `No Stripe Connect account on file for ${total.uid}; they need to finish Stripe onboarding.` });
@@ -439,7 +453,7 @@ export async function stagePayoutBatch(
             ? { ...total, stripeAccountId, accountStatus: 'verified' }
             : { ...total, stripeAccountId, accountStatus: 'blocked', blockReason: check.reason ?? 'Stripe account check failed.' });
     }
-    const blocked = recipients.filter(recipient => recipient.accountStatus !== 'verified');
+    const blocked = recipients.filter(needsPayoutAccount);
     blocked.forEach(recipient => warnings.push(`BLOCKING: ${recipient.role} ${recipient.uid} (${recipient.amountMicros} micros) cannot receive funds — ${recipient.blockReason}`));
     const status: BatchStatus = recipients.length === 0
         ? 'carried_forward'
