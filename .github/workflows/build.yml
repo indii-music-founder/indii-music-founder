@@ -161,8 +161,6 @@ jobs:
         with:
           node-version: '24.x'
       - uses: ./.github/actions/node-deps
-      - name: Build shared packages
-        run: npx tsc -b packages/shared packages/video-compiler
       - name: Cache Playwright browsers
         id: playwright-cache
         uses: actions/cache@v4
@@ -221,9 +219,6 @@ jobs:
         node-version: '24.x'
 
     - uses: ./.github/actions/node-deps
-
-    - name: Build shared package
-      run: npx tsc -b packages/shared
 
     # Item 376: Windows code signing — inject WINDOWS_CERTIFICATE secret for NSIS installer
     - name: Decode Windows certificate

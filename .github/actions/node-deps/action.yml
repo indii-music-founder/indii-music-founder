@@ -2,8 +2,8 @@ name: Node dependencies
 description: >-
   Restores node_modules (and the built shared packages) from the cache that the
   main-branch pipeline saves (deploy.yml, setup job), and runs npm ci only when
-  package-lock.json changed and no cache exists for it yet. Run actions/setup-node
-  first. Keep `path` and `key` identical to deploy.yml: a cache is found only
+  package-lock.json changed and no cache exists for it yet, then rebuilds the
+  shared packages from the checked-out source. Run actions/setup-node first. Keep `path` and `key` identical to deploy.yml: a cache is found only
   when both match.
 runs:
   using: composite
@@ -29,3 +29,10 @@ runs:
         npm config set fetch-retry-mintimeout 20000
         npm config set fetch-retry-maxtimeout 120000
         npm ci --prefer-offline --no-audit --no-fund
+
+    # The cache holds packages/shared and packages/video-compiler as built when it
+    # was saved; npm ci's prepare script used to rebuild them. Rebuild what the
+    # checked-out source changed (incremental, about a second when nothing did).
+    - name: Build shared packages
+      shell: bash
+      run: npx tsc -b packages/shared packages/video-compiler
