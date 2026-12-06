@@ -6,8 +6,6 @@
   "packages/renderer/src/modules/creative/hooks/useCreativeCanvas.ts": 1512,
   "packages/renderer/src/modules/creative/services/CanvasOperationsService.ts": 1935,
   "packages/renderer/src/modules/creative/video/OmniWorkflow.tsx": 1519,
-  "packages/renderer/src/modules/creative/video/VideoWorkflow.tsx": 1390,
-  "packages/renderer/src/modules/creative/video/store/videoEditorStore.ts": 1381,
   "packages/renderer/src/services/agent/AgentService.ts": 2532,
   "packages/renderer/src/services/agent/BaseAgent.ts": 2104,
   "packages/renderer/src/services/intelligence/FirebaseIntelligenceService.ts": 1515
