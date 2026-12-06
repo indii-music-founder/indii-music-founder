@@ -1,7 +1,6 @@
 {
   "packages/firebase/src/functions/billing/enforceOperationCost.ts": 1637,
   "packages/firebase/src/functions/creative/gateway.ts": 2561,
-  "packages/renderer/src/modules/creative/components/InfiniteCanvas.tsx": 1625,
   "packages/renderer/src/modules/creative/services/CanvasOperationsService.ts": 1935,
   "packages/renderer/src/services/agent/AgentService.ts": 2532,
   "packages/renderer/src/services/agent/BaseAgent.ts": 2104
