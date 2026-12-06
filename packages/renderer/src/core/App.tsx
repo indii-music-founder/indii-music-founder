@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo } from 'react';
 import { initSentry } from '@/services/observability/SentryService';
 
 // Initialize Sentry before any rendering — captures mount-phase errors
@@ -11,7 +11,7 @@ const LoginFormLazy = lazy(() => import('@/core/components/auth/LoginForm'));
 const PrivacyPolicy = lazy(() => import('@/modules/legal/pages/LegalPages').then(m => ({ default: m.PrivacyPolicy })));
 const TermsOfService = lazy(() => import('@/modules/legal/pages/LegalPages').then(m => ({ default: m.TermsOfService })));
 import { STANDALONE_MODULES, type ModuleId } from '@/core/constants';
-import { useURLSync } from '@/hooks/useURLSync';
+import { moduleForPath, useURLSync } from '@/hooks/useURLSync';
 import { useLocation } from 'react-router-dom';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useMobile } from '@/hooks/useMobile';
@@ -46,6 +46,8 @@ import { PrintSpecDialog } from '@/components/ui/PrintSpecDialog';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { CelebrationMoment } from '@/components/share/CelebrationMoment';
 import { usePresentMode } from '@/core/presentMode';
+import { FirstScreenMarker } from '@/core/startup/FirstScreenMarker';
+import { warmSignedInSurface } from '@/core/startup/resumeWarmup';
 
 const AppShell = lazy(() => import('@/core/AppShell'));
 const BugReportDialog = lazy(() => import('@/modules/debug/BugReportDialog').then(m => ({ default: m.BugReportDialog })));
@@ -110,6 +112,7 @@ function UnauthenticatedApp() {
     return (
         <Suspense fallback={<LoadingFallback />}>
             <LoginFormLazy />
+            <FirstScreenMarker />
         </Suspense>
     );
 }
@@ -124,6 +127,13 @@ function StudioApplication({ mobile }: { mobile: ReturnType<typeof useMobile> })
             authLoading: state.authLoading,
         }))
     );
+
+    // A returning, signed-in artist: load the shell and the screen they land on
+    // while Firebase restores the session, not after it (ISSUE-1788). The URL
+    // decides that screen; the persisted module only when the URL names none.
+    useLayoutEffect(() => {
+        warmSignedInSurface(moduleForPath(window.location.pathname) ?? useStore.getState().currentModule);
+    }, []);
 
     const shortcutsModal = useGlobalShortcutsModal();
 

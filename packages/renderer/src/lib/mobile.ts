@@ -8,7 +8,7 @@ import { logger } from '@/utils/logger';
 // Haptic Feedback
 // ============================================================================
 
-import { pushNotificationService } from '@/services/notifications/PushNotificationService';
+import { importWithRetry } from '@/utils/dynamicImport';
 
 export type HapticPattern = 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error';
 
@@ -370,6 +370,10 @@ export const getBatteryStatus = async () => {
 // Notifications
 // ============================================================================
 
+/** Firebase Messaging is fetched when notifications are first used, not with the app's first script (ISSUE-1780). */
+const loadPushNotificationService = () =>
+    importWithRetry(() => import('@/services/notifications/PushNotificationService'));
+
 /**
  * Request permission for push notifications
  */
@@ -380,6 +384,7 @@ export const requestNotificationPermission = async (): Promise<boolean> => {
     }
 
     try {
+        const { pushNotificationService } = await loadPushNotificationService();
         const token = await pushNotificationService.requestPermissionAndGetToken();
         return !!token;
     } catch (error: unknown) {
@@ -391,9 +396,22 @@ export const requestNotificationPermission = async (): Promise<boolean> => {
 /**
  * Listen for foreground messages
  */
-export const onMessageListener = (callback: (payload: unknown) => void) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return pushNotificationService.onForegroundMessage(callback as any);
+export const onMessageListener = (callback: (payload: unknown) => void): (() => void) => {
+    let stopped = false;
+    let unsubscribe: (() => void) | null = null;
+    loadPushNotificationService()
+        .then(({ pushNotificationService }) => {
+            if (stopped) return;
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            unsubscribe = pushNotificationService.onForegroundMessage(callback as any);
+        })
+        .catch((error: unknown) => {
+            logger.warn('[Notifications] Foreground messages unavailable:', error);
+        });
+    return () => {
+        stopped = true;
+        unsubscribe?.();
+    };
 };
 
 // ============================================================================

@@ -442,6 +442,62 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
         // causing spurious logouts under rapid load (100+ clicks/sec).
         let debounceTimer: ReturnType<typeof setTimeout> | null = null;
         let lastKnownUser: typeof auth.currentUser = null;
+        let hasSeenFirstEvent = false;
+        // True while a sign-in is being confirmed (token refresh in flight).
+        let confirmingSignIn = false;
+        let nullWhileConfirming = false;
+
+        // Lets a signed-in user into the app, then records the sign-in in Firestore.
+        const confirmSignedIn = async (user: NonNullable<typeof auth.currentUser>) => {
+            confirmingSignIn = true;
+            nullWhileConfirming = false;
+            try {
+                // A just-verified address must reach the server before the first call.
+                const pending = auth.currentUser || user;
+                if (!isE2EMock && mayHaveStaleVerificationClaim(pending)) await refreshTokenIfEmailNewlyVerified(pending);
+            } finally {
+                confirmingSignIn = false;
+            }
+            // A sign-out reported while confirming wins over the event that started it.
+            const currentUser = auth.currentUser || (nullWhileConfirming ? null : user);
+            if (!currentUser) {
+                logger.info('[Auth] Sign-in finished but currentUser is null. Setting authLoading to false.');
+                set({ authLoading: false, authError: null });
+                return;
+            }
+            logger.info('[Auth] Confirmed login. Setting authLoading to false.');
+            lastKnownUser = currentUser;
+            set({ user: currentUser, authLoading: false, authError: null });
+
+            if (isFirebaseE2EMockEnabled() || isAnonymousOrDemoUser(currentUser)) {
+                logger.warn('[Auth] Mock/Anonymous user detected — skipping Firestore user sync.');
+                return;
+            }
+
+            // Optional: Ensure user document exists in Firestore
+            try {
+                const userRef = doc(db, 'users', currentUser.uid);
+                const userSnap = await getDoc(userRef);
+
+                if (!userSnap.exists()) {
+                    await setDoc(userRef, {
+                        uid: currentUser.uid,
+                        email: currentUser.email,
+                        displayName: currentUser.displayName,
+                        photoURL: currentUser.photoURL,
+                        createdAt: serverTimestamp(),
+                        lastLogin: serverTimestamp()
+                    }, { merge: true });
+                } else {
+                    // Update last login
+                    await setDoc(userRef, {
+                        lastLogin: serverTimestamp()
+                    }, { merge: true });
+                }
+            } catch (e: unknown) {
+                logger.error("[Auth] Failed to sync user to Firestore", e);
+            }
+        };
 
         // Return unsubscribe function
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -486,10 +542,24 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
             // follows a login is indistinguishable at fire time from a logout,
             // so the pending timer (which re-checks auth.currentUser) is the
             // only authority. Ignore the blip; the login timer decides.
-            if (!user && debounceTimer) {
+            if (!user && (debounceTimer || confirmingSignIn)) {
+                if (confirmingSignIn) nullWhileConfirming = true;
                 logger.info('[Auth] Null during login debounce — ignoring transient null.');
                 return;
             }
+
+            // The first event reports the session Firebase restored at start-up
+            // (ISSUE-1788). There is no earlier state for it to flicker from,
+            // so apply it now: waiting the debounce below added 500 ms to every
+            // reopen. A null blip after it still goes through the logout
+            // debounce above, which re-checks auth.currentUser.
+            if (user && !lastKnownUser && !hasSeenFirstEvent) {
+                hasSeenFirstEvent = true;
+                logger.info('[Auth] Restored session on start-up — applying it without the sign-in debounce.');
+                await confirmSignedIn(user);
+                return;
+            }
+            hasSeenFirstEvent = true;
 
             // BUG-002 FIX: Debounce rapid null→user transitions during token refresh.
             // Firebase may briefly emit null between token refresh cycles,
@@ -497,48 +567,8 @@ export const createAuthSlice: StateCreator<AuthSlice> = (set, get) => ({
             if (user && !lastKnownUser) {
                 logger.info('[Auth] User went from null to valid — debouncing for 500ms to guard against rapid transitions...');
                 if (debounceTimer) clearTimeout(debounceTimer);
-                debounceTimer = setTimeout(async () => {
-                    // A just-verified address must reach the server before the first call.
-                    const pending = auth.currentUser || user;
-                    if (!isE2EMock && mayHaveStaleVerificationClaim(pending)) await refreshTokenIfEmailNewlyVerified(pending);
-                    const currentUser = auth.currentUser || user;
-                    if (currentUser) {
-                        logger.info('[Auth] Confirmed login after debounce. Setting authLoading to false.');
-                        lastKnownUser = currentUser;
-                        set({ user: currentUser, authLoading: false, authError: null });
-
-                        if (isFirebaseE2EMockEnabled() || isAnonymousOrDemoUser(currentUser)) {
-                            logger.warn('[Auth] Mock/Anonymous user detected — skipping Firestore user sync.');
-                            return;
-                        }
-
-                        // Optional: Ensure user document exists in Firestore
-                        try {
-                            const userRef = doc(db, 'users', currentUser.uid);
-                            const userSnap = await getDoc(userRef);
-
-                            if (!userSnap.exists()) {
-                                await setDoc(userRef, {
-                                    uid: currentUser.uid,
-                                    email: currentUser.email,
-                                    displayName: currentUser.displayName,
-                                    photoURL: currentUser.photoURL,
-                                    createdAt: serverTimestamp(),
-                                    lastLogin: serverTimestamp()
-                                }, { merge: true });
-                            } else {
-                                // Update last login
-                                await setDoc(userRef, {
-                                    lastLogin: serverTimestamp()
-                                }, { merge: true });
-                            }
-                        } catch (e: unknown) {
-                            logger.error("[Auth] Failed to sync user to Firestore", e);
-                        }
-                    } else {
-                        logger.info('[Auth] Debounce finished but currentUser is null. Setting authLoading to false.');
-                        set({ authLoading: false, authError: null });
-                    }
+                debounceTimer = setTimeout(() => {
+                    void confirmSignedIn(user);
                 }, 500);
                 return;
             }

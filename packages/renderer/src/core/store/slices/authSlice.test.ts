@@ -546,27 +546,81 @@ describe('AuthSlice', () => {
             });
 
             initializeAuthListener();
+            // Signed out at start-up; the sign-in below is a later transition, so it is debounced.
+            authCallback(null);
 
             const mockUser = { uid: 'blip-user', email: 'blip@example.com' };
             (auth as unknown as Record<string, unknown>).currentUser = mockUser;
             authCallback(mockUser);
 
-            // Still loading — login debounce is in flight.
-            expect(useStore.getState().authLoading).toBe(true);
+            // Login debounce is in flight; the signed-out first screen is still showing.
+            expect(useStore.getState().user).toBeNull();
 
             // Null blip right after the login event (token refresh cycle).
             (auth as unknown as Record<string, unknown>).currentUser = mockUser;
             authCallback(null);
 
-            // The pending login debounce must NOT have been cancelled — the
-            // user is neither logged out nor flipped to a non-loading state.
+            // The pending login debounce must NOT have been cancelled.
             expect(useStore.getState().user).toBeNull();
-            expect(useStore.getState().authLoading).toBe(true);
 
             // The login debounce resolves against the still-signed-in user.
             vi.advanceTimersByTime(500);
 
             expect(useStore.getState().user).toEqual(mockUser);
+            expect(useStore.getState().authLoading).toBe(false);
+        });
+
+        it('applies the session restored at start-up at once, without the sign-in debounce (ISSUE-1788)', async () => {
+            const { auth } = await import('@/services/firebase');
+            let authCallback: (user: unknown) => void = () => { };
+            vi.mocked(onAuthStateChanged).mockImplementation((_auth, cb) => {
+                authCallback = cb as (user: unknown) => void;
+                return () => { };
+            });
+            useStore.getState().initializeAuthListener();
+
+            const restored = { uid: 'returning-artist', email: 'artist@example.com' };
+            (auth as unknown as Record<string, unknown>).currentUser = restored;
+            authCallback(restored);
+
+            // No timer advanced: the app can render the signed-in screen straight away.
+            expect(useStore.getState().user).toEqual(restored);
+            expect(useStore.getState().authLoading).toBe(false);
+
+            // A token-refresh null blip afterwards still goes through the logout debounce.
+            authCallback(null);
+            vi.advanceTimersByTime(500);
+            expect(useStore.getState().user).toEqual(restored);
+            (auth as unknown as Record<string, unknown>).currentUser = null;
+        });
+
+        it('lets a sign-out reported during the restored session\'s token refresh win', async () => {
+            const { auth } = await import('@/services/firebase');
+            let authCallback: (user: unknown) => void = () => { };
+            vi.mocked(onAuthStateChanged).mockImplementation((_auth, cb) => {
+                authCallback = cb as (user: unknown) => void;
+                return () => { };
+            });
+            useStore.getState().initializeAuthListener();
+
+            let finishRefresh: (value: { claims: Record<string, unknown> }) => void = () => { };
+            const verifiedUser = {
+                uid: 'verified-uid',
+                email: 'artist@example.com',
+                emailVerified: true,
+                getIdTokenResult: vi.fn(() => new Promise<{ claims: Record<string, unknown> }>(resolve => { finishRefresh = resolve; })),
+                getIdToken: vi.fn().mockResolvedValue('fresh'),
+            };
+            (auth as unknown as Record<string, unknown>).currentUser = verifiedUser;
+            authCallback(verifiedUser);
+
+            // Signed out while the token check is still running.
+            (auth as unknown as Record<string, unknown>).currentUser = null;
+            authCallback(null);
+            finishRefresh({ claims: { email_verified: true } });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(useStore.getState().user).toBeNull();
             expect(useStore.getState().authLoading).toBe(false);
         });
 

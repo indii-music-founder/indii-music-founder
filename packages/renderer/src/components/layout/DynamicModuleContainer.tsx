@@ -1,9 +1,7 @@
 import React, { Suspense, useState, useEffect } from 'react';
-import {
-    judgeDynamicDashboardLayout,
-    type DynamicComponentKey,
-    type LayoutContextData,
-} from '@/config/typesafeJudgments';
+import type { DynamicComponentKey, LayoutContextData } from '@/config/typesafeJudgments';
+import { loadTypesafeJudgments } from '@/config/typesafeJudgmentsLoader';
+import { afterFirstScreen } from '@/core/startup/firstScreen';
 
 export type { DynamicComponentKey, LayoutContextData };
 
@@ -148,21 +146,26 @@ export function useDynamicDashboardLayout(
         if (availableKeys.length === 0) return;
 
         async function resolveJevLayout() {
-            const decision = await judgeDynamicDashboardLayout({
-                activeReleaseType,
-                hasPendingSplits,
-                unmatchedRoyaltiesCount,
-                activeAdCampaigns,
-            }, availableKeys).catch(() => null);
+            const decision = await loadTypesafeJudgments()
+                .then(({ judgeDynamicDashboardLayout }) => judgeDynamicDashboardLayout({
+                    activeReleaseType,
+                    hasPendingSplits,
+                    unmatchedRoyaltiesCount,
+                    activeAdCampaigns,
+                }, availableKeys))
+                .catch(() => null);
             if (isMounted && decision) {
                 setJudgedLayout({ key: contextKey, value: decision });
             }
         }
 
-        void resolveJevLayout();
+        // The deterministic layout is on screen at once. The advisory judgment
+        // and its catalogue load after the first screen (ISSUE-1780).
+        const cancelDeferredJudgment = afterFirstScreen(() => { void resolveJevLayout(); });
 
         return () => {
             isMounted = false;
+            cancelDeferredJudgment();
         };
     }, [
         activeReleaseType,

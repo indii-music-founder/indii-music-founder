@@ -20,6 +20,7 @@ import App from '@/core/App';
 import { ErrorBoundary } from '@/core/components/ErrorBoundary';
 import { initViewportFixes, initKeyboardDetection } from '@/lib/mobile';
 import { renderStartupFallback } from '@/startupFallback';
+import { afterFirstScreen } from '@/core/startup/firstScreen';
 import { INDII_BRAND_TITLE } from '@shared/brand';
 import '@/core/i18n'; // Initialize i18n before any component renders
 import '@/index.css';
@@ -81,14 +82,18 @@ import('@/services/cache/MediaCacheManager').then(({ initializeMediaCacheManager
     logger.error('[Phase 1] Failed to initialize PWA media cache:', err);
 });
 
-// Phase 2: Initialize orchestration services
-Promise.all([
-    import('@/services/agent/ContextStackService').then(({ initializeContextStackService }) => initializeContextStackService()),
-    import('@/services/agent/ReflectionLoop').then(({ initializeReflectionLoop }) => initializeReflectionLoop()),
-]).then(() => {
-    logger.info('[Phase 2] Memory and orchestration services initialized');
-}).catch(err => {
-    logger.warn('[Phase 2] Failed to initialize orchestration services (non-blocking):', err);
+// Phase 2: Initialize orchestration services. Agents only use them once someone
+// is working in the app, so they (and the model client they import) load after
+// the first screen instead of alongside it (ISSUE-1780).
+afterFirstScreen(() => {
+    Promise.all([
+        import('@/services/agent/ContextStackService').then(({ initializeContextStackService }) => initializeContextStackService()),
+        import('@/services/agent/ReflectionLoop').then(({ initializeReflectionLoop }) => initializeReflectionLoop()),
+    ]).then(() => {
+        logger.info('[Phase 2] Memory and orchestration services initialized');
+    }).catch(err => {
+        logger.warn('[Phase 2] Failed to initialize orchestration services (non-blocking):', err);
+    });
 });
 
 // Phase 3: Initialize observability and performance monitoring

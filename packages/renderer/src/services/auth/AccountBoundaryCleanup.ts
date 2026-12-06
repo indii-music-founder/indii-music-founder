@@ -1,10 +1,10 @@
 import { entryCommandHydrationCache } from '@/services/commands/EntryCommandHydrationCache';
 import { clearAllAccountBoundOAuthSessions } from '@/services/auth/AccountBoundOAuthSession';
 import { logger } from '@/utils/logger';
+import { LAST_ACCOUNT_KEY } from '@/services/auth/lastAccountKey';
 
 const CLEANUP_SCHEMA_KEY = 'indii:account-boundary-cleanup';
 const CLEANUP_SCHEMA_VERSION = '1';
-const LAST_ACCOUNT_KEY = 'indii:last-authenticated-account';
 
 const ACCOUNT_OWNED_LOCAL_STORAGE_KEYS = new Set([
     'workflow_draft',

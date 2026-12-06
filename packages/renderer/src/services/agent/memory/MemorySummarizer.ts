@@ -5,7 +5,7 @@ import { logger } from '@/utils/logger';
 import type { GenerationConfig } from '@/shared/types/ai.dto';
 import { AlwaysOnMemory, ConsolidationInsight, MemoryConnection, MemoryEntity } from '@/types/AlwaysOnMemory';
 import { cleanPrompt } from '@/utils/prompt';
-import { judgeMemoryImportance } from '@/config/typesafeJudgments';
+import { loadTypesafeJudgments } from '@/config/typesafeJudgmentsLoader';
 import { Timestamp } from 'firebase/firestore';
 
 /**
@@ -304,6 +304,7 @@ export class MemorySummarizer {
         // ISSUE-1442: Jev composite judgment replaces the always-fired TEXT_FAST
         // LLM re-rate (token saving); the keyword heuristic remains the
         // deterministic fallback whenever judgments are unavailable.
+        const { judgeMemoryImportance } = await loadTypesafeJudgments();
         const refined = await judgeMemoryImportance(text, category);
         return refined ?? heuristicScore;
     }

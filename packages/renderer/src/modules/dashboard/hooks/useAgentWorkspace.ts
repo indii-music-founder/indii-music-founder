@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/core/store';
-import { agentService } from '@/services/agent/AgentService';
+import { importWithRetry } from '@/utils/dynamicImport';
 import { entryCommandService } from '@/services/commands/EntryCommandService';
 import { logger } from '@/utils/logger';
 
@@ -70,6 +70,8 @@ export function useAgentWorkspace() {
             });
             if (commandResult.handled) return;
 
+            // The agent runtime is fetched with the first message, not with the dashboard (ISSUE-1780).
+            const { agentService } = await importWithRetry(() => import('@/services/agent/AgentService'));
             await agentService.sendMessage(cmd);
         } catch (error: unknown) {
             logger.error('useAgentWorkspace: submitCommand failed', error);
