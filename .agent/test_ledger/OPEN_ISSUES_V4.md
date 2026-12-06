@@ -5010,12 +5010,19 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1780: The first visit after a release downloads 5.7 MB of scripts before Files shows anything
 
-- **Status:** 🔴 OPEN (2026-12-04)
+- **Status:** 🟡 PARTIAL — change on `claude/serene-archimedes-8nurzw` (2026-12-06); measured on local emulators with a made-up account only, the production check under Acceptance is still to do
 - **Severity:** 🟡 MEDIUM
 - **Module:** renderer bundle (`electron.vite.config.ts` chunking, `core/App.tsx` / `AppShell` eager imports)
 - **Evidence:** Production, 2026-12-04, founder account, pane visible, first load of /files after the f649fc3c7 deploy: 74 scripts (5.7 MB decoded) load before the list; 47 were new (934 KB transferred). `index` alone is 2.3 MB, `vendor-firebase` 855 KB, `AppShell` 681 KB. First file name at 7.3 s; earlier first visits measured 4.2 s and 10.4 s. With scripts cached the same page shows files in 1.8–2.4 s (ISSUE-1753, fixed). No service worker is registered, so every release re-downloads everything.
 - **Fix needed:** Measure what the Files route actually needs at start, move the rest out of `index`/`AppShell` into lazy chunks, and consider long-lived caching of unchanged vendor chunks across releases.
 - **Acceptance:** The first visit to /files after a release shows files within 3 s on the same account and connection.
+- **Change (2026-12-06):** scripts downloaded before the first screen (production build on local emulators, synthetic account, cold cache, 1400x900; decoded KB, brotli in brackets):
+  - Sign-in form: 4,480 KB (1,115) → 2,040 KB (498), −54%.
+  - Dashboard: 5,851 KB (1,488) → 2,846 KB (731), −51%.
+  - /files: 5,786 KB (1,477) → 2,632 KB (669), −55%. `index` 2,371 → 367 KB.
+  - How: the agent runtime (AgentService, the registry, agent configs, tools), the Jev judgment catalogue (253 KB) and the remote executor are no longer imported by the entry script, the shell, the dashboard or the store. Work that is not part of the first screen (remote executor start, memory engine start, push listener, signed-out cache cleanup on a cold load, orchestration services, the first-run tour, advisory judgments) waits for `core/startup/firstScreen.ts`, which the sign-in form and the active module report once painted (5 s fallback). Chat, Settings, Quick Notes and the chat overlay load when opened; distributor, audio-analysis, memory and push services load on first use. Icons are no longer one 144 KB `vendor-lucide` chunk. `@indii/shared` is marked side-effect free.
+  - Everything the app downloads by the time it settles is about the same (4.4–4.7 MB); it now arrives after the screen instead of before it. The number of scripts before the screen rose (/files 74 → 95) because many are small; merging small chunks was tried and added bytes, so it was not kept.
+  - Checked in the browser on the same build: Settings, Quick Notes, the command menu, the bug report dialog, the chat panel and sending a message all work; the remote executor and the memory engine still start.
 
 ### ISSUE-1781: New email accounts load the sign-up stub as their profile and then lose the profile id
 
@@ -5084,3 +5091,21 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **After the change, same account and method:** app load 891 KB (−94%), thread open 869 KB (−81%). Scrolling through the whole thread downloaded each image as it came into view. On an account with no memories the same change would cut app load by about 69%; on one with no attachments and no memories, almost nothing.
 - **Not done:** every message of the active thread is still streamed at sign-in and on open (437 KB and 869 KB of what remains). Sending only the latest messages needs older ones fetched before each agent turn, because `HistoryManager.getCompiledHistory` must see the whole thread (ISSUE-1661). Smaller repeats at start-up are also untouched: the workspace document is read twice (118 KB), projects twice, all notes at once (68 KB).
 - **Acceptance:** On production, with a real account that has memories and a thread with attachments: sign-in transfers no `alwaysOnMemories` documents and no chat-attachment files while the chat panel is closed; opening the thread shows its messages before any attachment is downloaded; each attachment appears when scrolled to; Boardroom shows the same.
+
+### ISSUE-1786: The live conversation button and every spoken reply throw "global is not defined" in the browser
+
+- **Status:** 🟡 PARTIAL — fixed on `claude/serene-archimedes-8nurzw` (2026-12-06), not deployed
+- **Severity:** 🟠 HIGH (Two-Way Conversation never starts on the web; `stopSpeaking`/`speak` throw)
+- **Module:** `packages/renderer/src/services/intelligence/VoiceService.ts`
+- **Evidence:** 2026-12-06, production build on local emulators, dashboard, clicking "Two-Way Conversation": `ReferenceError: global is not defined` at `get synthesis` ← `stopSpeaking` ← `LiveConversationService.startSession`. Same error on the build from `origin/main` (9ae052c), so it predates this branch. The getter read Node's `global`, which browsers do not define; unit tests run on Node, where it exists.
+- **Fix:** read `globalThis`. `VoiceService.test.ts` removes `global` and checks that `stopSpeaking` works (it fails without the fix).
+- **Acceptance:** On production, clicking Two-Way Conversation on the dashboard starts a session (microphone prompt) with no `global is not defined` in the console.
+
+### ISSUE-1787: `npm run typecheck` took about 95 s because tsc checked 11 projects one after another
+
+- **Status:** 🟡 PARTIAL — change on `claude/serene-archimedes-8nurzw` (2026-12-06), not merged
+- **Severity:** 🟢 LOW (developer and CI time)
+- **Module:** `scripts/typecheck.mjs`, `package.json` (`typecheck`, `typecheck:tsc`), package `tsconfig.json` files
+- **Change:** `npm run typecheck` checks all 12 projects in one parallel `--build` with the native TypeScript 7 compiler (`@effect/tsgo`, already a dependency), through generated configs under `node_modules/.tmp/typecheck` that extend the real ones and write nothing to `dist`. Options whose defaults changed in TypeScript 7 (`strict`, `types`, `noUncheckedSideEffectImports`) are pinned to the 5.9 defaults where a project leaves them unset; `scripts/typecheck.test.mjs` (run in lint) fails if the project list, references or pinned options drift from the real configs. `packages/firebase` is checked with `bundler` resolution (TypeScript 7 removed `node10`). Missing `@indii/shared`/`@indii/video-compiler` declarations are built first. The old run stays as `npm run typecheck:tsc`. Configs dropped `baseUrl`; ten stale `@ts-expect-error` lines were removed.
+- **Evidence (this container, 4 cores, cold):** tsc 5.9 chain 93.8 s and 98.4 s; stock TypeScript 7.0.2 run project by project 21.1–22.2 s; new run 14.2–15.4 s, 0.4–0.5 s when nothing changed. Seeded errors: 98 of 98 and 19 of 19 reported identically (file, line, column, code).
+- **Acceptance:** CI's typecheck job passes on the merged change and takes less time than before.
