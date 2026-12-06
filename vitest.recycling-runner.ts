@@ -2,6 +2,7 @@ import { appendFileSync } from 'node:fs';
 // Real timers: a file may have left fake ones installed on globalThis.
 import { setImmediate as nextMacrotask, setTimeout as realSetTimeout } from 'node:timers';
 import { afterEach, TestRunner as VitestTestRunner, vi } from 'vitest';
+import { installAnimationFrameClock, type AnimationFrameClock } from './packages/renderer/src/test/animationFrameClock';
 
 /**
  * Test runner that reuses a worker process for many test files while giving
@@ -19,7 +20,9 @@ import { afterEach, TestRunner as VitestTestRunner, vi } from 'vitest';
  * - puts globals, the patchable built-in classes, `navigator`, `document` and
  *   `process.env` back as they were before the first file's setup ran, so a
  *   `window.x = …` or a stubbed `fetch` in one file cannot reach the next;
- * - restores real timers and an empty document, URL, storage and cookie jar.
+ * - restores real timers and an empty document, URL, storage and cookie jar;
+ * - keeps animation frames running (packages/renderer/src/test/animationFrameClock.ts);
+ * - deletes the Firebase apps the previous file created with the real SDK.
  *
  * Libraries from node_modules stay loaded between files (Node caches them
  * natively, as it does within one file), so state they keep inside themselves
@@ -38,6 +41,7 @@ type Snapshot = {
 };
 
 let baseline: Snapshot | undefined;
+let frames: AnimationFrameClock | null = null;
 
 // Vitest's own per-run state lives on globalThis; it is set before each file
 // and must not be rolled back to the first file's.
@@ -90,6 +94,40 @@ function trackTimers(): void {
     globalThis.setInterval = setIntervalTracked as typeof setInterval;
     globalThis.clearTimeout = clearTracked(realClearTimeout) as typeof clearTimeout;
     globalThis.clearInterval = clearTracked(realClearInterval) as typeof clearInterval;
+}
+
+/**
+ * Firebase apps a file creates with the real SDK keep running after it: a
+ * Firestore instance goes on reading its IndexedDB cache and retrying its
+ * connection. In an isolated process they would end with the file; here they
+ * would carry on into the next file, after the reset has removed the IndexedDB
+ * they use, and fail there (ISSUE-1793). Deleting every app shuts its services
+ * down the way the SDK does on `deleteApp`. The SDK's app registry is loaded
+ * once, before any file can mock it, so it is the one every file shares.
+ */
+type FirebaseAppRegistry = { getApps(): unknown[]; deleteApp(app: unknown): Promise<void> };
+let firebaseApps: FirebaseAppRegistry | null = null;
+
+async function loadFirebaseAppRegistry(): Promise<void> {
+    try {
+        const registry = (await import('firebase/app')) as unknown as Partial<FirebaseAppRegistry>;
+        if (typeof registry.getApps === 'function' && typeof registry.deleteApp === 'function') {
+            firebaseApps = registry as FirebaseAppRegistry;
+        }
+    } catch {
+        firebaseApps = null;
+    }
+}
+
+async function deleteFirebaseApps(): Promise<void> {
+    const registry = firebaseApps;
+    const apps = registry?.getApps() ?? [];
+    if (!registry || apps.length === 0) return;
+    // A service that never finishes shutting down must not stall the run.
+    await Promise.race([
+        Promise.allSettled(apps.map(app => registry.deleteApp(app))),
+        new Promise(resolve => realSetTimeout(resolve, 1000)),
+    ]);
 }
 
 function cancelLeftoverTimers(): void {
@@ -232,13 +270,19 @@ export default class RecyclingRunner extends VitestTestRunner {
         }
         if (!baseline) {
             trackTimers();
+            frames = installAnimationFrameClock();
+            await loadFirebaseAppRegistry();
             registeredMocks = findRegisteredMocks();
             baseline = takeSnapshot();
             return;
         }
         vi.useRealTimers();
         cancelLeftoverTimers();
+        // The previous file's queued frames are drawn while its modules are still
+        // loaded: a library waiting for one (motion's frame loop) learns it ran.
+        frames?.drawQueuedFrames();
         await this.settlePreviousFile();
+        await deleteFirebaseApps();
         cancelLeftoverTimers();
         vi.unstubAllGlobals();
         vi.unstubAllEnvs();
@@ -281,7 +325,11 @@ export default class RecyclingRunner extends VitestTestRunner {
             graph.idToModuleMap.forEach(node => {
                 if (node.promise && !node.evaluated) loading.push(node.promise);
             });
-            if (!loading.length && round >= 2) return;
+            // Ten rounds even when no module is loading: work chained on
+            // setImmediate (fake-indexeddb completes each request after three)
+            // must finish against the previous file's globals, not after the
+            // reset has removed them (ISSUE-1793).
+            if (!loading.length && round >= MIN_SETTLE_ROUNDS) return;
             // A module that never finishes loading must not stall the run.
             await Promise.race([Promise.allSettled(loading), new Promise(resolve => realSetTimeout(resolve, 250))]);
         }
@@ -302,6 +350,8 @@ type ModuleGraph = {
     urlToIdModuleMap: Map<string, ModuleNode>;
     fileToModulesMap: Map<string, Set<ModuleNode>>;
 };
+
+const MIN_SETTLE_ROUNDS = 10;
 
 // Vitest's own modules, and this runner, which keeps the clean snapshot.
 const VITEST_OWN = /\/vitest\/dist\/|vitest-virtual-\w+\/dist|@vitest\/dist|\/vitest\.recycling-runner\.ts$/;
