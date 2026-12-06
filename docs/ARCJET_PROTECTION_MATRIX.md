@@ -63,11 +63,11 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `functions/catalog/semanticProjection.ts:220` | `catalogSemanticApi` | `onRequest` | Present | Present |
 | `functions/creative/analyzeCampaignAudio.ts:125` | `analyzeCampaignAudio` | `onCall` | Present | Present |
 | `functions/creative/evaluateVideoAdCut.ts:270` | `evaluateVideoAdCut` | `onCall` | Present | Present |
-| `functions/creative/gateway.ts:1281` | `generateImageV3` | `onCall` | Present | Present |
-| `functions/creative/gateway.ts:1600` | `generateVideoV3` | `onCall` | Present | Present |
-| `functions/creative/gateway.ts:1841` | `cancelVideoJob` | `onCall` | Present | Present |
-| `functions/creative/gateway.ts:2067` | `generateOmniRemixV3` | `onCall` | Present | Present |
-| `functions/creative/gateway.ts:2426` | `generateAudioV3` | `onCall` | Present | Present |
+| `functions/creative/gateway.ts:79` | `generateImageV3` | `onCall` | Present | Present |
+| `functions/creative/gateway.ts:93` | `generateVideoV3` | `onCall` | Present | Present |
+| `functions/creative/gateway.ts:334` | `cancelVideoJob` | `onCall` | Present | Present |
+| `functions/creative/gateway.ts:354` | `generateOmniRemixV3` | `onCall` | Present | Present |
+| `functions/creative/gateway.ts:591` | `generateAudioV3` | `onCall` | Present | Present |
 | `functions/creative/getMediaDuration.ts:51` | `getMediaDuration` | `onCall` | Present | Present |
 | `functions/distribution/distributionRecords.ts:253` | `assignDistributionIdentifier` | `onCall` | Present | Present |
 | `functions/distribution/distributionRecords.ts:284` | `recordDistributionIdentifier` | `onCall` | Present | Present |
