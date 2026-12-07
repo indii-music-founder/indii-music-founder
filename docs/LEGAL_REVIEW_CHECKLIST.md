@@ -279,10 +279,17 @@ the exact user base indii is targeting.
 
 **MVP (for the pitch — show her this exists):**
 
-- [x] Featured attorney card in `LegalPages.tsx` / `LegalDashboard.tsx` — name, firm, bio,
+> **2026-12-07 (ISSUE-1778):** the pitch card was taken out of the live app. It showed
+> artists an unnamed "Platform Partner" with five stars and a booking link to a page
+> that does not exist. The Counsel tab now says no attorneys are listed
+> (`packages/renderer/src/modules/legal/components/FindCounsel.tsx`). The pitch card is
+> in git history at `67cd94e858:packages/renderer/src/modules/legal/LegalDashboard.tsx`.
+> Bring it back when a named attorney has agreed and her booking page exists.
+
+- [ ] Featured attorney card in the Legal module — name, firm, bio,
       photo, "Book a Consultation" button (deep links to her booking page)
-- [x] Pinned to top of any attorney search result in the Legal module
-- [x] Simple UTM-tagged link so referrals are trackable from day one
+- [ ] Pinned to top of any attorney search result in the Legal module
+- [ ] Simple UTM-tagged link so referrals are trackable from day one
 
 **Phase 2 (after deal is signed):**
 

@@ -5440,13 +5440,17 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1778: Links the product sends lead to pages that do not handle them
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/dead-ends-t13-t14`: both links now end on a page that states the result; not yet deployed or run with a real account)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `packages/firebase/src/stripe/connect.ts`, `packages/renderer/src/modules/legal/LegalDashboard.tsx`, `packages/landing/src/App.tsx`
 - **Evidence:** Stripe Connect returns payees to `app.indii.music/finance/stripe/success` and `/finance/stripe/refresh` (`connect.ts:98-99`); nothing in the renderer handles either path. "Find Counsel" links to `indii.music/legal/counsel-booking` (`LegalDashboard.tsx:652`); the landing routes have no such page.
 - **Impact:** A payee finishing Stripe onboarding, or an artist looking for counsel, lands on an unrelated screen.
 - **Fix:** Handle both Connect returns in the payee view (ISSUE-1818); build the counsel page or remove the link.
 - **Acceptance:** Each link opens a page that states the result.
+- **Change (2026-12-07):** Stripe Connect now returns an artist to `app.indii.music/finance?tab=onboarding&payouts=return` (or `payouts=refresh`), a tab the app opens. That tab was a stub: an always-empty collaborator list whose only button showed an error. It is now the artist's own payout account, the same card the collaborator page uses (`modules/legal/collaborations/PayoutAccountCard.tsx`), with "linked" read from the server's record of the caller. A return from Stripe is acknowledged without claiming setup is finished.
+- **Change (2026-12-07), counsel:** the Counsel tab and the sidebar card showed an unnamed "Platform Partner" attorney with five stars and an "indii Verified Partner" line, two buttons to the booking page that does not exist, three placeholder directory rows and a search box that searched nothing. Both now say that no attorneys are listed and point to a bar association referral service (`modules/legal/components/FindCounsel.tsx`). The earlier card was a pitch mock-up (`docs/LEGAL_REVIEW_CHECKLIST.md`); it is in git history at `67cd94e858:packages/renderer/src/modules/legal/LegalDashboard.tsx` for when a named attorney has agreed and the booking page exists.
+- **Evidence:** 13 renderer tests (`StripeConnectOnboarding.test.tsx`, `FindCounsel.test.tsx`, `CollaboratorService.test.ts`) and `stripeAdmission.test.ts` for the return URLs. Structural only.
+- **Remaining:** deploy functions and hosting; with a genuine account, start payout setup from Finance, leave Stripe, and confirm the return lands on the payout card.
 
 ### ISSUE-1779: Connected Intelligence has no caller, and 16 domain event types have no producer
 
@@ -5877,3 +5881,13 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Left in place:** `MembershipService.addCredits` now has no caller. It still cannot write (rules). Whether to remove it is the owner's call (CLAUDE.md §7).
 - **Remaining:** with a genuine account, start a credit pack checkout and cancel it, and confirm the wallet balance is unchanged.
 - **Acceptance:** No client code path adds credits; a failed or cancelled checkout leaves the balance unchanged and says so.
+
+### ISSUE-1839: The agent's Stripe Connect tool says it onboards a collaborator, and it cannot
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM (an agent can tell an artist a collaborator was onboarded when nothing of the kind happened)
+- **Module:** `packages/renderer/src/services/agent/tools/FinanceTools.ts` (`onboard_stripe_connect`), `packages/firebase/src/stripe/connect.ts`
+- **Evidence:** Found 2026-12-07 while fixing ISSUE-1778. The tool sends `{ email, role, splitPercentage }` for a collaborator to `createStripeConnectAccount`. That function only ever creates or reuses a payout account for the signed-in caller, ignores `role` and `splitPercentage`, and refuses an email that differs from the caller's own. So with the collaborator's email the call is refused; with the artist's own email it sets up the artist's account, and the tool reports "Stripe Connect custom account onboarding initiated for <email>" with a `status` field the server never returns.
+- **Impact:** The agent cannot do what the tool says. A collaborator is onboarded only by signing a split sheet and using the payout card on their own page.
+- **Fix:** Either make the tool start the caller's own payout setup and say so, or replace it with one that sends the collaborator a split sheet to sign. Update the tool's declaration to match.
+- **Acceptance:** The tool's description, arguments and result match what the server does, proven by a test on the arguments it sends.
