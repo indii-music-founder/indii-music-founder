@@ -720,6 +720,8 @@ Backlogged (need design/gateway work — flag for the firebase swarm):
 - **Files:** `packages/renderer/src/core/components/MobileTabBar.tsx`, `packages/renderer/src/core/components/MobileTabBar.test.tsx` (new)
 - **Verification:** typecheck 0 errors; eslint 0 errors on touched files; MobileTabBar suite 5/5 passing.
 
+- **Re-observed (2026-12-06, full UI audit, production build `50da9372b`):** the modules behind off flags (`debug`, `capture`, `desktop`, `memory`, `select-org`, `marketplace`, `raw-converter`) are correctly absent from the sidebar and the command menu, but each direct address shows "This module is currently in development and will be available in an upcoming release", including the internal ones. `/memory` lands there although `moduleRegistry.ts` says its deep link reaches a working surface, and Knowledge Base shows only Documents and Notes. Organisation selection (`/select-org`) is not available on production. A separate phone finding is filed as ISSUE-1813.
+
 ### ISSUE-1448: Road Manager maps/waypoints fix — code complete; Distance Matrix key enablement + live-user validation outstanding
 
 - **Status:** 🟠 CODE COMPLETE, LIVE-PROVIDER STEPS OUTSTANDING (2026-09-26)
@@ -4055,6 +4057,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Reproduced again (2026-11-22 13:40 UTC, Chrome, owner account, /publishing):** `Error fetching releases: FirebaseError: Missing or insufficient permissions.` twice; the same session's Create Release uploads then failed with ISSUE-1696, which confirms the account has no loaded organization (personal workspace).
 - **Fix progress (2026-11-22):** new `services/distribution/releaseWorkspace.ts` resolves the workspace once (`org-default`, `personal`, the uid or no selection → personal; a loaded organization → organization; an unloaded organization → none) and supplies the one rules-provable filter (`userId` for personal, `orgId` for organizations). `useReleases` takes that workspace (via `useReleaseWorkspace`) instead of a raw org id, and normalizes each record so older records without `metadata`/`assets`/`distributors` (now returned by the owner query) cannot crash the list, detail or harness views, which read `release.metadata.*` unguarded. The catalogue shows "Couldn't load your releases" with the error instead of "No Releases Found" when the query fails. Tests: `releaseWorkspace.test.ts`, `useReleases.test.ts` (filter per workspace, normalization). Structural only (mocks).
 
+- **Re-observed (2026-12-06, full UI audit, production build `50da9372b`, owner account, /publishing):** console still logs `Error fetching releases: FirebaseError: Missing or insufficient permissions.` on open. Seen on two visits. The repair branch had not reached production at this build.
+
 ### ISSUE-1696: Publishing's Create Release refuses every upload and submission for a solo artist, and the failure is silent
 
 - **Status:** 🟡 PARTIAL — repair on branch `claude/publishing-personal-workspace`; awaiting deploy and a genuine production check
@@ -5573,3 +5577,195 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Impact:** What a paying artist can finish today, and what the offer may promise, depends on these.
 - **Fix:** Owner answers the questions in the plan's §9; each answer becomes its own entry.
 - **Acceptance:** Each item is recorded as decided, with the live value checked.
+
+
+## Session 2026-12-06 — Full UI audit, first pass (ISSUE-1813 onward)
+
+Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-2026-12-06.md`. This pass looked at every studio module at desktop width and 15 at phone width on production; it did not click through modals, so more entries will follow as coverage grows. No screen was given a PASS.
+
+### ISSUE-1813: On a phone the Chat tab opens the Booking Agent module, and the Booking Agent screen cannot be reached
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH (a whole module is missing on phones and the chat carries the wrong name)
+- **Module:** `core/components/MobileTabBar.tsx` (tab `{ id: 'agent', label: 'Chat' }` and More entry `{ id: 'agent', label: 'Booking Agent' }`), `modules/agent`
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass, 375×812. Tap Chat in the bottom bar, or open `https://app.indii.music/agent`: the header reads "Booking Agent" and the screen is the conductor chat (tabs Chat, Task Queue, Campaigns, Inbox, Loops; "Message indii Conductor…"). The Scout venue search that `/agent` shows at desktop width is not on the page. In the code both the Chat tab and the More menu's Booking Agent entry point at the same module id.
+- **Impact:** A phone user who taps Chat sees a screen titled Booking Agent, and one who wants the Booking Agent gets the chat. The Scout is unreachable at phone width.
+- **Fix:** Give the phone chat its own destination and title, and make Booking Agent open The Scout.
+- **Acceptance:** At 375px, Chat opens a screen titled for the chat, and More → Booking Agent opens The Scout with its search controls usable.
+
+### ISSUE-1814: Phone chat renders the entire conversation history at once (about 130,000 page elements) and shows a blank message area
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH (the chat is the centre tab on phones; the page becomes slow enough to stall)
+- **Module:** Phone chat surface reached at `/agent` (see the previous entry), chat message list
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass, 375×812, `/agent`. Six seconds after load the page held 129,670 elements, 10,489 buttons and 1.74 million characters of text, with a scroll height of 1,044,409px, while the visible message area was empty. On the first phone-width visit the page did not answer a script within 50 seconds. At desktop width `/agent` held 9 buttons and 299 characters. Timing was taken in a background browser pane, so treat the seconds as indicative; the element counts are exact.
+- **Impact:** An artist with a long history opens Chat on a phone and sees nothing for seconds, on a page heavy enough to make the rest of the app sluggish.
+- **Fix:** Render only the messages near the viewport and load older ones on demand; open at the newest message.
+- **Acceptance:** On an account with a long history, opening Chat at 375px shows the latest messages within two seconds and the page holds a bounded number of elements regardless of history length.
+
+### ISSUE-1798: Publicist fails to load contacts and campaigns ("Missing or insufficient permissions") and says nothing
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH (the module's two main lists do not load)
+- **Module:** `modules/publicist` (`PublicistDashboard`), Firestore rules for publicist contacts and campaigns
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass, 1440×900. Open `https://app.indii.music/publicist`. Console: `Error fetching contacts: FirebaseError: Missing or insufficient permissions.` and `Error fetching campaigns: FirebaseError: Missing or insufficient permissions.` The screen shows no error. Same failure class as ISSUE-1695 on Publishing.
+- **Impact:** Contacts and campaigns the artist saved may not appear, and nothing tells them the list failed to load, so an empty or partial list looks like the truth.
+- **Fix:** Make the queries and the rules agree for a solo (personal workspace) account, and show a visible error with a retry when a list cannot be read.
+- **Acceptance:** On production the owner account opens Publicist with no permission error in the console, saved contacts and campaigns are listed, and a forced read failure shows a visible message.
+
+### ISSUE-1799: Licensing fails on open (permission denied and a missing Firestore index) and presents the failure as empty lists
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟠 HIGH (a read failure is shown as "nothing here")
+- **Module:** `modules/licensing/hooks/useLicensing.ts`, `packages/firebase/firestore.indexes.json`, Firestore rules
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass, 1440×900. Open `https://app.indii.music/licensing`. Console: `[useLicensing] Seeding Error: FirebaseError: Missing or insufficient permissions.` and `[useLicensing] Seeding Error: FirebaseError: The query requires an index.` The screen shows "No Pending Clearances" and "Portfolio Empty". At 375px the screen was still loading after four seconds.
+- **Impact:** An artist cannot tell whether they have no licensing deals or whether the list failed to load. The hook's comment says it fetches once to trigger seeding, which also needs checking against the no-seeded-data rule in `.agent/REAL_USER_AUTHENTICITY.md`.
+- **Fix:** Add the composite index the query asks for, align rules with the query, and show a load error distinct from the empty state. Confirm the on-open fetch writes no sample data to a real account.
+- **Acceptance:** On production, opening Licensing logs no error, shows the account's real deals or a true empty state, and a forced read failure shows an error instead of the empty state.
+
+### ISSUE-1800: Knowledge Base document list is slow and its file request returned 503
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM (works after a wait; no message while it fails)
+- **Module:** `modules/knowledge` (`KnowledgeBase`), `ragProxy` Cloud Function (`/v1beta/files`)
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass. Open `https://app.indii.music/knowledge`. Load 1 (1440px): "Loading documents…" still showing eight seconds after load, and the console logged two 503 responses. Load 2 (1440px): six documents were listed by twelve seconds. Load 3 (375px): still loading at four seconds, and the failed request was `us-central1-indii-music-founder.cloudfunctions.net/ragProxy/v1beta/fil…` → 503. No error or retry message appeared on any load. Timing was taken in a background browser pane.
+- **Impact:** The artist waits on a spinner with no sign of whether documents are coming; when the request fails outright there is nothing to act on.
+- **Fix:** Find why the files endpoint returns 503 on first request, and show an error with retry when it does.
+- **Acceptance:** On production the document list appears within three seconds on a warm session with no 503, and a failed request shows a message with a retry.
+
+### ISSUE-1801: On a phone, floating panel buttons cover the department header (icon, title and Journeys control)
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM (every department screen on phones)
+- **Module:** Shared department header and panel toggles; seen on Finance and Distribution
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass, 375×812. Open `/finance` and `/distribution`. Two square panel-toggle buttons sit on top of the department header: the left one covers the department icon and squeezes the title (Distribution reads "DI…"), the right one covers the end of the Journeys control. The phone header above already shows the module name, so the title appears twice.
+- **Impact:** The header looks broken on the first screen an artist sees in each department, and the Journeys menu is partly hidden.
+- **Fix:** Give the toggles their own space at phone width and show one title.
+- **Acceptance:** At 375px on Finance, Distribution, Merch, Legal, Publishing and Licensing, no control overlaps another, the department title is readable in full, and Journeys is fully tappable.
+
+### ISSUE-1802: History & Vault: 50 of 103 buttons have no accessible name
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM (screen-reader users cannot tell the row actions apart)
+- **Module:** `modules/history` (`HistoryDashboard`)
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass, 1440×900. Open `https://app.indii.music/history`. Of 103 buttons in the main area, 50 have no text, `aria-label`, `title` or `aria-labelledby`. Other screens checked the same way had none or one (Creative 1, Finance 1, Notes 1, Publicist 2).
+- **Impact:** A screen-reader user hears "button" fifty times; a sighted user gets no tooltip on icon-only actions.
+- **Fix:** Label every icon-only button with what it does.
+- **Acceptance:** The same check on History returns zero unnamed buttons, and each icon button shows a tooltip on hover and focus.
+
+### ISSUE-1803: `npm run test:production-reality:inventory` crashes on main
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM (the production-reality gate cannot run)
+- **Module:** `scripts/audit-production-reality.ts`, `.github/workflows/evolas-production-reality.yml`
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** `main` at `50da9372b`, 2026-12-06, Node 22, TypeScript 5.8.3: `node --import tsx scripts/audit-production-reality.ts --inventory` exits 1 with `Error: Could not find the MODULE_COMPONENTS object in AppShell.tsx.` The module map now lives in `packages/renderer/src/core/moduleScreens.ts` as `MODULE_SCREENS`; `AppShell.tsx` no longer declares `MODULE_COMPONENTS`. The workflow runs the same command at its "Inventory application production-reality claims" step.
+- **Impact:** Nobody can produce the per-module inventory, and the workflow step that depends on it fails before any evidence is checked.
+- **Fix:** Read the module map from `core/moduleScreens.ts`.
+- **Acceptance:** The command exits 0 on `main` and lists all 46 module ids with an entry point, and the workflow step passes.
+
+### ISSUE-1804: Landing page: the content security policy blocks `apis.google.com/js/api.js`
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟡 MEDIUM until Google sign-in from the landing site is confirmed working
+- **Module:** Landing hosting headers (`firebase.json`, `landing` target), `packages/landing/src/lib/firebase`
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** Production `https://indii.music/`, 2026-12-06, signed-out view, 375×812. Console: `Loading the script 'https://apis.google.com/js/api.js?onload=…' violates the following Content Security Policy directive: "script-src 'self' 'unsafe-eval' https://maps.googleapis.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://www.gstatic.com/"`. Seen on one of three home-page loads. That script is the one Firebase's Google sign-in helper loads; `/login-bridge` uses Google popup sign-in. Related: ISSUE-1788 notes the popup resolver on the studio side. Sign-in itself was not attempted.
+- **Impact:** If the script is needed for Google sign-in on the landing site, that sign-in fails silently for visitors.
+- **Fix:** Either allow the script in the landing policy or stop loading it where it is not needed.
+- **Acceptance:** Loading the landing home, `/login` and `/login-bridge` logs no policy violation, and a Google sign-in from `/login-bridge` completes.
+
+### ISSUE-1805: Three screens show their internal id as the page heading ("notes", "desktop", "video-popout")
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW
+- **Module:** `core/constants.ts` (`MODULE_DISPLAY_NAMES` has no entry for `notes`, `desktop`, `video-popout`)
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass, 1440×900. `https://app.indii.music/notes` has the page heading "notes"; `/desktop` has "desktop"; `/video-popout` has "video-popout". Every other module has a written name. Same cause ISSUE-1441 fixed for other ids.
+- **Impact:** A lower-case internal word is the page title for sighted and screen-reader users.
+- **Fix:** Add display names for the three ids.
+- **Acceptance:** The three pages show "Notes", a desktop title and a video title, and a test fails when a module id has no display name.
+
+### ISSUE-1806: Studio has no not-found page: an unknown address silently shows the last module, and old addresses are not rewritten
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW
+- **Module:** `hooks/useURLSync.ts` (`moduleForPath`, `ROUTE_ALIASES`)
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass. `https://app.indii.music/zzz-not-a-module` changes the address bar to the previously open module (`/finance`) with no message. `https://app.indii.music/format-foundry` shows Finance but keeps the old address (`/format-foundry?tab=forensics`). The landing site, by contrast, has a designed not-found page.
+- **Impact:** A mistyped or stale link drops the artist somewhere unrelated with no explanation, and old addresses keep circulating.
+- **Fix:** Show a not-found screen with a way home for unknown addresses, and replace alias addresses with the current one.
+- **Acceptance:** An unknown address shows a not-found screen; each alias address is replaced by its current address after load.
+
+### ISSUE-1807: Root `DESIGN.md` describes a palette and fonts the product no longer uses
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW (docs; misleads agents asked to judge or build UI)
+- **Module:** `DESIGN.md`, `docs/design/DESIGN_AESTHETICS.md`
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** `main` at `50da9372b`. `DESIGN.md` names Resonance Blue `#2E2EFE`, Frequency/Dopamine Pink and Geist Sans. In `packages/renderer/src` and `packages/landing/src`, `#2E2EFE` appears in 1 file and `#FF0099` in 1, while `#FFB800` appears in 42, `#FFD700` in 31 and `#E65100` in 23; the live landing page computes `Inter` as its body font. `docs/design/DESIGN_AESTHETICS.md` (Champagne Gold + Molten Ruby) matches what ships.
+- **Impact:** An agent told to follow the root design file will flag correct screens as wrong or restyle them toward the old look.
+- **Fix:** Update or retire the palette and typography sections of `DESIGN.md`, or point it at `DESIGN_AESTHETICS.md`.
+- **Acceptance:** One design document describes the shipped palette and fonts, and the other defers to it.
+
+### ISSUE-1808: Distribution New Release shows the browser's raw file control inside the styled drop zone
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW (polish)
+- **Module:** `modules/distribution` New Release tab, song file preview
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass, 375×812, `/distribution` → New Release. Inside the dashed drop zone, under "Choose an audio file or drag it here", the unstyled browser text "Choose File No file chosen" is visible. Not yet checked at desktop width.
+- **Impact:** The upload area looks unfinished next to the rest of the screen.
+- **Fix:** Hide the native control and let the styled zone trigger it.
+- **Acceptance:** At 375px and 1440px the drop zone shows only its own text and icon, and tapping it opens the file picker.
+
+### ISSUE-1809: Sidebar label "Agent Canvas" is cut off
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW (polish)
+- **Module:** `core/components/Sidebar.tsx`, `core/components/AgentCanvasToggle`
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass. In the sidebar's two-button row the second label reads "Agent Can…" at 800px and at 1440px viewport widths; the element's content is wider than its box.
+- **Impact:** One of the two most prominent sidebar actions has a clipped name.
+- **Fix:** Let the label fit, or shorten it.
+- **Acceptance:** "Agent Canvas" (or its replacement) is readable in full at 800px and 1440px.
+
+### ISSUE-1810: Headings inside agent replies become page-level headings (17 on one chat page)
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW (document outline for assistive tech)
+- **Module:** Chat message markdown rendering
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass, 375×812, `/agent`: the page had 17 top-level headings — the module name twice, and the others sampled were headings written inside agent replies.
+- **Impact:** Screen-reader heading navigation lands on message content as if it were page structure, and the page has many main headings.
+- **Fix:** Render headings in messages at a lower level than the page heading.
+- **Acceptance:** A chat page has one top-level heading however many headings the messages contain.
+
+### ISSUE-1811: Marketing and Finance log a content-security-policy report on every load
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW (console noise that hides real errors)
+- **Module:** Studio hosting headers (report-only policy), whichever embed frames `www.google.com`
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** production studio build `50da9372b` (same commit as `main`), 2026-12-06, the owner's account as already signed in to the browser, Chromium (Claude desktop browser pane), observation pass, 1440×900. Opening `/marketing` and `/finance` each logged `Framing 'https://www.google.com/' violates the following report-only Content Security Policy directive: "frame-ancestors 'self'"`. Nothing was blocked.
+- **Impact:** Each load adds an error line that is not an error, which makes real ones easier to miss.
+- **Fix:** Identify the frame and either drop it or adjust the report-only policy.
+- **Acceptance:** Opening Marketing and Finance logs no policy report.
+
+### ISSUE-1812: Backend functions that no app screen calls (19 callables)
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 FEATURE (inferred from code; each needs a keep, wire-in or remove decision)
+- **Module:** `packages/firebase/src` callables; no reference in `packages/renderer`, `packages/landing`, `packages/main`, `packages/sdk` or `mobile`
+- **Found:** 2026-12-06, full UI audit (first pass)
+- **Evidence:** `main` at `50da9372b`, by text search for each exported callable's name in every client package: no client reference for `analyzeContract`, `getBenchmarkReport`, `ingestEarningsReport`, `enqueuePrintJob`, `generateSessionEditPlan`, `approveSessionEditPlan`, `alignSessionMaster`, `retrySessionProxyJob`, `createFoundingOwnerCheckout`, `provisionVerifiedFreeEntitlement`, `pod_createOrderCheckout`, and the eight `pod_printful*` functions (`CalculatePrice`, `CancelOrder`, `CreateOrder`, `GenerateMockup`, `GetOrder`, `GetProduct`, `GetProducts`, `GetShippingRates`). A function called by a name built at runtime would not show up in this search, so treat the list as candidates.
+- **Impact:** Capabilities that exist on the server (print-on-demand ordering, contract analysis, earnings-report ingest, session video edit plans, benchmark reports) are not offered anywhere an artist can reach, or the code is dead weight.
+- **Fix:** For each function, confirm whether a screen should call it; wire it in or remove it. Coordinate with the wire-in pass in ISSUE-1727.
+- **Acceptance:** Every listed function is either called from a reachable screen, documented as server-only, or removed.

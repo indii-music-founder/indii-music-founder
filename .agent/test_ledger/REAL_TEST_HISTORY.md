@@ -1015,3 +1015,13 @@
 - 🟢 **LINT:** Monorepo `npm run lint` passed (0 errors, 217 warnings).
 - 🟢 **CI TEST SUITE:** `bash scripts/ci.sh` passed (339 test files, 2,464 tests passed, 2 skipped).
 - **Artifacts:** `.agent/test_ledger/MEGA_STRESS_TEST_V13_BLENDER_MCP_AND_ASSET_LIFECYCLE.md`
+
+---
+## 2026-12-06 - Owner account - Full UI audit, first pass
+- **Modules Tested:** all 46 studio module ids at 1440×900 (view depth); 15 at 375×812; command menu opened and closed; landing home at both widths, six more landing routes and the not-found page at 1440×900. Nothing was created, submitted or generated.
+- **Environment:** production, `https://app.indii.music` build `50da9372b` and `https://indii.music`. Account: the owner's existing signed-in session (not created during this run; plan not recorded). First-run and empty states with a new account were not tested.
+- **Findings:** 17 filed (ISSUE-1813–1812: 4 HIGH, 5 MEDIUM, 7 LOW, 1 FEATURE); new evidence added to ISSUE-1695 and ISSUE-1437.
+- **Key Issues:** phone Chat tab opens the Booking Agent module (ISSUE-1813); phone chat renders the whole history (ISSUE-1814); Publicist and Licensing reads fail silently (ISSUE-1798, ISSUE-1799); department header overlap on phones (ISSUE-1801).
+- **Coverage Delta:** first complete screen inventory from code (46 modules, 15 shell surfaces, 77 overlay components, 16 landing routes); first all-module console sweep on production.
+- **UX Score:** not scored — screens were viewed, not exercised.
+- **Not covered:** every modal, drawer and wizard; tabs inside modules; 31 modules at phone width; admin dashboard, desktop app and mobile app. See the coverage ledger in `docs/audits/full-ui-audit-2026-12-06.md`.
