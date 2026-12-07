@@ -1,0 +1,56 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M98YX5440K8X9DBYCB6SSYVY",
+  "strategy": "manual-commit",
+  "branch": "claude/dead-ends-t13-t14",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/ARCJET_PROTECTION_MATRIX.md",
+    "docs/LEGAL_REVIEW_CHECKLIST.md",
+    "docs/plans/connect-and-grow-plan-2026-12-03.md",
+    "packages/firebase/src/stripe/connect.ts",
+    "packages/firebase/src/stripe/stripeAdmission.test.ts",
+    "packages/renderer/src/locales/en.json",
+    "packages/renderer/src/locales/es.json",
+    "packages/renderer/src/modules/finance/components/StripeConnectOnboarding.test.tsx",
+    "packages/renderer/src/modules/finance/components/StripeConnectOnboarding.tsx",
+    "packages/renderer/src/modules/legal/LegalDashboard.tsx",
+    "packages/renderer/src/modules/legal/collaborations/CollaborationsPage.tsx",
+    "packages/renderer/src/modules/legal/collaborations/PayoutAccountCard.tsx",
+    "packages/renderer/src/modules/legal/components/FindCounsel.test.tsx",
+    "packages/renderer/src/modules/legal/components/FindCounsel.tsx",
+    "packages/renderer/src/services/legal/CollaboratorService.test.ts",
+    "packages/renderer/src/services/legal/CollaboratorService.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 76,
+    "cache_creation_tokens": 79629,
+    "cache_read_tokens": 7632619,
+    "output_tokens": 32050,
+    "api_call_count": 38
+  },
+  "redaction": {
+    "replacements": 191,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 173,
+      "key_context": 18,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
