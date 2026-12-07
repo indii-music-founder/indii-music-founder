@@ -4,18 +4,21 @@ import assert from 'node:assert/strict';
 import {
     buildAllowlist,
     buildImportGraph,
+    declaresRuntimeCode,
     evaluateConnectedness,
     findEventTypesWithoutProducer,
     findUncalledJudgments,
     findUnreachable,
     globPatterns,
     globToRegExp,
+    importEdges,
     importSpecifiers,
     isProductSource,
     parseEventTypes,
     parseHtmlEntries,
     parseJudgmentNames,
     stripComments,
+    withoutEventReaders,
 } from './check-connectedness.mjs';
 
 const ROOT = 'packages/renderer/src';
@@ -110,6 +113,82 @@ test('event types with no quoted use anywhere have no producer', () => {
         ['b.ts', '// release.live is mentioned in prose only'],
     ]);
     assert.deepEqual(findEventTypesWithoutProducer(parseEventTypes(schema), sources), ['release.live', 'usage.reported']);
+});
+
+test('an event with consumers and no producer is reported', () => {
+    const types = ['royalty_ledger.updated', 'agreement.signed', 'release.live', 'payout.batch_staged'];
+    const sources = new Map([
+        // Consumers only: a subscription, a filter list, a comparison, a switch label and a union.
+        ['triggers.ts', "subscribe({ eventTypes: ['royalty_ledger.updated'] });"],
+        ['benchmarks.ts', "if (event.eventType !== 'royalty_ledger.updated') return;\nbySubject(events, ['agreement.signed', 'release.live']);"],
+        ['reader.ts', "switch (type) { case 'release.live': break; }\ntype Kind = 'release.live' | 'payout.batch_staged';"],
+        // Producers: an event object and a recording call.
+        ['agreements.ts', "recordEvent(tx, deps, agreement, 'agreement.signed', nowIso);"],
+        ['payouts.ts', "await record({ eventType: 'payout.batch_staged', subjectId });"],
+    ]);
+    assert.deepEqual(findEventTypesWithoutProducer(types, sources), ['release.live', 'royalty_ledger.updated']);
+});
+
+test('withoutEventReaders keeps a recorded name and a default value', () => {
+    assert.match(withoutEventReaders("emit({ eventType: 'release.live' });"), /'release\.live'/);
+    assert.match(withoutEventReaders("const type = input || 'release.live';"), /'release\.live'/);
+    assert.doesNotMatch(withoutEventReaders("if (a === 'release.live') {}"), /release\.live/);
+    assert.doesNotMatch(withoutEventReaders("if ('release.live' === a) {}"), /release\.live/);
+});
+
+test('importEdges marks the references the compiler erases', () => {
+    const source = [
+        "import type { A } from './a';",
+        "import { type B, type C } from './b';",
+        "import { type D, e } from './c';",
+        "export type { F } from './d';",
+        "import g from './e';",
+        "import type from './f';",
+        "const H = lazy(() => import('./g'));",
+        "import './h';",
+    ].join('\n');
+    assert.deepEqual(importEdges(source), [
+        { specifier: './a', typeOnly: true },
+        { specifier: './b', typeOnly: true },
+        { specifier: './c', typeOnly: false },
+        { specifier: './d', typeOnly: true },
+        { specifier: './e', typeOnly: false },
+        { specifier: './f', typeOnly: false },
+        { specifier: './g', typeOnly: false },
+        { specifier: './h', typeOnly: false },
+    ]);
+});
+
+test('declaresRuntimeCode tells a types file from one with running code', () => {
+    assert.equal(declaresRuntimeCode('export interface A { b: string }\nexport type C = A | null;'), false);
+    assert.equal(declaresRuntimeCode("import type { A } from './a';\nexport type { A };"), false);
+    assert.equal(declaresRuntimeCode('// export const hidden = 1;\nexport type A = 1;'), false);
+    assert.equal(declaresRuntimeCode('export interface A {}\nexport function make(): A { return {}; }'), true);
+    assert.equal(declaresRuntimeCode('export const LIMIT = 5;'), true);
+    assert.equal(declaresRuntimeCode('export default { a: 1 };'), true);
+});
+
+test('a type-only import connects a types file, never running code', () => {
+    const sources = src({
+        'main.tsx': "import type { Shape } from '@/types/shape';\nimport type { Payout } from '@/services/PayoutService';",
+        'types/shape.ts': "import type { Inner } from './inner';\nexport interface Shape { inner: Inner }",
+        'types/inner.ts': 'export interface Inner { id: string }',
+        'services/PayoutService.ts': "import { helper } from './payoutHelper';\nexport interface Payout {}\nexport class PayoutService { run() { return helper(); } }",
+        'services/payoutHelper.ts': 'export function helper() { return 1; }',
+    });
+    assert.deepEqual(findUnreachable(sources, [`${ROOT}/main.tsx`], ALIASES), [
+        `${ROOT}/services/PayoutService.ts`,
+        `${ROOT}/services/payoutHelper.ts`,
+    ]);
+});
+
+test('a file imported for its types in one place and its code in another is connected', () => {
+    const sources = src({
+        'main.tsx': "import type { Payout } from '@/services/PayoutService';\nimport '@/core/App';",
+        'core/App.tsx': "import { PayoutService } from '@/services/PayoutService';",
+        'services/PayoutService.ts': 'export interface Payout {}\nexport class PayoutService {}',
+    });
+    assert.deepEqual(findUnreachable(sources, [`${ROOT}/main.tsx`], ALIASES), []);
 });
 
 test('judgments are found in the files that declare them, not in a barrel that re-exports them', () => {

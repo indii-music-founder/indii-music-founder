@@ -18,7 +18,9 @@
  *   node scripts/check-connectedness.mjs --write   rewrite the allowlist from the tree
  *
  * This is static analysis. A file loaded through a computed path would look
- * unreachable; `import.meta.glob` with a literal pattern is followed.
+ * unreachable; `import.meta.glob` with a literal pattern is followed. An
+ * `import type` is erased by the compiler, so it connects a file's types and
+ * never its running code.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -96,9 +98,47 @@ export function stripComments(source) {
     return out;
 }
 
+const STATIC_FROM = /\b(?:import|export)\s+(type\s+)?([\w\s{},*$]*?)\bfrom\s*['"`]([^'"`\n]+)['"`]/g;
+
+/** True when every name in an import clause such as `{ type A, type B }` is marked `type`. */
+function isInlineTypeClause(clause) {
+    const braces = /^\{([^}]*)\}$/.exec(clause.trim());
+    if (!braces) return false;
+    const names = braces[1].split(',').map((name) => name.trim()).filter(Boolean);
+    return names.length > 0 && names.every((name) => /^type\s/.test(name));
+}
+
+/**
+ * Every module a file names, with whether the compiler erases the reference:
+ * `import type …`, `export type … from` and a clause whose names are all
+ * marked `type`. Lazy imports, `require`, side-effect imports and `new URL`
+ * always run.
+ */
+export function importEdges(source) {
+    const text = stripComments(source);
+    const erased = new Set();
+    for (const match of text.matchAll(STATIC_FROM)) {
+        const clause = match[2].trim();
+        const typeOnly = (Boolean(match[1]) && clause.length > 0) || isInlineTypeClause(clause);
+        if (typeOnly) erased.add(match.index + match[0].length - match[3].length - 1);
+    }
+    return [...text.matchAll(IMPORT_SPECIFIER)].map((match) => ({
+        specifier: match[1],
+        typeOnly: erased.has(match.index + match[0].length - match[1].length - 1),
+    }));
+}
+
 /** Module specifiers a file imports, re-exports, loads lazily or references through `new URL`. */
 export function importSpecifiers(source) {
-    return [...stripComments(source).matchAll(IMPORT_SPECIFIER)].map((match) => match[1]);
+    return importEdges(source).map((edge) => edge.specifier);
+}
+
+const RUNTIME_DECLARATION = /^[ \t]*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?(?:async\s+)?(?:function|class|const|let|var|enum)\b/m;
+
+/** True when a file declares something that exists when the program runs, not only types. */
+export function declaresRuntimeCode(source) {
+    const text = stripComments(source);
+    return RUNTIME_DECLARATION.test(text) || /^[ \t]*export\s+default\b/m.test(text);
 }
 
 /** Literal patterns passed to `import.meta.glob`. */
@@ -152,15 +192,19 @@ export function globToRegExp(pattern) {
     return new RegExp(`^${out}$`);
 }
 
-/** file -> set of files it brings in. `sources` maps repo-relative path to text. */
-export function buildImportGraph(sources, aliases = []) {
+/**
+ * file -> set of files it brings in. `sources` maps repo-relative path to text.
+ * With `runtimeOnly`, references the compiler erases are left out.
+ */
+export function buildImportGraph(sources, aliases = [], { runtimeOnly = false } = {}) {
     const known = new Set(sources.keys());
     const resolve = createResolver(known, aliases);
     const graph = new Map();
     for (const [file, text] of sources) {
         const edges = new Set();
-        for (const specifier of importSpecifiers(text)) {
-            const target = resolve(specifier, file);
+        for (const edge of importEdges(text)) {
+            if (runtimeOnly && edge.typeOnly) continue;
+            const target = resolve(edge.specifier, file);
             if (target && target !== file) edges.add(target);
         }
         for (const pattern of globPatterns(text)) {
@@ -191,10 +235,18 @@ export function reachableFrom(graph, entries) {
     return seen;
 }
 
-/** Files in `sources` that no import path reaches from `entries`, sorted. */
+/**
+ * Files in `sources` that are not connected to `entries`, sorted. A file is
+ * connected when an import path that runs reaches it. A file reached only
+ * through erased type imports is connected when it holds types alone; running
+ * code behind a type-only import never executes.
+ */
 export function findUnreachable(sources, entries, aliases = []) {
-    const reached = reachableFrom(buildImportGraph(sources, aliases), entries);
-    return [...sources.keys()].filter((file) => !reached.has(file)).sort();
+    const named = reachableFrom(buildImportGraph(sources, aliases), entries);
+    const runs = reachableFrom(buildImportGraph(sources, aliases, { runtimeOnly: true }), entries);
+    return [...sources.keys()]
+        .filter((file) => !runs.has(file) && (!named.has(file) || declaresRuntimeCode(sources.get(file))))
+        .sort();
 }
 
 /** Entry scripts named by the renderer's HTML shell, as repo-relative paths. */
@@ -214,9 +266,36 @@ export function parseEventTypes(schemaSource) {
     return [...schemaSource.slice(open, close).matchAll(/['"]([a-z_]+(?:\.[a-z_]+)+)['"]/g)].map((match) => match[1]);
 }
 
-/** Event types whose quoted name appears in no source file. `sources` must exclude the schema itself. */
+const QUOTED = '[\'"`][^\'"`\\n]*[\'"`]';
+const READER_FORMS = [
+    // A list of names is a subscription or a filter: eventTypes: ['a', 'b'].
+    new RegExp(`\\[\\s*(?:${QUOTED}\\s*,?\\s*)+\\]`, 'g'),
+    // A comparison reads the name: event.eventType === 'a'.
+    new RegExp(`[!=]==?\\s*${QUOTED}`, 'g'),
+    new RegExp(`${QUOTED}\\s*[!=]==?`, 'g'),
+    // So does a switch label.
+    new RegExp(`\\bcase\\s+${QUOTED}\\s*:`, 'g'),
+    // A union names the type, it does not record an event: 'a' | 'b'.
+    new RegExp(`${QUOTED}(?:\\s*\\|(?!\\|)\\s*${QUOTED})+`, 'g'),
+    new RegExp(`(?<!\\|)\\|\\s*${QUOTED}`, 'g'),
+    new RegExp(`${QUOTED}\\s*\\|(?!\\|)`, 'g'),
+];
+
+/** Source with comments and every form that only reads an event name removed. */
+export function withoutEventReaders(source) {
+    let text = stripComments(source);
+    for (const form of READER_FORMS) text = text.replace(form, ' ');
+    return text;
+}
+
+/**
+ * Event types that nothing records. A name counts as recorded when it is still
+ * quoted after comments, subscriptions, filters, comparisons, switch labels
+ * and type unions are taken out: a consumer alone does not keep an event
+ * alive. `sources` must exclude the schema itself.
+ */
 export function findEventTypesWithoutProducer(eventTypes, sources) {
-    const texts = [...sources.values()];
+    const texts = [...sources.values()].map(withoutEventReaders);
     return eventTypes
         .filter((type) => !texts.some((text) => text.includes(`'${type}'`) || text.includes(`"${type}"`) || text.includes(`\`${type}\``)))
         .sort();
