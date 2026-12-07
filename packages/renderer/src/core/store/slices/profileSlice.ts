@@ -285,6 +285,7 @@ export const createProfileSlice: StateCreator<ProfileSlice> = (set, get) => ({
             } else {
                 logger.info('[Profile] No profile found, creating default for:', uid);
                 // Create a new profile for this user
+                const newProfile = { ...DEFAULT_USER_PROFILE, id: uid, uid: uid };
                 // An account first created on a signing link opens on its split sheets (BOS plan §6.1).
                 const homeModule = homeModuleForNewProfileFromLocation();
                 // Keep what sign-in already recorded; never write back a field it left empty.

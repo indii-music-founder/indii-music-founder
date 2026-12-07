@@ -4893,6 +4893,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1764: Opening any page by link or reload sends a signed-in artist to Onboarding
 
+- **Status:** 🟡 PARTIAL (2026-12-03, repaired on `claude/onboarding-redirect-race`; not merged or deployed)
 - **Status:** ✅ FIXED (2026-12-04, merged in #1107; CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47242138423)
 - **Severity:** 🟠 HIGH (every bookmark, shared link and page reload outside Dashboard lands on Onboarding instead of the page)
 - **Module:** `core/hooks/useOnboardingRouting.ts` (moved from `core/AppShell.tsx`), `core/store/slices/profileSlice.ts`
