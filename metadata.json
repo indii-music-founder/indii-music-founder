@@ -1,0 +1,53 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M99CQR100M9YNANVS0F0B0GQ",
+  "strategy": "manual-commit",
+  "branch": "claude/landing-calculator-1825",
+  "checkpoints_count": 5,
+  "files_touched": [
+    ".agent-os/product/mission.md",
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/plans/connect-and-grow-plan-2026-12-03.md",
+    "packages/landing/src/components/FounderRoyaltyCalculator.test.tsx",
+    "packages/landing/src/components/FounderRoyaltyCalculator.tsx",
+    "packages/landing/src/components/LegacyComparison.tsx",
+    "packages/landing/src/page.tsx"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 106,
+    "cache_creation_tokens": 642204,
+    "cache_read_tokens": 15811796,
+    "output_tokens": 25141,
+    "api_call_count": 53,
+    "subagent_tokens": {
+      "input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "output_tokens": 0,
+      "api_call_count": 0
+    }
+  },
+  "redaction": {
+    "replacements": 230,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 207,
+      "key_context": 23,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
