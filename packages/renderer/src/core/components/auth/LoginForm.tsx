@@ -1,11 +1,8 @@
 import { STUDIO_TERMS_PATH, STUDIO_TERMS_VERSION } from '@/services/legal/termsAcceptance';
 import React, { useState, useEffect } from 'react';
-import { useStore } from '@/core/store';
-import { useShallow } from 'zustand/react/shallow';
 import { Loader2, Mail, Lock, LogIn, User, UserPlus, Calendar, ArrowLeft, CheckCircle2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
 import { isFirebaseE2EMockEnabled } from '@/utils/e2eMode';
-import { flushFounderFunnelQueue, trackFounderFunnelEvent } from '@/services/founders/founderFunnel';
+import { loadLoginAuthStore, loginAuthActions, useLoginAuthState } from '@/core/components/auth/loginAuthBridge';
 import { INDII_BRAND } from '@shared/brand';
 import { authContextNotice } from '@/core/components/auth/authContextNotice';
 
@@ -62,30 +59,21 @@ type AuthView = 'signin' | 'signup' | 'forgot-password';
 
 const FOUNDER_MODULES = ['Boardroom', 'Creative', 'Video', 'Distribution', 'Finance', 'Legal'];
 
+// The founder funnel writes to Firestore; load it when used, so the form can appear
+// before Firebase's database code is downloaded.
+type FounderFunnelEvent = Parameters<typeof import('@/services/founders/founderFunnel').trackFounderFunnelEvent>;
+const founderFunnel = () => import('@/services/founders/founderFunnel');
+const trackFounderFunnelEvent = (...args: FounderFunnelEvent) =>
+    founderFunnel().then(({ trackFounderFunnelEvent: track }) => track(...args));
+const flushFounderFunnelQueue = () => {
+    founderFunnel().then(({ flushFounderFunnelQueue: flush }) => flush()).catch(() => {
+        // Queued events stay queued; the next screen flushes them again.
+    });
+};
+
 export default function LoginForm() {
-    const {
-        loginWithEmail,
-        signUpWithEmail,
-        loginAsGuest,
-        resetPassword,
-        authLoading,
-        authError,
-        isSignUpMode,
-        passwordResetSent,
-        setSignUpMode,
-        clearAuthError,
-    } = useStore(useShallow(state => ({
-        loginWithEmail: state.loginWithEmail,
-        signUpWithEmail: state.signUpWithEmail,
-        loginAsGuest: state.loginAsGuest,
-        resetPassword: state.resetPassword,
-        authLoading: state.authLoading,
-        authError: state.authError,
-        isSignUpMode: state.isSignUpMode,
-        passwordResetSent: state.passwordResetSent,
-        setSignUpMode: state.setSignUpMode,
-        clearAuthError: state.clearAuthError,
-    })));
+    const { authLoading, authError, isSignUpMode, passwordResetSent } = useLoginAuthState();
+    const { loginWithEmail, signUpWithEmail, loginAsGuest, resetPassword, setSignUpMode, clearAuthError, setAuthError } = loginAuthActions;
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -173,31 +161,31 @@ export default function LoginForm() {
 
         if (isSignUpMode) {
             if (!termsAccepted) {
-                useStore.setState({ authError: 'Read and agree to the Terms of Service before creating an account.' });
+                setAuthError('Read and agree to the Terms of Service before creating an account.');
                 return;
             }
             // COPPA Age Gate (Item 305)
             if (!dateOfBirth) {
-                useStore.setState({ authError: 'Date of birth is required to create an account.' });
+                setAuthError('Date of birth is required to create an account.');
                 return;
             }
             const normalizedDob = normalizeDateOfBirth(dateOfBirth);
             const age = normalizedDob ? calculateAge(normalizedDob) : -1;
             if (age < 0) {
-                useStore.setState({ authError: 'Please enter a valid date of birth as MM/DD/YYYY or YYYY-MM-DD.' });
+                setAuthError('Please enter a valid date of birth as MM/DD/YYYY or YYYY-MM-DD.');
                 return;
             }
             if (age < 13) {
-                useStore.setState({ authError: 'You must be at least 13 years old to create an account (COPPA compliance).' });
+                setAuthError('You must be at least 13 years old to create an account (COPPA compliance).');
                 return;
             }
 
             if (password !== confirmPassword) {
-                useStore.setState({ authError: 'Passwords do not match.' });
+                setAuthError('Passwords do not match.');
                 return;
             }
             if (password.length < 6) {
-                useStore.setState({ authError: 'Password must be at least 6 characters.' });
+                setAuthError('Password must be at least 6 characters.');
                 return;
             }
             try {
@@ -256,19 +244,13 @@ export default function LoginForm() {
             <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-green-600/10 blur-[120px] rounded-full animate-pulse" />
             <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-600/10 blur-[120px] rounded-full animate-pulse-slow" />
 
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="relative z-10 my-auto w-full max-w-md rounded-3xl border border-white/10 bg-white/5 p-5 shadow-[0_0_80px_rgba(0,0,0,0.5)] backdrop-blur-2xl sm:p-8"
+            <div
+                className="login-rise relative z-10 my-auto w-full max-w-md rounded-3xl border border-white/10 bg-white/5 p-5 shadow-[0_0_80px_rgba(0,0,0,0.5)] backdrop-blur-2xl sm:p-8"
             >
                 <div className="mb-6 text-center sm:mb-8">
-                    <motion.h1
-                        initial={{ scale: 0.9 }}
-                        animate={{ scale: 1 }}
-                        className="mb-2 text-2xl font-black tracking-tighter"
-                    >
+                    <h1 className="login-grow mb-2 text-2xl font-black tracking-tighter">
                         indii<span className="text-dept-creative">.music</span>
-                    </motion.h1>
+                    </h1>
                     <p className="mb-2 text-gray-500 font-mono text-xs tracking-[0.14em]">{INDII_BRAND.tagline}</p>
                     <p className="text-gray-400 font-mono text-xs uppercase tracking-[0.2em]">Founders Release • v2.0</p>
                 </div>
@@ -305,15 +287,8 @@ export default function LoginForm() {
                 )}
 
                 {/* ── Forgot Password View ────────────────────────────────── */}
-                <AnimatePresence mode="wait">
-                    {view === 'forgot-password' ? (
-                        <motion.div
-                            key="forgot-password"
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: -20 }}
-                            transition={{ duration: 0.2 }}
-                        >
+                {view === 'forgot-password' ? (
+                        <div key="forgot-password" className="login-from-right">
                             <button
                                 type="button"
                                 onClick={() => switchView('signin')}
@@ -329,10 +304,8 @@ export default function LoginForm() {
                             </p>
 
                             {passwordResetSent ? (
-                                <motion.div
-                                    initial={{ opacity: 0, scale: 0.95 }}
-                                    animate={{ opacity: 1, scale: 1 }}
-                                    className="flex flex-col items-center gap-3 p-6 bg-green-500/10 border border-green-500/20 rounded-2xl text-center"
+                                <div
+                                    className="login-pop flex flex-col items-center gap-3 p-6 bg-green-500/10 border border-green-500/20 rounded-2xl text-center"
                                 >
                                     <CheckCircle2 className="w-10 h-10 text-green-400" />
                                     <p className="text-sm text-green-300 font-medium">
@@ -340,7 +313,7 @@ export default function LoginForm() {
                                         you&apos;ll receive a password reset link shortly.
                                     </p>
                                     <p className="text-xs text-gray-500">Check your spam folder if you don&apos;t see it.</p>
-                                </motion.div>
+                                </div>
                             ) : (
                                 <form onSubmit={handleSubmit} className="space-y-4">
                                     <div className="space-y-2">
@@ -363,15 +336,13 @@ export default function LoginForm() {
                                     {termsCheckbox}
 
                                     {authError && (
-                                        <motion.p
+                                        <p
                                             role="alert"
                                             data-testid="auth-error"
-                                            initial={{ opacity: 0 }}
-                                            animate={{ opacity: 1 }}
-                                            className="text-red-400 text-xs font-mono text-center p-3 bg-red-500/10 border border-red-500/20 rounded-xl"
+                                            className="login-fade text-red-400 text-xs font-mono text-center p-3 bg-red-500/10 border border-red-500/20 rounded-xl"
                                         >
                                             {authError}
-                                        </motion.p>
+                                        </p>
                                     )}
 
                                     <button
@@ -391,15 +362,9 @@ export default function LoginForm() {
                                     </button>
                                 </form>
                             )}
-                        </motion.div>
+                        </div>
                     ) : (
-                        <motion.div
-                            key="auth-form"
-                            initial={{ opacity: 0, x: -20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: 20 }}
-                            transition={{ duration: 0.2 }}
-                        >
+                        <div key="auth-form" className="login-from-left">
                             {/* Sign In / Create Account tab switcher */}
                             <div className="flex bg-white/5 border border-white/10 rounded-2xl p-1 mb-6">
                             <button
@@ -421,7 +386,7 @@ export default function LoginForm() {
                                 </button>
                             </div>
 
-                            <motion.form
+                            <form
                                 onSubmit={handleSubmit}
                                 className="space-y-4"
                             >
@@ -460,16 +425,8 @@ export default function LoginForm() {
                                 </div>
 
                                 {/* Confirm Password & Date of Birth — only in Sign Up mode */}
-                                <AnimatePresence mode="wait">
-                                    {isSignUpMode && (
-                                        <motion.div
-                                            key="signup-fields"
-                                            initial={{ opacity: 0, height: 0 }}
-                                            animate={{ opacity: 1, height: 'auto' }}
-                                            exit={{ opacity: 0, height: 0 }}
-                                            transition={{ duration: 0.2 }}
-                                            className="space-y-4 overflow-hidden"
-                                        >
+                                {isSignUpMode && (
+                                        <div key="signup-fields" className="login-fade space-y-4 overflow-hidden">
                                             {/* Confirm Password */}
                                             <div className="space-y-2">
                                                 <label className="text-xs font-mono text-gray-400 block ml-1 uppercase">Confirm Password</label>
@@ -508,22 +465,19 @@ export default function LoginForm() {
                                                 </div>
                                                 <p className="text-xs text-gray-500 ml-1">Use MM/DD/YYYY or YYYY-MM-DD. You must be 13 or older to create an account.</p>
                                             </div>
-                                        </motion.div>
+                                        </div>
                                     )}
-                                </AnimatePresence>
 
                                 {termsCheckbox}
 
                                 {authError && (
-                                    <motion.p
+                                    <p
                                         role="alert"
                                         data-testid="auth-error"
-                                        initial={{ opacity: 0 }}
-                                        animate={{ opacity: 1 }}
-                                        className="text-red-400 text-xs font-mono text-center p-3 bg-red-500/10 border border-red-500/20 rounded-xl"
+                                        className="login-fade text-red-400 text-xs font-mono text-center p-3 bg-red-500/10 border border-red-500/20 rounded-xl"
                                     >
                                         {authError}
-                                    </motion.p>
+                                    </p>
                                 )}
 
                                 <div className="flex flex-col gap-3 pt-2">
@@ -574,7 +528,7 @@ export default function LoginForm() {
                                             type="button"
                                             onClick={async () => {
                                                 await loginAsGuest();
-                                                useStore.getState().setModule('dashboard');
+                                                (await loadLoginAuthStore()).getState().setModule('dashboard');
                                             }}
                                             disabled={authLoading}
                                             data-testid="guest-login-btn"
@@ -585,11 +539,10 @@ export default function LoginForm() {
                                         </button>
                                     </>
                                 )}
-                            </motion.form>
-                        </motion.div>
+                            </form>
+                        </div>
                     )}
-                </AnimatePresence>
-            </motion.div>
+            </div>
 
             {/* Footer */}
             <div className="absolute bottom-8 left-0 w-full text-center text-xs text-gray-500 font-mono tracking-widest uppercase pointer-events-none px-4">

@@ -42,7 +42,6 @@ This directory contains automation, diagnostics, and utility scripts for the ind
 | :--- | :--- | :--- |
 | **stress-test-rag.ts** | `/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-Clean/scripts/stress-test-rag.ts` | Evaluates RAG performance under high concurrent load. |
 | **verify-gemini-image-gen.ts** | `/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-Clean/scripts/verify-gemini-image-gen.ts` | End-to-end verification of the image generation pipeline. |
-| **test-chunker.ts** | `/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-Clean/scripts/test-chunker.ts` | Verifies the logic of the audio/text content chunking. |
 
 ---
 

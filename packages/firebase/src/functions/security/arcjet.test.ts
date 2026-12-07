@@ -76,9 +76,9 @@ describe("Arcjet request protection", () => {
         vi.resetModules();
         vi.clearAllMocks();
 
-        process.env.ARCJET_KEY = "ajkey_test_key";
-        delete process.env.K_SERVICE;
-        delete process.env.NODE_ENV;
+        vi.stubEnv("ARCJET_KEY", "ajkey_test_key");
+        vi.stubEnv("K_SERVICE", undefined);
+        vi.stubEnv("NODE_ENV", undefined);
 
         mocks.shield.mockReturnValue({ kind: "shield" });
         mocks.slidingWindow.mockImplementation((options) => ({
@@ -288,7 +288,7 @@ describe("Arcjet request protection", () => {
     });
 
     it("fails closed when ARCJET_KEY is missing, regardless of runtime mode", async () => {
-        delete process.env.ARCJET_KEY;
+        vi.stubEnv("ARCJET_KEY", undefined);
 
         const { protectAuthenticatedApiRequest } = await loadArcjetModule();
 
@@ -311,7 +311,7 @@ describe("Arcjet request protection", () => {
     });
 
     it("allows only the documented low-risk read to degrade when the secret is missing", async () => {
-        delete process.env.ARCJET_KEY;
+        vi.stubEnv("ARCJET_KEY", undefined);
         const { protectAnonymousSignupRequest } = await loadArcjetModule();
 
         await expect(protectAnonymousSignupRequest(request as never, "health-1", "allow-low-risk-read"))

@@ -1,4 +1,14 @@
-export function renderStartupFallback(reason: string): void {
+export interface StartupFallbackOptions {
+  /** The headline under the brand. */
+  message?: string;
+  /** Whether to offer a reload; pointless when reloading cannot help. */
+  reload?: boolean;
+}
+
+export function renderStartupFallback(
+  reason: string,
+  { message = 'The app took too long to start.', reload = true }: StartupFallbackOptions = {},
+): void {
   const root = document.getElementById('root');
   if (!root) return;
 
@@ -11,9 +21,9 @@ export function renderStartupFallback(reason: string): void {
     <div class="startup-fallback" data-startup-fallback="true">
       <div class="startup-fallback__card">
         <h1 class="startup-fallback__title">indii.music</h1>
-        <p class="startup-fallback__message">The app took too long to start.</p>
+        <p class="startup-fallback__message">${message}</p>
         <p class="startup-fallback__reason">${reason}</p>
-        <button id="startup-reload" class="startup-fallback__reload" type="button">Reload App</button>
+        ${reload ? '<button id="startup-reload" class="startup-fallback__reload" type="button">Reload App</button>' : ''}
       </div>
     </div>`;
 

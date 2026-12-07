@@ -102,6 +102,15 @@ export function importedContextFact(key: string, value: ArtistContextFact['value
   };
 }
 
+/**
+ * `{ artistEntityId }` when there is one, else nothing: the key must be absent,
+ * not undefined, because Firestore rejects undefined fields and the profile that
+ * holds this context is saved to Firestore.
+ */
+function entityIdField(artistEntityId: string | undefined): { artistEntityId?: string } {
+  return artistEntityId === undefined ? {} : { artistEntityId };
+}
+
 /** Non-destructive compatibility projection. Unknown legacy values stay absent. */
 export function projectLegacyArtistContext(profile: LegacyArtistProfile, observedAt: string): ArtistContext {
   const facts: Record<string, ArtistContextFact> = {};
@@ -115,7 +124,7 @@ export function projectLegacyArtistContext(profile: LegacyArtistProfile, observe
   add('goals.current', profile.goals);
   add('infrastructure.distributor', profile.brandKit?.socials?.distributor);
   add('registrations.pro', profile.brandKit?.socials?.pro);
-  return { schemaVersion: 'artist-context.v1', artistEntityId: profile.artistEntityId, facts, updatedAt: observedAt };
+  return { schemaVersion: 'artist-context.v1', ...entityIdField(profile.artistEntityId), facts, updatedAt: observedAt };
 }
 
 const CONTEXT_PRECEDENCE: Record<z.infer<typeof ProvenanceStateSchema>, number> = {
@@ -148,7 +157,7 @@ export function applyDeclaredArtistContextPatch(base: ArtistContext | undefined,
     const key = ARTIST_CONTEXT_KEYS[name];
     facts[key] = declaredContextFact(key, value, observedAt, sourceId);
   }
-  return mergeArtistContext(base, { schemaVersion: 'artist-context.v1', artistEntityId: base?.artistEntityId, facts, updatedAt: observedAt });
+  return mergeArtistContext(base, { schemaVersion: 'artist-context.v1', ...entityIdField(base?.artistEntityId), facts, updatedAt: observedAt });
 }
 
 export function mergeArtistContext(base: ArtistContext | undefined, incoming: ArtistContext): ArtistContext {
@@ -159,7 +168,7 @@ export function mergeArtistContext(base: ArtistContext | undefined, incoming: Ar
   }
   return ArtistContextSchema.parse({
     schemaVersion: 'artist-context.v1',
-    artistEntityId: base?.artistEntityId ?? incoming.artistEntityId,
+    ...entityIdField(base?.artistEntityId ?? incoming.artistEntityId),
     facts,
     updatedAt: incoming.updatedAt,
   });

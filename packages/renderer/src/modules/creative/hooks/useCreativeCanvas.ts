@@ -6,13 +6,11 @@ import { useToast } from '@/core/context/ToastContext';
 import { STUDIO_COLORS, CreativeColor } from '@/modules/creative/constants';
 import { canvasOps, type CanvasTextProperties } from '@/modules/creative/services/CanvasOperationsService';
 import { VideoDirector } from '@/modules/creative/services/VideoDirector';
-import { Editing } from '@/services/image/EditingService';
-import { maskedTextCandidates } from '@/services/image/maskedTextEdit';
 import { saveAssetToStorage, saveCanvasStateToStorage, getCanvasStateFromStorage } from '@/services/storage/repository';
 import { imageAnalysisService } from '@/services/image/ImageAnalysisService';
 import { logger } from '@/utils/logger';
-import { buildReferenceRolePrompt, compileCreativeEditManifest, getCreativeSessionId, normalizeCreativeImageSize, summarizeCreativeEditManifest, type CreativeVaultScope } from '@/modules/creative/services/creativeManifest';
-import { INTELLIGENCE_CONFIG, INTELLIGENCE_MODELS } from '@/core/config/intelligence-models';
+import { compileCreativeEditManifest, getCreativeSessionId, normalizeCreativeImageSize, summarizeCreativeEditManifest, type CreativeVaultScope } from '@/modules/creative/services/creativeManifest';
+import { INTELLIGENCE_MODELS } from '@/core/config/intelligence-models';
 import { creativeSessionService } from '@/services/creative/CreativeSessionService';
 import { CreativeStorageService } from '@/services/creative/CreativeStorageService';
 import { auth } from '@/services/firebase';
@@ -24,80 +22,10 @@ import { CloudStorageService } from '@/services/CloudStorageService';
 import { normalizeVideoAspectRatio } from '@/services/video/videoAspectRatio';
 import type { Candidate } from '@/modules/creative/components/CandidateReview';
 
-// Basic debounce helper
-function debounce<T extends (...args: any[]) => any>(
-    func: T,
-    wait: number
-): ((...args: Parameters<T>) => void) & { cancel: () => void } {
-    let timeout: ReturnType<typeof setTimeout> | null = null;
-    const debounced = (...args: Parameters<T>) => {
-        if (timeout) clearTimeout(timeout);
-        timeout = setTimeout(() => func(...args), wait);
-    };
-    debounced.cancel = () => { if (timeout) clearTimeout(timeout); };
-    return debounced;
-}
-
-async function resolveEditableImageUrl(item: HistoryItem): Promise<string> {
-    const candidates = [item.storageUri, item.url, item.thumbnailUrl].filter((url): url is string => Boolean(url?.trim()));
-    let unresolvedStorageUri: string | null = null;
-
-    for (const candidate of candidates) {
-        try {
-            const resolved = await resolveStorageUrl(candidate);
-            if (resolved.startsWith('gs://')) {
-                unresolvedStorageUri = resolved;
-                continue;
-            }
-            return resolved;
-        } catch (err: unknown) {
-            logger.warn('Failed to resolve asset URL:', err);
-            continue;
-        }
-    }
-
-    if (unresolvedStorageUri) {
-        throw new Error('Selected asset is still a gs:// Storage URI and could not be resolved for display.');
-    }
-
-    throw new Error('Selected asset does not include a displayable image URL.');
-}
-
-async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
-    if (dataUrl.startsWith('data:')) {
-        return CloudStorageService.dataURItoBlob(dataUrl);
-    }
-
-    const response = await fetch(dataUrl);
-    return response.blob();
-}
-
-/**
- * Serialize just the object list of a fabric toJSON payload. Selection state,
- * viewport transforms and other transient canvas properties never enter the
- * comparison, so "did the artwork content actually change?" stays accurate
- * (ISSUE-1395).
- */
-function serializeCanvasObjects(json: unknown): string {
-    if (!json || typeof json !== 'object') return '[]';
-    const objects = (json as { objects?: unknown[] }).objects;
-    return JSON.stringify(objects ?? []);
-}
-
-/**
- * True when a restored canvas-state JSON contains real content beyond the
- * plain base image (drawn annotations / shapes carry data.isAnnotation and
- * no data.isBaseImage). Used so restored annotations travel to the board on
- * the first send without requiring the user to touch the canvas.
- */
-function restoredStateHasContent(savedStateJson: string): boolean {
-    try {
-        const parsed = JSON.parse(savedStateJson) as { objects?: Array<{ data?: Record<string, unknown> }> };
-        return (parsed.objects ?? []).some(obj => !(obj?.data?.isBaseImage === true));
-    } catch {
-        return false;
-    }
-}
+import { dataUrlToBlob, debounce, resolveEditableImageUrl, restoredStateHasContent, serializeCanvasObjects } from '@/modules/creative/hooks/creativeCanvasHelpers';
+import { runMagicFill } from '@/modules/creative/hooks/creativeMagicFill';
+import { saveCreativeCanvas } from '@/modules/creative/hooks/creativeCanvasSave';
+import { exportCanvasBatchFormats, sendCanvasToBoard } from '@/modules/creative/hooks/creativeCanvasExport';
 
 interface UseCreativeCanvasProps {
     item: HistoryItem | null;
@@ -709,278 +637,30 @@ export function useCreativeCanvas({ item, onClose, onRefine }: UseCreativeCanvas
 
     const handleMagicFill = async () => {
         if (!item) return;
-
-        const activeDefinitions = Object.fromEntries(
-            Object.entries(definitions).filter(([, val]) => val.trim().length > 0)
-        );
-
-        if (Object.keys(activeDefinitions).length === 0 && !magicFillPrompt) {
-            toast.error("Please describe the edit you want to make.");
-            return;
-        }
-
-        const finalDefinitions = { ...activeDefinitions };
-        if (magicFillPrompt && !finalDefinitions[activeColor.id]) {
-            finalDefinitions[activeColor.id] = magicFillPrompt;
-        }
-        const activeKeys = Object.keys(finalDefinitions);
-        const roleInstructions = buildReferenceRolePrompt(finalDefinitions, referenceRoles, activeKeys);
-        const activeReferenceEntries = activeKeys
-            .map(colorId => {
-                const reference = referenceImages[colorId];
-                if (!reference) return null;
-                const colorName = STUDIO_COLORS.find(c => c.id === colorId)?.name.toUpperCase() ?? colorId.toUpperCase();
-                return { colorId, colorName, reference };
-            })
-            .filter((entry): entry is { colorId: string; colorName: string; reference: { mimeType: string; data: string } } => !!entry);
-
-        setIsProcessing(true);
-        setProcessingStatus(isHighFidelity ? "Capturing Visual Context..." : "Architecting Masks...");
-        toast.info(isHighFidelity ? 'Starting High-Fidelity Pro Edit...' : 'Starting High-Speed Flash Edit...');
-
-        try {
-            setProcessingStatus(isHighFidelity ? "Reasoning (Pro)..." : "Inpainting (Flash)...");
-            const prepared = canvasOps.prepareMasksForEdit(finalDefinitions, referenceImages);
-
-            if (prepared && prepared.masks.length > 0) {
-                const combinedPrompt = Object.values(finalDefinitions).join(". ") || magicFillPrompt;
-                const roleAwarePrompt = [
-                    combinedPrompt,
-                    roleInstructions.length > 0 ? `Reference role guidance:\n${roleInstructions.join('\n')}` : '',
-                ].filter(Boolean).join('\n\n');
-                const referenceAssetUris = await uploadSessionMedia(referenceImages, referenceRoles, 'objects');
-                const rawMaskAssetUris = await Promise.all(prepared.masks.map(async (mask) => {
-                    const userId = auth.currentUser?.uid;
-                    if (!userId) return null;
-                    return CreativeStorageService.uploadReferenceMedia(
-                        userId,
-                        `data:${mask.mimeType};base64,${mask.data}`,
-                        'image',
-                        { scope: 'masks', sessionId }
-                    );
-                }));
-                const maskAssetUris = rawMaskAssetUris.filter((uri): uri is string => !!uri);
-                const sessionSnapshot = compileCreativeEditManifest({
-                    sessionId,
-                    projectId: currentProjectId,
-                    item,
-                    prompt: combinedPrompt,
-                    definitions: finalDefinitions,
-                    referenceImages,
-                    referenceRoles,
-                    referenceAssetUris,
-                    maskUris: maskAssetUris,
-                    generatedCandidates,
-                    settings: {
-                        modelTier: isHighFidelity || studioControls.model === 'pro' ? 'pro' : 'fast',
-                        resolution: studioControls.resolution,
-                        imageSize: normalizeCreativeImageSize(studioControls.imageSize),
-                        grounding: studioControls.useGrounding,
-                        aspectRatio: studioControls.aspectRatio,
-                        highFidelity: isHighFidelity,
-                    }
-                });
-
-                await persistSession(sessionSnapshot, {
-                    lastAction: 'magic_fill',
-                    status: 'active',
-                });
-
-                // A dense seven-color semantic guide was reproduced in the
-                // generated artwork. Keep small joint edits, but isolate larger
-                // sets with one binary mask per step so guide colors never enter
-                // the model input as possible artwork colors.
-                // Literal lettering is rendered with real fonts per region;
-                // the image model still handles other visual instructions.
-                const hasLiteralText = prepared.masks.some(mask => !mask.referenceImage && maskedTextCandidates(mask.prompt).length > 0);
-                if (isHighFidelity && prepared.masks.length <= 2 && !hasLiteralText) {
-                    await reserveImageBudget(INTELLIGENCE_MODELS.IMAGE.GENERATION);
-                    const maskKeys = prepared.masks.map(mask => mask.colorId);
-                    const isMultiMask = prepared.masks.length > 1;
-
-                    let maskData: string | null = null;
-                    let promptPayload = roleAwarePrompt;
-                    let useSemanticMap = false;
-                    let referenceImagesForEdit: { mimeType: string; data: string }[] = [];
-
-                    if (isMultiMask) {
-                        maskData = canvasOps.extractSemanticMask(maskKeys);
-                        useSemanticMap = true;
-                        const maxReferenceImages = INTELLIGENCE_CONFIG.IMAGE.DEFAULT.maxReferenceImages;
-                        const regionReferences = activeReferenceEntries.filter(entry => maskKeys.includes(entry.colorId));
-                        const visibleReferences = regionReferences.slice(0, maxReferenceImages);
-                        const droppedReferences = regionReferences.slice(maxReferenceImages);
-
-                        if (droppedReferences.length > 0) {
-                            toast.warning(`Dropped ${droppedReferences.map(ref => ref.colorName).join(', ')} because Nano Banana Pro only accepts up to ${maxReferenceImages} reference images.`);
-                        }
-
-                        const referenceIndexByColor = new Map(visibleReferences.map((entry, index) => [entry.colorId, index + 1] as const));
-                        const legend = maskKeys.map(colorId => {
-                            const colorDef = STUDIO_COLORS.find(c => c.id === colorId);
-                            const label = colorDef ? colorDef.name.toUpperCase() : 'MARKED';
-                            const referenceIndex = referenceIndexByColor.get(colorId);
-                            const referenceText = referenceIndex
-                                ? `uses reference image ${referenceIndex}`
-                                : 'has no reference image';
-                            return `- ${label} REGION ${referenceText}: ${finalDefinitions[colorId]}`;
-                        }).join('\n');
-                        const regionRoles = buildReferenceRolePrompt(finalDefinitions, referenceRoles, maskKeys);
-                        promptPayload = `Applying multiple edits defined by color mask:\n${legend}\n\n${regionRoles.length > 0 ? `Reference role guidance:\n${regionRoles.join('\n')}` : ''}`.trim();
-
-                        referenceImagesForEdit = visibleReferences.map(entry => entry.reference);
-                    } else {
-                        const mask = prepared.masks[0]!;
-                        maskData = mask.data;
-                        promptPayload = [mask.prompt, ...buildReferenceRolePrompt(finalDefinitions, referenceRoles, [mask.colorId])].join('\n\n');
-                        referenceImagesForEdit = mask.referenceImage ? [mask.referenceImage] : [];
-                    }
-
-                    if (maskData) {
-                        const result = await Editing.editImage({
-                            image: prepared.baseImage,
-                            mask: { mimeType: 'image/png', data: maskData },
-                            referenceImages: referenceImagesForEdit,
-                            prompt: promptPayload,
-                            forceHighFidelity: true,
-                            model: INTELLIGENCE_MODELS.IMAGE.GENERATION,
-                            imageSize: normalizeCreativeImageSize(studioControls.imageSize),
-                            aspectRatio: studioControls.aspectRatio,
-                            useSemanticMap,
-                            sessionId,
-                            routeId: editManifest.route.id,
-                            routeLabel: editManifest.route.label,
-                            routeReason: editManifest.route.reason,
-                        });
-
-                        if (result) {
-                            const candidates = [{
-                                id: crypto.randomUUID(),
-                                url: result.url,
-                                prompt: promptPayload,
-                                thoughtSignature: result.thoughtSignature
-                            }];
-                            const persistedCandidates = await persistDraftCandidates(candidates, promptPayload);
-                            setGeneratedCandidates(persistedCandidates);
-                            await updateSession({
-                                lastAction: 'high_fidelity_edit',
-                                generatedCandidates: persistedCandidates.map(candidate => candidate.storageUri || candidate.url),
-                                selectedCandidateUri: persistedCandidates[0]?.storageUri || result.url,
-                                outputUri: persistedCandidates[0]?.storageUri || result.url,
-                            });
-                            toast.success(`High-Fidelity Edit Complete!`);
-                        }
-                    }
-                } else if (prepared.masks.length === 1 && !isHighFidelity) {
-                    await reserveImageBudget(INTELLIGENCE_MODELS.IMAGE.FAST);
-                    const result = await Editing.editImage({
-                        image: prepared.baseImage,
-                        mask: prepared.masks[0],
-                        referenceImage: prepared.masks[0]?.referenceImage,
-                        prompt: [prepared.masks[0]!.prompt, ...buildReferenceRolePrompt(finalDefinitions, referenceRoles, [prepared.masks[0]!.colorId])].join('\n\n'),
-                        forceHighFidelity: false,
-                        model: INTELLIGENCE_MODELS.IMAGE.FAST,
-                        imageSize: normalizeCreativeImageSize(studioControls.imageSize),
-                        aspectRatio: studioControls.aspectRatio,
-                        sessionId,
-                    routeId: editManifest.route.id,
-                    routeLabel: editManifest.route.label,
-                    routeReason: editManifest.route.reason,
-                    });
-
-                    if (result) {
-                        const candidates = [{
-                            id: crypto.randomUUID(),
-                            url: result.url,
-                            prompt: combinedPrompt
-                        }];
-                        const persistedCandidates = await persistDraftCandidates(candidates, combinedPrompt);
-                        setGeneratedCandidates(persistedCandidates);
-                        await updateSession({
-                            lastAction: 'speed_edit',
-                            generatedCandidates: persistedCandidates.map(candidate => candidate.storageUri || candidate.url),
-                            selectedCandidateUri: persistedCandidates[0]?.storageUri || result.url,
-                            outputUri: persistedCandidates[0]?.storageUri || result.url,
-                        });
-                        toast.success(`Speedy Edit Complete!`);
-                    }
-                } else {
-                    setProcessingStatus(isHighFidelity ? "Chaining Edits (Pro)..." : "Chaining Edits (Flash)...");
-                    await reserveImageBudget(isHighFidelity ? INTELLIGENCE_MODELS.IMAGE.GENERATION : INTELLIGENCE_MODELS.IMAGE.FAST);
-                    const results = await Editing.multiMaskEdit({
-                        image: prepared.baseImage,
-                        masks: prepared.masks.map(mask => ({ ...mask, prompt: [mask.prompt, ...buildReferenceRolePrompt(finalDefinitions, referenceRoles, [mask.colorId])].join('\n\n') })),
-                        variationCount: 1,
-                        model: isHighFidelity ? INTELLIGENCE_MODELS.IMAGE.GENERATION : INTELLIGENCE_MODELS.IMAGE.FAST,
-                        imageSize: normalizeCreativeImageSize(studioControls.imageSize),
-                        aspectRatio: studioControls.aspectRatio,
-                        sessionId,
-                        routeId: editManifest.route.id,
-                        routeLabel: editManifest.route.label,
-                        routeReason: editManifest.route.reason,
-                    });
-
-                    if (results.length > 0) {
-                        const candidates = results.map(r => ({
-                            id: r.id,
-                            url: r.url,
-                            prompt: r.prompt
-                        }));
-                        const persistedCandidates = await persistDraftCandidates(candidates, combinedPrompt);
-                        setGeneratedCandidates(persistedCandidates);
-                        const firstCandidateUri = candidatePersistenceUri(persistedCandidates[0]) ?? candidatePersistenceUri(candidates[0]);
-                        await updateSession({
-                            lastAction: 'multi_region_edit',
-                            generatedCandidates: persistedCandidates.map(candidate => candidate.storageUri || candidate.url),
-                            selectedCandidateUri: firstCandidateUri,
-                            outputUri: firstCandidateUri,
-                        });
-                        toast.success("Multi-Region Chain Complete!");
-                    }
-                }
-                } else {
-                    setProcessingStatus("Remixing Visuals...");
-                    const { ImageGeneration } = await import('@/services/image/ImageGenerationService');
-                    const sourceUrl = canvasOps.getFlattenedDataURL({ format: 'png', multiplier: 1 }) || item.url;
-                    const blob = sourceUrl.startsWith('data:')
-                        ? await CloudStorageService.dataURItoBlob(sourceUrl)
-                        : await (await fetch(sourceUrl)).blob();
-                const mimeType = blob.type || 'image/png';
-                const base64data = await new Promise<string>((resolve) => {
-                    const reader = new FileReader();
-                    reader.onloadend = () => resolve((reader.result as string).split(',')[1] ?? '');
-                    reader.readAsDataURL(blob);
-                });
-
-                const result = await ImageGeneration.remixImage({
-                    contentImage: { mimeType, data: base64data },
-                    styleImage: { mimeType, data: base64data },
-                    prompt: magicFillPrompt
-                });
-
-                if (result) {
-                    const candidates = [{
-                        id: crypto.randomUUID(),
-                        url: result.url,
-                        prompt: magicFillPrompt
-                    }];
-                    const persistedCandidates = await persistDraftCandidates(candidates, magicFillPrompt);
-                    setGeneratedCandidates(persistedCandidates);
-                    await updateSession({
-                        lastAction: 'remix_edit',
-                        generatedCandidates: persistedCandidates.map(candidate => candidate.storageUri || candidate.url),
-                        selectedCandidateUri: persistedCandidates[0]?.storageUri || result.url,
-                        outputUri: persistedCandidates[0]?.storageUri || result.url,
-                    });
-                    toast.success("Remix Generated! Hint: Draw on the image for targeted edits.");
-                }
-            }
-        } catch (error: unknown) {
-            toast.error(error instanceof Error ? error.message : 'Failed to process edit');
-        } finally {
-            setIsProcessing(false);
-            setProcessingStatus('');
-        }
+        await runMagicFill({
+            item,
+            definitions,
+            magicFillPrompt,
+            activeColor,
+            referenceImages,
+            referenceRoles,
+            isHighFidelity,
+            sessionId,
+            currentProjectId,
+            generatedCandidates,
+            studioControls,
+            editManifest,
+            toast,
+            setIsProcessing,
+            setProcessingStatus,
+            setGeneratedCandidates,
+            uploadSessionMedia,
+            persistSession,
+            updateSession,
+            reserveImageBudget,
+            persistDraftCandidates,
+            candidatePersistenceUri,
+        });
     };
 
     const handleAnimate = async () => {
@@ -1092,132 +772,19 @@ export function useCreativeCanvas({ item, onClose, onRefine }: UseCreativeCanvas
      */
     const saveCanvas = async (): Promise<{ url: string; storageUri?: string } | null> => {
         if (!item) return null;
-
-        // Guard: prevent saving an empty canvas (e.g. image failed to load due to CORS)
-        if (!canvasOps.hasContent()) {
-            toast.error('Cannot save: canvas is empty. The image may have failed to load.');
-            return null;
-        }
-
-        setIsSavingCanvas(true);
-        // ISSUE-1708: phase timings, so a slow save names the phase that was slow.
-        const saveStartedAt = performance.now();
-        const phaseMs: Record<string, number> = {};
-        const markPhase = (name: string) => { phaseMs[name] = Math.round(performance.now() - saveStartedAt); };
-        try {
-            // Capture the editable objects before uploads or gallery updates can
-            // replace this canvas while the save is in flight.
-            const json = await canvasOps.toJSON();
-            // 1. Export flattened artwork directly to Blob when available to avoid
-            // synchronous 3000x3000 base64 dataURL encode/decode on the main thread (ISSUE-1708).
-            let dataUrl = '';
-            let blob: Blob | null = null;
-            if (typeof canvasOps.saveCanvasBlob === 'function') {
-                blob = await canvasOps.saveCanvasBlob();
-                markPhase('exportedPng');
-                markPhase('blobReady');
-            }
-            if (!blob) {
-                // Fallback for environments/mocks without toCanvasElement/toBlob (ISSUE-482)
-                dataUrl = canvasOps.saveCanvas();
-                if (!dataUrl) {
-                    toast.error('Could not export the canvas. Reopen the image and try again.');
-                    return null;
-                }
-                markPhase('exportedPng');
-                blob = await canvasOps.getBlob(dataUrl);
-                markPhase('blobReady');
-            }
-            let storageUri: string | undefined;
-            let exportedAssetId: string | undefined;
-            let exportedUrl: string | undefined;
-            if (blob) {
-                const assetId = await saveAssetToStorage(blob);
-                markPhase('uploaded');
-                exportedAssetId = assetId;
-                storageUri = currentUserStorageUri(assetId);
-                exportedUrl = storageUri ? await resolveStorageUrl(storageUri) : dataUrl;
-                if (exportedUrl.startsWith('gs://')) throw new Error('The uploaded artwork could not be resolved for the gallery.');
-
-                // 3. Create or update HistoryItem so the export appears in the gallery
-                const { addToHistory, updateHistoryItem } = useStore.getState();
-                
-                if (item.origin === 'canvas-export') {
-                    updateHistoryItem(item.id, {
-                        url: exportedUrl,
-                        thumbnailUrl: exportedUrl,
-                        storageUri,
-                        timestamp: Date.now()
-                    });
-                } else {
-                    const canvasAsset: HistoryItem = {
-                        id: assetId,
-                        url: exportedUrl,
-                        thumbnailUrl: exportedUrl,
-                        storageUri,
-                        prompt: `Canvas edit of: ${item.prompt || 'untitled'}`,
-                        type: 'image',
-                        timestamp: Date.now(),
-                        projectId: currentProjectId,
-                        origin: 'canvas-export',
-                        parentId: item.id,
-                    };
-                    addToHistory(canvasAsset);
-                }
-            }
-
-            // 4. Persist canvas state (annotations / layers) and session records in parallel (ISSUE-1708)
-            const draftSavesPromise: Promise<boolean> = json
-                ? (async () => {
-                    const snapshot = JSON.stringify(json);
-                    const draftIds = new Set([item.id, ...(exportedAssetId ? [exportedAssetId] : [])]);
-                    const saves = await Promise.allSettled([...draftIds].map(id => saveCanvasStateToStorage(id, snapshot)));
-                    return saves.every(save => save.status === 'fulfilled');
-                })()
-                : Promise.resolve(true);
-
-            const sessionSyncPromise = persistSession(editManifest, {
-                lastAction: 'save_canvas',
-                status: 'completed',
-                selectedCandidateUri: candidatePersistenceUri(generatedCandidates[0]),
-                outputUri: storageUri ?? item.url,
-            });
-
-            const exportSessionPromise = (exportedAssetId && exportedAssetId !== item.id)
-                ? persistSession({
-                    ...editManifest,
-                    sessionId: getCreativeSessionId(exportedAssetId, currentProjectId),
-                    source: { ...editManifest.source, selectedItemId: exportedAssetId },
-                }, { lastAction: 'save_canvas', status: 'completed', outputUri: storageUri })
-                : Promise.resolve(true);
-
-            const [layersSynced, sessionSynced, exportSessionSynced] = await Promise.all([
-                draftSavesPromise,
-                sessionSyncPromise,
-                exportSessionPromise,
-            ]);
-            const draftSynced = layersSynced && sessionSynced && exportSessionSynced;
-            markPhase('sessionsPersisted');
-            logger.info('[CreativeStudio] Canvas save timings (ms since start)', { ...phaseMs, bytes: blob ? blob.size : 0 });
-            // ISSUE-917 / ISSUE-1708: Only show success & clear dirty baseline if persistence succeeded
-            if (storageUri && draftSynced) {
-                baselineJsonRef.current = serializeCanvasObjects(json);
-                dirtyRef.current = false;
-                toast.success('Saved to gallery & cloud!');
-            } else if (storageUri) {
-                toast.warning('Image saved to gallery. Editable layers are saved on this device, but cloud sync failed.');
-            } else {
-                toast.warning('Canvas state saved, but export to gallery failed.');
-            }
-            return { url: exportedUrl || dataUrl || item.url, storageUri };
-        } catch (error: unknown) {
-            logger.error('[CreativeStudio] Canvas save failed', error);
-            // ISSUE-917: No disk save actually happened in catch path
-            toast.error('Canvas save failed. Changes are not persistent.');
-            return null;
-        } finally {
-            setIsSavingCanvas(false);
-        }
+        return saveCreativeCanvas({
+            item,
+            toast,
+            setIsSavingCanvas,
+            currentUserStorageUri,
+            currentProjectId,
+            persistSession,
+            editManifest,
+            candidatePersistenceUri,
+            generatedCandidates,
+            baselineJsonRef,
+            dirtyRef,
+        });
     };
 
     const prepareArtworkForAction = async (): Promise<HistoryItem | null> => {
@@ -1251,70 +818,16 @@ export function useCreativeCanvas({ item, onClose, onRefine }: UseCreativeCanvas
      */
     const handleSendToCanvas = async () => {
         if (!item) return;
-        const { addCanvasImage, setViewMode, currentProjectId, canvasImages } = useStore.getState();
-        const { readNaturalDimensions } = await import('@/core/store/slices/creative/creativeHistorySlice');
-
-        // ISSUE-1395: export + stage the EDITED output only when the canvas
-        // actually differs from its baseline — a canvas whose edits were all
-        // undone, or one never touched, is staged as-is with zero gallery
-        // duplication. Restored annotation content travels on the first send.
-        let sourceUrl = item.storageUri || item.url;
-        const currentJson = serializeCanvasObjects(await canvasOps.toJSON());
-        const canvasChanged = dirtyRef.current && currentJson !== baselineJsonRef.current;
-        if (canvasChanged || restoredContentRef.current) {
-            const saved = await saveCanvas();
-            // Saving failed: keep the editor and edits in place. Never stage
-            // the original image while claiming the edited handoff succeeded.
-            if (!saved?.storageUri) return;
-            lastExportRef.current = saved;
-            sourceUrl = saved.storageUri;
-            restoredContentRef.current = false;
-        } else if (lastExportRef.current) {
-            // Repeat sends of an unchanged canvas keep staging the same
-            // exported artifact instead of reverting to the original.
-            sourceUrl = lastExportRef.current.storageUri || lastExportRef.current.url;
-        }
-
-        // gs:// URIs cannot be decoded by Image() — resolve to a download URL
-        // so the staged asset keeps its true dimensions instead of collapsing
-        // to the legacy 512×512 box.
-        const dimensionUrl = await resolveStorageUrl(sourceUrl);
-        const { width, height } = await readNaturalDimensions(dimensionUrl);
-        const naturalWidth = width > 0 ? width : 512;
-        const naturalHeight = height > 0 ? height : 512;
-        const aspect = naturalWidth / naturalHeight;
-
-        const existing = canvasImages || [];
-        const CASCADE_STEP = 32;
-        const last = existing[existing.length - 1];
-        const baseX = 100;
-        const baseY = 100;
-        let x = baseX;
-        let y = baseY;
-        if (last && typeof last.x === 'number' && typeof last.y === 'number') {
-            x = last.x + CASCADE_STEP;
-            y = last.y + CASCADE_STEP;
-        }
-        if (x > 1400 || y > 1400) {
-            x = baseX + CASCADE_STEP;
-            y = baseY + CASCADE_STEP;
-        }
-
-        addCanvasImage({
-            id: `editor_${item.id}_${Date.now()}`,
-            base64: sourceUrl,
-            x,
-            y,
-            width: naturalWidth,
-            height: naturalHeight,
-            aspect,
-            projectId: currentProjectId || 'default',
-            prompt: `Canvas edit of: ${item.prompt || 'untitled'}`,
-            parentId: item.id,
+        await sendCanvasToBoard({
+            item,
+            dirtyRef,
+            baselineJsonRef,
+            restoredContentRef,
+            lastExportRef,
+            saveCanvas,
+            onClose,
+            toast,
         });
-        onClose();
-        setViewMode('canvas');
-        toast.success('Sent to canvas!');
     };
 
     const handleRefineInternal = async () => {
@@ -1390,49 +903,14 @@ export function useCreativeCanvas({ item, onClose, onRefine }: UseCreativeCanvas
 
     const batchExportDimensions = async () => {
         if (!item) return;
-        setIsProcessing(true);
-        setProcessingStatus("Generating Batch Formats...");
-        try {
-            const results = await canvasOps.exportBatchDimensions();
-            if (results) {
-                const { addToHistory } = useStore.getState();
-                
-                const saveToCloud = async (url: string, suffix: string) => {
-                    // `url` is a canvas.toDataURL() result (a data: URI), not a network
-                    // URL — fetch() on a data: URI is blocked by this app's CSP
-                    // connect-src directive, which made every batch export fail.
-                    const blob = await CloudStorageService.dataURItoBlob(url);
-                    const assetId = await saveAssetToStorage(blob);
-                    const storageUri = currentUserStorageUri(assetId);
-                    
-                    const formatAsset: HistoryItem = {
-                        id: assetId,
-                        url: url, // Assuming URL is a blob URL or base64. Ideally we'd use the uploaded URL if saveAssetToStorage returned it, but we can stick to the local URL for instant display
-                        storageUri,
-                        prompt: `${item.prompt || 'untitled'} (${suffix})`,
-                        type: 'image',
-                        timestamp: Date.now(),
-                        projectId: currentProjectId,
-                        origin: 'canvas-export',
-                        parentId: item.id,
-                    };
-                    addToHistory(formatAsset);
-                };
-
-                await Promise.all([
-                    saveToCloud(results.tiktok, '9-16-reels-stories-live'),
-                    saveToCloud(results.instagram, '4-5-instagram-feed'),
-                    saveToCloud(results.youtube, '16-9-yt')
-                ]);
-
-                toast.success("Channel-ready formats saved to gallery! (Feed, Vertical, YouTube)");
-            }
-        } catch (_error: unknown) {
-            toast.error("Batch export failed.");
-        } finally {
-            setIsProcessing(false);
-            setProcessingStatus('');
-        }
+        await exportCanvasBatchFormats({
+            item,
+            setIsProcessing,
+            setProcessingStatus,
+            currentUserStorageUri,
+            currentProjectId,
+            toast,
+        });
     };
 
     return {

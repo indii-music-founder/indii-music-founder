@@ -142,6 +142,27 @@ describe('ArtistContext', () => {
     expect(isAuthoritativeContextFact(context.facts['infrastructure.businessStructure'])).toBe(false);
   });
 
+  // Firestore rejects a document with an undefined field (the app does not set
+  // ignoreUndefinedProperties), so a profile carrying `artistEntityId: undefined`
+  // failed every cloud save. Artist profiles have no entity id yet.
+  it('leaves artistEntityId out, not undefined, when the artist has none', () => {
+    const hasUndefined = (value: unknown): boolean =>
+      value === undefined || (typeof value === 'object' && value !== null && Object.values(value).some(hasUndefined));
+    const projected = projectLegacyArtistContext({ careerStage: 'Building momentum' }, now);
+    const declared = applyDeclaredArtistContextPatch(projected, { goals: ['Touring'] }, now);
+    const fresh = applyDeclaredArtistContextPatch(undefined, { careerStage: 'Just starting out' }, now);
+    for (const context of [projected, declared, fresh, mergeArtistContext(undefined, fresh)]) {
+      expect('artistEntityId' in context).toBe(false);
+      expect(hasUndefined(context)).toBe(false);
+    }
+    const withId = applyDeclaredArtistContextPatch(
+      projectLegacyArtistContext({ artistEntityId: 'artist:abc' }, now),
+      { goals: ['Touring'] },
+      now,
+    );
+    expect(withId.artistEntityId).toBe('artist:abc');
+  });
+
   it('rejects a fact whose embedded key differs from its map key', () => {
     const fact = declaredContextFact('goals.current', ['Touring'], now);
     expect(() => ArtistContextSchema.parse({ schemaVersion: 'artist-context.v1', facts: { wrong: fact }, updatedAt: now })).toThrow();

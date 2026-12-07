@@ -5,7 +5,7 @@ import { remoteRelayService } from '@/services/agent/RemoteRelayService';
 import { buildGeneratedImagesGallery } from '@/modules/mobile-remote/components/GenerationMonitor';
 import { triggerHaptic } from '@/modules/mobile-remote/haptics';
 import { useToast } from '@/core/context/ToastContext';
-import { downloadCapturedMedia } from '@/modules/mobile-remote/components/QuickCaptureView';
+import { downloadCapturedMedia } from '@/modules/mobile-remote/components/captureMedia';
 import { judgeMobileRemoteIntent, type MobileRemoteIntentJudgment } from '@/config/typesafeJudgments';
 import { JevRemoteHintBar } from '@/modules/mobile-remote/components/JevRemoteHintBar';
 import RelayFeedAlert from '@/modules/mobile-remote/components/RelayFeedAlert';

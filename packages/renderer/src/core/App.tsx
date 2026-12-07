@@ -48,6 +48,11 @@ import { CelebrationMoment } from '@/components/share/CelebrationMoment';
 import { usePresentMode } from '@/core/presentMode';
 import { FirstScreenMarker } from '@/core/startup/FirstScreenMarker';
 import { warmSignedInSurface } from '@/core/startup/resumeWarmup';
+import { provideLoginAuthStore } from '@/core/components/auth/loginAuthBridge';
+
+// The sign-in form reads the store through this bridge so that, drawn alone at
+// startup, it does not need the store (core/startup/bootSignIn).
+provideLoginAuthStore(useStore);
 
 const AppShell = lazy(() => import('@/core/AppShell'));
 const BugReportDialog = lazy(() => import('@/modules/debug/BugReportDialog').then(m => ({ default: m.BugReportDialog })));

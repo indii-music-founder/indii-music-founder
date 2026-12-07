@@ -17,7 +17,7 @@ vi.mock('@/config/typesafeJudgments', () => ({
     judgeCommandIntent: vi.fn(),
 }));
 
-vi.mock('@/modules/debug', () => ({
+vi.mock('@/modules/debug/useBugReport', () => ({
     useBugReport: () => ({ reportBug: vi.fn(), requestFeature: vi.fn() }),
 }));
 

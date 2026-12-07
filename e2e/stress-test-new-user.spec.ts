@@ -43,6 +43,9 @@ test.describe('The Gauntlet: Live Production Stress Test', () => {
 
         // Wait for initial load
         await page.waitForLoadState('domcontentloaded');
+        // The scenarios drive the app through the store; it is exposed only once the Studio has
+        // loaded, which a fixed sleep did not always cover on CI.
+        await page.waitForFunction(() => (window as unknown as TestWindow).useStore !== undefined, { timeout: 15000 });
     });
 
     test('Scenario 1: New User "Speedrun" (Onboarding -> Project -> Agent)', async ({ authedPage: page }) => {

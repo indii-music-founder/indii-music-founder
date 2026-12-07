@@ -278,6 +278,7 @@ import { AgentDef } from '@agents/creative';             // agents/*
 ### Module System
 
 - `packages/renderer/src/core/App.tsx` lazy-loads `AppShell`; feature modules are **lazy-loaded** in `packages/renderer/src/core/AppShell.tsx`
+- `packages/renderer/src/main.tsx` picks the startup: `core/startup/bootSignIn.tsx` draws the sign-in form alone for a signed-out visitor (no saved session, not a phone or public page; see `core/startup/signInFastPath.ts`) and loads the Studio behind it; everyone else gets `core/startup/bootStudio.tsx`. The form reaches the store only through `core/components/auth/loginAuthBridge.ts`, so it must not import `@/core/store`, Firebase or `motion`. A browser without import maps or `import.meta.resolve` gets an update notice instead (`core/startup/browserSupport.ts`).
 - Module components mapped in the `MODULE_COMPONENTS` record by `ModuleId` (`AppShell.tsx`)
 - Standalone modules (no chrome/sidebar) defined in `STANDALONE_MODULES`
 - Each module lives in `src/modules/<name>/` with its own components, hooks, and types
@@ -371,6 +372,7 @@ that the real customer path works.
 - Firebase services are fully mocked (auth, firestore, storage, functions, messaging, app-check, AI)
 - indii Conductor replaced AgentZeroService (Native Node.js/TypeScript orchestrator) — see `src/services/agent/orchestration/AgentGraphService.ts`
 - Run: `npm test` (watch) or `npm test -- --run` (CI)
+- Worker processes are reused from file to file (`vitest.recycling-runner.ts` resets modules, mocks, globals and the document between files). `npm test -- --run` (`scripts/vitest-run.mjs`) re-runs any failed file in a fresh process and reports the result of that second pass; a file that fails only in the first pass leaks state from an earlier file — fix the leak, never add it to an ignore list. `VITEST_ISOLATE=1` runs everything one fresh process per file, as before.
 
 ### E2E Tests (Playwright)
 
@@ -398,6 +400,7 @@ that the real customer path works.
 
 - `npm run build` runs `preflight:prod` (canonical-repo check + `scripts/production-gate.ts --prod` env gate), then `electron-vite build`.
 - `npm run build:ci` runs `npm run typecheck`, then `npm run lint`, then `electron-vite build`.
+- Renderer chunks name each other through an import map in `index.html` (`scripts/import-map-chunks.mjs`), so a release renames only the files whose own code changed (ISSUE-1796). The map is an inline script: every Studio hosting deploy must first run `node scripts/normalize-hosted-entry-assets.mjs dist/renderer/index.html && node scripts/importmap-csp.mjs dist/renderer/index.html`, which writes its hash into the Studio CSP in `firebase.json` (the app predeploy hook refuses a deploy without it). Do not commit that hash, and do not add `'unsafe-inline'` instead.
 
 ---
 
@@ -727,6 +730,7 @@ These commands form the backbone of the agent's development workflow. When a use
 - `/go` — Universal recursive execution loop for task continuation. (`.agent/workflows/go.md`)
 - `/pp` (or `/PP`) — Perfect Primitive: audit, test-first hardening, sibling sweep, and mainline delivery for foundational primitives across Antigravity, Codex, and Claude. (`.agent/workflows/pp.md`, `.claude/commands/pp.md`)
 - `/atb` — All the Bugs: real-user QA and repair loop from reproduced failure to deployed UI verification, portable across Claude, Codex, and Antigravity. (`.agent/workflows/atb.md`, `.claude/commands/atb.md`)
+- `/lean` — Measured speed and dead weight: faster tests, CI, page downloads and startup, and removal of unreached code and test-state leaks, from a measured baseline to a re-measurement on the real system, without weakening tests. (`.agent/workflows/lean.md`, `.claude/commands/lean.md`)
 - `/get-git` — Git sync, local validation, and background scheduling. (`.agent/workflows/get-git.md`)
 - `/c` — Continuous coordination engine (autonomous supervisor). (`.agent/workflows/c.md`)
 - `/away` — Autonomous CI monitor & merge loop. (`.agent/workflows/away.md`)

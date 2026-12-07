@@ -186,11 +186,6 @@ vi.mock('@/core/store', () => ({
     }
 }));
 
-// Mock dynamic import for DirectImageGenerator
-vi.mock('@/services/intelligence/generators/DirectImageGenerator', () => ({
-    generateImageDirectly: vi.fn()
-}));
-
 // Structural-only: legacy service and session doubles do not prove a customer generation path.
 describe('DirectGenerationTab structural regressions', () => {
     beforeEach(() => {

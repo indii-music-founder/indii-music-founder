@@ -13,6 +13,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { noChunkImportsEntry, startupModuleMatcher } from './scripts/stable-chunks.mjs';
+import { importMapChunks } from './scripts/import-map-chunks.mjs';
+
+const isStartupModule = startupModuleMatcher('packages/renderer/src/main.tsx');
 
 /** Ship the exact GSAP runtime consumed by compiled local compositions. */
 const bundledGsapPlugin = (): Plugin => ({
@@ -223,7 +227,11 @@ export default defineConfig({
             react(),
             tailwindcss(),
             envSanitizerPlugin(),
-            apiFallbackPlugin()
+            apiFallbackPlugin(),
+            noChunkImportsEntry(),
+            // ISSUE-1796: chunks name each other through an import map, so a release
+            // renames only the files whose own code changed.
+            importMapChunks({ root: __dirname })
         ],
         esbuild: {
             // ISSUE-548: match packages/renderer/vite.config.ts — strip console
@@ -290,13 +298,23 @@ export default defineConfig({
                     // Rule: every named vendor chunk must contain ONLY true leaf
                     // packages that don't import anything belonging to another
                     // named vendor chunk.
-                    manualChunks(id: string) {
+                    manualChunks(id: string, meta) {
                         // Vite's dynamic-import preload helper is shared by every chunk
                         // that uses import(). Give it its own tiny chunk so the 1MB
                         // vendor-three chunk is not pulled into the graph of every
                         // lazy-loading chunk.
                         if (id.includes('vite/preload-helper')) {
                             return 'vendor-preload-helper';
+                        }
+                        // ISSUE-1796: app code that main.tsx imports (the logger, the
+                        // sign-in fast path, ...) gets its own chunk instead of living in
+                        // the entry. The entry names bootStudio, so its file name changes
+                        // with every change to any screen; a chunk that imported the
+                        // logger from it changed name too, and browsers re-downloaded
+                        // most of the app after every release. `noChunkImportsEntry`
+                        // fails the build if a chunk imports the entry again.
+                        if (isStartupModule(id, meta)) {
+                            return 'startup-shared';
                         }
                         // Extract the package name from the id. Handles:
                         //   /node_modules/foo/...            → foo

@@ -758,6 +758,8 @@
     "e2eTestPaths": [
       "e2e/boardroom-swarm.spec.ts",
       "e2e/boardroom-real-user-scenario.spec.ts",
+      "e2e/boardroom-real-user-scenario-legal.spec.ts",
+      "e2e/boardroom-real-user-scenario-roster.spec.ts",
       "e2e/chat-interaction.spec.ts"
     ],
     "connectedDepartments": [
@@ -815,7 +817,11 @@
       "packages/renderer/src/modules/onboarding"
     ],
     "e2eTestPaths": [
-      "e2e/detroit-techno-onboarding.spec.ts"
+      "e2e/detroit-techno-onboarding-metroplex-303.spec.ts",
+      "e2e/detroit-techno-onboarding-model-909.spec.ts",
+      "e2e/detroit-techno-onboarding-motor-machine.spec.ts",
+      "e2e/detroit-techno-onboarding-sub-resistance.spec.ts",
+      "e2e/detroit-techno-onboarding-urban-soul.spec.ts"
     ],
     "connectedDepartments": [
       "dashboard"
@@ -1079,7 +1085,11 @@
       "packages/renderer/src/core/store/slices/profileSlice.test.ts"
     ],
     "e2eTestPaths": [
-      "e2e/detroit-techno-onboarding.spec.ts",
+      "e2e/detroit-techno-onboarding-metroplex-303.spec.ts",
+      "e2e/detroit-techno-onboarding-model-909.spec.ts",
+      "e2e/detroit-techno-onboarding-motor-machine.spec.ts",
+      "e2e/detroit-techno-onboarding-sub-resistance.spec.ts",
+      "e2e/detroit-techno-onboarding-urban-soul.spec.ts",
       "e2e/memory-agent.spec.ts"
     ],
     "connectedDepartments": [

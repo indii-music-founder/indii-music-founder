@@ -1,8 +1,8 @@
 import React, { useState, useRef } from 'react';
 import {
-    Loader2, AlertTriangle, CheckCircle, XCircle, FileText, Youtube,
+    Loader2, AlertTriangle, CheckCircle, FileText, Youtube,
     Activity, Upload, Database, Save, Music, Clock, BarChart2, ShieldCheck,
-    BrainCircuit, Globe, Target, Waves, CheckCircle2, Video, ImageIcon, ArrowRight
+    BrainCircuit, Globe, Waves, Video, ImageIcon, ArrowRight
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +22,8 @@ import { claimMilestone } from '@/services/share/milestones';
 import type { ValidationReport } from '@/types/distribution';
 import { logger } from '@/utils/logger';
 import { cn } from '@/lib/utils';
+import { QCPlatformTargetAudit } from '@/modules/distribution/components/QCPlatformTargetAudit';
+import { QCValidationOutput } from '@/modules/distribution/components/QCValidationOutput';
 
 const DEFAULT_TAGS = {
     'Mood': ['Energetic', 'Dark', 'Chill', 'Happy', 'Melancholic', 'Aggressive', 'Ethereal'],
@@ -687,84 +689,7 @@ export const QCPanel: React.FC = () => {
 
                 {/* Platform Target Audit (LUFS & True Peak) */}
                 {technicalFeatures?.audit && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                        {analysisMode === 'local-only' && (
-                            <p className="md:col-span-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-100" role="note" data-testid="local-qc-advisory-only">
-                                Local loudness and peak values are rough estimates, not platform compliance measurements. Reference targets below do not indicate approval, rejection, or expected DSP treatment.
-                            </p>
-                        )}
-                        {/* Integrated Loudness */}
-                        <div className="bg-white/5 glass-panel rounded-2xl p-6 border border-white/10 flex flex-col relative overflow-hidden">
-                            <div className="absolute top-0 right-0 p-6 opacity-5">
-                                <Waves size={100} />
-                            </div>
-                            <div className="flex items-center gap-2 text-muted-foreground mb-4">
-                                <Target size={16} className="text-dept-publishing" />
-                                <span className="text-xs font-bold uppercase tracking-wider">Integrated Loudness (Estimated LUFS)</span>
-                            </div>
-                            <div className="flex items-end gap-3 mb-4">
-                                <span className="text-2xl font-mono text-white tracking-tighter">
-                                    {technicalFeatures.audit.integratedLoudness.toFixed(1)}
-                                </span>
-                                <span className="text-base text-white/50 pb-0.5">LUFS</span>
-                            </div>
-                            <div className="space-y-2 mt-auto text-xs">
-                                <div className="flex items-center justify-between p-2.5 rounded-lg bg-white/5">
-                                    <span className="text-white font-medium">Spotify Target (-14 LUFS)</span>
-                                    {analysisMode === 'local-only' ? (
-                                        <Badge variant="outline" data-testid="local-loudness-estimate-only">Estimate only</Badge>
-                                    ) : technicalFeatures.audit.integratedLoudness > -12 ? (
-                                        <Badge variant="destructive" className="flex items-center gap-1"><XCircle size={12} /> Penalized</Badge>
-                                    ) : technicalFeatures.audit.integratedLoudness < -16 ? (
-                                        <Badge variant="outline" className="text-yellow-400 border-yellow-400/30">Too Quiet</Badge>
-                                    ) : (
-                                        <Badge className="bg-green-500/20 text-green-400 border border-green-500/30 flex items-center gap-1"><CheckCircle2 size={12} /> Optimal</Badge>
-                                    )}
-                                </div>
-                                <div className="flex items-center justify-between p-2.5 rounded-lg bg-white/5">
-                                    <span className="text-white font-medium">Apple Music Target (-16 LUFS)</span>
-                                    {analysisMode === 'local-only' ? (
-                                        <Badge variant="outline" data-testid="local-loudness-estimate-only">Estimate only</Badge>
-                                    ) : technicalFeatures.audit.integratedLoudness > -14 ? (
-                                        <Badge variant="destructive" className="flex items-center gap-1"><XCircle size={12} /> Penalized</Badge>
-                                    ) : technicalFeatures.audit.integratedLoudness < -18 ? (
-                                        <Badge variant="outline" className="text-yellow-400 border-yellow-400/30">Too Quiet</Badge>
-                                    ) : (
-                                        <Badge className="bg-green-500/20 text-green-400 border border-green-500/30 flex items-center gap-1"><CheckCircle2 size={12} /> Optimal</Badge>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* True Peak */}
-                        <div className="bg-white/5 glass-panel rounded-2xl p-6 border border-white/10 flex flex-col relative overflow-hidden">
-                            <div className="absolute top-0 right-0 p-6 opacity-5">
-                                <Activity size={100} />
-                            </div>
-                            <div className="flex items-center gap-2 text-muted-foreground mb-4">
-                                <Activity size={16} className="text-dept-publishing" />
-                                <span className="text-xs font-bold uppercase tracking-wider">True Peak (Approximation)</span>
-                            </div>
-                            <div className="flex items-end gap-3 mb-4">
-                                <span className="text-2xl font-mono text-white tracking-tighter">
-                                    {technicalFeatures.audit.peakLevel.toFixed(2)}
-                                </span>
-                                <span className="text-base text-white/50 pb-0.5">dBTP</span>
-                            </div>
-                            <div className="space-y-2 mt-auto text-xs">
-                                <div className="flex items-center justify-between p-2.5 rounded-lg bg-white/5">
-                                    <span className="text-white font-medium">DSP Target (-1.0 dBTP max)</span>
-                                    {analysisMode === 'local-only' ? (
-                                        <Badge variant="outline" data-testid="local-peak-estimate-only">Estimate only</Badge>
-                                    ) : technicalFeatures.audit.peakLevel > -0.5 ? (
-                                        <Badge variant="destructive" className="flex items-center gap-1"><AlertTriangle size={12} /> Clipping Risk</Badge>
-                                    ) : (
-                                        <Badge className="bg-green-500/20 text-green-400 border border-green-500/30 flex items-center gap-1"><CheckCircle2 size={12} /> Optimal</Badge>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <QCPlatformTargetAudit audit={technicalFeatures.audit} localOnly={analysisMode === 'local-only'} />
                 )}
 
                 {/* Distribution DDEX Spec & Creative Intelligence */}
@@ -1038,94 +963,11 @@ export const QCPanel: React.FC = () => {
                         </div>
                     </div>
 
-                    {/* Output Panel */}
-                    <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4 relative overflow-hidden backdrop-blur-sm">
-                        {!qcResult && !csvOutput ? (
-                            <div className="h-full flex flex-col items-center justify-center text-zinc-600 space-y-4 min-h-[300px]">
-                                <div className="p-4 rounded-full bg-white/5">
-                                    <FileText className="w-8 h-8 opacity-20" />
-                                </div>
-                                <p className="text-sm font-medium">Awaiting Validation/Generation</p>
-                            </div>
-                        ) : (
-                            <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                                {qcResult && (
-                                    <div className="space-y-4">
-                                        <div className="flex items-center justify-between border-b border-white/5 pb-4">
-                                            <span
-                                                data-testid={qcResult.valid ? "qc-passed-badge" : "qc-failed-badge"}
-                                                className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
-                                                    qcResult.valid
-                                                        ? 'bg-dept-licensing/10 text-dept-licensing border border-dept-licensing/20'
-                                                        : 'bg-dept-marketing/10 text-dept-marketing border border-dept-marketing/20'
-                                                }`}
-                                            >
-                                                {qcResult.valid ? 'PASSED' : 'FAILED'}
-                                            </span>
-                                            <span className="text-xs text-gray-500">{qcResult.summary}</span>
-                                        </div>
-
-                                        {qcResult.errors.length > 0 && (
-                                            <div className="space-y-2">
-                                                <span className="text-xs font-bold text-dept-marketing uppercase tracking-widest">Errors</span>
-                                                {qcResult.errors.map((err, i) => (
-                                                    <div key={i} className="flex flex-col gap-2 p-3 bg-dept-marketing/10 border border-dept-marketing/20 rounded-lg">
-                                                        <div className="flex items-start gap-2">
-                                                            <XCircle className="w-4 h-4 text-dept-marketing mt-0.5 flex-shrink-0" />
-                                                            <span className="text-xs text-dept-marketing/80">{err}</span>
-                                                        </div>
-                                                        {err.toLowerCase().includes('isrc') && (
-                                                            <button
-                                                                type="button"
-                                                                data-testid="qc-resolve-isrc-authority-btn"
-                                                                onClick={() => setDistributionTab?.('authority')}
-                                                                className="self-start text-[10px] font-bold text-dept-distribution hover:underline uppercase tracking-wider flex items-center gap-1 ml-6"
-                                                            >
-                                                                Configure Authority & Auto-Generate ISRCs →
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-
-                                        {(qcResult.warnings?.length ?? 0) > 0 && (
-                                            <div className="space-y-2">
-                                                <span className="text-xs font-bold text-dept-royalties uppercase tracking-widest">Warnings</span>
-                                                {qcResult.warnings?.map((warn, i) => (
-                                                    <div key={i} className="flex items-start gap-2 p-3 bg-dept-royalties/10 border border-dept-royalties/20 rounded-lg">
-                                                        <AlertTriangle className="w-4 h-4 text-dept-royalties mt-0.5 flex-shrink-0" />
-                                                        <span className="text-xs text-dept-royalties/80">{warn}</span>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-
-                                {csvOutput && (
-                                    <div className="space-y-3">
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-xs font-bold text-dept-marketing uppercase tracking-widest">YouTube Content ID CSV</span>
-                                            <button
-                                                data-testid="qc-copy-cid"
-                                                onClick={() => navigator.clipboard.writeText(csvOutput)}
-                                                className="text-xs text-gray-500 hover:text-white transition-colors cursor-pointer"
-                                            >
-                                                Copy
-                                            </button>
-                                        </div>
-                                        <pre
-                                            data-testid="qc-cid-output"
-                                            className="p-4 bg-black/40 rounded-lg overflow-x-auto text-xs text-dept-licensing font-mono max-h-48 overflow-y-auto custom-scrollbar"
-                                        >
-                                            {csvOutput}
-                                        </pre>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
+                    <QCValidationOutput
+                        qcResult={qcResult}
+                        csvOutput={csvOutput}
+                        onOpenAuthority={() => setDistributionTab?.('authority')}
+                    />
                 </div>
             </div>
             )}

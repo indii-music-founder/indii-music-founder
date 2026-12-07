@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -105,81 +106,100 @@ test.describe('@external-legacy Marketing Capture - Landing Page (Production)', 
     });
 });
 
-test.describe('Marketing Capture - Studio Application (Desktop)', () => {
-    test.setTimeout(360_000);
+// Core modules to capture with priority
+const STUDIO_MODULES: Array<{ id: string; name: string }> = [
+    { id: 'creative', name: '02-creative-director' },
+    { id: 'distribution', name: '03-distribution' },
+    { id: 'analytics', name: '04-analytics' },
+    { id: 'finance', name: '05-finance' },
+    { id: 'legal', name: '06-legal' },
+    { id: 'marketing', name: '07-marketing' },
+    { id: 'social', name: '08-social-media' },
+    { id: 'merch', name: '09-merch' },
+    { id: 'brand', name: '10-brand-manager' },
+    { id: 'workflow', name: '11-workflow-lab' },
+    { id: 'licensing', name: '12-licensing' },
+    { id: 'publicist', name: '13-publicist' },
+    { id: 'road', name: '14-road-tour' },
+    { id: 'files', name: '15-cloud-files' },
+    { id: 'knowledge', name: '16-knowledge-base' },
+    { id: 'observability', name: '17-observability-telemetry' },
+    { id: 'settings', name: '18-settings' },
+    { id: 'founders-portal', name: '19-founders-portal' },
+    { id: 'project-canvas', name: '20-project-canvas' },
+    { id: 'raw-converter', name: '21-raw-converter' },
+    { id: 'screenwriter', name: '22-screenwriter' },
+    { id: 'crm', name: '23-crm' },
+    { id: 'memory', name: '24-agent-memory' },
+    { id: 'history', name: '25-action-history' },
+];
 
-    test('capture all studio modules, subtabs, and modals in 2560x1440 Retina', async ({ authedPage: page }) => {
-        await page.setViewportSize({ width: 2560, height: 1440 });
-        const studioOut = path.join(BASE_OUT, 'desktop/studio');
-        const modalOut = path.join(BASE_OUT, 'desktop/modals');
+/** Desktop studio captures run as independent tests so Playwright can spread them across workers. */
+const STUDIO_MODULE_PARTS = 3;
 
-        // Wait for app container to be ready
-        const appContainer = page.locator('[data-testid="app-container"]').first(); // bypass-strict
-        await expect(appContainer).toBeVisible({ timeout: 45000 });
-        await page.waitForTimeout(1500);
+async function openDesktopStudio(page: Page) {
+    await page.setViewportSize({ width: 2560, height: 1440 });
+    // Wait for app container to be ready
+    const appContainer = page.locator('[data-testid="app-container"]').first(); // bypass-strict
+    await expect(appContainer).toBeVisible({ timeout: 45000 });
+    await page.waitForTimeout(1500);
+}
 
-        // Capture Dashboard
-        await page.screenshot({ path: path.join(studioOut, '01-dashboard.png') });
+async function captureStudioModules(page: Page, modules: Array<{ id: string; name: string }>, studioOut: string) {
+    for (const mod of modules) {
+        console.log(`[CAPTURE] Navigating to ${mod.id} (${mod.name})...`);
+        try {
+            // Try direct hash or URL navigation
+            await page.goto(`/#${mod.id}`, { waitUntil: 'domcontentloaded' });
+            await page.waitForTimeout(2000);
 
-        // Core modules to capture with priority
-        const modulesToCapture: Array<{ id: string; name: string }> = [
-            { id: 'creative', name: '02-creative-director' },
-            { id: 'distribution', name: '03-distribution' },
-            { id: 'analytics', name: '04-analytics' },
-            { id: 'finance', name: '05-finance' },
-            { id: 'legal', name: '06-legal' },
-            { id: 'marketing', name: '07-marketing' },
-            { id: 'social', name: '08-social-media' },
-            { id: 'merch', name: '09-merch' },
-            { id: 'brand', name: '10-brand-manager' },
-            { id: 'workflow', name: '11-workflow-lab' },
-            { id: 'licensing', name: '12-licensing' },
-            { id: 'publicist', name: '13-publicist' },
-            { id: 'road', name: '14-road-tour' },
-            { id: 'files', name: '15-cloud-files' },
-            { id: 'knowledge', name: '16-knowledge-base' },
-            { id: 'observability', name: '17-observability-telemetry' },
-            { id: 'settings', name: '18-settings' },
-            { id: 'founders-portal', name: '19-founders-portal' },
-            { id: 'project-canvas', name: '20-project-canvas' },
-            { id: 'raw-converter', name: '21-raw-converter' },
-            { id: 'screenwriter', name: '22-screenwriter' },
-            { id: 'crm', name: '23-crm' },
-            { id: 'memory', name: '24-agent-memory' },
-            { id: 'history', name: '25-action-history' },
-        ];
+            // Full screen view of module
+            await page.screenshot({ path: path.join(studioOut, `${mod.name}.png`) });
 
-        for (const mod of modulesToCapture) {
-            console.log(`[CAPTURE] Navigating to ${mod.id} (${mod.name})...`);
-            try {
-                // Try direct hash or URL navigation
-                await page.goto(`/#${mod.id}`, { waitUntil: 'domcontentloaded' });
-                await page.waitForTimeout(2000);
+            // Check for internal tabs (role="tab" or [data-state])
+            const tabs = page.locator('[role="tab"], button[data-state]:not([data-state="inactive"])').filter({
+                hasText: /.+/
+            });
+            const tabCount = await tabs.count().catch(() => 0);
 
-                // Full screen view of module
-                await page.screenshot({ path: path.join(studioOut, `${mod.name}.png`) });
-
-                // Check for internal tabs (role="tab" or [data-state])
-                const tabs = page.locator('[role="tab"], button[data-state]:not([data-state="inactive"])').filter({
-                    hasText: /.+/
-                });
-                const tabCount = await tabs.count().catch(() => 0);
-
-                if (tabCount > 1 && tabCount < 10) {
-                    for (let t = 0; t < tabCount; t++) {
-                        const tab = tabs.nth(t); // bypass-strict
-                        const tabText = (await tab.textContent() || `tab-${t}`).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                        if (tabText && tabText.length < 30) {
-                            await tab.click().catch(() => {});
-                            await page.waitForTimeout(800);
-                            await page.screenshot({ path: path.join(studioOut, `${mod.name}--tab-${tabText}.png`) }).catch(() => {});
-                        }
+            if (tabCount > 1 && tabCount < 10) {
+                for (let t = 0; t < tabCount; t++) {
+                    const tab = tabs.nth(t); // bypass-strict
+                    const tabText = (await tab.textContent() || `tab-${t}`).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                    if (tabText && tabText.length < 30) {
+                        await tab.click().catch(() => {});
+                        await page.waitForTimeout(800);
+                        await page.screenshot({ path: path.join(studioOut, `${mod.name}--tab-${tabText}.png`) }).catch(() => {});
                     }
                 }
-            } catch (err) {
-                console.log(`[CAPTURE ERROR] Failed to capture module ${mod.id}: ${(err as Error).message}`);
             }
+        } catch (err) {
+            console.log(`[CAPTURE ERROR] Failed to capture module ${mod.id}: ${(err as Error).message}`);
         }
+    }
+}
+
+test.describe('Marketing Capture - Studio Application (Desktop)', () => {
+    test.describe.configure({ mode: 'parallel' });
+    test.setTimeout(360_000);
+
+    const partSize = Math.ceil(STUDIO_MODULES.length / STUDIO_MODULE_PARTS);
+    for (let part = 0; part < STUDIO_MODULE_PARTS; part++) {
+        const modules = STUDIO_MODULES.slice(part * partSize, (part + 1) * partSize);
+        test(`capture studio modules ${modules[0].name} to ${modules[modules.length - 1].name} and their subtabs in 2560x1440 Retina`, async ({ authedPage: page }) => {
+            const studioOut = path.join(BASE_OUT, 'desktop/studio');
+            await openDesktopStudio(page);
+
+            // Capture Dashboard
+            if (part === 0) await page.screenshot({ path: path.join(studioOut, '01-dashboard.png') });
+
+            await captureStudioModules(page, modules, studioOut);
+        });
+    }
+
+    test('capture studio modals and overlays in 2560x1440 Retina', async ({ authedPage: page }) => {
+        const modalOut = path.join(BASE_OUT, 'desktop/modals');
+        await openDesktopStudio(page);
 
         // ==========================================
         // Modals & Overlays

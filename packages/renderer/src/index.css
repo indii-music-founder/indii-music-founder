@@ -589,3 +589,39 @@
   font-size: 1rem;
   cursor: pointer;
 }
+
+/* Sign-in form entrances. CSS instead of the motion library, so the form can
+   appear before that library (216 KB) is downloaded. */
+@keyframes login-rise {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes login-grow {
+  from { transform: scale(0.9); }
+  to { transform: none; }
+}
+@keyframes login-pop {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes login-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes login-from-right {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes login-from-left {
+  from { opacity: 0; transform: translateX(-20px); }
+  to { opacity: 1; transform: none; }
+}
+.login-rise { animation: login-rise 0.35s ease-out both; }
+.login-grow { animation: login-grow 0.35s ease-out both; }
+.login-pop { animation: login-pop 0.25s ease-out both; }
+.login-fade { animation: login-fade 0.2s ease-out both; }
+.login-from-right { animation: login-from-right 0.2s ease-out both; }
+.login-from-left { animation: login-from-left 0.2s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .login-rise, .login-grow, .login-pop, .login-fade, .login-from-right, .login-from-left { animation: none; }
+}

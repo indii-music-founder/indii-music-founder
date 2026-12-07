@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "0aca84f9b0315930ea990043a4924e46ffa32f553c596f9e3fd6ee5842c27289",
+  "sourceDigest": "f9a4154753d535001302635eec1cdab3191620ff367515500f5d09917c2f5b69",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
   "dynamicOverlayRule": "At runtime, merge only tools actually exposed by the current host. Session tools inherit active authority and require the same contract checks.",
   "counts": {
     "certified": 38,
-    "conditional": 77,
-    "quarantined": 103,
+    "conditional": 79,
+    "quarantined": 105,
     "deprecated": 1
   },
   "capabilities": [
@@ -757,6 +757,36 @@
       "conflicts": []
     },
     {
+      "id": "script:npm:check:e2e-shards",
+      "name": "npm run check:e2e-shards",
+      "kind": "script",
+      "registry": "package.json",
+      "path": "package.json",
+      "mutable": true,
+      "available": true,
+      "description": "node --test scripts/e2e-shard.test.mjs",
+      "descriptionHash": "2f428ebda210143ceb4ffd42e84fd5383e7dc348b24e9d64d633e479ba51b055",
+      "contentHash": "1737eb73bf77756ecb797784beac72bf0fbe3f857ec85230a99067561c6fad8a",
+      "state": "quarantined",
+      "authority": "local-execution",
+      "prerequisites": [
+        "Dependencies are installed",
+        "The script exists in package.json"
+      ],
+      "outputs": [
+        "Process exit code and script output"
+      ],
+      "verification": [
+        "Require exit code zero and inspect the relevant result"
+      ],
+      "failure": "Report the first logged root cause; do not mutate unrelated files.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Re-run only when the script is documented as repeat-safe.",
+      "authenticity": "Local command success is local evidence only.",
+      "reason": "Package script has not been explicitly reviewed for automatic routing.",
+      "conflicts": []
+    },
+    {
       "id": "script:npm:check:file-size",
       "name": "npm run check:file-size",
       "kind": "script",
@@ -764,9 +794,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "node --test scripts/check-file-size-budget.test.mjs && node scripts/check-file-size-budget.mjs",
-      "descriptionHash": "0171853b890e01587dc0f595b5fee0a3ee8c7d5dcbce60eafcfcf0c97bb90412",
-      "contentHash": "f806c943c7b7402e98d2ca6ee330fa77c93015e4437672773173a9da25ef2722",
+      "description": "node --test scripts/check-file-size-budget.test.mjs scripts/codemods/split-module.test.mjs && node scripts/check-file-size-budget.mjs",
+      "descriptionHash": "c678da8b198707cb8b6401eb52cb95691be370ccbc6a84a2c4a85db347e565be",
+      "contentHash": "fecac2ebfc9a9e44d37733b0c335b79b59aa1a799e68d3a3f228fc8f821dac45",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [
@@ -947,6 +977,36 @@
       "description": "node scripts/verify-soc2-controls.mjs",
       "descriptionHash": "a1a1b450e9d1bb09ae32656f6895f9edc717d4828309e2728eaf7d5dfa2fd23b",
       "contentHash": "34805fd71911b701123c8e8d93d5a1b3b19e2b47d9be07f7331ba0d8b5f1824d",
+      "state": "quarantined",
+      "authority": "local-execution",
+      "prerequisites": [
+        "Dependencies are installed",
+        "The script exists in package.json"
+      ],
+      "outputs": [
+        "Process exit code and script output"
+      ],
+      "verification": [
+        "Require exit code zero and inspect the relevant result"
+      ],
+      "failure": "Report the first logged root cause; do not mutate unrelated files.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Re-run only when the script is documented as repeat-safe.",
+      "authenticity": "Local command success is local evidence only.",
+      "reason": "Package script has not been explicitly reviewed for automatic routing.",
+      "conflicts": []
+    },
+    {
+      "id": "script:npm:check:stable-chunks",
+      "name": "npm run check:stable-chunks",
+      "kind": "script",
+      "registry": "package.json",
+      "path": "package.json",
+      "mutable": true,
+      "available": true,
+      "description": "node --test scripts/stable-chunks.test.mjs scripts/import-map-chunks.test.mjs scripts/importmap-csp.test.mjs",
+      "descriptionHash": "edc1194e10f2652d7ab675470ee7dbd26b7b9389484f9bebf2ae2132aec93606",
+      "contentHash": "1efd1f6a45d75977bc94228d26cf0c0646458f0deed78368b71f7e1367afc9e3",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [
@@ -1153,9 +1213,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "npm run repo:assert-canonical && npm run preflight:prod && electron-vite build && firebase deploy --only hosting:app",
-      "descriptionHash": "675cedc8b7c7e25da17ed3b100b8b2526cf5d5395d3f5a0ef838d10f3783bb46",
-      "contentHash": "7442e0ff83fb7f3d290ffdca231d76c18926549ef5f373fe7245404573f830d4",
+      "description": "npm run repo:assert-canonical && npm run preflight:prod && electron-vite build && node scripts/normalize-hosted-entry-assets.mjs dist/renderer/index.html && node scripts/importmap-csp.mjs dist/renderer/index.html && firebase deploy --only hosting:app",
+      "descriptionHash": "c149cdd360cad643c9c17c011ac9275adc10e6229402766d93f3b87cf967b03d",
+      "contentHash": "41fed4909b7761ea75127858dc4e040dc6dcb6bb677e2c41f1778e85e59637cb",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [
@@ -1183,9 +1243,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "npm run repo:assert-canonical && npm run preflight:prod && npm run build && npm run build:firebase && npm run build:landing && firebase deploy",
-      "descriptionHash": "f20b624c6c8045e2c8b09456ea2565fad918c7bd9eb7cdf60c16bc7bc396b535",
-      "contentHash": "5306d6a6052f38a97294bdfac613ee20bcf040eaa7d4cb1a537593a52789d8b5",
+      "description": "npm run repo:assert-canonical && npm run preflight:prod && npm run build && npm run build:firebase && npm run build:landing && node scripts/normalize-hosted-entry-assets.mjs dist/renderer/index.html && node scripts/importmap-csp.mjs dist/renderer/index.html && firebase deploy",
+      "descriptionHash": "feb5d4a3411efe703fb424dc2b9936d3d760581a39875e4ac142df32801e829c",
+      "contentHash": "a2c5a31d2942fd5d1095bd2dead685e5f2b5faefb9ece0fa3f661a129f15b372",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [
@@ -1715,9 +1775,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "npm run check:brace-resolution && npm run check:grpc-resolution && npm run check:test-quality && npm run validate:ci-node-runtime && npm run check:arcjet-inventory && npm run validate:mainline-workflows && npm run validate:capabilities && npm run check:functions && npm run check:deploy-guards && npm run security:frontend-api-boundary && npm run security:vertex-only && npm run security:vertex-routing && npm run check:workflow-exits && npm run check:user-copy && npm run check:file-size && npm run check:typecheck-projects && eslint packages/main/src packages/renderer/src packages/shared/src packages/firebase/src packages/landing/src packages/sdk/src && eslint --config packages/admin-dashboard/eslint.config.js packages/admin-dashboard/src packages/admin-dashboard/server.ts",
-      "descriptionHash": "774e57576ae899b29892d0973c04e3057d90c5a72a53c1d560804a60af40949f",
-      "contentHash": "8443db9824fdfaf9e1c0b7299d34eaa594875a1ade7f85d4d517442353f2440b",
+      "description": "npm run check:brace-resolution && npm run check:e2e-shards && npm run check:stable-chunks && npm run check:grpc-resolution && npm run check:test-quality && npm run validate:ci-node-runtime && npm run check:arcjet-inventory && npm run validate:mainline-workflows && npm run validate:capabilities && npm run check:functions && npm run check:deploy-guards && npm run security:frontend-api-boundary && npm run security:vertex-only && npm run security:vertex-routing && npm run check:workflow-exits && npm run check:user-copy && npm run check:file-size && npm run check:typecheck-projects && eslint packages/main/src packages/renderer/src packages/shared/src packages/firebase/src packages/landing/src packages/sdk/src && eslint --config packages/admin-dashboard/eslint.config.js packages/admin-dashboard/src packages/admin-dashboard/server.ts",
+      "descriptionHash": "81e24cab57de3c001d4717e2d0bdeab76e7051103622b792b9105546e3a2b1e6",
+      "contentHash": "bf8569d9300d5d2d390a7c19b212eeb910396a9835484c1df0391b31e5db95ec",
       "state": "certified",
       "authority": "local-execution",
       "prerequisites": [
@@ -2221,9 +2281,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "vitest",
-      "descriptionHash": "a9127f3d34365221cd20a3b712012600645aed15172d49c939fe39ebbb0474e5",
-      "contentHash": "14c0523d23aa54eb71fdfa001043d388205edd7f0a9666150481229ebbed4fdf",
+      "description": "node scripts/vitest-run.mjs",
+      "descriptionHash": "8a5b528ec4f4bde6d26727f4b4abb7c4593c750fd00ecbf0698ab0ef0eff8052",
+      "contentHash": "bd4d1ae500a7640b696f032c7d20eb0b5bcebdd31560357c7d3cf8d00bc41a40",
       "state": "certified",
       "authority": "local-execution",
       "prerequisites": [
@@ -2340,9 +2400,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "vitest --run",
-      "descriptionHash": "4427d027ddafaf82fdaae1f9069ae681551b21359aeaa68de4f92bcfb8610bc2",
-      "contentHash": "a08bb417509d3c5877de2dbc47a2c6347e719c5319fa7867fefb6767bb18244b",
+      "description": "node scripts/vitest-run.mjs --run",
+      "descriptionHash": "3cbf6a58ae38b82db2cee554104b70cdfa2bb523040387a01829d553becc3e41",
+      "contentHash": "e216025c6280436840cee45e7738233dd1ac172619133b07a8f9602a171d21aa",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [
@@ -3604,6 +3664,34 @@
       ],
       "verification": [
         "The prompt matches the selected asset mode and supplied references"
+      ],
+      "failure": "Stop after bounded retries and return the useful error plus a safe fallback.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Re-read current state before repeating; never duplicate external writes.",
+      "authenticity": "Do not promote mocks, fixtures, or local structure into a live claim.",
+      "conflicts": []
+    },
+    {
+      "id": "skill:owned:lean",
+      "name": "lean",
+      "kind": "skill",
+      "registry": ".agent/skills",
+      "path": ".agent/skills/lean/SKILL.md",
+      "mutable": true,
+      "available": true,
+      "description": "Run Lean, the measured speed and dead-weight loop, to make tests, CI, page downloads or startup faster, or to remove unreached code, broken scripts and test-state leaks. Use for /lean or a request to speed something up or slim it down.",
+      "descriptionHash": "6ea44337deb77bd1a2d66337c41a07d524f94ed6e6f16f1dfc3e8c792b6fa95f",
+      "contentHash": "40d0a147244f30b8b1d5d8dc2ef44f2564d33755ae4e866cfc006e4bbff036fa",
+      "state": "conditional",
+      "authority": "inherits-active-request",
+      "prerequisites": [
+        "The request matches Lean and the canonical /lean workflow is available"
+      ],
+      "outputs": [
+        "The skill-defined artifact, result, or evidence"
+      ],
+      "verification": [
+        "The adapter loads workflow:lean and follows its measurement and evidence requirements"
       ],
       "failure": "Stop after bounded retries and return the useful error plus a safe fallback.",
       "fallback": "workflow:skill-skill",
@@ -6237,6 +6325,36 @@
       "conflicts": []
     },
     {
+      "id": "workflow:lean",
+      "name": "lean",
+      "kind": "workflow",
+      "registry": ".agent/workflows",
+      "path": ".agent/workflows/lean.md",
+      "mutable": true,
+      "available": true,
+      "description": "Lean — measured speed and dead-weight loop. Makes the app, its tests and its CI faster and lighter by measuring the real system, removing the biggest real cost one verifiable unit at a time, re-measuring, and recording numbers. Decides by what is best for users. Portable across Claude, Codex, and Gemini Antigravity.",
+      "descriptionHash": "7f687a4c4a1c08ae969175f9212fec587eb367531f414ba6ee0fbf58711ffb8a",
+      "contentHash": "15399eaeaafc633aecb782536906a6d6c85395132ead2054947270b83d8ae2ac",
+      "state": "conditional",
+      "authority": "inherits-active-request",
+      "prerequisites": [
+        "A speed, size or dead-weight target is named or chosen by measured cost",
+        "branch-safety.md and ERROR_LEDGER.md have been read"
+      ],
+      "outputs": [
+        "The workflow-defined result and its decisive evidence"
+      ],
+      "verification": [
+        "A measured baseline and a re-measurement on the real system cite run ids or builds; modelled figures are labelled",
+        "No test is skipped, disabled or quarantined, and deletions are confirmed unreached by every entry point"
+      ],
+      "failure": "Stop after bounded retries, report the exact blocker, and use a certified fallback.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Reassess repository and external state before repeating.",
+      "authenticity": "Classify structural, simulated, local-real, and production-real evidence separately.",
+      "conflicts": []
+    },
+    {
       "id": "workflow:mega",
       "name": "mega",
       "kind": "workflow",
@@ -6632,7 +6750,7 @@
       "available": true,
       "description": "Human-facing index of indii slash workflows. The generated capability catalog owns health, authority, availability, and automatic-selection state.",
       "descriptionHash": "d8b9d6ac930b9110ffb76b3e8ae4e2e9a897f762c8839c9fb08d2f6ad9294fe3",
-      "contentHash": "5ab43a39be233a0569f2c6a18ea262c88c524479cd2224d4dc9f0233b053a975",
+      "contentHash": "60e92125e46035371b7fa3a2a62bf9eb732f162bf9c7e1df0c92e3ce54a494e6",
       "state": "certified",
       "authority": "read-only-index",
       "prerequisites": [

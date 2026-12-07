@@ -62,7 +62,6 @@ test.describe('Conductor → Specialist consult (live UI)', () => {
         // The global CommandBar is no longer mounted (nothing imports it); the prompt
         // lives in the agent module's Chat tab, as in agent-flows.spec.ts.
         await page.goto('/agent', { waitUntil: 'domcontentloaded' });
-        await page.locator('[data-testid="dev-bypass-button"]').click({ timeout: 10_000 }).catch(() => { });
         await page.locator('[data-testid="agent-tab-chat"]').click();
         const input = page.locator('[data-testid="agent-content-chat"]').getByTestId('main-prompt-input');
         await expect(input).toBeVisible({ timeout: 30_000 });

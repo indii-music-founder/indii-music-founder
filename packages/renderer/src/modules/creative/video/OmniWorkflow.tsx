@@ -1,18 +1,16 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     Video, Film, Shield, Sliders, Play,
-    Sparkles, RefreshCw, Upload, Image, Eye,
-    Sparkle, Info, Download, Plus, Trash2, X
+    Sparkles, RefreshCw, Upload, Image,
+    Sparkle, Info, Download
 } from 'lucide-react';
 import { useStore, type StoreState } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '@/core/context/ToastContext';
 import { CostControlService } from '@/services/billing/CostControlService';
 import { httpsCallable } from 'firebase/functions';
-import { getDownloadURL, ref } from 'firebase/storage';
-import { auth, functions, storage } from '@/services/firebase';
+import { auth, functions } from '@/services/firebase';
 import { CreativeStorageService } from '@/services/creative/CreativeStorageService';
 import { materializeVideoFrameForHandoff } from '@/services/creative/CreativeMediaHandoffService';
 import { creativeAssetPayloadToHistoryItem, readCreativeAssetDrag } from '@/services/creative/CreativeAssetDragService';
@@ -20,236 +18,16 @@ import { resolveStorageUri } from '@/services/storage/storageUri';
 import { normalizeVideoAspectRatio } from '@/services/video/videoAspectRatio';
 import { GenerateOmniRemixSchema } from '@indii/shared';
 import { downloadAsset } from '@/utils/download';
-import { z } from 'zod';
 // ISSUE-1440: shared single-open disclosure primitive for controller secondaries.
 import SectionCard from '@/components/ui/SectionCard';
-
-interface StoryboardFrame {
-    id: string;
-    timestamp: number;
-    previewUrl?: string;
-    referenceUri?: string;
-    prompt: string;
-}
-
-interface Joint {
-    id: string;
-    x: number;
-    y: number;
-    label: string;
-}
-
-interface ReferenceMedia {
-    uri: string;
-    label: string;
-}
-
-type OmniTask = 'text_to_video' | 'image_to_video' | 'reference_to_video' | 'edit' | 'extend';
-type OmniResolution = '360p' | '720p' | '1080p' | '4k';
-
-const OmniGatewayResponseSchema = z.object({
-    jobId: z.string().trim().min(1),
-    resultUri: z.string().startsWith('gs://'),
-    interactionId: z.string().trim().min(1),
-    task: z.enum(['text_to_video', 'image_to_video', 'reference_to_video', 'edit', 'extend']),
-    synthIdApplied: z.literal(true),
-});
-
-const OMNI_TASKS: Array<{ value: OmniTask; label: string; description: string }> = [
-    { value: 'text_to_video', label: 'Text to video', description: 'Generate from the prompt and storyboard.' },
-    { value: 'image_to_video', label: 'Image to video', description: 'Animate the first image; use any others as references.' },
-    { value: 'reference_to_video', label: 'Reference to video', description: 'Guide subjects and style with up to eight images and three short video clips.' },
-    { value: 'edit', label: 'Edit video', description: 'Edit an uploaded clip or continue the last Omni result.' },
-    { value: 'extend', label: 'Extend video', description: 'Append a seamless 10-second continuation, up to 40 seconds total.' },
-];
-
-interface Bone {
-    from: string;
-    to: string;
-}
-
-type CallableError = {
-    code?: unknown;
-    message?: unknown;
-    details?: unknown;
-};
-
-function callableErrorMessage(error: unknown): string {
-    const err = error as CallableError;
-    const details = err?.details;
-    if (details && typeof details === 'object') {
-        const cause = (details as Record<string, unknown>).cause;
-        if (typeof cause === 'string') return cause;
-    }
-    if (error instanceof Error && error.message) return error.message;
-    if (typeof err?.message === 'string') return err.message;
-    return 'Omni remix failed.';
-}
-
-async function resolveStorageUrl(uri: string): Promise<string> {
-    if (!uri.startsWith('gs://')) return uri;
-    const bucketPath = uri.split('/').slice(3).join('/');
-    return getDownloadURL(ref(storage, bucketPath));
-}
-
-// Visual performance skeletal presets
-const POSE_COORDINATES: Record<string, { joints: Joint[], bones: Bone[] }> = {
-    guitar_solo: {
-        joints: [
-            { id: 'head', x: 50, y: 15, label: 'Head' },
-            { id: 'neck', x: 50, y: 22, label: 'Neck' },
-            { id: 'l_shoulder', x: 42, y: 25, label: 'Left Shoulder' },
-            { id: 'r_shoulder', x: 58, y: 25, label: 'Right Shoulder' },
-            { id: 'l_elbow', x: 35, y: 38, label: 'Left Elbow' },
-            { id: 'r_elbow', x: 65, y: 35, label: 'Right Elbow' },
-            { id: 'l_wrist', x: 45, y: 45, label: 'Left Wrist' },
-            { id: 'r_wrist', x: 72, y: 28, label: 'Right Wrist' },
-            { id: 'hip', x: 50, y: 55, label: 'Hip' },
-            { id: 'l_knee', x: 44, y: 72, label: 'Left Knee' },
-            { id: 'r_knee', x: 56, y: 75, label: 'Right Knee' },
-            { id: 'l_ankle', x: 42, y: 90, label: 'Left Ankle' },
-            { id: 'r_ankle', x: 58, y: 92, label: 'Right Ankle' }
-        ],
-        bones: [
-            { from: 'head', to: 'neck' },
-            { from: 'neck', to: 'l_shoulder' },
-            { from: 'neck', to: 'r_shoulder' },
-            { from: 'l_shoulder', to: 'l_elbow' },
-            { from: 'l_elbow', to: 'l_wrist' },
-            { from: 'r_shoulder', to: 'r_elbow' },
-            { from: 'r_elbow', to: 'r_wrist' },
-            { from: 'neck', to: 'hip' },
-            { from: 'hip', to: 'l_knee' },
-            { from: 'l_knee', to: 'l_ankle' },
-            { from: 'hip', to: 'r_knee' },
-            { from: 'r_knee', to: 'r_ankle' }
-        ]
-    },
-    mic_stand_lean: {
-        joints: [
-            { id: 'head', x: 46, y: 13, label: 'Head' },
-            { id: 'neck', x: 47, y: 20, label: 'Neck' },
-            { id: 'l_shoulder', x: 38, y: 23, label: 'Left Shoulder' },
-            { id: 'r_shoulder', x: 54, y: 23, label: 'Right Shoulder' },
-            { id: 'l_elbow', x: 32, y: 35, label: 'Left Elbow' },
-            { id: 'r_elbow', x: 52, y: 15, label: 'Right Elbow' },
-            { id: 'l_wrist', x: 36, y: 48, label: 'Left Wrist' },
-            { id: 'r_wrist', x: 48, y: 10, label: 'Right Wrist' },
-            { id: 'hip', x: 48, y: 53, label: 'Hip' },
-            { id: 'l_knee', x: 40, y: 70, label: 'Left Knee' },
-            { id: 'r_knee', x: 52, y: 72, label: 'Right Knee' },
-            { id: 'l_ankle', x: 38, y: 88, label: 'Left Ankle' },
-            { id: 'r_ankle', x: 54, y: 90, label: 'Right Ankle' }
-        ],
-        bones: [
-            { from: 'head', to: 'neck' },
-            { from: 'neck', to: 'l_shoulder' },
-            { from: 'neck', to: 'r_shoulder' },
-            { from: 'l_shoulder', to: 'l_elbow' },
-            { from: 'l_elbow', to: 'l_wrist' },
-            { from: 'r_shoulder', to: 'r_elbow' },
-            { from: 'r_elbow', to: 'r_wrist' },
-            { from: 'neck', to: 'hip' },
-            { from: 'hip', to: 'l_knee' },
-            { from: 'l_knee', to: 'l_ankle' },
-            { from: 'hip', to: 'r_knee' },
-            { from: 'r_knee', to: 'r_ankle' }
-        ]
-    },
-    dj_stance: {
-        joints: [
-            { id: 'head', x: 50, y: 18, label: 'Head' },
-            { id: 'neck', x: 50, y: 25, label: 'Neck' },
-            { id: 'l_shoulder', x: 40, y: 28, label: 'Left Shoulder' },
-            { id: 'r_shoulder', x: 60, y: 28, label: 'Right Shoulder' },
-            { id: 'l_elbow', x: 32, y: 42, label: 'Left Elbow' },
-            { id: 'r_elbow', x: 68, y: 42, label: 'Right Elbow' },
-            { id: 'l_wrist', x: 42, y: 55, label: 'Left Wrist' },
-            { id: 'r_wrist', x: 58, y: 55, label: 'Right Wrist' },
-            { id: 'hip', x: 50, y: 60, label: 'Hip' },
-            { id: 'l_knee', x: 45, y: 76, label: 'Left Knee' },
-            { id: 'r_knee', x: 55, y: 76, label: 'Right Knee' },
-            { id: 'l_ankle', x: 42, y: 92, label: 'Left Ankle' },
-            { id: 'r_ankle', x: 58, y: 92, label: 'Right Ankle' }
-        ],
-        bones: [
-            { from: 'head', to: 'neck' },
-            { from: 'neck', to: 'l_shoulder' },
-            { from: 'neck', to: 'r_shoulder' },
-            { from: 'l_shoulder', to: 'l_elbow' },
-            { from: 'l_elbow', to: 'l_wrist' },
-            { from: 'r_shoulder', to: 'r_elbow' },
-            { from: 'r_elbow', to: 'r_wrist' },
-            { from: 'neck', to: 'hip' },
-            { from: 'hip', to: 'l_knee' },
-            { from: 'l_knee', to: 'l_ankle' },
-            { from: 'hip', to: 'r_knee' },
-            { from: 'r_knee', to: 'r_ankle' }
-        ]
-    },
-    vocal_belting: {
-        joints: [
-            { id: 'head', x: 50, y: 12, label: 'Head' },
-            { id: 'neck', x: 50, y: 20, label: 'Neck' },
-            { id: 'l_shoulder', x: 38, y: 24, label: 'Left Shoulder' },
-            { id: 'r_shoulder', x: 62, y: 24, label: 'Right Shoulder' },
-            { id: 'l_elbow', x: 30, y: 38, label: 'Left Elbow' },
-            { id: 'r_elbow', x: 70, y: 38, label: 'Right Elbow' },
-            { id: 'l_wrist', x: 26, y: 24, label: 'Left Wrist' },
-            { id: 'r_wrist', x: 74, y: 24, label: 'Right Wrist' },
-            { id: 'hip', x: 50, y: 56, label: 'Hip' },
-            { id: 'l_knee', x: 42, y: 74, label: 'Left Knee' },
-            { id: 'r_knee', x: 58, y: 74, label: 'Right Knee' },
-            { id: 'l_ankle', x: 40, y: 92, label: 'Left Ankle' },
-            { id: 'r_ankle', x: 60, y: 92, label: 'Right Ankle' }
-        ],
-        bones: [
-            { from: 'head', to: 'neck' },
-            { from: 'neck', to: 'l_shoulder' },
-            { from: 'neck', to: 'r_shoulder' },
-            { from: 'l_shoulder', to: 'l_elbow' },
-            { from: 'l_elbow', to: 'l_wrist' },
-            { from: 'r_shoulder', to: 'r_elbow' },
-            { from: 'r_elbow', to: 'r_wrist' },
-            { from: 'neck', to: 'hip' },
-            { from: 'hip', to: 'l_knee' },
-            { from: 'l_knee', to: 'l_ankle' },
-            { from: 'hip', to: 'r_knee' },
-            { from: 'r_knee', to: 'r_ankle' }
-        ]
-    },
-    t_pose: {
-        joints: [
-            { id: 'head', x: 50, y: 15, label: 'Head' },
-            { id: 'neck', x: 50, y: 22, label: 'Neck' },
-            { id: 'l_shoulder', x: 36, y: 25, label: 'Left Shoulder' },
-            { id: 'r_shoulder', x: 64, y: 25, label: 'Right Shoulder' },
-            { id: 'l_elbow', x: 22, y: 25, label: 'Left Elbow' },
-            { id: 'r_elbow', x: 78, y: 25, label: 'Right Elbow' },
-            { id: 'l_wrist', x: 8, y: 25, label: 'Left Wrist' },
-            { id: 'r_wrist', x: 92, y: 25, label: 'Right Wrist' },
-            { id: 'hip', x: 50, y: 54, label: 'Hip' },
-            { id: 'l_knee', x: 44, y: 72, label: 'Left Knee' },
-            { id: 'r_knee', x: 56, y: 72, label: 'Right Knee' },
-            { id: 'l_ankle', x: 44, y: 92, label: 'Left Ankle' },
-            { id: 'r_ankle', x: 56, y: 92, label: 'Right Ankle' }
-        ],
-        bones: [
-            { from: 'head', to: 'neck' },
-            { from: 'neck', to: 'l_shoulder' },
-            { from: 'neck', to: 'r_shoulder' },
-            { from: 'l_shoulder', to: 'l_elbow' },
-            { from: 'l_elbow', to: 'l_wrist' },
-            { from: 'r_shoulder', to: 'r_elbow' },
-            { from: 'r_elbow', to: 'r_wrist' },
-            { from: 'neck', to: 'hip' },
-            { from: 'hip', to: 'l_knee' },
-            { from: 'l_knee', to: 'l_ankle' },
-            { from: 'hip', to: 'r_knee' },
-            { from: 'r_knee', to: 'r_ankle' }
-        ]
-    }
-};
+import { OMNI_TASKS, OmniGatewayResponseSchema, POSE_COORDINATES, callableErrorMessage, resolveStorageUrl, uploadOmniReferences, type OmniResolution, type OmniTask, type ReferenceMedia, type StoryboardFrame } from '@/modules/creative/video/omniWorkflowModel';
+import { OmniAddFrameModal } from '@/modules/creative/video/components/OmniAddFrameModal';
+import { OmniLyricOverlay } from '@/modules/creative/video/components/OmniLyricOverlay';
+import { OmniMotionCard } from '@/modules/creative/video/components/OmniMotionCard';
+import { OmniTaskSettings } from '@/modules/creative/video/components/OmniTaskSettings';
+import { OmniPoseGuide } from '@/modules/creative/video/components/OmniPoseGuide';
+import { OmniStoryboardStrip } from '@/modules/creative/video/components/OmniStoryboardStrip';
+import { OmniReferencesCard } from '@/modules/creative/video/components/OmniReferencesCard';
 
 export default function OmniWorkflow() {
     const toast = useToast();
@@ -463,12 +241,7 @@ export default function OmniWorkflow() {
         const files = Array.from(e.target.files ?? []).slice(0, Math.max(0, 8 - referenceMedia.length));
         if (files.length === 0) return;
         try {
-            const userId = auth.currentUser?.uid;
-            if (!userId) throw new Error('User must be authenticated to upload reference images.');
-            const uploaded = await Promise.all(files.map(async file => ({
-                uri: await CreativeStorageService.uploadReferenceMedia(userId, file, 'image'),
-                label: file.name,
-            })));
+            const uploaded = await uploadOmniReferences(files, 'image', 'User must be authenticated to upload reference images.');
             setReferenceMedia(prev => [...prev, ...uploaded].slice(0, 8));
             if (omniTask === 'text_to_video' || omniTask === 'edit') setOmniTask('reference_to_video');
             toast.success(`Loaded ${uploaded.length} visual reference${uploaded.length === 1 ? '' : 's'}.`);
@@ -483,12 +256,7 @@ export default function OmniWorkflow() {
         const files = Array.from(e.target.files ?? []).slice(0, Math.max(0, 3 - referenceVideos.length));
         if (files.length === 0) return;
         try {
-            const userId = auth.currentUser?.uid;
-            if (!userId) throw new Error('Sign in before uploading reference clips.');
-            const uploaded = await Promise.all(files.map(async file => ({
-                uri: await CreativeStorageService.uploadReferenceMedia(userId, file, 'video'),
-                label: file.name,
-            })));
+            const uploaded = await uploadOmniReferences(files, 'video', 'Sign in before uploading reference clips.');
             setReferenceVideos(previous => [...previous, ...uploaded].slice(0, 3));
             if (omniTask === 'text_to_video') setOmniTask('reference_to_video');
             toast.success(`Loaded ${uploaded.length} video reference${uploaded.length === 1 ? '' : 's'}.`);
@@ -977,19 +745,7 @@ export default function OmniWorkflow() {
                             )}
 
                             {/* Dynamic Kinetic Lyric Typography Preview Layer */}
-                            {studioControls.lyricsText && (
-                                <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-20 text-center select-none max-w-lg px-6 py-3 rounded-xl backdrop-blur-md border border-white/10 shadow-2xl bg-black/60">
-                                    <p className={`text-base font-bold tracking-wide transition-all ${
-                                        studioControls.typographyStyle === 'cyberpunk' ? 'font-mono text-green-400 uppercase tracking-widest animate-pulse' :
-                                        studioControls.typographyStyle === 'kinetic-neon' ? 'font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 uppercase' :
-                                        studioControls.typographyStyle === 'liquid-gold' ? 'font-serif italic text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-200 drop-shadow-md' :
-                                        'font-sans text-white font-medium tracking-normal'
-                                    }`}>
-                                        {studioControls.lyricsText}
-                                    </p>
-                                    <span className="text-[7px] text-gray-500 font-mono block mt-1 uppercase tracking-widest">{studioControls.typographyStyle} OVERLAY</span>
-                                </div>
-                            )}
+                            {studioControls.lyricsText && <OmniLyricOverlay text={studioControls.lyricsText} typographyStyle={studioControls.typographyStyle} />}
 
                             <div className="absolute bottom-6 right-6 flex gap-2 z-20">
                                 <button
@@ -1054,66 +810,11 @@ export default function OmniWorkflow() {
                             </div>
 
                             {/* Dynamic Kinetic Lyric Typography Preview Layer (on base reference) */}
-                            {studioControls.lyricsText && (
-                                <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-20 text-center select-none max-w-lg px-6 py-3 rounded-xl backdrop-blur-md border border-white/10 shadow-2xl bg-black/60">
-                                    <p className={`text-base font-bold tracking-wide transition-all ${
-                                        studioControls.typographyStyle === 'cyberpunk' ? 'font-mono text-green-400 uppercase tracking-widest animate-pulse' :
-                                        studioControls.typographyStyle === 'kinetic-neon' ? 'font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 uppercase' :
-                                        studioControls.typographyStyle === 'liquid-gold' ? 'font-serif italic text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-200 drop-shadow-md' :
-                                        'font-sans text-white font-medium tracking-normal'
-                                    }`}>
-                                        {studioControls.lyricsText}
-                                    </p>
-                                    <span className="text-[7px] text-gray-500 font-mono block mt-1 uppercase tracking-widest">{studioControls.typographyStyle} OVERLAY</span>
-                                </div>
-                            )}
+                            {studioControls.lyricsText && <OmniLyricOverlay text={studioControls.lyricsText} typographyStyle={studioControls.typographyStyle} />}
                             
                             {/* User-selected pose guide; this is not a detected source pose. */}
                             {studioControls.characterXRay && (
-                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                    {/* Skeletal Pose Presets Wireframe Canvas */}
-                                    <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-                                        <g stroke={visualizerColor} strokeWidth="1.5" opacity="0.8" strokeLinecap="round">
-                                            {activePosePreset.bones.map((bone, idx) => {
-                                                const fromJoint = activePosePreset.joints.find(j => j.id === bone.from);
-                                                const toJoint = activePosePreset.joints.find(j => j.id === bone.to);
-                                                if (!fromJoint || !toJoint) return null;
-                                                return (
-                                                    <line 
-                                                        key={`bone-${idx}`} 
-                                                        x1={fromJoint.x} 
-                                                        y1={fromJoint.y} 
-                                                        x2={toJoint.x} 
-                                                        y2={toJoint.y} 
-                                                    />
-                                                );
-                                            })}
-                                        </g>
-                                        <g>
-                                            {activePosePreset.joints.map((joint) => (
-                                                <circle 
-                                                    key={`joint-${joint.id}`}
-                                                    cx={joint.x}
-                                                    cy={joint.y}
-                                                    r="2"
-                                                    fill="#10B981"
-                                                    stroke="#FFFFFF"
-                                                    strokeWidth="0.5"
-                                                    className="animate-pulse"
-                                                    style={{ filter: `drop-shadow(0 0 4px ${visualizerColor})` }}
-                                                />
-                                            ))}
-                                        </g>
-                                    </svg>
-                                    <motion.div 
-                                        initial={{ opacity: 0.3 }}
-                                        animate={{ opacity: [0.3, 0.7, 0.3] }}
-                                        transition={{ duration: 3, repeat: Infinity }}
-                                        className="text-[10px] font-mono text-emerald-400 uppercase font-bold px-3 py-1.5 bg-black/85 rounded-lg border border-emerald-500/30 flex items-center gap-1.5 shadow-xl shadow-emerald-950/20 z-10 self-center"
-                                    >
-                                        <Eye size={12} className="animate-pulse text-emerald-400" /> Pose guide: {studioControls.activePosePreset.replace('_', ' ')}
-                                    </motion.div>
-                                </div>
+                                <OmniPoseGuide pose={activePosePreset} color={visualizerColor} presetName={studioControls.activePosePreset} />
                             )}
 
                             <div className="absolute top-4 right-4 z-20 pointer-events-none max-w-[50%]">
@@ -1150,58 +851,13 @@ export default function OmniWorkflow() {
                 </div>
 
                 {/* Bottom Storyboard Panel */}
-                <div className="h-48 mt-6 border-t border-white/5 pt-4 flex flex-col gap-2 shrink-0">
-                    <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider font-mono">Omni Timecode Storyboard (sent to generation)</span>
-                        <div className="flex items-center gap-2">
-                            <span className="text-[9px] text-gray-400 uppercase font-mono tracking-widest">{storyboard.length} Scenes Planned</span>
-                            <button
-                                onClick={() => setIsAddingFrame(true)}
-                                className="flex items-center gap-1 px-2 py-1 bg-white hover:bg-gray-200 text-black text-[9px] font-bold uppercase font-mono tracking-wider rounded transition-colors"
-                            >
-                                <Plus size={10} /> Add Frame
-                            </button>
-                        </div>
-                    </div>
-                    <div className="flex-1 flex gap-4 overflow-x-auto pb-2 custom-scrollbar">
-                        {storyboard.length === 0 && (
-                            <div className="w-full h-full flex items-center justify-center text-[10px] text-gray-500 uppercase tracking-widest border border-dashed border-white/10 rounded-xl">
-                                No storyboard frames yet
-                            </div>
-                        )}
-                        {storyboard.map((frame, i) => (
-                            <motion.div 
-                                key={frame.id} 
-                                whileHover={{ y: -2, borderColor: 'rgba(147, 51, 234, 0.4)' }}
-                                onClick={() => setActiveFrameIndex(i)}
-                                className={`w-52 bg-white/[0.03] rounded-xl border p-2 flex flex-col justify-between shrink-0 relative cursor-pointer transition-all ${
-                                    activeFrameIndex === i ? 'border-green-500 shadow-[0_0_15px_rgba(147,51,234,0.15)] bg-green-500/[0.02]' : 'border-white/10'
-                                }`}
-                            >
-                                <div className="h-24 bg-black rounded-lg flex items-center justify-center overflow-hidden border border-white/5 relative">
-                                    {frame.previewUrl ? (
-                                        <img src={frame.previewUrl} alt={frame.prompt} className="w-full h-full object-cover opacity-80" />
-                                    ) : (
-                                        <div className="px-3 text-center text-[9px] text-gray-500 uppercase tracking-wider">
-                                            Prompt only
-                                        </div>
-                                    )}
-                                    <div className="absolute top-2 left-2 px-1.5 py-0.5 bg-black/75 rounded text-[8px] font-mono text-green-300 border border-white/10">
-                                        Frame {i + 1} ({frame.timestamp}s)
-                                    </div>
-                                    <button 
-                                        onClick={(e) => handleDeleteFrame(frame.id, e)}
-                                        className="absolute top-2 right-2 p-1 bg-black/70 hover:bg-red-500/85 hover:text-white text-gray-400 border border-white/10 rounded-md transition-colors"
-                                        title="Delete Frame"
-                                    >
-                                        <Trash2 size={10} />
-                                    </button>
-                                </div>
-                                <span className="text-[9px] text-gray-400 line-clamp-2 mt-1.5 select-text leading-relaxed font-mono font-medium">{frame.prompt}</span>
-                            </motion.div>
-                        ))}
-                    </div>
-                </div>
+                <OmniStoryboardStrip
+                    storyboard={storyboard}
+                    activeFrameIndex={activeFrameIndex}
+                    setActiveFrameIndex={setActiveFrameIndex}
+                    onAddFrame={() => setIsAddingFrame(true)}
+                    handleDeleteFrame={handleDeleteFrame}
+                />
             </div>
 
             {/* Right Panel: Omni Controller & Dubbing */}
@@ -1212,46 +868,14 @@ export default function OmniWorkflow() {
                 </h3>
 
                 <div className="space-y-6 flex-1 flex flex-col">
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest font-mono">
-                            Generation mode
-                        </label>
-                        <select
-                            aria-label="Omni generation mode"
-                            value={omniTask}
-                            onChange={(event) => setOmniTask(event.target.value as OmniTask)}
-                            className="w-full bg-black/60 text-[10px] p-2.5 rounded-lg border border-white/10 outline-none text-gray-200 font-mono focus:border-green-500/50"
-                        >
-                            {OMNI_TASKS.map(task => (
-                                <option key={task.value} value={task.value}>{task.label}</option>
-                            ))}
-                        </select>
-                        <p className="text-[9px] text-gray-500 leading-relaxed">{selectedTask.description}</p>
-                        {hasPreviousInteraction && (omniTask === 'edit' || omniTask === 'extend') && (
-                            <p className="text-[9px] text-emerald-400 font-mono">
-                                {omniTask === 'extend' ? 'Extending' : 'Continuing'} the last stored Omni interaction.
-                            </p>
-                        )}
-                    </div>
-
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest font-mono">
-                            Output resolution
-                        </label>
-                        <div className="grid grid-cols-4 gap-1">
-                            {(['360p', '720p', '1080p', '4k'] as const).map(resolution => (
-                                <button
-                                    key={resolution}
-                                    type="button"
-                                    onClick={() => setOmniResolution(resolution)}
-                                    className={`rounded border px-1 py-2 text-[9px] font-bold uppercase ${omniResolution === resolution ? 'border-green-400/50 bg-green-500/15 text-green-300' : 'border-white/10 bg-black/40 text-gray-500'}`}
-                                >
-                                    {resolution}
-                                </button>
-                            ))}
-                        </div>
-                        <p className="text-[9px] text-gray-500">360p drafts use fewer credits; 1080p and 4K use model upscaling.</p>
-                    </div>
+                    <OmniTaskSettings
+                        omniTask={omniTask}
+                        setOmniTask={setOmniTask}
+                        taskDescription={selectedTask.description}
+                        hasPreviousInteraction={hasPreviousInteraction}
+                        omniResolution={omniResolution}
+                        setOmniResolution={setOmniResolution}
+                    />
 
                     {/* Conversational Remix Box */}
                     <div className="space-y-2">
@@ -1301,62 +925,12 @@ export default function OmniWorkflow() {
                     </SectionCard>
 
                     {/* ISSUE-1440: X-ray + motion sliders collapsed as advanced secondaries. */}
-                    <SectionCard
-                        title="Advanced motion"
-                        icon={<Eye size={11} className="text-green-400" />}
+                    <OmniMotionCard
                         isOpen={openControllerSection === 'motion'}
                         onToggle={() => setOpenControllerSection(prev => prev === 'motion' ? null : 'motion')}
-                    >
-                    {/* Character X-ray */}
-                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-emerald-500/20 transition-all group">
-                        <div className="flex flex-col">
-                            <span className="text-[10px] font-bold text-white uppercase tracking-wider font-mono flex items-center gap-1.5">
-                                <Eye size={12} className={studioControls.characterXRay ? 'text-emerald-400' : 'text-gray-400'} />
-                                Character X-Ray
-                            </span>
-                            <span className="text-[9px] text-gray-500 mt-0.5">Pose matching & posture locking</span>
-                        </div>
-                        <button 
-                            onClick={() => setStudioControls({ characterXRay: !studioControls.characterXRay })}
-                            className={`w-9 h-5 rounded-full relative transition-all ${
-                                studioControls.characterXRay 
-                                    ? 'bg-emerald-600 shadow-[0_0_10px_rgba(16,185,129,0.3)]' 
-                                    : 'bg-gray-800'
-                            }`}
-                        >
-                            <div className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                                studioControls.characterXRay ? 'translate-x-4' : 'translate-x-0'
-                            }`} />
-                        </button>
-                    </div>
-
-                    {/* Sliders */}
-                    <div className="space-y-2">
-                            <div className="flex justify-between text-[10px] font-bold text-gray-404 uppercase font-mono tracking-wider">
-                                <span>Pose Preservation</span>
-                                <span className="font-mono text-green-400">{(studioControls.posePreservation * 100).toFixed(0)}%</span>
-                            </div>
-                            <input 
-                                type="range" min="0" max="1" step="0.05"
-                                value={studioControls.posePreservation} 
-                                onChange={(e) => setStudioControls({ posePreservation: parseFloat(e.target.value) })}
-                                className="w-full accent-purple-500 bg-black/60 h-1.5 rounded-full outline-none cursor-pointer"
-                            />
-                        </div>
-
-                        <div className="space-y-2">
-                            <div className="flex justify-between text-[10px] font-bold text-gray-404 uppercase font-mono tracking-wider">
-                                <span>Beat Motion Pulse</span>
-                                <span className="font-mono text-green-400">{(studioControls.beatPulse * 100).toFixed(0)}%</span>
-                            </div>
-                            <input
-                                type="range" min="0" max="1" step="0.05"
-                                value={studioControls.beatPulse}
-                                onChange={(e) => setStudioControls({ beatPulse: parseFloat(e.target.value) })}
-                                className="w-full accent-purple-500 bg-black/60 h-1.5 rounded-full outline-none cursor-pointer"
-                            />
-                        </div>
-                    </SectionCard>
+                        studioControls={studioControls}
+                        setStudioControls={setStudioControls}
+                    />
 
                     {/* ISSUE-1440: the soundtrack + SynthID info cards compressed to one
                         muted line — facts worth keeping, chrome worth losing. */}
@@ -1368,67 +942,18 @@ export default function OmniWorkflow() {
                     </div>
 
                     {/* ISSUE-1440: image + clip references merged into one section. */}
-                    <SectionCard
-                        title={`References (${referenceMedia.length}/8 img · ${referenceVideos.length}/3 clips)`}
-                        icon={<Image size={11} className="text-green-400" />}
-                        isOpen={openControllerSection === 'references' || referenceMedia.length > 0 || referenceVideos.length > 0}
+                    <OmniReferencesCard
+                        isSectionOpen={openControllerSection === 'references'}
                         onToggle={() => setOpenControllerSection(prev => prev === 'references' ? null : 'references')}
-                    >
-                        <div className="space-y-3">
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-[10px] font-bold text-white uppercase tracking-widest font-mono flex items-center gap-1.5">
-                                    Reference images
-                                </span>
-                                <button
-                                    onClick={() => imageInputRef.current?.click()}
-                                    disabled={referenceMedia.length >= 8}
-                                    className="px-2 py-1 bg-green-500/10 hover:bg-green-500/15 disabled:opacity-40 border border-green-500/20 rounded text-[9px] font-bold uppercase font-mono text-green-300"
-                                >
-                                    Add images
-                                </button>
-                                <input
-                                    type="file"
-                                    id="omni-image-file-input"
-                                    ref={imageInputRef}
-                                    accept="image/*"
-                                    multiple
-                                    onChange={handleImageUpload}
-                                    className="sr-only"
-                                    aria-label="Upload Omni reference images"
-                                />
-                            </div>
-                            {referenceMedia.length > 0 ? (
-                                <div className="flex flex-wrap gap-2">
-                                    {referenceMedia.map((entry) => (
-                                        <button
-                                            key={entry.uri}
-                                            onClick={() => setReferenceMedia(prev => prev.filter(ref => ref.uri !== entry.uri))}
-                                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono bg-green-500/10 border border-green-500/20 text-green-200 hover:bg-green-500/20 transition-colors"
-                                            title={`Remove ${entry.label}`}
-                                        >
-                                            <span className="max-w-36 truncate">{entry.label}</span>
-                                            <X size={10} />
-                                        </button>
-                                    ))}
-                                </div>
-                            ) : (
-                                <p className="text-[9px] text-gray-500 leading-relaxed">Images are required for image mode; reference mode also accepts short video clips.</p>
-                            )}
-                            {omniTask === 'image_to_video' && referenceMedia.length > 1 && (
-                                <p className="text-[9px] text-emerald-400">Image 1 is the start frame; image 2 is the exact end frame. Additional images guide identity and style.</p>
-                            )}
-
-                            <label className="text-[10px] font-bold text-white uppercase tracking-widest font-mono block pt-1">Reference video clips ({referenceVideos.length}/3)</label>
-                            <input type="file" accept="video/*" multiple disabled={referenceVideos.length >= 3}
-                                onChange={handleReferenceClipUpload} aria-label="Upload Omni video reference clips"
-                                className="block w-full text-[10px] text-gray-400 file:mr-2 file:rounded file:border-0 file:bg-green-500/10 file:px-2 file:py-1 file:text-green-300" />
-                            <p className="text-[9px] text-gray-500">Each clip must be 3 seconds or shorter. Its audio is ignored; clips guide visuals only.</p>
-                            {referenceVideos.map(entry => <button key={entry.uri} type="button"
-                                onClick={() => setReferenceVideos(previous => previous.filter(video => video.uri !== entry.uri))}
-                                className="mr-1 rounded-full border border-green-500/20 px-2 py-1 text-[10px] text-green-200"
-                                title={`Remove ${entry.label}`}>{entry.label} ×</button>)}
-                        </div>
-                    </SectionCard>
+                        omniTask={omniTask}
+                        referenceMedia={referenceMedia}
+                        setReferenceMedia={setReferenceMedia}
+                        referenceVideos={referenceVideos}
+                        setReferenceVideos={setReferenceVideos}
+                        imageInputRef={imageInputRef}
+                        onImageUpload={handleImageUpload}
+                        onReferenceClipUpload={handleReferenceClipUpload}
+                    />
 
                     {/* Remix Synthesis Button */}
                     <button 
@@ -1452,68 +977,17 @@ export default function OmniWorkflow() {
             </div>
 
             {/* Storyboard Add Frame Modal */}
-            <AnimatePresence>
-                {isAddingFrame && (
-                    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                        <motion.div 
-                            initial={{ scale: 0.95, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            exit={{ scale: 0.95, opacity: 0 }}
-                            className="bg-[#0b0b0e] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl relative"
-                        >
-                            <button 
-                                onClick={() => setIsAddingFrame(false)}
-                                className="absolute top-4 right-4 text-gray-500 hover:text-white transition-colors"
-                            >
-                                <X size={16} />
-                            </button>
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-green-400 mb-4 flex items-center gap-2">
-                                <Plus size={16} /> Add Storyboard Scene Frame
-                            </h3>
-                            <div className="space-y-4">
-                                <div className="space-y-1.5">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase tracking-widest font-mono">Timestamp (Seconds)</label>
-                                    <input 
-                                        type="number" 
-                                        step="0.1" 
-                                        min="0"
-                                        max={Math.min(10, Math.max(3, studioControls.duration || 8))}
-                                        value={newFrameTimestamp}
-                                        onChange={(e) => setNewFrameTimestamp(parseFloat(e.target.value) || 0)}
-                                        className="w-full bg-black/60 border border-white/10 rounded-lg p-2.5 outline-none focus:border-green-500/40 text-xs font-mono text-white"
-                                    />
-                                </div>
-                                <div className="space-y-1.5">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase tracking-widest font-mono">Scene Prompt Directive</label>
-                                    <textarea 
-                                        rows={3}
-                                        value={newFramePrompt}
-                                        onChange={(e) => setNewFramePrompt(e.target.value)}
-                                        placeholder="Describe the styling, action, or camera movement..."
-                                        className="w-full bg-black/60 border border-white/10 rounded-lg p-2.5 outline-none focus:border-green-500/40 text-xs font-mono text-white resize-none"
-                                    />
-                                </div>
-                                <div className="space-y-1.5">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase tracking-widest font-mono">Concept-board image (optional)</label>
-                                    <input
-                                        type="file"
-                                        accept="image/*"
-                                        aria-label="Upload storyboard concept image"
-                                        onChange={(event) => setNewFrameImage(event.target.files?.[0] ?? null)}
-                                        className="block w-full rounded-lg border border-white/10 bg-black/60 p-2 text-[10px] text-gray-300 file:mr-2 file:rounded file:border-0 file:bg-green-500/15 file:px-2 file:py-1 file:text-green-300"
-                                    />
-                                </div>
-                                <button 
-                                    onClick={() => { void handleAddFrame(); }}
-                                    className="w-full py-3 bg-white hover:bg-gray-200 rounded-xl text-xs font-bold uppercase tracking-widest font-mono transition-colors text-black"
-                                >
-                                    Add Frame to Sequence
-                                </button>
-                            </div>
-                        </motion.div>
-                    </div>
-                )}
-            </AnimatePresence>
+            <OmniAddFrameModal
+                isAddingFrame={isAddingFrame}
+                setIsAddingFrame={setIsAddingFrame}
+                newFrameTimestamp={newFrameTimestamp}
+                setNewFrameTimestamp={setNewFrameTimestamp}
+                newFramePrompt={newFramePrompt}
+                setNewFramePrompt={setNewFramePrompt}
+                setNewFrameImage={setNewFrameImage}
+                handleAddFrame={handleAddFrame}
+                studioControls={studioControls}
+            />
         </div>
     );
 }

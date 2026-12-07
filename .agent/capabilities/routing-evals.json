@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "cases": [
+    {"id":"speed-up-ci","prompt":"Our pull-request CI takes four minutes; measure where the time goes and get it near three without dropping any tests.","mode":"modify","profile":"T2","authority":"inherits-active-request","expected":["workflow:lean"],"forbidden":["workflow:mega"]},
     {"id":"read-only-explanation","prompt":"Explain how the release pipeline works; do not change anything.","mode":"explain","profile":"T0","authority":"read-only","expected":["workflow:skill-skill","skill:owned:zoom-out"],"forbidden":["workflow:middle","workflow:ci-validate"]},
     {"id":"fresh-feature","prompt":"Start a new cross-package feature and define what done means.","mode":"modify","profile":"T2","authority":"inherits-active-request","expected":["workflow:start","workflow:skill-skill"],"forbidden":["workflow:end"]},
     {"id":"resume-dirty-task","prompt":"Continue the current work, but first reconcile the handoff and existing diff.","mode":"review","profile":"T2","authority":"read-only-until-reconciled","expected":["workflow:proceed"],"forbidden":["workflow:start"]},

@@ -48,7 +48,6 @@ test.describe('Chat / CommandBar Interaction', () => {
         });
 
         await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.locator('[data-testid="dev-bypass-button"]').click({ timeout: 10_000 }).catch(() => { });
         // The composer lives inside Boardroom mode; the landing view is the dashboard.
         await page.getByLabel('Enter Boardroom').click({ timeout: 15_000 });
         const input = page.locator('[data-testid="main-prompt-input"]:visible');

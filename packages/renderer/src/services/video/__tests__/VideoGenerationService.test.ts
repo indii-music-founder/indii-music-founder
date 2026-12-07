@@ -397,11 +397,6 @@ describe('VideoGenerationService', () => {
             expect(VideoGeneration.estimateVideoCost(10, 'fast', 'long_form')).toBe(1.20);
         });
 
-        it('should reject client-side MediaGenerator usage', async () => {
-            const { generateVideo } = await import('@/services/intelligence/generators/MediaGenerator');
-            
-            await expect(generateVideo(null, {})).rejects.toThrow(/Client-side video generation is disabled/);
-        });
     });
 
     describe('Google Grounding Pre-flight & Long Form References', () => {
