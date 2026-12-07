@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "726456a539c0567cd51e83c29292a525b156f803a7b225580b1aa35fb106ea46",
+  "sourceDigest": "1f1aa6c7ce0f63cffa72252cda67b6cc0d97e31bc3fefe03e54816fa30ce2b8d",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
@@ -8,7 +8,7 @@
   "counts": {
     "certified": 38,
     "conditional": 79,
-    "quarantined": 105,
+    "quarantined": 106,
     "deprecated": 1
   },
   "capabilities": [
@@ -649,6 +649,36 @@
       "description": "node scripts/check-brace-resolution.mjs",
       "descriptionHash": "68f0811d60c4047d3b49b3663feb6b08637f76fbc87929c00687d7700366b37e",
       "contentHash": "c2ba3fa689655f4afba1ab3fcbe920ff09c468ab4d2a208dd525d023ac120ad8",
+      "state": "quarantined",
+      "authority": "local-execution",
+      "prerequisites": [
+        "Dependencies are installed",
+        "The script exists in package.json"
+      ],
+      "outputs": [
+        "Process exit code and script output"
+      ],
+      "verification": [
+        "Require exit code zero and inspect the relevant result"
+      ],
+      "failure": "Report the first logged root cause; do not mutate unrelated files.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Re-run only when the script is documented as repeat-safe.",
+      "authenticity": "Local command success is local evidence only.",
+      "reason": "Package script has not been explicitly reviewed for automatic routing.",
+      "conflicts": []
+    },
+    {
+      "id": "script:npm:check:connected",
+      "name": "npm run check:connected",
+      "kind": "script",
+      "registry": "package.json",
+      "path": "package.json",
+      "mutable": true,
+      "available": true,
+      "description": "node --test scripts/check-connectedness.test.mjs && node scripts/check-connectedness.mjs",
+      "descriptionHash": "8e7f0c1d1a45f2353928a30f5e1be4b6bf33a81adc090ee9ec911b21740f6678",
+      "contentHash": "3f7996ae6139949da7c9ce2df8490abc95f7e6387c284dd8cbb1443ea01d43d9",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [
@@ -1775,9 +1805,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "npm run check:brace-resolution && npm run check:e2e-shards && npm run check:stable-chunks && npm run check:grpc-resolution && npm run check:test-quality && npm run validate:ci-node-runtime && npm run check:arcjet-inventory && npm run validate:mainline-workflows && npm run validate:capabilities && npm run check:functions && npm run check:deploy-guards && npm run security:frontend-api-boundary && npm run security:vertex-only && npm run security:vertex-routing && npm run check:workflow-exits && npm run check:user-copy && npm run check:file-size && npm run check:typecheck-projects && eslint packages/main/src packages/renderer/src packages/shared/src packages/firebase/src packages/landing/src packages/sdk/src && eslint --config packages/admin-dashboard/eslint.config.js packages/admin-dashboard/src packages/admin-dashboard/server.ts",
-      "descriptionHash": "81e24cab57de3c001d4717e2d0bdeab76e7051103622b792b9105546e3a2b1e6",
-      "contentHash": "bf8569d9300d5d2d390a7c19b212eeb910396a9835484c1df0391b31e5db95ec",
+      "description": "npm run check:brace-resolution && npm run check:e2e-shards && npm run check:stable-chunks && npm run check:grpc-resolution && npm run check:test-quality && npm run validate:ci-node-runtime && npm run check:arcjet-inventory && npm run validate:mainline-workflows && npm run validate:capabilities && npm run check:functions && npm run check:deploy-guards && npm run security:frontend-api-boundary && npm run security:vertex-only && npm run security:vertex-routing && npm run check:workflow-exits && npm run check:user-copy && npm run check:file-size && npm run check:connected && npm run check:typecheck-projects && eslint packages/main/src packages/renderer/src packages/shared/src packages/firebase/src packages/landing/src packages/sdk/src && eslint --config packages/admin-dashboard/eslint.config.js packages/admin-dashboard/src packages/admin-dashboard/server.ts",
+      "descriptionHash": "ec3bd5d0f967bd06d0c2d3e2c1ef4eb453b615f0f7714782d1070c104d0a6193",
+      "contentHash": "23bcd1ead7e081621fff25db5a3853815c25235951f073f16f353eced41ad004",
       "state": "certified",
       "authority": "local-execution",
       "prerequisites": [
