@@ -1,3 +1,26 @@
+# Claude handoff to Antigravity: founder record off GitHub, Blacksmith runner switch — 2026-12-07
+
+Antigravity now manages GitHub (PRs, CI, merges). Claude works on new `claude/*` branches only and opens no PRs until Antigravity says GitHub is fixed.
+
+- **Merged and deployed:**
+  - #1128 (`01bec4f4`): Linux CI jobs read the runner from repository variables `CI_RUNNER` / `DEPLOY_RUNNER`. Unset means GitHub-hosted, so nothing changes until a variable is set. `release.yml` and the macOS/Windows legs are untouched.
+  - #1129 (`50da9372`, ISSUE-1795): founder activation publishes seat, name, joinedAt, agreementVersion and verificationHash (no uid) to `founders_meta/summary.founders`. The landing page `/founders` re-hashes each entry in the browser. The GitHub commit path and its token are gone. `founders/{uid}` is now readable by its owner and admins only. "Deploy to Firebase Hosting" for `50da9372` passed.
+- **main at handoff (`66adde3d`):** the #1127 deploy (`c25b199e`) failed. `66adde3d` fixes the duplicate import and declaration that broke it, and its deploy was still running when this was written. That work is not Claude's; check that the deploy finished green.
+- **Owner steps (ISSUE-1795), in order:**
+  1. From `packages/firebase`: `npx tsx scripts/republish-founder-record.ts` (dry run), then the same command with `--write`. Needs Application Default Credentials. Until this runs, indii.music/founders lists nothing for entries made before the change (seat 1).
+  2. Open indii.music/founders and confirm seat 1 shows "Hash matches".
+  3. Make sure Entire's access covers the repository once it is private.
+  4. Switch the GitHub repository to private.
+  5. Install the Blacksmith GitHub app and set the repository variable `CI_RUNNER=blacksmith-2vcpu-ubuntu-2404`. If deploy jobs run out of memory (they use up to a 6 GB heap), set `DEPLOY_RUNNER` to a 4-vCPU Blacksmith label.
+- **Fixed on this branch:** the founder-seat webhook comment in `packages/firebase/src/stripe/webhookHandler/part1.ts` no longer mentions a GitHub commit (comment only).
+- **Known leftover, not changed:** the desktop auto-updater and the Hosting `/updates/` redirect still point at GitHub Releases. Founder installers download from Storage signed URLs, so they keep working once the repository is private.
+- **Still open:**
+  - Task: production test-user pass (REAL_USER_AUTHENTICITY).
+  - Stripe test-mode run of card-funded collaborator payouts (#1122).
+- **Verification:** CI passed on both PRs; Codex found nothing on `05f9c30`. Local runs before merge: typecheck passed for all 12 projects; Firebase subscription tests 114/114; renderer founders/settings 41/41; landing and shared 1,008/1,008; Firestore rules emulator 2/2. Production has not been exercised: the republish script has not run and no live `/founders` check was made.
+
+---
+
 # Remote control /PP pass (phone remote, relay, Studio executor, remote UI) — Merged to `main` as #1101 (`66a8645a`); follow-up on `claude/remote-jev-hint-truncate` (2026-12-03)
 
 ERROR_LEDGER IDs: `RELAY_FEED_LISTENER_ERROR_SWALLOWED`, `STUDIO_COMMAND_LISTENER_DEATH_SILENT`, `REMOTE_MEDIA_HTTP_ERROR_AS_MEDIA`, `REMOTE_HANDOFF_CODE_LEFT_IN_URL`, `REMOTE_UI_UNNAMED_CONTROLS`. Based on `4cf4dd1b`.

@@ -285,7 +285,7 @@ async function handleLicensingCheckoutCompleted(session: Stripe.Checkout.Session
  * Founder seat purchase completed (ISSUE-866).
  *
  * Founder activation itself stays a deliberate step (seat numbering, public
- * display name, agreement hash, GitHub commit — see activateFounderPass), but
+ * display name, agreement hash, public founder record — see activateFounderPass), but
  * the PAYMENT must never be silently dropped. This handler verifies the paid
  * amount, records an idempotent fulfillment task, and flags the user profile
  * so the UI can show "payment received — activation pending".
