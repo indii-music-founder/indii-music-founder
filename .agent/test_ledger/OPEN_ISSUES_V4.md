@@ -5268,13 +5268,15 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1829: Agent instructions and code notes describe scripts, paths, CI and features that no longer exist
 
-- **Status:** 🟡 PARTIAL (2026-12-03 — source repaired on branch `claude/sweep-stale-context-final`; closure evidence pending a main CI run)
+- **Status:** ✅ FIXED (2026-12-07 — merged in 7bac5fb035; production deploy passed)
+- **Closure evidence:** commit 7bac5fb035 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47736768389 (main deploy of 3cf38e2f4c, which contains 7bac5fb035, completed success)
 - **Severity:** 🟡 MEDIUM (agents following the instructions run missing scripts, open moved files, misread CI, or trust false "not installed" notes)
 - **Module:** Agent instructions (`CLAUDE.md` + mirrors, `AGENTS.md`, `directives/`, `.jules/`, `docs/agents/`, `.claude/`) and code comments
 - **Evidence:** Fresh `/sweep` on `66a8645ac` (2026-12-03), checked against code and `git log`/`blame`, an independent fact-check, and advisory TypeSafe Jev triage. Examples: `npm run desktop:dev` and `build:all` do not exist; CI is Node 24.x with 20 unit-test shards, not Node 22.x; hosting serves `packages/landing/dist` and `dist/renderer`; `agentSlice.ts`/`creativeSlice.ts` became `slices/agent/` and `slices/creative/` (2026-03-20); `MODULE_COMPONENTS` moved to `AppShell.tsx` (2026-06-30); the mobile-remote directive described the WebSocket transport removed in ISSUE-1284; a checkpoint called `makeStreamAgent()` "built" though it never existed; `DirectorTools.ts`/`LikenessFusionService.ts` said `@vladmandic/human` "is not installed" (installed since `b068f166a`); `agentStream.ts` said it coexists with v1 functions after the Gen2 migration finished. Five instruction conflicts: `gh issue` vs the Entire/ledger rules, two handoff files, "five mirrors" (there are three), an outdated testing-plan state, and 38 corrupted `.agent/workflows/*.md.bak` copies.
 - **Impact:** Agents lose time or act on wrong facts; the issue-tracker docs sent skills to GitHub Issues, which the repo rules forbid.
 - **Fix:** The first commits landed as #1109 (`9600a35f6`); the follow-up on `claude/sweep-stale-context-final` and #1109 together correct each item, route the issue tracker to this ledger, document both handoff files, fix the mirror count, refresh the testing plan, archive the false checkpoint, and block reads of the root `archive/` (`.claude/scripts/block-archive-read.sh`, `.geminiignore`, `.cursorignore`, `.windsurfignore`, one line atop `CLAUDE.md` and `AGENTS.md`). The `.bak` files were untracked local copies and were moved to the macOS Trash.
 - **Acceptance:** The branch merges to `main` and its CI run passes; a new Claude Code session is refused a `Read` of `archive/…` while `.agent/test_ledger/archive/` stays readable; `grep -n "desktop:dev\|build:all\|gh issue" CLAUDE.md docs/agents/issue-tracker.md` finds only the Entire prohibition line.
+- **Verification (2026-12-07):** In a Claude Code session on main at `3cf38e2f4c`, a `Read` of `archive/3d-scene-builder/README.md` was refused by `.claude/scripts/block-archive-read.sh`, and `.agent/test_ledger/archive/OPEN_ISSUES_LEGACY_V3_2026-11-19.md` stayed readable. `grep -n "desktop:dev\|build:all\|gh issue" CLAUDE.md docs/agents/issue-tracker.md` finds only the Entire prohibition line.
 
 ### ISSUE-1830: Jev judgments inside agent executions bypass the run's token budget
 
@@ -5285,6 +5287,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Impact:** Run budgets under-count real spend; an exhausted run keeps making judgment calls. The same class as the 2026-11-17 H1 finding.
 - **Fix:** Routing judgments share `routingAdmission(context)`; three judgments gained an optional `admission` parameter; both tools build an admission from their context; `generateAndScoreMatrix` accepts and passes one. Remaining: thread a reservation into `VideoAdAutorater`'s client fallback (M3) and give `ContextPipeline.buildContext` the turn budget (L1).
 - **Acceptance:** Structural tests prove each in-execution judgment receives the turn's budget and abstains when it is exhausted (added on the branch); M3 and L1 have the same proof; then main CI passes.
+- **Fix progress (2026-12-07):** The routing and tool repairs (M1, M2) landed in 40a2ae8307; main deploy https://github.com/indii-music-founder/indii-music-founder/actions/runs/47736768389 passed on 3cf38e2f4c, which contains it. Still open: the ad-matrix autorater client fallback (M3) and ContextPipeline skill judgments (L1), so the issue stays PARTIAL.
 
 ### ISSUE-1828: No screen acknowledges a completed payment
 
