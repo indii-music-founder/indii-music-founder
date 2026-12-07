@@ -1,3 +1,10 @@
+## 2026-12-07 Runner baseline restored Node 25's native localStorage (NODE25_NATIVE_STORAGE_BASELINE)
+
+- **SEVERITY:** Medium (local test runs on Node 25 skipped ~half the files yet looked green; ISSUE-1836).
+- **ERROR:** `TypeError: localStorage.clear is not a function` from `vitest.recycling-runner.ts` `resetDocument`, once per file. Node 25 ships a native Web Storage global (no `clear()` without `--localstorage-file`). The setup file swaps in jsdom's storage, but the runner's baseline snapshot predates that swap, so `restoreGlobals` reinstated the native one.
+- **FIX:** Clear `globalThis.jsdom.window.localStorage`/`sessionStorage` directly and guard `clear` with a type check.
+- **PREVENTION:** A local suite whose "Test Files" count drops sharply or that reports runner "Errors" is not green. Compare the file count with CI. Runner hooks must not assume browser globals survive a baseline restore.
+
 ## 2026-12-04 Optional admission let in-turn judgments skip the run budget (UNBUDGETED_TURN_JUDGMENT)
 
 - **SEVERITY:** Medium (uncounted token spend inside agent runs; calls continue after the allowance is spent; ISSUE-1830).
