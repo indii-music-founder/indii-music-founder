@@ -1,0 +1,83 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M99DD7VAJ35XNSAAWEYHCDE7",
+  "strategy": "manual-commit",
+  "branch": "fix-1145-tmp",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".agent-os/product/mission.md",
+    ".agent/capabilities/catalog.json",
+    ".agent/capabilities/catalog.md",
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/ARCJET_PROTECTION_MATRIX.md",
+    "docs/LEGAL_REVIEW_CHECKLIST.md",
+    "docs/plans/connect-and-grow-plan-2026-12-03.md",
+    "package.json",
+    "packages/firebase/src/__tests__/ingest_earnings_monthly.test.ts",
+    "packages/firebase/src/functions/finance/ingestEarningsReport.ts",
+    "packages/firebase/src/functions/finance/normalizedStatementMapper.ts",
+    "packages/firebase/src/stripe/connect.ts",
+    "packages/firebase/src/stripe/stripeAdmission.test.ts",
+    "packages/landing/src/components/FounderRoyaltyCalculator.test.tsx",
+    "packages/landing/src/components/FounderRoyaltyCalculator.tsx",
+    "packages/landing/src/components/LegacyComparison.tsx",
+    "packages/landing/src/page.tsx",
+    "packages/renderer/src/components/shared/PaymentReturnNotice.test.tsx",
+    "packages/renderer/src/components/shared/PaymentReturnNotice.tsx",
+    "packages/renderer/src/locales/en.json",
+    "packages/renderer/src/locales/es.json",
+    "packages/renderer/src/modules/finance/components/LatestInvoiceCard.test.tsx",
+    "packages/renderer/src/modules/finance/components/LatestInvoiceCard.tsx",
+    "packages/renderer/src/modules/finance/components/StripeConnectOnboarding.test.tsx",
+    "packages/renderer/src/modules/finance/components/StripeConnectOnboarding.tsx",
+    "packages/renderer/src/modules/finance/components/SubscriptionTab.tsx",
+    "packages/renderer/src/modules/legal/LegalDashboard.tsx",
+    "packages/renderer/src/modules/legal/collaborations/CollaborationsPage.tsx",
+    "packages/renderer/src/modules/legal/collaborations/PayoutAccountCard.tsx",
+    "packages/renderer/src/modules/legal/components/FindCounsel.test.tsx",
+    "packages/renderer/src/modules/legal/components/FindCounsel.tsx",
+    "packages/renderer/src/modules/settings/settings-panel/WalletSection.test.tsx",
+    "packages/renderer/src/modules/settings/settings-panel/WalletSection.tsx",
+    "packages/renderer/src/services/legal/CollaboratorService.test.ts",
+    "packages/renderer/src/services/legal/CollaboratorService.ts",
+    "packages/renderer/src/services/payment/LatestInvoiceService.test.ts",
+    "packages/renderer/src/services/payment/LatestInvoiceService.ts",
+    "packages/renderer/src/services/payment/PaymentReturnStatusService.test.ts",
+    "packages/renderer/src/services/payment/PaymentReturnStatusService.ts",
+    "packages/renderer/src/services/payment/paymentReturn.test.ts",
+    "packages/renderer/src/services/payment/paymentReturn.ts",
+    "scripts/check-connectedness.mjs",
+    "scripts/check-connectedness.test.mjs",
+    "scripts/connectedness.allowlist.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 52,
+    "cache_creation_tokens": 91931,
+    "cache_read_tokens": 3112665,
+    "output_tokens": 11165,
+    "api_call_count": 26
+  },
+  "redaction": {
+    "replacements": 17,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 14,
+      "key_context": 3,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

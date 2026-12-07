@@ -1,0 +1,13 @@
+https://github.com/indii-music-founder/indii-music-founder/pull/1145
+
+---
+
+Yes, resolve
+
+---
+
+https://github.com/indii-music-founder/indii-music-founder/compare/main...claude/finish-lean-items-1796657056
+
+---
+
+Install packages first
