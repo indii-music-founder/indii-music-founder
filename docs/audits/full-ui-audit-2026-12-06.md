@@ -1,6 +1,6 @@
 # Full UI audit — 2026-12-06 (first pass)
 
-Issues live in `.agent/test_ledger/OPEN_ISSUES_V4.md` (ISSUE-1796 to ISSUE-1812, plus new evidence on ISSUE-1695 and ISSUE-1437). This file holds the run header, the coverage ledger, the feature map and the fix order.
+Issues live in `.agent/test_ledger/OPEN_ISSUES_V4.md` (ISSUE-1813 to ISSUE-1812, plus new evidence on ISSUE-1695 and ISSUE-1437). This file holds the run header, the coverage ledger, the feature map and the fix order.
 
 ## Run header
 
@@ -36,7 +36,7 @@ Status: FAIL = a defect was seen on it. VIEWED = opened and read, nothing wrong 
 | `licensing` | Licensing | Departments | viewed | viewed | FAIL | Tabs: Licensing Overview, Sync Catalog Search, Brief Matcher, Micro-Licensing. Reads fail, shown as empty — ISSUE-1799 |
 | `onboarding` | Onboarding | hidden: onboarding flow | viewed | not started | VIEWED | Onboarding conversation and Core Identity checklist (shown to an already-onboarded account) |
 | `select-org` | Select Organization | hidden: organization selection flow | viewed | not started | UNAVAILABLE | Dev-only flag off on production; shows the "in development" notice — ISSUE-1437 |
-| `agent` | Booking Agent | Manager's Office | viewed | viewed | FAIL | Desktop: The Scout venue search. Phone: conductor chat under the Booking Agent title — ISSUE-1796, ISSUE-1797, ISSUE-1810 |
+| `agent` | Booking Agent | Manager's Office | viewed | viewed | FAIL | Desktop: The Scout venue search. Phone: conductor chat under the Booking Agent title — ISSUE-1813, ISSUE-1814, ISSUE-1810 |
 | `distribution` | Distribution | Departments | viewed | viewed | FAIL | Tabs: New Release, Catalogue, Analytics, Authority, Keys, Pre-Flight Audio, Transmissions. Phone header overlap — ISSUE-1801; raw file control — ISSUE-1808 |
 | `files` | Files | Tools | viewed | viewed | VIEWED | Asset library with type filters; long file names truncated |
 | `merch` | Merchandise | Departments | viewed | viewed | VIEWED | MerchPro dashboard, New Design |
@@ -90,8 +90,8 @@ Status: FAIL = a defect was seen on it. VIEWED = opened and read, nothing wrong 
 | Sidebar | VIEWED | All groups listed; label "Agent Canvas" clipped — ISSUE-1809 |
 | Cmd+K command menu | EXERCISED | Opens from the sidebar, focus lands in the search box, eight groups listed, Esc closes. Items not run |
 | Right panel rail | VIEWED | Expand Panel, Context Controls, Project Assets, Knowledge Base, Artifacts, Approvals, Omni Agent, View Recent Creations (labels only) |
-| Mobile tab bar | FAIL | Home, Creative, Chat, Finance, More. Chat points at the Booking Agent module — ISSUE-1796. More menu not opened |
-| Phone chat | FAIL | ISSUE-1797, ISSUE-1810 |
+| Mobile tab bar | FAIL | Home, Creative, Chat, Finance, More. Chat points at the Booking Agent module — ISSUE-1813. More menu not opened |
+| Phone chat | FAIL | ISSUE-1814, ISSUE-1810 |
 | Boardroom | NOT STARTED |  |
 | Agent Canvas panel | NOT STARTED |  |
 | Chat overlay (desktop) | NOT STARTED |  |
@@ -239,7 +239,7 @@ Not available on production: Marketplace, RAW Converter, Memory, Capture, Debug,
 
 ## Gaps
 
-- **Confirmed:** the Booking Agent screen cannot be reached on a phone (ISSUE-1796). Read failures are shown as empty or partial lists in Publicist, Licensing and Publishing (ISSUE-1798, ISSUE-1799, ISSUE-1695). The studio has no not-found screen (ISSUE-1806). Organisation selection, Marketplace, RAW Converter and Memory are switched off on production (ISSUE-1437).
+- **Confirmed:** the Booking Agent screen cannot be reached on a phone (ISSUE-1813). Read failures are shown as empty or partial lists in Publicist, Licensing and Publishing (ISSUE-1798, ISSUE-1799, ISSUE-1695). The studio has no not-found screen (ISSUE-1806). Organisation selection, Marketplace, RAW Converter and Memory are switched off on production (ISSUE-1437).
 - **Inferred:** 19 backend functions have no caller in any client package, covering print-on-demand ordering, contract analysis, earnings-report ingest, session video edit plans and benchmark reports (ISSUE-1812). Files, History & Vault, Screenwriter and Project Canvas are reachable from the command menu and the phone More menu but have no sidebar entry; ISSUE-1438 made the command menu the place for these, so this is listed for a product decision and not filed.
 - **Not yet assessed:** what the landing page promises against what each module delivers, section by section; flows that start but cannot be finished; per-step expectations (search, edit, delete, undo, export). These need the click-through pass.
 
@@ -249,7 +249,7 @@ Every new and re-observed issue from this run, in the order to take them. One br
 
 **1. Lists that fail to load and say nothing:** ISSUE-1798, ISSUE-1799, ISSUE-1695, ISSUE-1800
 
-**2. Phone:** ISSUE-1796, ISSUE-1797, ISSUE-1801, ISSUE-1808
+**2. Phone:** ISSUE-1813, ISSUE-1814, ISSUE-1801, ISSUE-1808
 
 **3. Names, labels and headings:** ISSUE-1802, ISSUE-1805, ISSUE-1810, ISSUE-1809
 

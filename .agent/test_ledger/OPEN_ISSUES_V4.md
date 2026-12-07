@@ -715,7 +715,7 @@ Backlogged (need design/gateway work — flag for the firebase swarm):
 - **Files:** `packages/renderer/src/core/components/MobileTabBar.tsx`, `packages/renderer/src/core/components/MobileTabBar.test.tsx` (new)
 - **Verification:** typecheck 0 errors; eslint 0 errors on touched files; MobileTabBar suite 5/5 passing.
 
-- **Re-observed (2026-12-06, full UI audit, production build `50da9372b`):** the modules behind off flags (`debug`, `capture`, `desktop`, `memory`, `select-org`, `marketplace`, `raw-converter`) are correctly absent from the sidebar and the command menu, but each direct address shows "This module is currently in development and will be available in an upcoming release", including the internal ones. `/memory` lands there although `moduleRegistry.ts` says its deep link reaches a working surface, and Knowledge Base shows only Documents and Notes. Organisation selection (`/select-org`) is not available on production. A separate phone finding is filed as ISSUE-1796.
+- **Re-observed (2026-12-06, full UI audit, production build `50da9372b`):** the modules behind off flags (`debug`, `capture`, `desktop`, `memory`, `select-org`, `marketplace`, `raw-converter`) are correctly absent from the sidebar and the command menu, but each direct address shows "This module is currently in development and will be available in an upcoming release", including the internal ones. `/memory` lands there although `moduleRegistry.ts` says its deep link reaches a working surface, and Knowledge Base shows only Documents and Notes. Organisation selection (`/select-org`) is not available on production. A separate phone finding is filed as ISSUE-1813.
 
 ### ISSUE-1448: Road Manager maps/waypoints fix — code complete; Distance Matrix key enablement + live-user validation outstanding
 
@@ -5154,11 +5154,11 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ---
 
-## Session 2026-12-06 — Full UI audit, first pass (ISSUE-1796 onward)
+## Session 2026-12-06 — Full UI audit, first pass (ISSUE-1813 onward)
 
 Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-2026-12-06.md`. This pass looked at every studio module at desktop width and 15 at phone width on production; it did not click through modals, so more entries will follow as coverage grows. No screen was given a PASS.
 
-### ISSUE-1796: On a phone the Chat tab opens the Booking Agent module, and the Booking Agent screen cannot be reached
+### ISSUE-1813: On a phone the Chat tab opens the Booking Agent module, and the Booking Agent screen cannot be reached
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟠 HIGH (a whole module is missing on phones and the chat carries the wrong name)
@@ -5169,7 +5169,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Fix:** Give the phone chat its own destination and title, and make Booking Agent open The Scout.
 - **Acceptance:** At 375px, Chat opens a screen titled for the chat, and More → Booking Agent opens The Scout with its search controls usable.
 
-### ISSUE-1797: Phone chat renders the entire conversation history at once (about 130,000 page elements) and shows a blank message area
+### ISSUE-1814: Phone chat renders the entire conversation history at once (about 130,000 page elements) and shows a blank message area
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟠 HIGH (the chat is the centre tab on phones; the page becomes slow enough to stall)
