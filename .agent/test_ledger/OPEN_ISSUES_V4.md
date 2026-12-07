@@ -5549,6 +5549,8 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Impact:** Built work never runs; some may be older versions that were replaced.
 - **Fix:** Connect-or-retire decision per group (CLAUDE.md §7: nothing removed without the owner). Add `npm run check:connected` as a ratchet so new unreachable files, uncalled exports, producer-less event types and uncalled judgments stop the build.
 - **Acceptance:** The allowlist shrinks to the groups the owner chose to keep.
+- **Tool (2026-12-07, branch `claude/connectedness-check`):** `npm run check:connected` (`scripts/check-connectedness.mjs`, 13 tests). It reports four things and compares them with `scripts/connectedness.allowlist.json`: renderer files no entry point reaches, Cloud Functions files the deployed index never imports, domain event types nothing records, and trained judgments nothing calls. A new unconnected item fails it; so does an allowlisted item that is now connected or deleted, so the list only shrinks. It follows static imports, re-exports, lazy imports, `new URL(...)` and literal `import.meta.glob` patterns.
+- **Wired into `npm run lint`** beside the file-size ratchet. Baseline on `main` at `5df40cee33` (2026-12-07): 87 renderer files, 15 Cloud Functions files, 14 event types, 0 judgments (the ISSUE-1794 deletions and the judgment cleanup are already in that count). When a listed item is connected or deleted, remove it from the list in the same change; `node scripts/check-connectedness.mjs --write` rewrites the list.
 
 ### ISSUE-1824: Results that are fetched by nothing
 
