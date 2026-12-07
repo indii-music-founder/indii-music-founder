@@ -15,6 +15,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { noChunkImportsEntry, startupModuleMatcher } from './scripts/stable-chunks.mjs';
 import { importMapChunks } from './scripts/import-map-chunks.mjs';
+import { hashedBootstrap } from './scripts/hashed-bootstrap.mjs';
 
 const isStartupModule = startupModuleMatcher('packages/renderer/src/main.tsx');
 
@@ -253,7 +254,9 @@ export default selectBuildTargets(defineConfig({
             noChunkImportsEntry(),
             // ISSUE-1796: chunks name each other through an import map, so a release
             // renames only the files whose own code changed.
-            importMapChunks({ root: __dirname })
+            importMapChunks({ root: __dirname }),
+            // bootstrap.js from assets/ with a content hash, cached like the bundle (ISSUE-1838).
+            hashedBootstrap({ publicDir: resolve(__dirname, 'packages/renderer/public') }),
         ],
         esbuild: {
             // ISSUE-548: match packages/renderer/vite.config.ts — strip console
