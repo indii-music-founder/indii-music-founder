@@ -8,12 +8,7 @@ import { test, expect } from './fixtures/auth';
  */
 
 test.describe('indii Growth Protocol', () => {
-    test.beforeEach(async ({ authedPage: page }) => {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
-    });
-
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
     test('application loads without fatal JS errors related to growth protocol', async ({ authedPage: page }) => {
         const errors: string[] = [];
         page.on('pageerror', (err) => errors.push(err.message));

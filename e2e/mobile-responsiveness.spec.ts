@@ -17,12 +17,7 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 }; // iPhone 14
 test.describe('Mobile Layout', () => {
     test.use({ viewport: MOBILE_VIEWPORT });
 
-    test.beforeEach(async ({ authedPage: page }) => {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
-    });
-
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
     test('app renders on mobile viewport without horizontal overflow', async ({ authedPage: page }) => {
         await expect(page.locator('#root')).toBeVisible();
 
@@ -98,12 +93,7 @@ test.describe('Mobile Layout', () => {
 test.describe('Desktop Layout', () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
-    test.beforeEach(async ({ authedPage: page }) => {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
-    });
-
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
     test('three-panel layout is visible on desktop', async ({ authedPage: page }) => {
         await expect(page.locator('#root')).toBeVisible();
 

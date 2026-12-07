@@ -6,12 +6,7 @@ import { test, expect } from './fixtures/auth';
  */
 
 test.describe('Brand Manager Module', () => {
-    test.beforeEach(async ({ authedPage: page }) => {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
-    });
-
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
     // ISSUE-1442 Stage 2: Brand is a tab of the Marketing module, not a sidebar item.
     const openBrandTab = async (page: import('@playwright/test').Page) => {
         const marketingNav = page.locator('[data-testid="nav-item-marketing"]');
