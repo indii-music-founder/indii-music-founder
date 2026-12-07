@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M98XT1J75TWQ6WKMBK33Z2S1",
+  "strategy": "manual-commit",
+  "branch": "claude/monthly-statements-1822",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "packages/firebase/src/__tests__/ingest_earnings_monthly.test.ts",
+    "packages/firebase/src/functions/finance/ingestEarningsReport.ts",
+    "packages/firebase/src/functions/finance/normalizedStatementMapper.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 35765,
+    "cache_read_tokens": 17542266,
+    "output_tokens": 17600,
+    "api_call_count": 19
+  },
+  "redaction": {
+    "replacements": 172,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 154,
+      "key_context": 18,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
