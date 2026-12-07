@@ -27,7 +27,7 @@
 Embed the identities of the 11 Founders into the `indii-Alpha-Electron` codebase as a permanent honorific, without granting repository write access, copyright, or intellectual property claims.
 
 ### 2.0 Implementation Strategy
-*   **2.1 Data Storage:** Founder names will be stored in a strictly read-only, hardcoded array within the shared constants directory: `packages/shared/src/constants/founders.ts`.
+*   **2.1 Data Storage:** Founder names are stored in a hardcoded, append-only array in `packages/renderer/src/config/founders.ts` (the founders covenant file).
 *   **2.2 UI Rendering:** The frontend renderer will import this constant to populate a designated "Founders Monument" or "Credits" component.
 
 ### 3.0 Standard Operating Procedure (SOP)

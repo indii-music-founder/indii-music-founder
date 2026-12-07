@@ -18,7 +18,7 @@ Use `/sweep` to find outdated agent context before it sends an agent on a side q
 
 ## Protected zones (ask, never classify stale)
 
-Per `CLAUDE.md` §7 asset-deletion fail-safe: anything under `.agent/skills/`, `.agent/workflows/`, `execution/`, or prefixed `indii-` is mission critical. If it looks outdated, put it under Conflicts as the question "What is `<asset>` used for?". Also never sweep:
+Per `CLAUDE.md` §7b asset-deletion fail-safe: anything under `.agent/skills/`, `.agent/workflows/`, `execution/`, or prefixed `indii-` is mission critical. If it looks outdated, put it under Conflicts as the question "What is `<asset>` used for?". Also never sweep:
 
 - `.agents/skills/` (vendored, read-only; changes go through the installer and `skills-lock.json`);
 - `.agent/test_ledger/OPEN_ISSUES_V3.md`, `.agent/test_ledger/OPEN_ISSUES_V4.md`, `.agent/skills/error_memory/ERROR_LEDGER.md`, `docs/audits/`, and existing `archive/` or `.agent/test_ledger/archive/` content. These are dated history by design;
@@ -73,7 +73,7 @@ Ask which Verified Stale items to archive or remove and how to resolve each Conf
 ## 5. Apply (only after approval)
 
 1. Move approved stale docs and plans into the root `archive/`, preserving relative paths. Remove approved stale code comments.
-2. Update conflicting instruction files per the user's decision. Edit `CLAUDE.md` first, then copy it verbatim to the five mirrors; keep `AGENTS.md` aligned separately. Prune superseded rules instead of appending new ones.
+2. Update conflicting instruction files per the user's decision. Edit `CLAUDE.md` first, then copy it verbatim to its three mirrors (`GEMINI.md`, `CODEX.md`, `ANTIGRAVITY.md`); keep `AGENTS.md` aligned separately. Prune superseded rules instead of appending new ones.
 3. Block re-reading of the root `archive/` (not `.agent/test_ledger/archive/`, which `CLAUDE.md` still points agents to):
    - Claude Code: a `PreToolUse` hook in `.claude/settings.json` denying `Read`, `Grep`, and `Glob` on `archive/**`.
    - Gemini CLI and Codex: add `archive/` to `.geminiignore` (and `.aiignore` if used), plus one line at the top of `CLAUDE.md` and its mirrors and `AGENTS.md`: do not read or search `archive/`.

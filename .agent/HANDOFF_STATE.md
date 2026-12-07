@@ -1,3 +1,14 @@
+# Sweep stale-context repairs (Claude Code) — 2026-12-03
+
+- **Delivered:** the first `/sweep` batch landed as #1109 (`9600a35f6`). The follow-up on `claude/sweep-stale-context-final` (supersedes `claude/sweep-stale-context`, whose pushed ISSUE-1768 could not be renumbered in place): issue tracker routed to the V4 ledger instead of `gh issue` (`docs/agents/issue-tracker.md`, `triage-labels.md`, CLAUDE.md); the bootstrap reads both the shared `.agent/HANDOFF_STATE.md` and the local `checkpoint.sh` snapshot; "three mirrors" in `sweep.md` and the Boardroom plan; refreshed testing plan (`.claude/plans/encapsulated-riding-spark.md`); root `archive/` read-block (`.claude/scripts/block-archive-read.sh` PreToolUse hook, `.geminiignore`, `.cursorignore`, `.windsurfignore`, one line atop CLAUDE.md and AGENTS.md); ISSUE-1829 (PARTIAL until main CI; 1767 went to #1106 and 1768 to the P5 collaborator-funnel branch).
+- **Superseded here by parallel work on main:** `/atb` import (`5d585ec57`) and the `SWARMGRAPH_TRACE_MOCK` ledger entry (`accf28c4f`). The duplicate local `claude/import-atb-workflow` branch was dropped unpushed.
+- **Owner decisions pending:** personal MegaMerge stays out of the repo; it pushes `main`, runs `git reset --hard`, and uses `gh pr`/`gh issue`, which conflicts with `branch-safety.md`. The medium/low findings for `docs/audits/primitives-review-2026-11-17.md` were never on this machine (H1/H2 are fixed by #888).
+- **Local cleanup:** 38 corrupted `.agent/workflows/*.md.bak` copies (untracked, ignored; committed content apart from mangled links) moved to `~/.Trash/indii-workflow-bak-2026-12-03/`.
+- **TypeSafe closeout:** `/sweep` used Jev (`jev-latest`, advisory shadow mode, local shell calls, never the renderer) on 12 candidate stale items. It agreed with the deterministic verdicts on all 12 (11 outdated, 1 contradicted); one score of 0.63 fell below the 0.65 bar and that item stayed on code and git evidence. Two calls (the first output was lost unsaved), about 3,081 input / 617 output tokens each. No key material entered any file.
+- **Verification:** structural only. Gates on the branch before this merge: test-quality, typecheck, lint (0 errors), full Vitest (14,189 passed / 43 skipped), build; after merging `origin/main`: lint, issue-ledger (vs `origin/main`), capability, workflow, flowchart and Arcjet validators. The archive hook was pipe-tested; it loads only in sessions started from a checkout that contains it. Remote CI and merging are the owner's.
+
+---
+
 # Remote control /PP pass (phone remote, relay, Studio executor, remote UI) — Merged to `main` as #1101 (`66a8645a`); follow-up on `claude/remote-jev-hint-truncate` (2026-12-03)
 
 ERROR_LEDGER IDs: `RELAY_FEED_LISTENER_ERROR_SWALLOWED`, `STUDIO_COMMAND_LISTENER_DEATH_SILENT`, `REMOTE_MEDIA_HTTP_ERROR_AS_MEDIA`, `REMOTE_HANDOFF_CODE_LEFT_IN_URL`, `REMOTE_UI_UNNAMED_CONTROLS`. Based on `4cf4dd1b`.

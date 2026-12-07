@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "f9a4154753d535001302635eec1cdab3191620ff367515500f5d09917c2f5b69",
+  "sourceDigest": "726456a539c0567cd51e83c29292a525b156f803a7b225580b1aa35fb106ea46",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
@@ -6659,7 +6659,7 @@
       "available": true,
       "description": "Observational audit of agent instructions, specs, plans, handoffs, and code notes against the current codebase and git history. Uses TypeSafe JEV as an advisory semantic triager; deterministic code and git evidence decide. Reports first; archives or edits only after named approval.",
       "descriptionHash": "81c1f9d8d20c78702abcc457e88b9423ec7228c3a9b736d0a6eac08b13a28535",
-      "contentHash": "adb5c175109db2171c3628cc2dad09364efd357ac58d668bc80127616a9bdea6",
+      "contentHash": "a03d9e4fadffc299ac42f1e08d568c763caa6be6624309ebf9221feb2bab1379",
       "state": "conditional",
       "authority": "read-only-until-approved",
       "prerequisites": [

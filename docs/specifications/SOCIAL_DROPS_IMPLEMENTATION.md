@@ -45,7 +45,7 @@ interface SocialPost {
 
 #### 1.2 Update SocialFeed.tsx
 
-**File:** `src/modules/social/SocialFeed.tsx`
+**File:** `packages/renderer/src/modules/social/components/SocialFeed.tsx`
 
 - Detect when a post contains a `productId`
 - Render an embedded `ProductCard` within the post
@@ -75,7 +75,7 @@ interface SocialPost {
 
 #### 1.4 Create ProductCard Embedded Variant
 
-**File:** `src/modules/marketplace/ProductCard.tsx`
+**File:** `packages/renderer/src/modules/marketplace/components/ProductCard.tsx`
 
 - Add `variant="embedded"` prop
 - Compact layout for feed display
@@ -243,9 +243,9 @@ test('revenue updates after sale', async ({ page }) => {
 
 ### Modified Files
 
-- `src/modules/social/SocialFeed.tsx` - Add product rendering
+- `packages/renderer/src/modules/social/components/SocialFeed.tsx` - Add product rendering
 - `src/modules/social/PostComposer.tsx` - Add product attachment
-- `src/modules/marketplace/ProductCard.tsx` - Add embedded variant
+- `packages/renderer/src/modules/marketplace/components/ProductCard.tsx` - Add embedded variant
 - `src/modules/dashboard/Dashboard.tsx` - Add revenue widget
 
 ---

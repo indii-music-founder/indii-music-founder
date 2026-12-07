@@ -143,7 +143,7 @@ This format gives the model concrete coordinates per color, paired with the natu
 
 **Files likely touched:**
 
-- New: `packages/renderer/src/core/components/chat/ImageAnnotator.tsx` (+ test)
+- New: `packages/renderer/src/core/components/chat/annotator/ImageAnnotator.tsx` (+ test)
 - New: `packages/renderer/src/services/agent/tools/EditImageWithAnnotationsTool.ts` (+ test)
 - `packages/renderer/src/core/components/chat/ChatMessage.tsx` (mount the annotator below image bubbles)
 - `packages/renderer/src/services/agent/specialists/GeneralistAgent.ts` (register the tool)
@@ -174,7 +174,7 @@ This format gives the model concrete coordinates per color, paired with the natu
 
 - New: `packages/renderer/src/services/agent/governance/VisualOutputAutorater.ts` (+ test)
 - `packages/renderer/src/services/agent/AgentService.ts` (post-completion hook for image tools)
-- New: `packages/renderer/src/modules/security/panes/VisualVerificationsPane.tsx` (Security Dashboard integration)
+- New: `packages/renderer/src/modules/security/VisualVerificationsPane.tsx` (Security Dashboard integration)
 
 **Handoff state when done:** Phase 3 PR open, full image-interaction loop is platinum.
 
