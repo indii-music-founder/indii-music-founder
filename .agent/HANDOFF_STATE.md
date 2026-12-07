@@ -1,3 +1,23 @@
+# Claude handoff to Antigravity: Studio cache headers and Google sign-in popups — branch `claude/finish-lean-items-1796657056` (2026-12-07)
+
+Antigravity manages GitHub: Claude opened no PR. Please open one for this branch, merge when CI is green, and check the deploy.
+
+- **ISSUE-1797 (`firebase.json`):** unversioned root files (`bootstrap.js`, service worker, Essentia/GSAP/HyperFrames libraries, `.wasm`) were cached `immutable` for a year. Now `**/*.@(js|mjs|css|wasm)` → `no-cache` (ETag revalidation), images/fonts → `max-age=86400`, and `/assets/**` (content-hashed build output) → `max-age=31536000, immutable`, listed last so it wins. Checked on the Hosting emulator.
+- **ISSUE-1837 (Studio CSP + auth):** the CSP blocked Firebase Auth's Google helper, so Google popups (re-sign-in, YouTube Analytics connect) could not open. The three Studio CSPs now allow `https://apis.google.com` (script-src) and `https://indii-music-founder.firebaseapp.com` (frame-src). `initializeAuth` no longer gets `popupRedirectResolver`; each popup call passes `browserPopupRedirectResolver`, so Safari and phones do not wait 0.5–1 s for Google before restoring the session.
+- **Ledger:** ISSUE-1796 updated with the production check (import map live, CSP hash matches, Chromium/Firefox/WebKit signed out, no errors). ISSUE-1797 and ISSUE-1837 are PARTIAL until deployed.
+- **Local gates on this branch:** typecheck (12 projects, forced) passed; lint 0 errors; `npm test -- --run` 914 files / 8,596 tests passed; `npm run build:studio` passed.
+- **After deploy, please check:**
+  1. `curl -sI https://app.indii.music/bootstrap.js` shows `no-cache`.
+  2. An `/assets/*.js` file still shows `max-age=31536000, immutable`.
+  3. `/login` in Safari has no CSP errors.
+- **Still for the owner (real sign-in, no injected session):**
+  - Signed-in Dashboard on production.
+  - Sentry receives an error.
+  - A Google re-sign-in popup opens.
+- The live import map of deploy `caf6fd196` is saved on the owner's Mac (`/tmp/indii-sentry-check/maps/`), to diff against the next release.
+
+---
+
 # Handoff: `main` is green at `e9c8637f`; ISSUE-1829, ISSUE-1830 and ISSUE-1836 closed (2026-12-07)
 
 The earlier request to open a PR for `claude/fix-main-merge-1796608865` is withdrawn: `main` was fixed in `66adde3db` (ISSUE-1835), and that branch is no longer on `origin`.

@@ -31,7 +31,7 @@ if (typeof window !== 'undefined' && import.meta.env.DEV) {
 import { initializeApp } from 'firebase/app';
 import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, doc, setDoc, connectFirestoreEmulator } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator } from 'firebase/storage';
-import { initializeAuth, browserLocalPersistence, browserSessionPersistence, indexedDBLocalPersistence, browserPopupRedirectResolver, connectAuthEmulator } from 'firebase/auth';
+import { initializeAuth, browserLocalPersistence, browserSessionPersistence, indexedDBLocalPersistence, connectAuthEmulator } from 'firebase/auth';
 
 import { firebaseConfig, env } from '@/config/env';
 
@@ -230,7 +230,10 @@ if (isFirebaseE2EMockEnabled()) {
     try {
         rawAuth = initializeAuth(app, {
             persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
-            popupRedirectResolver: browserPopupRedirectResolver,
+            // No popupRedirectResolver here: with one, Firebase loads Google's sign-in
+            // helper (apis.google.com + an auth iframe, 0.5–1 s in Safari) before it
+            // restores the session on Safari and every phone browser. Popup calls pass
+            // `browserPopupRedirectResolver` themselves (ISSUE-1837).
         });
 
         // Connect to Auth emulator in dev mode

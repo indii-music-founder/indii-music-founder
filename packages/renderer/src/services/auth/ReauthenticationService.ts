@@ -1,4 +1,5 @@
 import {
+    browserPopupRedirectResolver,
     EmailAuthProvider,
     GoogleAuthProvider,
     reauthenticateWithCredential,
@@ -32,7 +33,7 @@ export async function reauthenticateCurrentUser(password?: string): Promise<void
         }
         await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
     } else if (providerIds.has('google.com')) {
-        await reauthenticateWithPopup(user, new GoogleAuthProvider());
+        await reauthenticateWithPopup(user, new GoogleAuthProvider(), browserPopupRedirectResolver);
     } else {
         throw new Error('This account must add a supported sign-in method before permanent deletion.');
     }
