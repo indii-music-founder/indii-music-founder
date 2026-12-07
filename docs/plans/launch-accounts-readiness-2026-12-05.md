@@ -58,6 +58,8 @@ A secret bound to a deployed function must exist or the deploy fails. Production
 
 ## 4. Engineering tooling, including Blacksmith
 
+**Decision 2026-12-06 (owner):** Entire is the home for the code; the GitHub repository becomes a **private** copy, kept so cloud sessions started from the phone can still open the repo. CI stays on GitHub Actions in that private copy and moves to Blacksmith runners through PR #1128 (`CI_RUNNER` / `DEPLOY_RUNNER` repository variables; unset = GitHub-hosted). Depot or Buildkite only matter if GitHub is dropped entirely later. Order and owner steps are in ISSUE-1795. The analysis below was written while the repository was public.
+
 **Facts measured on 2026-12-05:**
 - `indii-music-founder/indii-music-founder` is a **public** repository.
 - GitHub-hosted standard runners are free for public repositories, so CI costs **$0** today.
@@ -119,6 +121,11 @@ The secret-scanning policy holds (no true secrets found), but this is a disclosu
 
 ## 6. Current State
 
+- **2026-12-06:**
+  - Owner chose Entire as home with GitHub as a private copy (see §4).
+  - PR #1128: runner switch for Blacksmith (no effect until a variable is set).
+  - ISSUE-1795: the founder record moves off the git repository to a public page (indii.music/founders), and the Settings download card stops linking to GitHub Releases. Repository visibility not yet changed.
+  - Correction to ISSUE-1784 (from another session): the `VITE_SENTRY_DSN` secret has existed since 2026-05-31 and the production bundle carries the DSN; what remains is checking delivery from a signed-in session that accepted error tracking.
 - **2026-12-05:**
   - Inventory written from repository evidence only. No dashboard was checked.
   - ISSUE-1784 (Sentry DSN missing from the production build) is opened. The `deploy.yml` env line is added on `claude/launch-accounts-readiness`, but the secret is not yet set.

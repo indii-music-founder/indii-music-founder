@@ -10,36 +10,32 @@
  *   5. Generates a SHA-256 agreement hash as the founder's receipt
  *   6. Writes the founder record to Firestore
  *   7. Sets the user's subscription tier to FOUNDER (lifetime)
- *   8. Commits the new entry to src/config/founders.ts via the GitHub API
- *      (making the record permanent and publicly verifiable)
+ *   8. Republishes the public founder record (founders_meta/summary.founders:
+ *      seat, name, joinedAt, verificationHash, agreementVersion), which anyone
+ *      can read and which indii.music/founders shows and verifies
  *
  * Security:
  *   - Caller must be an Admin
  *   - Seat count is checked inside a Firestore transaction (no double-seating)
  *   - displayName is sanitized (character whitelist + length cap)
- *   - GitHub token is a fine-grained PAT (contents:write on this repo only)
- *   - GitHub API calls have an explicit 15s timeout via AbortController
+ *   - The public record carries no uid; founders/{uid} is readable only by
+ *     its founder and admins
  */
 
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { createHash, randomUUID } from 'crypto';
-import { githubTokenFounders, arcjetKey } from '../config/secrets';
+import { arcjetKey } from '../config/secrets';
+import { parsePublicFounders, type PublicFounderRecord } from '@indii/shared';
 import { SubscriptionTier } from '../shared/subscription/types';
 import { writeFounderEntitlementGrant } from '../functions/auth/entitlements';
 import { protectAuthenticatedApiRequest } from '../functions/security/arcjet';
 import { validateAppCheckV2 } from '../middleware/appCheck';
 
-const GITHUB_REPO_OWNER = 'indii-music-founder';
-const GITHUB_REPO_NAME = 'indii-music-founder';
-const FOUNDERS_FILE_PATH = 'packages/renderer/src/config/founders.ts'; // Fixing path to point to renderer config
 // 11 seats: the builder's i-i Founder seat + 10 paid Founder buy-in seats (#2-#11).
 const MAX_FOUNDER_SEATS = 11;
 const RESERVED_INTERNAL_FOUNDER_SEATS = 1;
 const AGREEMENT_VERSION = '1.0.0';
-
-/** Timeout (ms) for individual GitHub API calls */
-const GITHUB_API_TIMEOUT_MS = 15_000;
 
 /** Maximum allowed length for founder display names */
 const MAX_DISPLAY_NAME_LENGTH = 64;
@@ -62,8 +58,6 @@ export interface ActivateFounderPassResult {
     verificationHash: string;
     joinedAt: string;
     message: string;
-    /** true when the GitHub commit failed and was queued for manual retry */
-    githubCommitPending: boolean;
 }
 
 /**
@@ -101,109 +95,8 @@ function generateAgreementHash(name: string, joinedAt: string): string {
         .digest('hex');
 }
 
-/**
- * Create an AbortSignal that fires after the given timeout.
- * Returns both the signal and a cleanup function to prevent timer leaks.
- */
-function createTimeoutSignal(ms: number): { signal: AbortSignal; cleanup: () => void } {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ms);
-    return {
-        signal: controller.signal,
-        cleanup: () => clearTimeout(timer),
-    };
-}
-
-/**
- * Fetch the current contents of founders.ts from GitHub to get the file SHA
- * (required for the update API call).
- */
-async function getFoundersFileSha(
-    githubToken: string,
-    signal?: AbortSignal
-): Promise<{ content: string; sha: string }> {
-    const url = `https://api.github.com/repos/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/contents/${FOUNDERS_FILE_PATH}`;
-    const response = await fetch(url, {
-        headers: {
-            Authorization: `Bearer ${githubToken}`,
-            Accept: 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-        },
-        signal,
-    });
-
-    if (!response.ok) {
-        const err = await response.text();
-        throw new Error(`GitHub API fetch failed (${response.status}): ${err}`);
-    }
-
-    const data = await response.json() as { content: string; sha: string };
-    // GitHub returns base64-encoded content
-    const decoded = Buffer.from(data.content, 'base64').toString('utf-8');
-    return { content: decoded, sha: data.sha };
-}
-
-/**
- * Insert a new FounderRecord into the FOUNDERS array inside founders.ts.
- * Replaces the placeholder comment block with the real entry appended to the array.
- */
-function injectFounderEntry(
-    fileContent: string,
-    record: { seat: number; name: string; joinedAt: string; verificationHash: string }
-): string {
-    // Use JSON.stringify for string values to properly escape quotes,
-    // newlines, and backslashes. uid is deliberately omitted from the
-    // public git record (it stays in Firestore only).
-    const entry = `  {\n    seat: ${record.seat},\n    name: ${JSON.stringify(record.name)},\n    joinedAt: ${JSON.stringify(record.joinedAt)},\n    verificationHash: ${JSON.stringify(record.verificationHash)},\n  },`;
-
-    // Replace the placeholder comment line with the new entry + placeholder preserved
-    const placeholder = "  // ── Founder entries are appended here automatically ──";
-    if (!fileContent.includes(placeholder)) {
-        throw new Error('Placeholder not found in founders.ts');
-    }
-    return fileContent.replace(placeholder, `${entry}\n${placeholder}`);
-}
-
-/**
- * Commit the updated founders.ts to main via the GitHub Contents API.
- */
-async function commitFounderToGitHub(
-    githubToken: string,
-    updatedContent: string,
-    fileSha: string,
-    founder: { name: string; seat: number },
-    signal?: AbortSignal
-): Promise<void> {
-    const url = `https://api.github.com/repos/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/contents/${FOUNDERS_FILE_PATH}`;
-    const encodedContent = Buffer.from(updatedContent).toString('base64');
-
-    const response = await fetch(url, {
-        method: 'PUT',
-        headers: {
-            Authorization: `Bearer ${githubToken}`,
-            Accept: 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            message: `feat(founders): add Founder #${founder.seat} — ${founder.name}\n\nFounder seat activated. This entry is permanent per the indii Founders Agreement.\nSee ${FOUNDERS_FILE_PATH} for agreement terms.\n\n[founders-program]`,
-            content: encodedContent,
-            sha: fileSha,
-            branch: 'main',
-        }),
-        signal,
-    });
-
-    if (!response.ok) {
-        const err = await response.text();
-        throw new Error(`GitHub commit failed (${response.status}): ${err}`);
-    }
-
-    console.log(`[activateFounderPass] Committed Founder #${founder.seat} to GitHub`);
-}
-
 export const activateFounderPass = onCall({
-    secrets: [githubTokenFounders, arcjetKey],
+    secrets: [arcjetKey],
     timeoutSeconds: 120,
     memory: '512MiB',
     enforceAppCheck: false,
@@ -311,20 +204,26 @@ export const activateFounderPass = onCall({
             // never the authority for paid access.
             writeFounderEntitlementGrant(tx, db, targetUid, existingRef.path);
 
-            let currentMetaCount = 0;
-            let currentMetaFounders: Array<{ seat: number; name: string; joinedAt: string }> = [];
+            const metaCount: unknown = metaSnap.exists ? metaSnap.data()?.count : undefined;
+            const currentMetaCount = typeof metaCount === 'number' ? metaCount : 0;
 
-            if (metaSnap.exists) {
-                const data = metaSnap.data() || {};
-                currentMetaCount = typeof data.count === 'number' ? data.count : 0;
-                currentMetaFounders = Array.isArray(data.founders) ? data.founders : [];
-            }
-
-            currentMetaFounders.push({ seat: seatNumber, name, joinedAt });
+            // The public record is rebuilt from every founders/{uid} document
+            // plus this one, so an entry written before hashes were published
+            // (seat 1's backfill) gains its hash here. No uid is published.
+            const added: PublicFounderRecord = {
+                seat: seatNumber,
+                name,
+                joinedAt,
+                verificationHash,
+                agreementVersion: AGREEMENT_VERSION,
+            };
+            const publicFounders = parsePublicFounders({
+                founders: [...foundersSnap.docs.map((founderDoc) => founderDoc.data()), added],
+            });
 
             tx.set(metaRef, {
                 count: Math.max(currentMetaCount + 1, seatNumber),
-                founders: currentMetaFounders,
+                founders: publicFounders,
                 updatedAt: FieldValue.serverTimestamp(),
             }, { merge: true });
 
@@ -335,72 +234,12 @@ export const activateFounderPass = onCall({
         throw new HttpsError('internal', `Firestore transaction failed: ${err}`);
     }
 
-    // 3. Commit the founder entry to GitHub (best-effort — Firestore already committed)
-    let githubCommitPending = false;
-    try {
-        const githubToken = githubTokenFounders.value();
-
-        // Fetch with timeout
-        const fetchTimeout = createTimeoutSignal(GITHUB_API_TIMEOUT_MS);
-        let fileSha: string;
-        let currentFileContent: string;
-        try {
-            const result = await getFoundersFileSha(githubToken, fetchTimeout.signal);
-            fileSha = result.sha;
-            currentFileContent = result.content;
-        } finally {
-            fetchTimeout.cleanup();
-        }
-
-        const updatedContent = injectFounderEntry(currentFileContent, {
-            seat,
-            name,
-            joinedAt,
-            verificationHash,
-        });
-
-        // Commit with timeout
-        const commitTimeout = createTimeoutSignal(GITHUB_API_TIMEOUT_MS);
-        try {
-            await commitFounderToGitHub(githubToken, updatedContent, fileSha, { name, seat }, commitTimeout.signal);
-        } finally {
-            commitTimeout.cleanup();
-        }
-
-        console.log(`[activateFounderPass] Founder #${seat} (${name}) successfully committed to repo.`);
-    } catch (gitErr) {
-        githubCommitPending = true;
-        const isTimeout = gitErr instanceof Error && gitErr.name === 'AbortError';
-        console.error(
-            `[activateFounderPass] GitHub commit failed (non-fatal, timeout=${isTimeout}):`,
-            gitErr
-        );
-        // Queue for manual retry via admin tools
-        await getFirestore().collection('founder_github_commit_queue').add({
-            seat,
-            name,
-            joinedAt,
-            verificationHash,
-            uid: targetUid,
-            error: String(gitErr),
-            timedOut: isTimeout,
-            createdAt: FieldValue.serverTimestamp(),
-        }).catch((err: unknown) => {
-            // ISSUE-1365: a lost retry-queue entry means the founder's commit
-            // silently never happens — must be visible in logs.
-            console.error('[activateFounderPass] Failed to queue GitHub retry entry:', err);
-        });
-    }
-
-    const message = githubCommitPending
-        ? `Founder #${seat} activated. The agreement hash is stored in Firestore; the repository commit is pending and will be completed shortly.`
-        : `Founder #${seat} activated. The agreement hash has been committed to the indii repository.`;
+    const message = `Founder #${seat} activated. The agreement hash is published at indii.music/founders.`;
 
     return {
         seat,
         verificationHash,
         joinedAt,
         message,
-        githubCommitPending,
     };
 });
