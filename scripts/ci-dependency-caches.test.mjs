@@ -40,6 +40,17 @@ test('the cache without native binaries has the same path and key wherever it is
     assert.ok(restored.key.includes("'!**/node_modules/**'"), 'the key must not hash lockfiles inside node_modules');
 });
 
+test('the Playwright browser cache has the same path and key in build.yml and deploy.yml', () => {
+    const saved = cacheOf(stepNamed(deploy.jobs['e2e-staging'].steps, 'Cache Playwright browsers'));
+    const restored = cacheOf(stepNamed(build.jobs['e2e-and-integration'].steps, 'Restore Playwright browsers'));
+    assert.deepEqual(restored, saved);
+    // Both run after node_modules is restored, where `**/package-lock.json` alone walks the whole tree.
+    assert.ok(restored.key.includes("'!**/node_modules/**'"), 'the key must not hash lockfiles inside node_modules');
+    const branchSave = stepNamed(build.jobs['e2e-and-integration'].steps, 'Save Playwright browsers');
+    assert.equal(branchSave.with.path.trim(), restored.path);
+    assert.equal(branchSave.with.key, '${{ steps.playwright-cache.outputs.cache-primary-key }}');
+});
+
 test('main saves the cache without native binaries', () => {
     assert.ok(deploy.jobs.setup.steps.some((step) => step.uses === './.github/actions/save-lean-deps'));
 });

@@ -166,16 +166,25 @@ jobs:
           build-shared: 'false'
           # Also brings the dev server's dependency bundle, so no shard re-bundles it.
           native-binaries: 'false'
-      # main's pipeline (deploy.yml, e2e-staging) saves this cache.
+      # main's pipeline (deploy.yml, e2e-staging) saves this cache. Its key leaves out the
+      # lockfiles inside node_modules: hashing them walks the whole restored tree (12 s).
       - name: Restore Playwright browsers
         id: playwright-cache
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ hashFiles('**/package-lock.json') }}
+          key: playwright-chromium-${{ hashFiles('**/package-lock.json', '!**/node_modules/**') }}
       - name: Install Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+      # A run on a branch (manual dispatch) that missed keeps the browsers for its next run;
+      # pull requests leave saving to main.
+      - name: Save Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && matrix.shard == 1
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
       - name: Run local Playwright structural tests
         run: |
           mapfile -t files < <(node scripts/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }} 2)
