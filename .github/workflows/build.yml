@@ -90,6 +90,8 @@ jobs:
         node-version: '24.x'
 
     - uses: ./.github/actions/node-deps
+      with:
+        native-binaries: 'false'
 
     - name: Lint
       run: npm run lint
@@ -115,6 +117,10 @@ jobs:
         node-version: '24.x'
 
     - uses: ./.github/actions/node-deps
+      with:
+        native-binaries: 'false'
+        # On a manual run, save that cache when it is missing (main's deploy saves it too).
+        save-lean: 'true'
 
     - name: Typecheck
       run: npm run typecheck
@@ -158,6 +164,8 @@ jobs:
         with:
           # The dev server reads @indii/shared and @indii/video-compiler from source.
           build-shared: 'false'
+          # Also brings the dev server's dependency bundle, so no shard re-bundles it.
+          native-binaries: 'false'
       # main's pipeline (deploy.yml, e2e-staging) saves this cache.
       - name: Restore Playwright browsers
         id: playwright-cache
@@ -239,8 +247,31 @@ jobs:
         Import-PfxCertificate -FilePath win_cert.pfx -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText)
         Remove-Item win_cert.pfx -Force
 
+    # The Linux leg checks that the desktop app packages (unsigned, never
+    # uploaded) while the renderer builds, about 40 s off the slowest job: main
+    # and preload first, then the renderer build and electron-builder side by
+    # side. The package leaves out dist/renderer, which that build is writing
+    # (electron-builder.verify.cjs). macOS and Windows legs build only.
     - name: Build Electron App
-      run: npm run build
+      run: |
+        if [[ "$RUNNER_OS" != "Linux" ]]; then
+          npm run build
+          exit 0
+        fi
+        npm run preflight:prod
+        INDII_BUILD_TARGETS=main,preload npx electron-vite build
+        until [[ -f "$RUNNER_TEMP/apt.status" ]]; do sleep 1; done
+        cat "$RUNNER_TEMP/apt.log"
+        if [[ "$(cat "$RUNNER_TEMP/apt.status")" != "0" ]]; then exit 1; fi
+        npx electron-builder --dir --linux --publish never --config electron-builder.verify.cjs > "$RUNNER_TEMP/package.log" 2>&1 &
+        package_pid=$!
+        INDII_BUILD_TARGETS=renderer npx electron-vite build
+        echo "::group::Package the desktop app (electron-builder --dir)"
+        package_status=0
+        wait "$package_pid" || package_status=$?
+        cat "$RUNNER_TEMP/package.log"
+        echo "::endgroup::"
+        exit "$package_status"
       env:
         NODE_OPTIONS: "--max-old-space-size=4096"
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -268,18 +299,6 @@ jobs:
         RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         VITE_DDEX_DPID_SPOTIFY: ${{ secrets.VITE_DDEX_DPID_SPOTIFY }}
         PRINTFUL_API_KEY: ${{ secrets.PRINTFUL_API_KEY }}
-
-    - name: Finish installing system dependencies (Linux)
-      if: runner.os == 'Linux'
-      timeout-minutes: 5
-      run: |
-        until [[ -f "$RUNNER_TEMP/apt.status" ]]; do sleep 1; done
-        cat "$RUNNER_TEMP/apt.log"
-        exit "$(cat "$RUNNER_TEMP/apt.status")"
-
-    - name: Verify unsigned Linux package resources
-      if: runner.os == 'Linux'
-      run: npx electron-builder --dir --linux --publish never
 
     # Until production signing certificates are provisioned, Founder desktop
     # downloads are replaced manually and must not enter the auto-update feed.
