@@ -17,7 +17,9 @@
  *     half as much at every update. One run alone misleads: between two green runs
  *     single files took 30-40 s more or less (a slow runner, a cold dev-server
  *     compile), and a split fitted to one run put 136 s on one shard and 41 s on
- *     another in the next. Files the run did not report are dropped. Every CI e2e shard
+ *     another in the next. Files the run did not report are dropped. After making a
+ *     file's tests faster, delete its entry first, so the run's time stands alone.
+ *     Every CI e2e shard
  *     uploads one as the artifact e2e-timings-<shard>, so from a green run:
  *       gh run download <run-id> -p 'e2e-timings-*' -D /tmp/e2e-timings
  *       node scripts/e2e-shard.mjs --update $(find /tmp/e2e-timings -name '*.json')
