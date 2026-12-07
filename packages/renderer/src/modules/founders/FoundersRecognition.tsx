@@ -1,51 +1,55 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
 import { ArrowLeft, Award, Share2 } from 'lucide-react';
-import { FOUNDERS, type FounderRecord } from '@/config/founders';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { SIGNATURE_BUTTON_BASE, SIGNATURE_BUTTON_TONES } from '@shared/share/signatureButton';
-import type { UserProfile } from '@/types/User';
+import type { PublicFounderRecord } from '@shared/founders/publicFounderRecord';
+import { fetchFounderRecord, fetchPublicFounders, PUBLIC_FOUNDERS_URL } from '@/services/founders/FoundersService';
+import { logger } from '@/utils/logger';
 
 const GOLD_TONE = SIGNATURE_BUTTON_TONES.gold;
 
-/**
- * Determines whether a founder covenant record belongs to the currently signed-in
- * verified founder viewer. Matches on authoritative UID first, falling back to
- * normalized display name only when the record has no UID bound.
- */
-function isMatchingFounderRecord(
-    founder: FounderRecord,
-    userProfile: Partial<UserProfile> | null | undefined,
-    authUid?: string | null,
-    authDisplayName?: string | null,
-): boolean {
-    if (!userProfile) return false;
-    const isFounder = userProfile.subscriptionTier === 'founder'
-        || userProfile.tier === 'founder'
-        || userProfile.isFounder === true;
-    if (!isFounder) return false;
-
-    const viewerUid = userProfile.uid || userProfile.id || authUid || '';
-    if (founder.uid) {
-        return Boolean(viewerUid) && founder.uid === viewerUid;
-    }
-
-    const viewerName = (userProfile.displayName ?? authDisplayName ?? '').trim().toLowerCase();
-    const recordName = founder.name.trim().toLowerCase();
-    return Boolean(viewerName) && recordName === viewerName;
-}
+type LoadState = 'loading' | 'ready' | 'error';
 
 export default function FoundersRecognition() {
-    const { setModule, userProfile, user } = useStore(
+    const { setModule, user } = useStore(
         useShallow(state => ({
             setModule: state.setModule,
-            userProfile: state.userProfile,
             user: state.user,
         }))
     );
+    const [founders, setFounders] = useState<PublicFounderRecord[]>([]);
+    const [loadState, setLoadState] = useState<LoadState>('loading');
+    const [ownSeat, setOwnSeat] = useState<number | null>(null);
 
-    const handleShareSeat = (founder: FounderRecord) => {
+    useEffect(() => {
+        let cancelled = false;
+        fetchPublicFounders()
+            .then((records) => {
+                if (cancelled) return;
+                setFounders(records);
+                setLoadState('ready');
+            })
+            .catch((error: unknown) => {
+                logger.error('[FoundersRecognition] Could not load the founder record:', error);
+                if (!cancelled) setLoadState('error');
+            });
+        return () => { cancelled = true; };
+    }, []);
+
+    // The public record carries no account id: the viewer's own seat comes from
+    // founders/{uid}, which only that founder (and admins) can read.
+    useEffect(() => {
+        if (!user?.uid) return;
+        let cancelled = false;
+        fetchFounderRecord(user.uid)
+            .then((record) => { if (!cancelled) setOwnSeat(record?.seat ?? null); })
+            .catch(() => { /* not a founder, or offline: no share button */ });
+        return () => { cancelled = true; };
+    }, [user?.uid]);
+
+    const handleShareSeat = (founder: PublicFounderRecord) => {
         void ShareSheet.call({
             title: 'Founder Seat Card',
             template: {
@@ -87,22 +91,28 @@ export default function FoundersRecognition() {
                     Their commitment enabled this platform to exist.
                 </p>
 
-                {FOUNDERS.length === 0 ? (
+                {loadState === 'loading' && (
+                    <p className="text-sm text-gray-500" role="status">Loading the founder record…</p>
+                )}
+                {loadState === 'error' && (
+                    <div className="bg-white/[0.02] border border-white/10 rounded-xl p-8 text-center" role="alert">
+                        <p className="text-gray-300">The founder record could not be loaded.</p>
+                        <p className="text-xs text-gray-500 mt-2">It is also published at <a className="text-amber-400 hover:underline" href={PUBLIC_FOUNDERS_URL} target="_blank" rel="noopener noreferrer">indii.music/founders</a>.</p>
+                    </div>
+                )}
+                {loadState === 'ready' && founders.length === 0 && (
                     <div className="bg-white/[0.02] border border-white/10 rounded-xl p-12 text-center">
                         <p className="text-gray-400">Founder recognition records will appear here as early supporters join the mission.</p>
                         <p className="text-xs text-gray-600 mt-4">
                             Secure Founder Access for $2,500 and receive lifetime platform access + permanent recognition.
                         </p>
                     </div>
-                ) : (
+                )}
+                {loadState === 'ready' && founders.length > 0 && (
+                    <>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {FOUNDERS.map((founder) => {
-                            const isOwnSeat = isMatchingFounderRecord(
-                                founder,
-                                userProfile,
-                                user?.uid,
-                                user?.displayName,
-                            );
+                        {founders.map((founder) => {
+                            const isOwnSeat = ownSeat !== null && founder.seat === ownSeat;
                             return (
                                 <div
                                     key={founder.verificationHash}
@@ -137,6 +147,11 @@ export default function FoundersRecognition() {
                             );
                         })}
                     </div>
+                    <p className="text-xs text-gray-500 mt-6">
+                        Every seat and agreement hash is public at{' '}
+                        <a className="text-amber-400 hover:underline" href={PUBLIC_FOUNDERS_URL} target="_blank" rel="noopener noreferrer">indii.music/founders</a>.
+                    </p>
+                    </>
                 )}
 
                 <div className="bg-amber-500/5 border border-amber-500/10 rounded-lg p-6 max-w-2xl mx-auto mt-12 text-left">

@@ -51,6 +51,7 @@ ledger entries ISSUE-1372/1373/1374, `docs/FOUNDERS_PLAN.md`.
 - Ledger ISSUE-1373 table: `GITHUB_TOKEN_FOUNDERS` = `MOCK_KEY_DO_NOT_USE`.
 - Consequence: `activateFounderPass` GitHub commit fails for every paid seat → `githubCommitPending` + queue entry accumulates. Founder's own seat (1374) is resolved — no token needed for seat #1.
 - Unblock: founder provides a fine-grained PAT (contents:write, this repo only) and sets the Secret Manager value.
+- **Superseded 2026-12-06 (ISSUE-1795):** the record no longer goes to the git repository. `activateFounderPass` publishes it to `founders_meta/summary.founders` (public read, no uid), shown and hash-checked at indii.music/founders. No PAT is needed; `GITHUB_TOKEN_FOUNDERS` is no longer referenced.
 
 ### G5 — Founder's own Firestore record is inconsistent with the current schema (MEDIUM, needs founder approval to touch prod data)
 - Ledger 1374 evidence: founder user `g2AcFApNZvQKYlGg0LQuVADCFoO2` has `tier: founder`, `founderSeats: {}`, NO `subscriptions/{uid}` doc, and (per this audit) no `founders/{uid}` doc.

@@ -5120,3 +5120,30 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Evidence (after, production build on local emulators, median of 7 reloads, warm cache, browser kept open):** /dashboard 778 → 260 ms (−67%) with no added latency and 923 → 459 ms (−50%) at 100 ms RTT; /files 658 → 179 ms (−73%) and 835 → 348 ms (−58%). With the ID token expired first (reopening after an hour away): /dashboard 755 → 293 ms (−61%) and 1,033 → 528 ms (−49%); /files 663 → 134 ms (−80%) and 943 → 453 ms (−52%). With the browser restarted before each reload (cache and sign-in kept, connections not) at 100 ms RTT: /dashboard 1,104 → 576 ms (−48%), expired token 1,224 → 791 ms (−35%); /files 986 → 494 ms (−50%), expired token 1,088 → 585 ms (−46%). Scripts before the first screen on a cold load are unchanged (dashboard 2,848 KB, /files 2,633 KB, sign-in 2,042 KB). The preconnect hints could not be measured: the emulator serves auth on localhost.
 - **Remaining:** After the session is restored, rendering the shell and dashboard takes 80–290 ms (about 100 ms of React render in 5 ms slices, then a commit with about 60 ms of layout); after a browser restart this is the larger part of what is left. Separately, `services/firebase.ts` passes `browserPopupRedirectResolver` to `initializeAuth`; Firebase Auth 1.13.2 then loads its popup iframe and Google's API script before reporting the session on mobile browsers, Safari and iOS (`_shouldInitProactively`), so those users wait for it on every reopen. Not changed here: without that early set-up Safari may block the Google sign-in popup (Firebase opens it only after setting the helper up), and neither Safari nor `apis.google.com` was reachable to verify an alternative.
 - **Acceptance:** On production, a signed-in reopen of /dashboard and /files (cached scripts, Chrome and Safari) shows the module 50–80% sooner than before the change, and sign-in, sign-out and Google popup sign-in still work.
+
+### ISSUE-1795: Making the repository private would break the public founder record and the Settings desktop download link
+
+- **Status:** 🟡 PARTIAL — code change on `claude/private-repo-readiness` (2026-12-06); not deployed; the republish script has not been run; the repository is still public
+- **Severity:** 🟠 HIGH (the Founders Agreement promises a publicly verifiable record; the owner decided on 2026-12-06 to make the GitHub repository private, with Entire as home)
+- **Module:** `packages/firebase/src/subscription/activateFounderPass.ts`, `packages/firebase/firestore.rules` (`founders/{uid}`), `packages/shared/src/founders/publicFounderRecord.ts`, `packages/landing/src/pages/FoundersRecord.tsx`, `packages/renderer/src/modules/founders/FoundersRecognition.tsx`, `packages/renderer/src/modules/settings/components/{FounderBadge,DownloadHub}.tsx`, `packages/renderer/src/config/founders.ts`
+- **Evidence:** Found by reading the code on 2026-12-06.
+  - `founders.ts` called itself the permanent record "committed to the git repository", and `FounderBadge` linked founders to that file on github.com. A private repository answers 404 to them.
+  - `activateFounderPass` committed each new founder to that file through the GitHub API with `GITHUB_TOKEN_FOUNDERS`, which is `MOCK_KEY_DO_NOT_USE` (ISSUE-1373, FOUNDERS_GAP_AUDIT G4). No entry was ever committed; `FOUNDERS` is empty on main.
+  - `founders/{uid}` was readable by anyone, including `uid` and `activatedBy`, although the file said the uid stays out of the public record.
+  - Settings → Desktop linked to `github.com/.../releases/latest`.
+- **Change:**
+  - `activateFounderPass` publishes `founders_meta/summary.founders` (seat, name, joinedAt, verificationHash, agreementVersion; no uid), rebuilt from every `founders/{uid}` document plus the new one. The GitHub commit, its retry queue and the `GITHUB_TOKEN_FOUNDERS` secret are gone.
+  - `founders/{uid}` is readable by its founder and admins only. `founders_meta` stays public read, server write.
+  - New public page `indii.music/founders` lists each seat and recomputes each hash in the browser (`crypto.subtle`).
+  - Founders Recognition reads the published record. The viewer's own seat comes from `founders/{uid}`. The badge links to the public page.
+  - The Settings download card opens the Founders portal, which serves signed, founder-gated installer links.
+  - `scripts/republish-founder-record.ts` (dry run by default, `--write` to publish) fills in entries written before hashes were published, such as seat 1's 2026-08-20 backfill.
+- **Not changed:** The desktop auto-updater still points at GitHub Releases. The `firebase` feed is a Hosting redirect to the same place. Once the repository is private, the update check fails quietly. Mac auto-update cannot work today anyway: the build is a DMG with ad-hoc signing and no zip target. The feed must move off GitHub before signed builds ship (plan §3). `reportBugFn` and the release workflow use tokens and keep working with a private repository.
+- **Owner steps, in order:**
+  1. Merge and deploy (functions, rules, both Hosting sites).
+  2. Run `npx tsx scripts/republish-founder-record.ts`, check the dry run, then run it with `--write`.
+  3. Confirm `indii.music/founders` shows seat 1 with "Hash matches".
+  4. Make sure Entire's GitHub access covers the repository once it is private.
+  5. Change the visibility to private.
+  6. Install the Blacksmith GitHub App and set `CI_RUNNER` (PR #1128).
+- **Acceptance:** On production, `indii.music/founders` lists every seat with "Hash matches". A signed-out visitor cannot read `founders/{uid}`. The Settings download card opens the Founders portal. After the switch to private, CI and deploys still run.

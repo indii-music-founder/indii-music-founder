@@ -18,6 +18,7 @@ import PassportResultPage from './pages/PassportResultPage';
 import SectionShareRedirect from './pages/SectionShareRedirect';
 import NowWhatShareRedirect from './pages/NowWhatShareRedirect';
 import NotFound from './pages/NotFound';
+import FoundersRecord from './pages/FoundersRecord';
 
 const FounderRoutes = () => (
   <Routes>
@@ -35,6 +36,7 @@ const FounderRoutes = () => (
     <Route path="/login-bridge" element={<LoginBridge />} />
     <Route path="/privacy" element={<Privacy />} />
     <Route path="/terms" element={<Terms />} />
+    <Route path="/founders" element={<FoundersRecord />} />
     <Route path="/record" element={<FieldRecorder />} />
     <Route path="*" element={<NotFound />} />
   </Routes>
@@ -56,6 +58,7 @@ const GeneralRoutes = () => (
     <Route path="/login-bridge" element={<LoginBridge />} />
     <Route path="/privacy" element={<Privacy />} />
     <Route path="/terms" element={<Terms />} />
+    <Route path="/founders" element={<FoundersRecord />} />
     <Route path="*" element={<NotFound />} />
   </Routes>
 );

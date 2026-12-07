@@ -445,6 +445,35 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('founders/{uid} and founders_meta/summary', () => {
+        const record = { seat: 2, name: 'Alice', joinedAt: '2026-12-06T10:00:00.000Z', verificationHash: 'a'.repeat(64), agreementVersion: '1.0.0' };
+
+        beforeEach(async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), 'founders', ALICE_UID), { ...record, uid: ALICE_UID, activatedBy: 'admin-uid' });
+                await setDoc(doc(ctx.firestore(), 'founders_meta', 'summary'), { count: 2, founders: [record] });
+            });
+        });
+
+        it('lets a founder and admins read the founder record, and nobody else', async () => {
+            if (requireEmulator()) return;
+            await assertSucceeds(getDoc(doc(verifiedCtx(ALICE_UID).firestore(), 'founders', ALICE_UID)));
+            await assertSucceeds(getDoc(doc(testEnv.authenticatedContext('admin-uid', { admin: true }).firestore(), 'founders', ALICE_UID)));
+            await assertFails(getDoc(doc(verifiedCtx(BOB_UID).firestore(), 'founders', ALICE_UID)));
+            await assertFails(getDoc(doc(unauthCtx().firestore(), 'founders', ALICE_UID)));
+            await assertFails(getDocs(query(collection(unauthCtx().firestore(), 'founders'), limit(1))));
+        });
+
+        it('lets anyone read the public record and nobody write either document', async () => {
+            if (requireEmulator()) return;
+            await assertSucceeds(getDoc(doc(unauthCtx().firestore(), 'founders_meta', 'summary')));
+            const alice = verifiedCtx(ALICE_UID).firestore();
+            await assertFails(setDoc(doc(alice, 'founders_meta', 'summary'), { count: 11, founders: [] }));
+            await assertFails(updateDoc(doc(alice, 'founders', ALICE_UID), { seat: 1 }));
+        });
+    });
+
     describe('users/{userId}/proSubmissionDrafts/{draftId}', () => {
         const validDraft = {
             workTitle: 'Midnight Drive',
