@@ -82,7 +82,7 @@ That line is the product's defining constraint. Feature requests that cross it s
   analytics  indii_executor  indii_curriculum  generalist (fallback)
 ```
 
-21 specialist agents plus the Conductor. Each specialist has its own system prompt, tool pool (filtered via Tool Risk Registry), and scoped memory access. Routing is deterministic — the Conductor picks a specialist based on intent and module context rather than letting agents free-form negotiate, which keeps token costs predictable and behavior testable.
+The agent registry (`packages/renderer/src/services/agent/agentConfig.ts`) holds 25 agents, including three finance workers (tax, royalties, accounting), plus the Conductor; the diagram above is older than the registry. Each specialist has its own system prompt, tool pool (filtered via Tool Risk Registry), and scoped memory access. Routing is deterministic — the Conductor picks a specialist based on intent and module context rather than letting agents free-form negotiate, which keeps token costs predictable and behavior testable.
 
 ## The Investor-Weekend Thesis (2026-04-23)
 
