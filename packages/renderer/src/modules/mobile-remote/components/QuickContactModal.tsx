@@ -567,14 +567,14 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                     {/* Header */}
                     <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-white/5">
                         <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-xl bg-[#00ff66]/10 border border-[#00ff66]/20 flex items-center justify-center text-[#00ff66]">
+                            <div className="w-8 h-8 rounded-xl bg-[#FFB800]/10 border border-[#FFB800]/20 flex items-center justify-center text-[#FFB800]">
                                 {mode === 'voice' ? <Mic className="w-4 h-4" /> : <User className="w-4 h-4" />}
                             </div>
                             <div>
                                 <h3 id="quick-contact-modal-title" className="text-base font-bold text-white font-display">
                                     {mode === 'voice' ? 'Voice Contact' : 'Manual Contact'}
                                 </h3>
-                                <p className="text-[10px] text-stone-400 font-mono">
+                                <p className="text-[10px] text-stone-400">
                                     {mode === 'voice' ? 'Automated contact parsing' : 'Direct manual entry'}
                                 </p>
                             </div>
@@ -591,8 +591,8 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                         (document.activeElement as HTMLElement)?.blur();
                                         setMode('voice');
                                     }}
-                                    className={`px-2 py-1 rounded-lg text-[10px] font-mono font-medium transition-all ${
-                                        mode === 'voice' ? 'bg-[#00ff66] text-[#061806] font-bold' : 'text-stone-400 hover:text-white'
+                                    className={`px-2 py-1 rounded-lg text-xs font-medium transition-all ${
+                                        mode === 'voice' ? 'bg-[#FFB800] text-[#1A1205] font-bold' : 'text-stone-400 hover:text-white'
                                     }`}
                                 >
                                     Voice
@@ -604,8 +604,8 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                         triggerHaptic(20);
                                         switchToManual();
                                     }}
-                                    className={`px-2 py-1 rounded-lg text-[10px] font-mono font-medium transition-all ${
-                                        mode === 'manual' ? 'bg-[#00ff66] text-[#061806] font-bold' : 'text-stone-400 hover:text-white'
+                                    className={`px-2 py-1 rounded-lg text-xs font-medium transition-all ${
+                                        mode === 'manual' ? 'bg-[#FFB800] text-[#1A1205] font-bold' : 'text-stone-400 hover:text-white'
                                     }`}
                                 >
                                     Manual
@@ -617,7 +617,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                 aria-label="Close contact modal"
                                 disabled={isSaving}
                                 onClick={handleClose}
-                                className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-stone-400 hover:text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66]"
+                                className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-stone-400 hover:text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFB800]"
                             >
                                 <X className="w-4 h-4" />
                             </button>
@@ -648,12 +648,12 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                             isRecording
                                                 ? 'bg-red-500 text-white shadow-red-500/30'
                                                 : capturedAudioBlob
-                                                    ? 'bg-[#1c1815] border-2 border-[#00ff66]/40 text-[#00ff66] hover:border-[#00ff66]'
-                                                    : 'bg-[#00ff66] text-[#061806] shadow-[#00ff66]/25 hover:bg-[#36D96F]'
+                                                    ? 'bg-[#1c1815] border-2 border-[#FFB800]/40 text-[#FFB800] hover:border-[#FFB800]'
+                                                    : 'bg-[#FFB800] text-[#1A1205] shadow-[#FFB800]/25 hover:bg-[#FFC933]'
                                         }`}
                                     >
                                         <Mic className={`w-9 h-9 ${isRecording ? 'animate-pulse' : ''}`} />
-                                        <span className="text-[10px] font-bold tracking-wider uppercase font-mono mt-1">
+                                        <span className="text-[10px] font-bold mt-1">
                                             {isRecording ? formatTimer(recordingDuration) : capturedAudioBlob ? 'Re-record' : 'Tap to Speak'}
                                         </span>
                                     </button>
@@ -686,13 +686,13 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                             type="button"
                                             aria-label={isPlayingAudio ? 'Pause recording' : 'Play recording'}
                                             onClick={togglePlayAudio}
-                                            className="w-9 h-9 rounded-xl bg-[#00ff66] text-[#061806] flex items-center justify-center cursor-pointer hover:bg-[#36D96F] transition-colors"
+                                            className="w-9 h-9 rounded-xl bg-[#FFB800] text-[#1A1205] flex items-center justify-center cursor-pointer hover:bg-[#FFC933] transition-colors"
                                         >
                                             {isPlayingAudio ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
                                         </button>
                                         <div>
                                             <p className="text-xs font-semibold text-stone-200">Audio Recorded</p>
-                                            <p className="text-[10px] text-stone-400 font-mono">Ready for parsing</p>
+                                            <p className="text-[10px] text-stone-400">Ready for parsing</p>
                                         </div>
                                     </div>
 
@@ -716,7 +716,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                                 <img
                                                     src={generatedAvatarUrl || photoPreviewUrl!}
                                                     alt="Contact Avatar / Card"
-                                                    className={`w-12 h-12 rounded-xl object-cover border ${generatedAvatarUrl ? 'border-[#00ff66] ring-2 ring-[#00ff66]/30' : 'border-white/20'}`}
+                                                    className={`w-12 h-12 rounded-xl object-cover border ${generatedAvatarUrl ? 'border-[#FFB800] ring-2 ring-[#FFB800]/30' : 'border-white/20'}`}
                                                 />
                                                 {/* 24px visual; the ::before extends the tap area to 44px. */}
                                                 <button
@@ -767,16 +767,16 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                         type="button"
                                         onClick={handleGenerateAvatar}
                                         disabled={isGeneratingAvatar}
-                                        className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-purple-500/20 to-emerald-500/20 border border-purple-500/30 text-purple-200 hover:text-white hover:border-purple-400/50 flex items-center justify-center gap-1.5 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                                        className="w-full py-2 px-3 rounded-xl bg-white/[0.04] border border-white/10 text-stone-100 hover:bg-white/[0.08] flex items-center justify-center gap-1.5 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
                                     >
                                         {isGeneratingAvatar ? (
                                             <>
-                                                <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+                                                <Loader2 className="w-3.5 h-3.5 animate-spin text-stone-300" />
                                                 <span>Crafting Avatar…</span>
                                             </>
                                         ) : (
                                             <>
-                                                <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                                                <Sparkles className="w-3.5 h-3.5 text-[#FFB800]" />
                                                 <span>Generate Avatar from Photo</span>
                                             </>
                                         )}
@@ -789,7 +789,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                 type="button"
                                 onClick={handleVoiceSubmit}
                                 disabled={isSaving || !capturedAudioBlob || isRecording}
-                                className="w-full h-13 rounded-2xl bg-[#00ff66] text-[#061806] font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#00ff66]/20 hover:bg-[#36D96F] active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-display"
+                                className="w-full h-13 rounded-2xl bg-[#FFB800] text-[#1A1205] font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#FFB800]/20 hover:bg-[#FFC933] active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer font-display"
                             >
                                 {isSaving ? (
                                     <>
@@ -818,7 +818,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                             <fieldset disabled={isSaving} className="min-w-0 space-y-4">
                             {/* Name */}
                             <div>
-                                <label htmlFor={`${fieldId}-name`} className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
+                                <label htmlFor={`${fieldId}-name`} className="block text-[10px] font-bold text-stone-400 mb-1.5">
                                     Name *
                                 </label>
                                 <div className="relative">
@@ -830,7 +830,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                         value={name}
                                         onChange={(e) => setName(e.target.value)}
                                         placeholder="Jane Doe / DJ Shadow"
-                                        className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-stone-100 placeholder:text-stone-600 focus:outline-none focus:border-[#00ff66]/50 focus:bg-white/[0.07] transition-all font-sans"
+                                        className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-stone-100 placeholder:text-stone-600 focus:outline-none focus:border-[#FFB800]/50 focus:bg-white/[0.07] transition-all font-sans"
                                     />
                                 </div>
                             </div>
@@ -838,7 +838,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                             {/* Phone & Email */}
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label htmlFor={`${fieldId}-phone`} className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
+                                    <label htmlFor={`${fieldId}-phone`} className="block text-[10px] font-bold text-stone-400 mb-1.5">
                                         Phone
                                     </label>
                                     <div className="relative">
@@ -849,12 +849,12 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                             value={phone}
                                             onChange={(e) => setPhone(e.target.value)}
                                             placeholder="555-0199"
-                                            className="w-full h-11 pl-10 pr-3 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-stone-100 placeholder:text-stone-600 focus:outline-none focus:border-[#00ff66]/50 transition-all font-sans"
+                                            className="w-full h-11 pl-10 pr-3 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-stone-100 placeholder:text-stone-600 focus:outline-none focus:border-[#FFB800]/50 transition-all font-sans"
                                         />
                                     </div>
                                 </div>
                                 <div>
-                                    <label htmlFor={`${fieldId}-email`} className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
+                                    <label htmlFor={`${fieldId}-email`} className="block text-[10px] font-bold text-stone-400 mb-1.5">
                                         Email
                                     </label>
                                     <div className="relative">
@@ -865,7 +865,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                             value={email}
                                             onChange={(e) => setEmail(e.target.value)}
                                             placeholder="jane@mgmt.com"
-                                            className="w-full h-11 pl-10 pr-3 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-stone-100 placeholder:text-stone-600 focus:outline-none focus:border-[#00ff66]/50 transition-all font-sans"
+                                            className="w-full h-11 pl-10 pr-3 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-stone-100 placeholder:text-stone-600 focus:outline-none focus:border-[#FFB800]/50 transition-all font-sans"
                                         />
                                     </div>
                                 </div>
@@ -874,7 +874,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                             {/* Organization & Role */}
                             <div className="space-y-2">
                                 <div>
-                                    <label htmlFor={`${fieldId}-organization`} className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
+                                    <label htmlFor={`${fieldId}-organization`} className="block text-[10px] font-bold text-stone-400 mb-1.5">
                                         Company / Label / Handle
                                     </label>
                                     <div className="relative">
@@ -885,7 +885,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                             value={organization}
                                             onChange={(e) => setOrganization(e.target.value)}
                                             placeholder="@instagram or Atlantic Records"
-                                            className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-stone-100 placeholder:text-stone-600 focus:outline-none focus:border-[#00ff66]/50 transition-all font-sans"
+                                            className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-stone-100 placeholder:text-stone-600 focus:outline-none focus:border-[#FFB800]/50 transition-all font-sans"
                                         />
                                     </div>
                                 </div>
@@ -901,9 +901,9 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                                 setRole(r.id);
                                             }}
                                             aria-pressed={role === r.id}
-                                            className={`px-2.5 py-1.5 rounded-lg text-[10px] font-mono font-medium transition-all ${
+                                            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                                 role === r.id
-                                                    ? 'bg-[#00ff66] text-[#061806] font-bold shadow-xs'
+                                                    ? 'bg-[#FFB800] text-[#1A1205] font-bold shadow-xs'
                                                     : 'bg-white/5 border border-white/10 text-stone-400 hover:text-white'
                                             }`}
                                         >
@@ -915,7 +915,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
 
                             {/* Quick Notes */}
                             <div>
-                                <label htmlFor={`${fieldId}-note`} className="block text-[10px] font-bold uppercase tracking-wider text-stone-400 font-mono mb-1.5">
+                                <label htmlFor={`${fieldId}-note`} className="block text-[10px] font-bold text-stone-400 mb-1.5">
                                     Quick Note
                                 </label>
                                 <div className="relative">
@@ -926,7 +926,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                                         value={notes}
                                         onChange={(e) => setNotes(e.target.value)}
                                         placeholder="Met at show, wants unreleased demo..."
-                                        className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-stone-100 placeholder:text-stone-600 focus:outline-none focus:border-[#00ff66]/50 transition-all font-sans resize-none"
+                                        className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-stone-100 placeholder:text-stone-600 focus:outline-none focus:border-[#FFB800]/50 transition-all font-sans resize-none"
                                     />
                                 </div>
                             </div>
@@ -935,7 +935,7 @@ export default function QuickContactModal({ isOpen, onClose, onSaved }: QuickCon
                             <button
                                 type="submit"
                                 disabled={isSaving || !name.trim()}
-                                className="w-full h-12 rounded-xl bg-[#00ff66] text-[#061806] font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#00ff66]/15 hover:bg-[#36D96F] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer font-display"
+                                className="w-full h-12 rounded-xl bg-[#FFB800] text-[#1A1205] font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#FFB800]/15 hover:bg-[#FFC933] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer font-display"
                             >
                                 {isSaving ? (
                                     <>

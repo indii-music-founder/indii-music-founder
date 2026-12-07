@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import MobileRemote from '@/modules/mobile-remote/MobileRemote';
 import { MobileRemoteProviders } from '@/modules/mobile-remote/MobileRemoteProviders';
 import { getRemoteConnectionPhase } from '@/modules/mobile-remote/RemoteConnectionState';
@@ -250,7 +250,7 @@ describe('MobileRemote', () => {
         relayMocks.isFreshStudioState.mockReturnValue(false);
 
         renderController();
-        const retry = await screen.findByRole('button', { name: /try reconnecting now/i });
+        const retry = await screen.findByRole('button', { name: 'Reconnect' });
         fireEvent.click(retry);
 
         await waitFor(() => {
@@ -284,13 +284,13 @@ describe('MobileRemote', () => {
 
         renderController();
 
-        expect(await screen.findByText('Pairing Failed')).toBeInTheDocument();
+        expect(await screen.findByText('Pairing failed')).toBeInTheDocument();
         expect(screen.getByText(/Generate a new link from Desktop Studio/i)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Link' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Pairing Instructions' })).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /try reconnecting now/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument();
         expect(screen.queryByText(/Remote Protocol v1/i)).not.toBeInTheDocument();
-        expect(screen.getByTestId('controller-build')).toHaveTextContent(/Controller build/i);
+        expect(screen.getByTestId('controller-build')).toHaveTextContent(/Remote build/i);
     });
 
     it('redeems a valid one-click handoff before the phone is already authenticated', async () => {
@@ -333,7 +333,7 @@ describe('MobileRemote', () => {
 
             renderController();
 
-            expect(await screen.findByText('Pairing Failed')).toBeInTheDocument();
+            expect(await screen.findByText('Pairing failed')).toBeInTheDocument();
             expect(window.location.search).toBe('?room=studio');
             expect(window.location.hash).toBe('#top');
         });
@@ -344,7 +344,7 @@ describe('MobileRemote', () => {
 
             renderController();
 
-            expect(await screen.findByText('Pairing Failed')).toBeInTheDocument();
+            expect(await screen.findByText('Pairing failed')).toBeInTheDocument();
             expect(window.location.search).toBe('');
         });
 
@@ -364,20 +364,23 @@ describe('MobileRemote', () => {
 
             await waitFor(() => expect(relayMocks.signInWithCustomToken).toHaveBeenCalledTimes(1));
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(screen.queryByText('Pairing Failed')).not.toBeInTheDocument();
+            expect(screen.queryByText('Pairing failed')).not.toBeInTheDocument();
         });
     });
 
     it('keeps every supported room renderable in a connected Controller session', async () => {
         renderController();
 
+        // Four tabs at the bottom; the feed sits under Capture and Settings is the header gear.
+        const nav = await screen.findByRole('navigation', { name: 'Remote sections' });
+        expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Capture', 'Studio', 'Vault', 'Road']);
+
         const rooms = [
-            { name: 'Capture', content: 'Quick Capture' },
-            { name: 'Studio', content: 'Studio Work & Chat' },
-            { name: 'Vault', content: 'Stream View' },
-            { name: 'Feed', content: 'Encounter Feed' },
-            { name: 'Road', content: 'Road Mode Surface' },
-            { name: 'More', content: 'Settings View' },
+            { name: 'Capture', content: ['Quick Capture', 'Encounter Feed'] },
+            { name: 'Studio', content: ['Studio Work & Chat'] },
+            { name: 'Vault', content: ['Stream View'] },
+            { name: 'Road', content: ['Road Mode Surface'] },
+            { name: 'Settings', content: ['Settings View'] },
         ];
 
         for (const room of rooms) {
@@ -386,7 +389,9 @@ describe('MobileRemote', () => {
 
             fireEvent.click(roomButton);
 
-            expect(await screen.findByText(room.content)).toBeInTheDocument();
+            for (const content of room.content) {
+                expect(await screen.findByText(content)).toBeInTheDocument();
+            }
             expect(roomButton).toHaveAttribute('aria-current', 'page');
         }
     });

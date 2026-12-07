@@ -204,7 +204,7 @@ export default function MobileMileageModal({
 
           {/* Destination */}
           <div className="space-y-2">
-            <label htmlFor={`${fieldId}-destination`} className="text-xs font-semibold text-white/70 uppercase tracking-wider flex items-center gap-1.5">
+            <label htmlFor={`${fieldId}-destination`} className="text-xs font-semibold text-white/70 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-amber-400" />
               Where are you heading?
             </label>
@@ -242,7 +242,7 @@ export default function MobileMileageModal({
           {/* Distance & Round-trip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label htmlFor={`${fieldId}-distance`} className="text-xs font-semibold text-white/70 uppercase tracking-wider">
+              <label htmlFor={`${fieldId}-distance`} className="text-xs font-semibold text-white/70">
                 Distance (Miles)
               </label>
               <input
@@ -253,7 +253,7 @@ export default function MobileMileageModal({
                 value={miles}
                 onChange={(e) => setMiles(e.target.value)}
                 placeholder="e.g. 14.2"
-                className="w-full bg-[#181820] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none focus:border-amber-400/50 font-mono"
+                className="w-full bg-[#181820] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none focus:border-amber-400/50"
               />
             </div>
 
@@ -290,7 +290,7 @@ export default function MobileMileageModal({
                 </div>
                 <div>
                   <p className="text-xs text-white/60">Optional business-rate estimate</p>
-                  <p className="text-lg font-bold text-amber-300 font-mono">
+                  <p className="text-lg font-bold text-amber-300">
                     {mileageEstimate === null ? 'Rate unavailable' : `$${mileageEstimate}`}{" "}
                     <span className="text-xs font-normal text-white/40">
                       (${totalMiles.toFixed(1)} mi total)
@@ -304,7 +304,7 @@ export default function MobileMileageModal({
 
           {/* Purpose / Gear Note */}
           <div className="space-y-1.5">
-            <label htmlFor={`${fieldId}-purpose`} className="text-xs font-semibold text-white/70 uppercase tracking-wider">
+            <label htmlFor={`${fieldId}-purpose`} className="text-xs font-semibold text-white/70">
               Purchase Note / Gear Purpose (Optional)
             </label>
             <input

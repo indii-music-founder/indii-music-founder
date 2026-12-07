@@ -1,17 +1,13 @@
 /**
  * Mobile Remote — Mobile Control Interface for indii
  *
- * A glassmorphism-styled, touch-optimized remote control for the indii studio.
- * Functions as a companion device — not a full app rebuild.
+ * The phone companion for indii: capture in the field, talk to the Studio,
+ * listen to the vault, and handle the road. Four tabs (Capture with the feed
+ * under it, Studio, Vault, Road) plus Settings behind the header button.
+ * Look and feel come from remoteUi.ts: one gold accent, quiet surfaces.
  *
- * Features:
- *   • Status Dashboard — at-a-glance system status
- *   • Command Pad — quick-action module navigation
- *   • Agent Chat — simplified mobile chat with indii Conductor
- *   • Generation Monitor — real-time Autonomous generation progress
- *   • Transport Bar — audio playback controls
- *   • Approval Queue — swipeable approve/reject cards
- *   • Automatic Reconnection — handles unexpected disconnections gracefully
+ * Capture, the feed, Vault and Road work without a paired computer; Studio
+ * actions explain that they need it. Only a failed pairing link blocks the app.
  *
  * Access modes:
  *   • Cloud Relay mode: Subscribes to Firestore for true remote
@@ -28,9 +24,10 @@ import {
 import { auth } from '@/services/firebase';
 import { onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';
 import { logger } from '@/utils/logger';
-import { WifiOff, AlertCircle, RefreshCw, Pause, Play } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { WifiOff, AlertCircle, RefreshCw, Pause, Play, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { remoteUi } from '@/modules/mobile-remote/remoteUi';
+import { useStore } from '@/core/store';
 import { getRemoteConnectionPhase } from '@/modules/mobile-remote/RemoteConnectionState';
 import { isIpadOrTabletDevice, isRemoteSurfaceDevice, parseMobileShortcutAction } from '@/modules/mobile-remote/routing';
 import IpadSurfacePrompt, { IPAD_REMOTE_PROMPT_KEY } from '@/modules/mobile-remote/components/IpadSurfacePrompt';
@@ -52,6 +49,13 @@ const RoadMode = lazy(() =>
   import('@/modules/touring/components/RoadMode').then(module => ({ default: module.RoadMode }))
 );
 
+/** Which bottom tab (or the header Settings button) a screen belongs to. */
+const ROOM_FOR_TAB: Record<TabId, TabId> = {
+  home: 'home', capture: 'home', encounters: 'home',
+  studio: 'studio', boardroom: 'studio',
+  stream: 'stream', road: 'road', settings: 'settings',
+};
+
 const TRANSIENT_HEARTBEAT_GRACE_MS = 10_000;
 
 // ─── Tab Content Fallback ────────────────────────────────────────────────────
@@ -59,7 +63,7 @@ const TRANSIENT_HEARTBEAT_GRACE_MS = 10_000;
 function TabFallback() {
   return (
     <div className="flex items-center justify-center py-12">
-      <div className="w-5 h-5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+      <div className="w-5 h-5 border-2 border-stone-500 border-t-transparent rounded-full animate-spin" />
     </div>
   );
 }
@@ -114,7 +118,7 @@ export default function MobileRemote() {
     if (!commandId) throw new Error('Studio did not accept the approval command.');
   }, [isPaired]);
   const [handoffError, setHandoffError] = useState<string | null>(null);
-  const controllerBuild = (import.meta.env.VITE_BUILD_SHA || 'development').slice(0, 9);
+  const controllerBuild = import.meta.env.VITE_BUILD_SHA ? import.meta.env.VITE_BUILD_SHA.slice(0, 9) : 'development';
 
   const handleNavigateToChat = useCallback((attachment: { url: string; mimeType: string; name: string }) => {
     setPendingChatAttachment(attachment);
@@ -159,12 +163,21 @@ export default function MobileRemote() {
 
   // Track auth readiness to re-subscribe when auth becomes available
   const [isAuth, setIsAuth] = useState(() => remoteRelayService.isAuthenticated());
+  const [authResolved, setAuthResolved] = useState(() => remoteRelayService.isAuthenticated());
 
   // Listen to Auth State changes reactively
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
       const authenticated = !!user;
       setIsAuth(authenticated);
+      setAuthResolved(true);
+      // The remote skips AppShell, so nothing else loads the profile. The feed's
+      // "Share my card" needs the artist's name from it.
+      if (user && useStore.getState().userProfile.uid !== user.uid) {
+        useStore.getState().loadUserProfile(user.uid).catch((err: unknown) => {
+          logger.warn('[MobileRemote] Could not load the artist profile.', err);
+        });
+      }
       if (authenticated) {
         setConnectionStatus(prev => prev === 'idle' ? 'pairing' : prev);
       } else {
@@ -441,17 +454,11 @@ export default function MobileRemote() {
   useEffect(() => {
     if (connectionStatus === 'pairing' && !isReconnecting && !isPaired) {
       pairingTimeoutRef.current = setTimeout(() => {
+        // ISSUE-1290: sign-in worked; only a Studio presence is missing. The
+        // "No Studio is online" banner says so without blocking Capture, the
+        // feed, Vault or Road, which all work from the phone alone.
         setConnectionStatus('idle');
         setIsPaired(false);
-        // ISSUE-1290: this used to drop silently back to 'idle' with the reason only
-        // in a log line the user never sees — the phone just bounced back to the
-        // pairing screen as if nothing had happened, which is indistinguishable from
-        // "the code didn't work". By this point the code HAS worked and sign-in HAS
-        // succeeded; the one missing piece is a Studio publishing executor presence,
-        // so say exactly that instead of leaving the user to guess.
-        setHandoffError(
-          'Paired successfully, but no Studio is online to connect to. Open the indii desktop app on your computer and sign in — a browser tab cannot act as the Studio.'
-        );
         logger.info('[MobileRemote] Pairing timeout — desktop not found, falling back to idle');
       }, 10_000);
     } else {
@@ -576,10 +583,27 @@ export default function MobileRemote() {
     status: connectionStatus,
   });
 
+  const room = ROOM_FOR_TAB[activeTab];
+  const feedRef = useRef<HTMLElement>(null);
+
+  // Feed lives under Capture. Links that ask for the feed scroll to it.
+  useEffect(() => {
+    if (activeTab !== 'encounters') return;
+    const frame = requestAnimationFrame(() => feedRef.current?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [activeTab]);
+
+  const openTab = (tab: TabId) => {
+    triggerHaptic(40);
+    if (tab === 'home' && room === 'home' && mainRef.current) mainRef.current.scrollTop = 0;
+    setActiveTab(tab);
+  };
+
   const renderTabContent = () => {
     switch (activeTab) {
       case 'capture':
       case 'home':
+      case 'encounters':
         return (
           <Suspense fallback={<TabFallback />}>
             <QuickCaptureView
@@ -588,6 +612,10 @@ export default function MobileRemote() {
               onNavigateTab={(tab) => setActiveTab(tab)}
               shortcutAction={shortcutAction === 'photo' || shortcutAction === 'voice' ? shortcutAction : undefined}
             />
+            <section ref={feedRef} aria-labelledby="remote-feed-heading" className="mt-8 scroll-mt-4">
+              <h2 id="remote-feed-heading" className={cn(remoteUi.sectionTitle, 'mb-3')}>Your feed</h2>
+              <EncounterFeedView isPaired={isPaired} onNavigateTab={(tab) => setActiveTab(tab)} />
+            </section>
           </Suspense>
         );
       case 'studio':
@@ -610,12 +638,6 @@ export default function MobileRemote() {
             />
           </Suspense>
         );
-      case 'encounters':
-        return (
-          <Suspense fallback={<TabFallback />}>
-            <EncounterFeedView isPaired={isPaired} onNavigateTab={(tab) => setActiveTab(tab)} />
-          </Suspense>
-        );
       case 'road':
         return (
           <Suspense fallback={<TabFallback />}>
@@ -632,6 +654,9 @@ export default function MobileRemote() {
         return (
           <Suspense fallback={<TabFallback />}>
             <SettingsView desktopState={desktopState} isPaired={isPaired} onNavigateTab={(tab) => setActiveTab(tab)} />
+            <p data-testid="controller-build" className={cn(remoteUi.muted, 'mt-6 px-1')}>
+              Remote build {controllerBuild}
+            </p>
           </Suspense>
         );
       default:
@@ -639,139 +664,90 @@ export default function MobileRemote() {
     }
   };
 
+  const status = isPaired
+    ? connectionStatus !== 'connected'
+      ? { label: 'Standby', dot: 'bg-stone-400 motion-safe:animate-pulse' }
+      : desktopState?.sleepMode
+        ? { label: 'Asleep', dot: 'bg-amber-400' }
+        : { label: 'Connected', dot: 'bg-[#00C853]' }
+    : isReconnecting
+      ? { label: 'Reconnecting', dot: 'bg-amber-400 motion-safe:animate-pulse' }
+      : isAuth && connectionStatus === 'pairing'
+        ? { label: 'Connecting', dot: 'bg-amber-400 motion-safe:animate-pulse' }
+        : isAuth
+          ? { label: 'Studio offline', dot: 'bg-stone-500' }
+          : { label: 'Not paired', dot: 'bg-stone-500' };
+
+  // Only a pairing problem blocks the app. Everything else is a banner.
+  const blockingNotice = handoffError
+    ? { title: 'Pairing failed', body: handoffError }
+    : authResolved && !isAuth && connectionStatus !== 'pairing'
+      ? {
+          title: 'Pair this phone',
+          body: 'In indii on your computer, open Settings → Mobile Remote and open the pairing link on this phone.',
+        }
+      : null;
+  const showOfflineBanner = !blockingNotice && isAuth && !isPaired && !isReconnecting &&
+    (connectionStatus === 'idle' || connectionStatus === 'error');
+  const hasNowPlaying = isPaired && Boolean(desktopState?.activeTrackTitle);
+
+  const continueToStudioLink = !looksLikeRemoteDevice && (
+    <button
+      type="button"
+      onClick={() => { window.location.href = '/'; }}
+      className="mt-3 text-xs font-medium text-stone-400 underline underline-offset-4 hover:text-stone-200 cursor-pointer"
+    >
+      Not on your phone? Continue to indii Studio
+    </button>
+  );
+
   return (
     <div
       data-connection-phase={connectionPhase}
-      className="h-[100dvh] min-h-[100dvh] bg-black text-white flex flex-col font-sans selection:bg-blue-500/30 overflow-hidden relative"
+      className="h-[100dvh] min-h-[100dvh] bg-[#14100C] text-stone-100 flex flex-col font-sans selection:bg-[#FFB800]/30 overflow-hidden relative"
     >
-      {/* ─── Premium Background ────────────────────────────────────────── */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        <div className="absolute inset-0 bg-[#14100c]" />
-        <div 
-          className="absolute inset-0 opacity-30 mix-blend-soft-light"
-          style={{ 
-            backgroundImage: `radial-gradient(circle at 50% -20%, #2e2318 0%, transparent 60%),
-                              radial-gradient(circle at 0% 100%, #1a120b 0%, transparent 50%),
-                              radial-gradient(circle at 100% 100%, #241a12 0%, transparent 50%)`
-          }} 
-        />
-        {/* Grain Texture */}
-        <div className="absolute inset-0 opacity-[0.03] pointer-events-none mix-blend-overlay indii-noise-overlay" />
-      </div>
-
       <IpadSurfacePrompt
         isOpen={showIpadPrompt}
         onDismiss={() => setShowIpadPrompt(false)}
       />
 
-      {/* ─── Header ─────────────────────────────────────────────────────── */}
       <header
-        className="sticky top-0 z-40 bg-[#14100c]/85 backdrop-blur-2xl border-b border-white/5"
+        className="sticky top-0 z-40 bg-[#14100C]/95 backdrop-blur-xl border-b border-white/[0.06]"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
-        <div className="flex items-center justify-between px-4 py-2.5">
-          <motion.div 
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="flex items-center gap-3"
-          >
-            {/* Official Orchid Remote Surface Mark (design-assets/favicon-remote.svg) */}
-            <div className="w-8 h-8 rounded-xl overflow-hidden shadow-lg shadow-[#D936D9]/20 shrink-0">
-              <svg width="32" height="32" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <defs>
-                  <linearGradient id="tile-orchid-hdr" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#D936D9"/>
-                    <stop offset="100%" stopColor="#700A64"/>
-                  </linearGradient>
-                  <linearGradient id="mark-orchid-hdr" x1="0" y1="126" x2="0" y2="386" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#3BEAF0"/>
-                    <stop offset="100%" stopColor="#12C6D4"/>
-                  </linearGradient>
-                </defs>
-                <rect width="512" height="512" rx="115" fill="url(#tile-orchid-hdr)"/>
-                <rect x="72" y="72" width="368" height="368" rx="104" fill="#180618" stroke="url(#mark-orchid-hdr)" strokeWidth="16"/>
-                <circle cx="218" cy="155" r="29" fill="url(#mark-orchid-hdr)"/>
-                <circle cx="294" cy="155" r="29" fill="url(#mark-orchid-hdr)"/>
-                <rect x="189" y="208" width="58" height="178" rx="29" fill="url(#mark-orchid-hdr)"/>
-                <rect x="265" y="208" width="58" height="178" rx="29" fill="url(#mark-orchid-hdr)"/>
-              </svg>
-            </div>
-            <h1 className="text-base font-bold text-white tracking-tight font-display">
-              <span className="indii-name">indii</span><span className="font-light opacity-60 uppercase tracking-widest text-[10px] ml-1.5 font-mono">CONTROLLER</span>
+        <div className="max-w-md mx-auto flex items-center justify-between gap-3 pl-4 pr-2 h-14">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {/* Orchid remote mark (design-assets/favicon-remote.svg): tells the remote apart on the home screen. */}
+            <img src="/favicon-remote.svg" alt="" className="size-7 rounded-lg shrink-0" />
+            <h1 className="text-[17px] font-semibold tracking-tight text-stone-50">
+              <span className="indii-name">indii</span>
+              <span className="ml-1.5 font-normal text-stone-400">Remote</span>
             </h1>
-          </motion.div>
-
-          <div className="flex items-center gap-3">
-            <AnimatePresence mode="wait">
-              {isPaired ? (
-                connectionStatus === 'connected' ? (
-                  desktopState?.sleepMode ? (
-                    <motion.div
-                      key="sleeping"
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.8 }}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 shadow-[0_0_15px_rgba(245,158,11,0.1)]"
-                    >
-                      <div className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
-                      <span className="text-[10px] font-bold text-amber-400 uppercase tracking-[0.15em]">
-                        Sleeping
-                      </span>
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="connected"
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.8 }}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 shadow-[0_0_15px_rgba(34,197,94,0.1)]"
-                    >
-                      <div className="w-2 h-2 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.6)] animate-pulse" />
-                      <span className="text-[10px] font-bold text-green-400 uppercase tracking-[0.15em]">
-                        Active
-                      </span>
-                    </motion.div>
-                  )
-                ) : (
-                  <motion.div
-                    key="standby"
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-500/10 border border-zinc-500/20"
-                  >
-                    <div className="w-2 h-2 rounded-full bg-zinc-500 animate-pulse" />
-                    <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-[0.15em]">
-                      Standby
-                    </span>
-                  </motion.div>
-                )
-              ) : (
-                <motion.div
-                  key="idle"
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/20"
-                >
-                  <div className="w-2 h-2 rounded-full bg-red-400" />
-                  <span className="text-[10px] font-bold text-red-400 uppercase tracking-[0.15em]">
-                    Unpaired
-                  </span>
-                </motion.div>
-              )}
-            </AnimatePresence>
+          </div>
+          <div className="flex items-center gap-1">
+            <span role="status" className="inline-flex items-center gap-1.5 px-2 text-xs font-medium text-stone-300">
+              <span aria-hidden="true" className={cn('size-2 rounded-full', status.dot)} />
+              {status.label}
+            </span>
+            <button
+              type="button"
+              onClick={() => openTab('settings')}
+              aria-label="Settings"
+              aria-current={room === 'settings' ? 'page' : undefined}
+              className={cn(remoteUi.iconButton, room === 'settings' && 'text-[#FFB800] bg-white/[0.06]')}
+            >
+              <Settings className="size-5" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </header>
 
-      {/* ─── Body ───────────────────────────────────────────────────────── */}
-      <main 
+      <main
         ref={mainRef}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scroll-smooth relative z-10 custom-scrollbar"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden relative z-10 custom-scrollbar"
       >
         {visibleApproval && (
           <div className="sticky top-0 z-30 mx-auto max-w-md p-3" role="region" aria-label="Studio approval request">
@@ -782,152 +758,88 @@ export default function MobileRemote() {
         )}
         <div
           className={cn(
-            "max-w-md mx-auto w-full relative",
-            activeTab === 'home' || activeTab === 'capture'
-              ? "h-full flex flex-col p-2"
-              : "p-4",
-            isPaired && desktopState?.activeTrackTitle
-              ? "pb-[calc(10rem+env(safe-area-inset-bottom,0px))]"
-              : "pb-[calc(6rem+env(safe-area-inset-bottom,0px))]"
+            'max-w-md mx-auto w-full relative px-4 pt-4',
+            room === 'studio' && !blockingNotice && 'h-full flex flex-col',
+            hasNowPlaying
+              ? 'pb-[calc(9rem+env(safe-area-inset-bottom,0px))]'
+              : 'pb-[calc(5rem+env(safe-area-inset-bottom,0px))]'
           )}
         >
-          
-          {/* Pull-to-refresh visualizer */}
-          <div 
+          {/* Pull-to-refresh indicator */}
+          <div
+            aria-hidden="true"
             className="absolute top-0 left-0 right-0 flex justify-center items-center pointer-events-none transition-opacity duration-300"
-            style={{ 
-              height: `${Math.max(0, pullProgress)}px`,
-              opacity: pullProgress > 10 ? 1 : 0
-            }}
+            style={{ height: `${Math.max(0, pullProgress)}px`, opacity: pullProgress > 10 ? 1 : 0 }}
           >
-            <div 
-              className={cn(
-                "rounded-full bg-white/10 flex items-center justify-center backdrop-blur-md shadow-lg border border-white/20 transition-all",
-                isRefreshing ? "size-10 animate-spin" : "size-8"
-              )}
-              style={{
-                transform: `scale(${Math.min(1, pullProgress / 60)}) rotate(${pullProgress * 3}deg)`
-              }}
-            >
-              <RefreshCw className={cn("text-white", isRefreshing ? "w-5 h-5" : "w-4 h-4")} />
-            </div>
+            <RefreshCw
+              className={cn('size-5 text-stone-300', isRefreshing && 'animate-spin')}
+              style={{ transform: `rotate(${pullProgress * 3}deg)` }}
+            />
           </div>
 
-          {/* Glassmorphic Auto-Reconnecting Indicator */}
-          <AnimatePresence>
-            {isReconnecting && (
-              <motion.div 
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="mb-6 p-4 rounded-[24px] bg-linear-to-r from-amber-500/10 via-[#1a1512] to-amber-500/5 border border-amber-500/20 shadow-[0_15px_30px_rgba(245,158,11,0.08)] flex items-center justify-between backdrop-blur-md"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/20 flex items-center justify-center">
-                    <RefreshCw className="w-4 h-4 text-amber-400 animate-spin" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold font-display text-white uppercase tracking-wider">Session Connection Interrupted</h4>
-                    <p className="text-[10px] text-[#8e8e93] font-medium mt-0.5">Attempting seamless handshake recovery…</p>
-                  </div>
-                </div>
-                <div className="text-[10px] font-mono font-bold text-amber-400 bg-amber-500/10 px-2.5 py-1.5 rounded-lg border border-amber-500/20">
-                  {reconnectAttempts}/{maxReconnectAttempts}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {isReconnecting && (
+            <div role="status" className={cn(remoteUi.card, 'mb-4 flex items-center gap-3 p-3')}>
+              <RefreshCw className="size-4 shrink-0 text-amber-400 animate-spin" aria-hidden="true" />
+              <p className="flex-1 text-sm text-stone-200">Reconnecting to Studio…</p>
+              <span className="text-xs tabular-nums text-stone-400">{reconnectAttempts} of {maxReconnectAttempts}</span>
+            </div>
+          )}
 
-          {handoffError || (!isPaired && (connectionStatus === 'idle' || connectionStatus === 'error') && !isReconnecting && activeTab !== 'encounters' && activeTab !== 'capture' && activeTab !== 'settings' && activeTab !== 'studio' && activeTab !== 'stream') ? (
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center justify-center mt-20 text-center"
-            >
-              <div className="relative mb-10">
-                <div className="absolute inset-0 bg-[#D936D9]/20 blur-3xl rounded-full scale-150 animate-pulse" />
-                <div className="relative w-24 h-24 rounded-3xl bg-[#1a1512] border border-white/10 flex items-center justify-center shadow-2xl">
-                  <WifiOff className="w-10 h-10 text-white/20" />
+          {showOfflineBanner && (
+            <div className={cn(remoteUi.card, 'mb-4 p-3')}>
+              <div className="flex items-start gap-3">
+                <WifiOff className="mt-0.5 size-4 shrink-0 text-stone-400" aria-hidden="true" />
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-sm font-semibold text-stone-100">No Studio is online</h2>
+                  <p className="mt-0.5 text-xs text-stone-400 leading-relaxed">
+                    Open indii on your computer to use Studio from here. Capture, your feed, Vault and Road still work.
+                  </p>
                 </div>
-                <div className="absolute -bottom-2 -right-2 w-10 h-10 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center shadow-lg">
-                  <AlertCircle className="w-5 h-5 text-red-400" />
-                </div>
-              </div>
-              
-              <h2 className="text-xl font-bold text-white mb-4 tracking-tight">
-                {handoffError ? 'Pairing Failed' : 'Studio Disconnected'}
-              </h2>
-              <p className="text-base text-[#a1a1a6] mb-10 leading-relaxed px-6 font-medium">
-                {handoffError ?? 'Your indii studio is currently offline. Launch the desktop application to restore control, or click below to manually retry.'}
-              </p>
-              
-              {!handoffError && (
-                <div className="flex flex-col gap-4 w-full px-6">
-                <motion.button
-                  whileTap={{ scale: 0.95 }}
-                  onClick={handleManualRetry}
-                  className="group flex items-center justify-center gap-3 w-full h-14 rounded-[20px] bg-white/5 border border-white/10 text-white font-bold transition-all hover:bg-white/10 shadow-lg cursor-pointer"
-                  style={{ minHeight: '56px' }}
-                >
-                  <RefreshCw className="w-5 h-5" />
-                  Try Reconnecting Now
-                </motion.button>
-                </div>
-              )}
-              
-              <p
-                data-testid="controller-build"
-                className="mt-12 rounded-full border border-violet-400/30 bg-violet-500/10 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-violet-300"
-              >
-                Controller build {controllerBuild}
-              </p>
-
-              {!looksLikeRemoteDevice && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.location.href = '/';
-                  }}
-                  className="mt-4 text-xs font-medium text-[#8e8e93] underline underline-offset-4 hover:text-white transition-colors cursor-pointer"
-                >
-                  Not on your phone? Continue to indii Studio
+                <button type="button" onClick={handleManualRetry} className={cn(remoteUi.secondaryButton, 'min-h-9 px-3 text-xs')}>
+                  Reconnect
                 </button>
-              )}
-            </motion.div>
+              </div>
+              {continueToStudioLink}
+            </div>
+          )}
+
+          {blockingNotice ? (
+            <div className="flex flex-col items-center text-center pt-16 px-2">
+              <div className="mb-6 flex size-16 items-center justify-center rounded-2xl border border-white/10 bg-[#1c1713]">
+                {handoffError
+                  ? <AlertCircle className="size-7 text-red-400" aria-hidden="true" />
+                  : <WifiOff className="size-7 text-stone-400" aria-hidden="true" />}
+              </div>
+              <h2 className="text-xl font-semibold text-stone-50">{blockingNotice.title}</h2>
+              <p className="mt-3 text-[15px] leading-relaxed text-stone-300">{blockingNotice.body}</p>
+              <p data-testid="controller-build" className={cn(remoteUi.muted, 'mt-10')}>
+                Remote build {controllerBuild}
+              </p>
+              {continueToStudioLink}
+            </div>
           ) : (
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            >
+            <div key={room} className={cn(room === 'studio' && 'flex-1 min-h-0 flex flex-col')}>
               {renderTabContent()}
-            </motion.div>
+            </div>
           )}
         </div>
       </main>
 
-      {isPaired && desktopState?.activeTrackTitle && (
-        <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-40 max-w-md mx-auto flex items-center gap-2 rounded-2xl border border-white/15 bg-[#181411]/95 p-2 shadow-xl" aria-label="Desktop now playing">
-          <button type="button" onClick={() => setActiveTab('stream')} className="min-w-0 flex-1 text-left px-2 min-h-11">
-            <span className="block truncate text-xs font-bold text-white">{desktopState.activeTrackTitle}</span>
-            <span className="block truncate text-[10px] text-stone-400">{desktopState.activeTrackArtist || 'Desktop Studio'} · {desktopState.isPlaying ? 'Playing' : 'Paused'}</span>
+      {hasNowPlaying && desktopState && (
+        <div className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-40 max-w-md mx-auto flex items-center gap-2 rounded-2xl border border-white/10 bg-[#211b16] p-1.5 pl-2">
+          <button type="button" onClick={() => setActiveTab('stream')} className="min-w-0 flex-1 text-left px-1 min-h-11 cursor-pointer">
+            <span className="block truncate text-sm font-medium text-stone-50">{desktopState.activeTrackTitle}</span>
+            <span className="block truncate text-xs text-stone-400">{desktopState.activeTrackArtist || 'On your computer'} · {desktopState.isPlaying ? 'Playing' : 'Paused'}</span>
           </button>
           <button type="button" aria-label={desktopState.isPlaying ? 'Pause desktop playback' : 'Resume desktop playback'}
             onClick={() => sendCommand({ type: 'daw_control', payload: { action: desktopState.isPlaying ? 'pause' : 'resume' } })}
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#00ff66] text-black">
-            {desktopState.isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#FFB800] text-[#1A1205] cursor-pointer">
+            {desktopState.isPlaying ? <Pause className="size-5" /> : <Play className="size-5" />}
           </button>
         </div>
       )}
-      <MobileRemoteTabBar
-        activeTab={activeTab}
-        isPaired={isPaired}
-        onSelect={(tabId) => {
-          triggerHaptic(40);
-          setActiveTab(tabId);
-        }}
-      />
+
+      <MobileRemoteTabBar room={room} onSelect={openTab} />
     </div>
   );
 }

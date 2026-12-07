@@ -60,6 +60,7 @@ export function createCoreStoreMock() {
         clearCompletedUploads: vi.fn(),
         toggleUploadQueue: vi.fn(),
         loadBoardroomMessages: vi.fn().mockResolvedValue(vi.fn()),
+        loadUserProfile: vi.fn().mockResolvedValue(undefined),
         agentHistory: [],
         addAgentMessage: vi.fn(),
         addMessageToSession: vi.fn(),

@@ -336,14 +336,14 @@ export default function CameraViewfinderModal({ mode = 'photo', onClose, onPhoto
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                     <div className="relative max-h-full max-w-full border border-white/60" style={{ aspectRatio: ratio.replace(':', '/'), height: ratio === '16:9' ? '50%' : '90%' }}>
                         {grid && <div className="absolute inset-0 grid grid-cols-3 grid-rows-3">{Array.from({ length: 9 }, (_, index) => <span key={index} className="border border-white/25" />)}</div>}
-                        {horizon !== null && <div aria-label="Horizon guide" className="absolute top-1/2 left-0 right-0 border-t border-cyan-300" style={{ transform: `rotate(${-horizon}deg)` }} />}
+                        {horizon !== null && <div aria-label="Horizon guide" className="absolute top-1/2 left-0 right-0 border-t border-[#FFB800]" style={{ transform: `rotate(${-horizon}deg)` }} />}
                     </div>
                 </div>
                 {!isReady && !error && <p role="status" className="absolute inset-x-0 top-1/2 text-center text-sm">Starting camera…</p>}
                 {error && <p role="alert" className="absolute inset-x-4 bottom-4 rounded-xl bg-black/80 p-3 text-center text-sm">{error}</p>}
             </div>
             <div className="space-y-3 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
-                <div className="flex justify-center gap-2">{(['9:16', '1:1', '4:5', '16:9'] as Ratio[]).map(value => <button key={value} type="button" aria-pressed={ratio === value} disabled={isRecording} onClick={() => setRatio(value)} className={`rounded-lg px-3 py-1 text-xs ${ratio === value ? 'bg-cyan-400 text-black' : 'bg-white/10'}`}>{value}</button>)}</div>
+                <div className="flex justify-center gap-2">{(['9:16', '1:1', '4:5', '16:9'] as Ratio[]).map(value => <button key={value} type="button" aria-pressed={ratio === value} disabled={isRecording} onClick={() => setRatio(value)} className={`rounded-lg px-3 py-1 text-xs ${ratio === value ? 'bg-[#FFB800] text-black' : 'bg-white/10'}`}>{value}</button>)}</div>
                 {mode === 'video' && <p className="text-center text-[10px] text-stone-400">Frame guide only; video keeps its original dimensions.</p>}
                 <div className="flex items-center justify-center gap-5">
                     <button type="button" aria-label="Toggle grid" aria-pressed={grid} onClick={() => setGrid(value => !value)}><Grid3X3 className="h-5 w-5" /></button>
@@ -353,9 +353,9 @@ export default function CameraViewfinderModal({ mode = 'photo', onClose, onPhoto
                 </div>
                 {capabilities?.zoom && zoom !== null && <label className="flex items-center gap-2 text-xs">Zoom <input type="range" min={capabilities.zoom.min} max={capabilities.zoom.max} step={capabilities.zoom.step ?? 0.1} value={zoom} onChange={event => void applyControl({ zoom: Number(event.target.value) }, () => setZoom(Number(event.target.value)))} className="flex-1" /></label>}
                 {capabilities?.exposureCompensation && exposure !== null && <label className="flex items-center gap-2 text-xs">Exposure <input type="range" min={capabilities.exposureCompensation.min} max={capabilities.exposureCompensation.max} step={capabilities.exposureCompensation.step ?? 0.1} value={exposure} onChange={event => void applyControl({ exposureCompensation: Number(event.target.value) }, () => setExposure(Number(event.target.value)))} className="flex-1" /></label>}
-                {mode === 'video' && <div role="meter" aria-label="Microphone level" aria-valuenow={audioLevel} aria-valuemin={0} aria-valuemax={100} className="h-2 w-full rounded-full bg-white/10"><div className={`h-full rounded-full ${audioLevel > 85 ? 'bg-red-500' : 'bg-cyan-400'}`} style={{ width: `${audioLevel}%` }} /></div>}
+                {mode === 'video' && <div role="meter" aria-label="Microphone level" aria-valuenow={audioLevel} aria-valuemin={0} aria-valuemax={100} className="h-2 w-full rounded-full bg-white/10"><div className={`h-full rounded-full ${audioLevel > 85 ? 'bg-red-500' : 'bg-[#FFB800]'}`} style={{ width: `${audioLevel}%` }} /></div>}
                 {mode === 'photo'
-                    ? <button type="button" aria-label="Capture photo" disabled={!isReady || isCapturing} onClick={() => void capture()} className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-cyan-400 text-black disabled:opacity-40"><Camera className="h-8 w-8" /></button>
+                    ? <button type="button" aria-label="Capture photo" disabled={!isReady || isCapturing} onClick={() => void capture()} className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-[#FFB800] text-black disabled:opacity-40"><Camera className="h-8 w-8" /></button>
                     : <button type="button" aria-label={isRecording ? 'Stop recording video' : 'Start recording video'} disabled={!isReady || isFinalizingRecording} onClick={toggleVideoRecording} className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-red-500 text-white disabled:opacity-40">{isRecording ? <Square className="h-7 w-7" /> : <Video className="h-8 w-8" />}</button>}
             </div>
         </div>

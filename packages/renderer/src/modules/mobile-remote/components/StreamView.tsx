@@ -8,8 +8,9 @@ import type { HistoryItem } from '@/core/types/history';
 import { StorageService } from '@/services/StorageService';
 import TransportBar from '@/modules/mobile-remote/components/TransportBar';
 import { motion } from 'motion/react';
-import { Music, Play, Loader2, Cloud } from 'lucide-react';
+import { Music, Play, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { remoteUi } from '@/modules/mobile-remote/remoteUi';
 import { triggerHaptic } from '@/modules/mobile-remote/haptics';
 import { logger } from '@/utils/logger';
 import type { DesktopState } from '@/services/agent/RemoteRelayService';
@@ -96,23 +97,19 @@ export default function StreamView({
     };
 
     return (
-        <div className="flex flex-col space-y-6 pt-4 min-h-[60vh]">
-            <div className="flex items-center justify-between px-2">
-                <div>
-                    <h2 className="text-xl font-bold font-display text-white tracking-tight">Cloud Vault</h2>
-                    <p className="text-[11px] font-bold font-mono uppercase tracking-widest text-[#8e8e93] mt-1 flex items-center gap-1.5">
-                        <Cloud className="w-3 h-3 text-[#3BEAF0]" /> Secure Stream
-                    </p>
-                </div>
+        <div className="flex flex-col space-y-4">
+            <div>
+                <h2 className={remoteUi.title}>Vault</h2>
+                <p className={cn(remoteUi.muted, 'mt-0.5')}>Your tracks, streamed to this phone.</p>
             </div>
 
             {desktopState?.activeTrackId && (
-                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 flex items-center gap-3">
+                <div className={cn(remoteUi.card, 'p-3 flex items-center gap-3')}>
                     <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-bold text-white">Desktop: {desktopState.activeTrackTitle || 'Current track'}</p>
-                        <p className="text-[10px] text-stone-400">{desktopTrack ? 'Available for phone playback' : 'This track is not in Cloud Vault'}</p>
+                        <p className="truncate text-sm font-medium text-stone-100">On your computer: {desktopState.activeTrackTitle || 'Current track'}</p>
+                        <p className="text-xs text-stone-400">{desktopTrack ? 'Available for phone playback' : 'This track is not in Cloud Vault'}</p>
                     </div>
-                    {desktopTrack && <button type="button" onClick={() => handlePlayTrack(desktopTrack)} className="min-h-11 rounded-xl bg-[#00ff66] px-3 text-xs font-bold text-black">Stream to Phone</button>}
+                    {desktopTrack && <button type="button" onClick={() => handlePlayTrack(desktopTrack)} className={cn(remoteUi.primaryButton, 'px-3 text-xs')}>Play here</button>}
                 </div>
             )}
 
@@ -128,11 +125,11 @@ export default function StreamView({
                 } : undefined}
             />
 
-            <div className="flex-1 bg-[#1a1512]/80 backdrop-blur-md border border-white/10 rounded-3xl p-4 min-h-[300px] shadow-[0_4px_20px_rgba(0,0,0,0.4)]">
+            <div>
                 {isLoading ? (
-                    <div className="flex flex-col items-center justify-center h-full text-[#8e8e93] space-y-4 py-12">
-                        <Loader2 className="w-8 h-8 animate-spin text-[#00ff66]" />
-                        <p className="text-xs font-bold font-mono uppercase tracking-widest">Decrypting Vault...</p>
+                    <div role="status" className="flex items-center justify-center gap-2 py-10 text-stone-400">
+                        <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+                        <p className="text-sm">Loading your tracks…</p>
                     </div>
                 ) : loadError ? (
                     <div role="alert" className="flex flex-col items-center justify-center h-full text-center space-y-4 py-12 px-4">
@@ -144,20 +141,19 @@ export default function StreamView({
                                 setLoadError(null);
                                 setReloadToken(t => t + 1);
                             }}
-                            className="min-h-11 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white cursor-pointer"
+                            className={remoteUi.secondaryButton}
                         >
                             Retry
                         </button>
                     </div>
                 ) : tracks.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-[#8e8e93] space-y-4 py-12">
-                        <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center">
-                            <Music className="w-8 h-8 text-white/20" />
-                        </div>
-                        <p className="text-xs font-bold font-mono uppercase tracking-widest">No Tracks Available</p>
+                    <div className={cn(remoteUi.card, 'flex flex-col items-center justify-center py-10 px-6 text-center space-y-2')}>
+                        <Music className="size-6 text-stone-500" aria-hidden="true" />
+                        <p className="text-sm font-medium text-stone-200">No tracks in your vault yet</p>
+                        <p className={remoteUi.muted}>Tracks you add to indii on your computer show up here.</p>
                     </div>
                 ) : (
-                    <div className="space-y-2 max-h-[400px] overflow-y-auto custom-scrollbar pr-2">
+                    <div className="space-y-2">
                         {tracks.map((track) => {
                             const isPlaying = activeTrackId === track.id;
                             const title = track.prompt || track.subject || track.id;
@@ -167,21 +163,21 @@ export default function StreamView({
                                     whileTap={{ scale: 0.98 }}
                                     onClick={() => handlePlayTrack(track)}
                                     className={cn(
-                                        "w-full flex items-center gap-4 p-4 rounded-2xl border text-left transition-all cursor-pointer",
-                                        isPlaying 
-                                            ? "bg-[#00ff66]/10 border-[#00ff66]/30 shadow-[0_0_15px_rgba(0,255,102,0.1)]"
-                                            : "bg-white/[0.02] border-white/5 hover:bg-white/[0.05] hover:border-white/10"
+                                        "w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFB800]/60",
+                                        isPlaying
+                                            ? "bg-[#FFB800]/[0.08] border-[#FFB800]/40"
+                                            : "bg-[#1c1713] border-white/[0.08] hover:bg-[#241e18]"
                                     )}
                                 >
                                     <div className={cn(
                                         "w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors",
-                                        isPlaying ? "bg-[#00ff66] text-black shadow-md shadow-[#00ff66]/20" : "bg-white/5 text-white/40"
+                                        isPlaying ? "bg-[#FFB800] text-[#1A1205]" : "bg-white/[0.05] text-stone-300"
                                     )}>
                                         {isPlaying ? (
                                             <div className="flex gap-0.5 h-3">
-                                                <div className="w-1 bg-black animate-pulse" />
-                                                <div className="w-1 bg-black animate-pulse delay-75" />
-                                                <div className="w-1 bg-black animate-pulse delay-150" />
+                                                <div className="w-1 bg-[#1A1205] motion-safe:animate-pulse" />
+                                                <div className="w-1 bg-[#1A1205] motion-safe:animate-pulse delay-75" />
+                                                <div className="w-1 bg-[#1A1205] motion-safe:animate-pulse delay-150" />
                                             </div>
                                         ) : (
                                             <Play className="w-4 h-4 ml-0.5" />
@@ -189,12 +185,12 @@ export default function StreamView({
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <h3 className={cn(
-                                            "text-sm font-bold truncate font-sans",
-                                            isPlaying ? "text-[#00ff66]" : "text-white"
+                                            "text-sm font-medium truncate",
+                                            isPlaying ? "text-[#FFD27A]" : "text-stone-100"
                                         )}>
                                             {title}
                                         </h3>
-                                        <p className="text-[10px] text-[#8e8e93] font-bold font-mono uppercase tracking-wider mt-0.5">
+                                        <p className="text-xs text-stone-500 mt-0.5">
                                             {new Date(track.timestamp).toLocaleDateString('en-US')}
                                         </p>
                                     </div>

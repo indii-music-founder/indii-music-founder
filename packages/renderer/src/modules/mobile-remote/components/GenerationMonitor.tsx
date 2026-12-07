@@ -14,16 +14,13 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
-import {
-    Image as ImageIcon, Loader2, Sparkles, Send, Palette,
-    Wand2, LayoutGrid, AlertCircle, RefreshCw, Activity
-} from 'lucide-react';
+import { Loader2, Send, AlertCircle } from 'lucide-react';
 import { remoteRelayService, type RemoteCommand, type RemoteResponse } from '@/services/agent/RemoteRelayService';
 import RelayFeedAlert from '@/modules/mobile-remote/components/RelayFeedAlert';
 import { useRelayFeed } from '@/modules/mobile-remote/useRelayFeed';
 import type { Unsubscribe } from 'firebase/firestore';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { remoteUi, segmentItem, chip } from '@/modules/mobile-remote/remoteUi';
 import { logger } from '@/utils/logger';
 
 // ─── Aspect Ratio Options ────────────────────────────────────────────────────
@@ -135,7 +132,6 @@ export default function GenerationMonitor({ isPaired = true }: { isPaired?: bool
         }))
     );
 
-    const prefersReducedMotion = useReducedMotion();
     const [inputPrompt, setInputPrompt] = useState('');
     const [aspectRatio, setAspectRatio] = useState('1:1');
     const [isSending, setIsSending] = useState(false);
@@ -367,249 +363,135 @@ export default function GenerationMonitor({ isPaired = true }: { isPaired?: bool
         };
     }, []);
 
-    return (
-        <div className="flex flex-col h-full space-y-6">
-            {/* Gallery Section */}
-            <AnimatePresence mode="popLayout">
-                {generatedImages.length > 0 && (
-                    <motion.div 
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="space-y-3"
-                    >
-                        <div className="flex items-center justify-between px-1">
-                            <div className="flex items-center gap-2">
-                                <LayoutGrid className="w-3.5 h-3.5 text-green-400" />
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-[#8e8e93]">Recent Generates</span>
-                            </div>
-                            <span className="text-[10px] font-bold text-white/40">{generatedImages.length} items</span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                            {generatedImages.slice(0, 4).map((img, i) => (
-                                <motion.div
-                                    key={i}
-                                    layoutId={`img-${img.url}`}
-                                    className="group relative aspect-square rounded-[24px] overflow-hidden border border-white/5 bg-white/[0.02]"
-                                >
-                                    <img
-                                        src={img.url}
-                                        alt={img.prompt}
-                                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                                        loading="lazy"
-                                    />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent p-3 flex flex-col justify-end opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                        <p className="text-[9px] text-white/90 leading-snug line-clamp-2 font-medium">{img.prompt}</p>
-                                    </div>
-                                </motion.div>
-                            ))}
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+    const isWorking = isGenerating || isSending || (isAgentProcessing && currentModule === 'creative');
 
-            {/* Active Monitoring */}
-            <AnimatePresence>
-                {(isGenerating || isSending || (isAgentProcessing && currentModule === 'creative')) && (
-                    <motion.div
-                        initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.95 }}
-                        className="relative overflow-hidden p-5 rounded-[32px] bg-white/[0.03] border border-blue-500/20 shadow-[0_20px_40px_-12px_rgba(59,130,246,0.1)]"
+    return (
+        <div className="flex flex-col gap-5">
+            {/* Prompt first: it's what this screen is for. */}
+            <div className="space-y-2">
+                <label htmlFor="remote-generate-prompt" className={remoteUi.label}>Describe the image</label>
+                <div className="flex items-center gap-2">
+                    <input
+                        id="remote-generate-prompt"
+                        type="text"
+                        value={inputPrompt}
+                        onChange={e => {
+                            setInputPrompt(e.target.value);
+                            setError(null);
+                        }}
+                        onKeyDown={e => {
+                            if (e.key === 'Enter') void handleGenerate();
+                        }}
+                        placeholder={isPaired ? 'Album cover, night drive, rain on glass…' : 'Connect Studio to generate'}
+                        disabled={isSending || !isPaired}
+                        className={remoteUi.input}
+                    />
+                    <button
+                        type="button"
+                        aria-label="Generate image"
+                        onClick={() => void handleGenerate()}
+                        disabled={!isPaired || !inputPrompt.trim() || isSending}
+                        className={cn(remoteUi.sendButton, 'size-11')}
                     >
-                        <div className="flex items-start gap-4">
-                            <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center flex-shrink-0 relative">
-                                <motion.div 
-                                    animate={prefersReducedMotion ? undefined : { rotate: 360 }}
-                                    transition={prefersReducedMotion ? undefined : { repeat: Infinity, duration: 3, ease: "linear" }}
-                                    className="absolute inset-0 rounded-2xl border-2 border-t-blue-500 border-r-transparent border-b-transparent border-l-transparent"
-                                />
-                                <Sparkles className="w-5 h-5 text-blue-400" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <div className="flex items-center justify-between mb-1">
-                                    <h4 className="text-sm font-bold text-white tracking-tight">
-                                        {isSending ? 'Studio Generating…' : isGenerating ? 'Rendering Artifact…' : 'Agent Brainstorming…'}
-                                    </h4>
-                                    <Activity className="w-3 h-3 text-blue-400 animate-pulse" />
-                                </div>
-                                {isSending && (
-                                    <button type="button" onClick={handleCancel} disabled={!activeCommandId} className="min-h-11 px-3 rounded-xl border border-white/20 text-xs text-white disabled:opacity-40">
-                                        Cancel pending request
-                                    </button>
-                                )}
-                                <p className="text-[10px] text-[#8e8e93] font-medium uppercase tracking-widest truncate">
-                                    {isSending ? inputPrompt : (storePrompt || 'Processing Creative Directive')}
-                                </p>
-                                
-                                <div className="mt-4 space-y-1.5">
-                                    <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
-                                        <motion.div
-                                            initial={prefersReducedMotion ? false : { width: 0 }}
-                                            animate={{ width: '100%' }}
-                                            transition={prefersReducedMotion ? undefined : { repeat: Infinity, duration: 4, ease: "easeInOut" }}
-                                            className="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-green-600 shadow-[0_0_10px_rgba(59,130,246,0.4)]"
-                                        />
-                                    </div>
-                                    {/* ISSUE-991: no backend stage telemetry (allocation/resolution/
-                                        upscaler) reaches the phone at all — this used to claim
-                                        specific processing stages regardless of whether they were
-                                        real, whether the job had even reached the provider, or
-                                        whether it was an image job at all. Honest indeterminate
-                                        copy only. */}
-                                    <div className="flex justify-center items-center text-[9px] font-bold text-white/20 uppercase tracking-widest">
-                                        <span>{isSending ? 'Working — no ETA available' : 'Waiting for desktop'}</span>
-                                    </div>
-                                </div>
-                            </div>
+                        {isSending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                    </button>
+                </div>
+            </div>
+
+            <div className="space-y-2">
+                <p className={remoteUi.label}>Style</p>
+                <div className="flex flex-wrap gap-2">
+                    {STYLE_PRESETS.map(preset => (
+                        <button
+                            key={preset.label}
+                            type="button"
+                            aria-pressed={activeStylePreset === preset.label}
+                            onClick={() => handleStylePreset(preset)}
+                            className={chip(activeStylePreset === preset.label)}
+                        >
+                            {preset.label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            <div className="space-y-2">
+                <p className={remoteUi.label}>Shape</p>
+                <div className={remoteUi.segment} role="group" aria-label="Image shape">
+                    {ASPECT_RATIOS.map(ar => (
+                        <button
+                            key={ar.value}
+                            type="button"
+                            aria-pressed={aspectRatio === ar.value}
+                            onClick={() => setAspectRatio(ar.value)}
+                            className={segmentItem(aspectRatio === ar.value)}
+                        >
+                            {ar.label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            {error && (
+                <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2.5 text-sm text-red-200">
+                    <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span className="flex-1">{error}</span>
+                    <button
+                        type="button"
+                        aria-label="Dismiss error"
+                        onClick={() => setError(null)}
+                        className="shrink-0 text-xs font-medium text-red-200/80 underline underline-offset-4 cursor-pointer"
+                    >
+                        Dismiss
+                    </button>
+                </div>
+            )}
+
+            {isWorking && (
+                <div role="status" className={cn(remoteUi.card, 'p-4')}>
+                    <div className="flex items-center gap-3">
+                        <Loader2 className="size-5 shrink-0 animate-spin text-[#FFB800]" aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-stone-100">
+                                {isSending ? 'Studio is generating…' : isGenerating ? 'Rendering…' : 'Your team is working on it…'}
+                            </p>
+                            {/* ISSUE-991: no stage telemetry reaches the phone, so no fake progress. */}
+                            <p className="truncate text-xs text-stone-400">
+                                {isSending ? inputPrompt : (storePrompt || 'Waiting for your computer')}
+                            </p>
                         </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                    </div>
+                    {isSending && (
+                        <button type="button" onClick={handleCancel} disabled={!activeCommandId} className={cn(remoteUi.secondaryButton, 'mt-3 w-full')}>
+                            Cancel request
+                        </button>
+                    )}
+                </div>
+            )}
 
             {feedError && <RelayFeedAlert message={feedError} onRetry={retryFeed} />}
 
-            {/* Empty State */}
-            {!feedError && !isGenerating && !isSending && !isAgentProcessing && generatedImages.length === 0 && (
-                <motion.div 
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="flex flex-col items-center justify-center py-12 text-center flex-1"
-                >
-                    <div className="w-20 h-20 rounded-[32px] bg-white/[0.02] border border-white/5 flex items-center justify-center mb-6 relative">
-                        <motion.div
-                            animate={prefersReducedMotion ? undefined : { rotate: [0, 90, 0], scale: [1, 1.1, 1] }}
-                            transition={prefersReducedMotion ? undefined : { repeat: Infinity, duration: 6 }}
-                            className="absolute inset-0 bg-blue-500/5 rounded-[32px] blur-xl"
-                        />
-                        <Wand2 className="w-8 h-8 text-white/10" />
+            {generatedImages.length > 0 ? (
+                <section className="space-y-2" aria-label="Recent images">
+                    <div className="flex items-baseline justify-between">
+                        <p className={remoteUi.label}>Recent</p>
+                        <p className={remoteUi.muted}>{generatedImages.length} images · all in Outputs</p>
                     </div>
-                    <h3 className="text-sm font-bold text-white uppercase tracking-[0.2em] mb-2">Remote Creative</h3>
-                    <p className="text-xs text-[#8e8e93] max-w-[220px] leading-relaxed">
-                        Authorize image generation from your palm. Results sync to your studio automatically.
-                    </p>
-                </motion.div>
+                    <div className="grid grid-cols-2 gap-2">
+                        {generatedImages.slice(0, 4).map((img, i) => (
+                            <div key={`${img.url}-${i}`} className="relative aspect-square overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]">
+                                <img src={img.url} alt={img.prompt} className="h-full w-full object-cover" loading="lazy" />
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            ) : !isWorking && !feedError && (
+                <p className={cn(remoteUi.muted, 'text-center py-4')}>
+                    {isPaired
+                        ? 'Images are made on your computer and land in Outputs.'
+                        : 'Generating needs indii open on your computer.'}
+                </p>
             )}
-
-            {/* Error UI */}
-            <AnimatePresence>
-                {error && (
-                    <motion.div
-                        role="alert"
-                        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.9 }}
-                        className="px-4 py-3 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center gap-3 text-red-400"
-                    >
-                        <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                        <span className="text-[10px] font-bold uppercase tracking-widest">{error}</span>
-                        <button
-                            type="button"
-                            aria-label="Dismiss error"
-                            onClick={() => setError(null)}
-                            className="ml-auto opacity-40 hover:opacity-100 transition-opacity"
-                        >
-                            <RefreshCw className="w-3 h-3" />
-                        </button>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            {/* Input & Presets Section */}
-            <div className="mt-auto space-y-4">
-                {/* Presets */}
-                <div className="flex items-center gap-3 overflow-x-auto no-scrollbar py-1">
-                    <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center flex-shrink-0 border border-white/5" style={{ minWidth: '40px', minHeight: '40px' }}>
-                        <Palette className="w-5 h-5 text-[#8e8e93]" />
-                    </div>
-                    <div className="flex gap-2.5">
-                        {STYLE_PRESETS.map(preset => (
-                            <motion.button
-                                key={preset.label}
-                                type="button"
-                                whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
-                                onClick={() => handleStylePreset(preset)}
-                                className={cn(
-                                    "px-4.5 py-3 rounded-full text-[10px] font-extrabold uppercase tracking-widest whitespace-nowrap transition-all duration-300 border cursor-pointer",
-                                    activeStylePreset === preset.label
-                                        ? "bg-blue-500 text-white border-blue-400 shadow-[0_0_15px_rgba(59,130,246,0.3)]"
-                                        : "bg-white/[0.03] text-[#8e8e93] border-white/5 hover:border-white/20"
-                                )}
-                                style={{ minHeight: '44px' }}
-                            >
-                                {preset.label}
-                            </motion.button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Aspect Ratio */}
-                <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center flex-shrink-0 border border-white/5" style={{ minWidth: '40px', minHeight: '40px' }}>
-                        <ImageIcon className="w-5 h-5 text-[#8e8e93]" />
-                    </div>
-                    <div className="flex gap-2.5">
-                        {ASPECT_RATIOS.map(ar => (
-                            <motion.button
-                                key={ar.value}
-                                type="button"
-                                whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
-                                onClick={() => setAspectRatio(ar.value)}
-                                className={cn(
-                                    "px-4.5 py-3 rounded-xl text-[9px] font-extrabold uppercase tracking-widest transition-all duration-300 border cursor-pointer flex items-center gap-1.5",
-                                    aspectRatio === ar.value
-                                        ? "bg-white/[0.08] text-white border-white/20"
-                                        : "bg-transparent text-[#636366] border-white/5 hover:border-white/10"
-                                )}
-                                style={{ minHeight: '44px' }}
-                            >
-                                <span>{ar.icon}</span> <span>{ar.label}</span>
-                            </motion.button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Prompt Bar */}
-                <div className="relative group">
-                    <div className="absolute inset-0 bg-blue-500/10 blur-xl opacity-0 group-focus-within:opacity-100 transition-opacity duration-500" />
-                    <div className="relative flex items-center gap-3.5 p-3.5 rounded-[28px] bg-white/[0.03] border border-white/10 focus-within:border-white/20 transition-all duration-300">
-                        <Wand2 className="w-5.5 h-5.5 text-blue-400 ml-2" />
-                        <input
-                            type="text"
-                            value={inputPrompt}
-                            onChange={e => {
-                                setInputPrompt(e.target.value);
-                                setError(null);
-                            }}
-                            onKeyDown={e => {
-                                if (e.key === 'Enter') void handleGenerate();
-                            }}
-                            placeholder="Describe visual concept…"
-                            disabled={isSending || !isPaired}
-                            className="flex-1 bg-transparent text-sm text-white placeholder:text-[#636366] outline-none font-medium"
-                        />
-                        <motion.button
-                            type="button"
-                            aria-label="Generate image"
-                            whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
-                            onClick={() => void handleGenerate()}
-                            disabled={!isPaired || !inputPrompt.trim() || isSending}
-                            className={cn(
-                                "w-12 h-12 rounded-[20px] flex items-center justify-center transition-all shadow-lg cursor-pointer",
-                                inputPrompt.trim() && !isSending 
-                                    ? "bg-white text-black shadow-white/10" 
-                                    : "bg-white/5 text-[#48484a] cursor-not-allowed"
-                            )}
-                            style={{ minWidth: '48px', minHeight: '48px' }}
-                        >
-                            {isSending ? (
-                                <Loader2 className="w-5.5 h-5.5 animate-spin" />
-                            ) : (
-                                <Send className="w-5.5 h-5.5" />
-                            )}
-                        </motion.button>
-                    </div>
-                </div>
-            </div>
         </div>
     );
 }

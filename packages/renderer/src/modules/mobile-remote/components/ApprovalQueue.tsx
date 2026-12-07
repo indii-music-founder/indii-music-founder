@@ -94,21 +94,21 @@ export default function ApprovalQueue({ approval, onDecision }: ApprovalQueuePro
                                     <Shield className="w-5 h-5 text-amber-400" />
                                 </div>
                                 <div>
-                                    <h3 className="text-sm font-bold text-white uppercase tracking-tight">Authorization</h3>
-                                    <p className="text-[10px] font-bold text-amber-400/60 uppercase tracking-widest">
+                                    <h3 className="text-sm font-bold text-white tracking-tight">Authorization</h3>
+                                    <p className="text-[10px] font-bold text-amber-400/60">
                                         {isExpired ? 'Expired Request' : 'Required Action'}
                                     </p>
                                 </div>
                             </div>
                             <div className="text-right">
-                                <span className="text-[10px] font-mono text-[#8e8e93]">{timeAgo}s</span>
+                                <span className="text-[10px] text-[#8e8e93]">{timeAgo}s</span>
                             </div>
                         </div>
 
                         {/* Content */}
                         <div className="p-6">
                             <div className="flex items-start gap-4 mb-6">
-                                <div className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-2 shadow-[0_0_8px_rgba(251,191,36,0.8)]" />
+                                <div className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-2" />
                                 <div className="flex-1">
                                     <p className="text-sm text-white/90 leading-relaxed font-medium">
                                         {approval.content}
@@ -118,7 +118,7 @@ export default function ApprovalQueue({ approval, onDecision }: ApprovalQueuePro
 
                             <div className="flex items-center gap-2 p-3 rounded-2xl bg-white/[0.03] border border-white/5 mb-8">
                                 <Fingerprint className="w-4 h-4 text-[#8e8e93]" />
-                                <span className="text-[10px] font-bold text-[#8e8e93] uppercase tracking-widest">
+                                <span className="text-[10px] font-bold text-[#8e8e93]">
                                     Request ID: {approval.id.slice(0, 12).toUpperCase()}
                                 </span>
                             </div>
@@ -130,7 +130,7 @@ export default function ApprovalQueue({ approval, onDecision }: ApprovalQueuePro
                                     whileTap={!sending && !isExpired && !prefersReducedMotion ? { scale: 0.95 } : undefined}
                                     onClick={() => void decide('reject')}
                                     disabled={sending || isExpired}
-                                    className="flex items-center justify-center gap-2 py-4 rounded-2xl bg-white/5 text-white/60 text-xs font-bold uppercase tracking-widest hover:bg-red-500/10 hover:text-red-400 transition-all border border-white/5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                                    className="flex items-center justify-center gap-2 py-4 rounded-2xl bg-white/5 text-white/60 text-xs font-bold hover:bg-red-500/10 hover:text-red-400 transition-all border border-white/5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
                                 >
                                     <X className="w-4 h-4" />
                                     Reject
@@ -140,7 +140,7 @@ export default function ApprovalQueue({ approval, onDecision }: ApprovalQueuePro
                                     whileTap={!sending && !isExpired && !prefersReducedMotion ? { scale: 0.95 } : undefined}
                                     onClick={() => void decide('approve')}
                                     disabled={sending || isExpired}
-                                    className="flex items-center justify-center gap-2 py-4 rounded-2xl bg-white text-black text-xs font-bold uppercase tracking-widest shadow-lg shadow-white/10 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66]"
+                                    className="flex items-center justify-center gap-2 py-4 rounded-2xl bg-white text-black text-xs font-bold shadow-lg shadow-white/10 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFB800]"
                                 >
                                     <Check className="w-4 h-4" />
                                     Approve

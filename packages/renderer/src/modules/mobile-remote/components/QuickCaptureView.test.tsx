@@ -115,7 +115,7 @@ describe('QuickCaptureView', () => {
     it('shows an in-app unavailable message when geolocation is missing', () => {
         render(<QuickCaptureView isPaired={true} />);
 
-        expect(screen.getByRole('button', { name: /pin n\/a/i })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /^location off$/i })).toBeDisabled();
         expect(screen.getByText('Location capture is unavailable in this browser.')).toBeInTheDocument();
         expect(mockError).not.toHaveBeenCalled();
     });
@@ -123,10 +123,10 @@ describe('QuickCaptureView', () => {
     it('saves a text capture directly to Notes when Studio is not paired', async () => {
         render(<QuickCaptureView isPaired={false} />);
 
-        fireEvent.change(screen.getByPlaceholderText('Capture a live moment...'), {
+        fireEvent.change(screen.getByPlaceholderText('Write a note…'), {
             target: { value: 'Met the promoter at the club entrance.' },
         });
-        fireEvent.click(screen.getByRole('button', { name: 'Save live moment' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save note' }));
 
         expect(mockDispatchTask).not.toHaveBeenCalled();
         expect(mockAddNote).toHaveBeenCalledWith(expect.objectContaining({
@@ -141,9 +141,9 @@ describe('QuickCaptureView', () => {
         URL.createObjectURL = vi.fn(() => 'blob:receipt-preview');
         URL.revokeObjectURL = vi.fn();
         render(<QuickCaptureView isPaired={true} />);
-        const input = screen.getByTitle('Scan Expense Receipt').nextElementSibling as HTMLInputElement;
+        const input = screen.getByLabelText('Receipt photo') as HTMLInputElement;
         fireEvent.change(input, { target: { files: [new File(['image'], 'receipt.png', { type: 'image/png' })] } });
-        fireEvent.click(screen.getByRole('button', { name: 'Save for Analysis' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save for analysis' }));
         await waitFor(() => expect(mockCreateEncounter).toHaveBeenCalledWith(expect.objectContaining({
             assets: [expect.objectContaining({ type: 'receipt' })],
         })));
@@ -158,12 +158,12 @@ describe('QuickCaptureView', () => {
         URL.createObjectURL = vi.fn(() => 'blob:receipt-preview');
         URL.revokeObjectURL = vi.fn();
         render(<QuickCaptureView isPaired={false} />);
-        const input = screen.getByTitle('Scan Expense Receipt').nextElementSibling as HTMLInputElement;
+        const input = screen.getByLabelText('Receipt photo') as HTMLInputElement;
         fireEvent.change(input, { target: { files: [new File(['image'], 'receipt.png', { type: 'image/png' })] } });
-        fireEvent.click(screen.getByRole('button', { name: 'Save for Analysis' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save for analysis' }));
         await waitFor(() => expect(mockError).toHaveBeenCalledWith('Encounter unavailable'));
         expect(mockDeleteFile).toHaveBeenCalled();
-        expect(screen.getByRole('button', { name: 'Save for Analysis' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Save for analysis' })).toBeEnabled();
     });
 });
 
@@ -290,7 +290,7 @@ describe('QuickCaptureView — voice memo mic lifecycle (ISSUE-985)', () => {
         await startRecording();
 
         const photoBtn = screen.getByRole('button', { name: /photo/i });
-        const docBtn = screen.getByRole('button', { name: /^doc$/i });
+        const docBtn = screen.getByRole('button', { name: /^document$/i });
         const videoBtn = screen.getByRole('button', { name: /video/i });
         expect(photoBtn).toBeDisabled();
 
@@ -511,7 +511,7 @@ describe('QuickCaptureView — venue pin geolocation (ISSUE-988)', () => {
 
     it('requests location with an explicit timeout so a stalled provider cannot hang forever', () => {
         render(<QuickCaptureView isPaired={true} />);
-        const pinBtn = screen.getByRole('button', { name: /^pin$/i });
+        const pinBtn = screen.getByRole('button', { name: /^location$/i });
         fireEvent.click(pinBtn);
 
         expect(getCurrentPosition).toHaveBeenCalledTimes(1);
@@ -526,7 +526,7 @@ describe('QuickCaptureView — venue pin geolocation (ISSUE-988)', () => {
         });
 
         render(<QuickCaptureView isPaired={true} />);
-        const pinBtn = screen.getByRole('button', { name: /^pin$/i });
+        const pinBtn = screen.getByRole('button', { name: /^location$/i });
 
         await act(async () => {
             fireEvent.click(pinBtn);
@@ -542,7 +542,7 @@ describe('QuickCaptureView — venue pin geolocation (ISSUE-988)', () => {
         });
 
         render(<QuickCaptureView isPaired={true} />);
-        const pinBtn = screen.getByRole('button', { name: /^pin$/i });
+        const pinBtn = screen.getByRole('button', { name: /^location$/i });
 
         await act(async () => {
             fireEvent.click(pinBtn);
@@ -559,7 +559,7 @@ describe('QuickCaptureView — venue pin geolocation (ISSUE-988)', () => {
         });
 
         render(<QuickCaptureView isPaired={true} />);
-        const pinBtn = screen.getByRole('button', { name: /^pin$/i });
+        const pinBtn = screen.getByRole('button', { name: /^location$/i });
         fireEvent.click(pinBtn);
         expect(callbacks).toHaveLength(1);
 
@@ -586,7 +586,7 @@ describe('QuickCaptureView — venue pin geolocation (ISSUE-988)', () => {
         let success: PositionCallback | undefined;
         getCurrentPosition.mockImplementation((onSuccess) => { success = onSuccess; });
         const view = render(<QuickCaptureView isPaired={true} />);
-        fireEvent.click(screen.getByRole('button', { name: /^pin$/i }));
+        fireEvent.click(screen.getByRole('button', { name: /^location$/i }));
         view.unmount();
 
         await act(async () => {
@@ -602,11 +602,11 @@ describe('QuickCaptureView — venue pin geolocation (ISSUE-988)', () => {
         const onNavigateTab = vi.fn();
         render(<QuickCaptureView isPaired={true} onNavigateTab={onNavigateTab} />);
 
-        const input = screen.getByPlaceholderText('Capture a live moment...');
+        const input = screen.getByPlaceholderText('Write a note…');
         fireEvent.change(input, { target: { value: 'Venue merch receipt $240' } });
 
         const hintBar = await screen.findByTestId('jev-remote-hint-bar');
-        expect(hintBar).toHaveTextContent(/Jev · finance/i);
+        expect(hintBar).toHaveTextContent(/Jev suggests Finance/i);
 
         fireEvent.click(screen.getByTestId('jev-remote-hint-action'));
         expect(onNavigateTab).toHaveBeenCalledWith('studio');
@@ -619,7 +619,7 @@ describe('QuickCaptureView — venue pin geolocation (ISSUE-988)', () => {
         getCurrentPosition.mockImplementation((success) => { onSuccess = success; });
 
         render(<QuickCaptureView isPaired={true} />);
-        const pinBtn = screen.getByRole('button', { name: /^pin$/i });
+        const pinBtn = screen.getByRole('button', { name: /^location$/i });
         fireEvent.click(pinBtn);
         expect(pinBtn).toBeDisabled();
 

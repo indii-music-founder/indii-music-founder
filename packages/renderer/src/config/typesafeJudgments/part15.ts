@@ -586,16 +586,16 @@ export function heuristicMobileRemoteIntent(input: MobileRemoteIntentInput): Mob
             return {
                 recommendedTab: 'settings',
                 recommendedDepartment: 'generalist',
-                actionLabel: 'Wake Studio First',
-                hint: 'Wake INDII before dispatching desktop-only computer actions.',
+                actionLabel: 'Wake indii',
+                hint: 'Wake indii on your computer before sending it work.',
                 source: 'deterministic',
             };
         }
         return {
             recommendedTab: 'home',
             recommendedDepartment: 'generalist',
-            actionLabel: 'Cloud Capture Ready',
-            hint: 'Field Capture, Feed, and Vault stay synced even when Desktop rests.',
+            actionLabel: 'Open Capture',
+            hint: 'Capture, your feed and Vault keep working while indii rests on your computer.',
             source: 'deterministic',
         };
     }

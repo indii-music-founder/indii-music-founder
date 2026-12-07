@@ -62,7 +62,7 @@ describe('EncounterFeedView Component', () => {
     it('shares a scannable vCard without email until the artist opts in', () => {
         setEncounters([]);
         render(<EncounterFeedView />);
-        fireEvent.click(screen.getByRole('button', { name: 'Share My Card' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Share my card' }));
         expect(screen.getByTestId('share-qr').getAttribute('data-value')).toContain('FN:Stage Artist');
         expect(screen.getByTestId('share-qr').getAttribute('data-value')).not.toContain('private@example.com');
         fireEvent.click(screen.getByRole('checkbox', { name: /include my account email/i }));
@@ -86,15 +86,15 @@ describe('EncounterFeedView Component', () => {
         expect(screen.getByText('Marcus Vance')).toBeDefined();
         expect(screen.getByText(/Live Nation/)).toBeDefined();
         expect(screen.getByText('313-555-0199')).toBeDefined();
-        expect(screen.getByText('Voice Note')).toBeDefined();
+        expect(screen.getByText('Voice note')).toBeDefined();
     });
 
     it('withholds the iPhone export while the extracted contact needs review and offers the review path instead', () => {
         setEncounters([{ ...baseEncounter, contactReviewStatus: 'needs_review' }]);
         render(<EncounterFeedView />);
 
-        expect(screen.queryByText('Add to iPhone')).toBeNull();
-        expect(screen.getByText('Review / edit contact')).toBeDefined();
+        expect(screen.queryByText('Save to contacts')).toBeNull();
+        expect(screen.getByText('Edit contact')).toBeDefined();
         expect(screen.getByText(/Review the extracted contact against the original media/)).toBeDefined();
     });
 
@@ -102,7 +102,7 @@ describe('EncounterFeedView Component', () => {
         setEncounters([{ ...baseEncounter, contactReviewStatus: 'confirmed' }]);
         render(<EncounterFeedView />);
 
-        expect(screen.getByText('Add to iPhone')).toBeDefined();
+        expect(screen.getByText('Save to contacts')).toBeDefined();
     });
 
     it('surfaces an explicit failure state with the original capture preserved', () => {
