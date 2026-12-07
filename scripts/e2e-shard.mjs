@@ -12,7 +12,12 @@
  *     `npm run test:e2e` would select, and every selected file is in exactly one shard.
  *
  *   node scripts/e2e-shard.mjs --update <playwright-json-report>...
- *     Rewrites e2e/shard-durations.json from JSON reports. Every CI e2e shard
+ *     Updates e2e/shard-durations.json from the JSON reports of one run: each file's
+ *     time becomes the mean of its recorded time and this run's, so older runs weigh
+ *     half as much at every update. One run alone misleads: between two green runs
+ *     single files took 30-40 s more or less (a slow runner, a cold dev-server
+ *     compile), and a split fitted to one run put 136 s on one shard and 41 s on
+ *     another in the next. Files the run did not report are dropped. Every CI e2e shard
  *     uploads one as the artifact e2e-timings-<shard>, so from a green run:
  *       gh run download <run-id> -p 'e2e-timings-*' -D /tmp/e2e-timings
  *       node scripts/e2e-shard.mjs --update $(find /tmp/e2e-timings -name '*.json')
@@ -67,6 +72,25 @@ export function secondsPerFile(report) {
     };
     for (const suite of report.suites ?? []) visit(suite);
     return seconds;
+}
+
+/**
+ * The recorded times after one more run: each file reported by the run gets the mean
+ * of its recorded seconds and the run's (the run's alone if it had none); files the
+ * run did not report are dropped, as no longer selected. Seconds rounded to 0.1.
+ * @param {{ files?: Record<string, number> }} previous the current shard-durations.json
+ * @param {Map<string, number>} seconds the run's seconds per file
+ * @param {Map<string, number>} counts the run's tests per file
+ */
+export function blendRecorded(previous, seconds, counts) {
+    const files = {};
+    for (const [file, runSeconds] of seconds) {
+        const before = previous.files?.[file];
+        const blended = before === undefined ? runSeconds : (before + runSeconds) / 2;
+        files[file] = Math.round(blended * 10) / 10;
+    }
+    const sorted = (record) => Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)));
+    return { files: sorted(files), testsPerFile: sorted(Object.fromEntries(counts)) };
 }
 
 /**
@@ -159,17 +183,17 @@ function listSelectedTests() {
 
 function main(argv) {
     if (argv[0] === '--update') {
-        const files = {};
-        const counts = {};
+        const seconds = new Map();
+        const counts = new Map();
         for (const reportPath of argv.slice(1)) {
             const report = JSON.parse(readFileSync(reportPath, 'utf8'));
-            for (const [file, seconds] of secondsPerFile(report)) files[file] = (files[file] ?? 0) + seconds;
-            for (const [file, count] of testsPerFile(report)) counts[file] = (counts[file] ?? 0) + count;
+            for (const [file, s] of secondsPerFile(report)) seconds.set(file, (seconds.get(file) ?? 0) + s);
+            for (const [file, count] of testsPerFile(report)) counts.set(file, (counts.get(file) ?? 0) + count);
         }
-        const sorted = (record) => Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)));
-        const rounded = Object.fromEntries(Object.entries(files).map(([file, s]) => [file, Math.round(s * 10) / 10]));
-        writeFileSync(DURATIONS_PATH, `${JSON.stringify({ files: sorted(rounded), testsPerFile: sorted(counts) }, null, 2)}\n`);
-        console.log(`Recorded ${Object.keys(files).length} spec files in ${path.relative(root, DURATIONS_PATH)}.`);
+        const previous = JSON.parse(readFileSync(DURATIONS_PATH, 'utf8'));
+        const recorded = blendRecorded(previous, seconds, counts);
+        writeFileSync(DURATIONS_PATH, `${JSON.stringify(recorded, null, 2)}\n`);
+        console.log(`Recorded ${seconds.size} spec files in ${path.relative(root, DURATIONS_PATH)}.`);
         return;
     }
     const index = Number(argv[0]);
