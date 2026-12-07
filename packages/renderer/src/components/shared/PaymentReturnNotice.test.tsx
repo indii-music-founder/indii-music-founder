@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+    watchCreditPackPayment: vi.fn(),
     watchFounderPayment: vi.fn(),
     watchSubscriptionPayment: vi.fn(),
     stop: vi.fn(),
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 let mockStore: Record<string, unknown> = {};
 vi.mock('@/core/store', () => ({ useStore: (selector: (state: Record<string, unknown>) => unknown) => selector(mockStore) }));
 vi.mock('@/services/payment/PaymentReturnStatusService', () => ({
+    watchCreditPackPayment: mocks.watchCreditPackPayment,
     watchFounderPayment: mocks.watchFounderPayment,
     watchSubscriptionPayment: mocks.watchSubscriptionPayment,
 }));
@@ -30,6 +32,8 @@ describe('PaymentReturnNotice', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.watchFounderPayment.mockReturnValue(mocks.stop);
+        mocks.watchCreditPackPayment.mockReturnValue(mocks.stop);
+        window.sessionStorage.clear();
         mocks.watchSubscriptionPayment.mockReturnValue(mocks.stop);
         mockStore = { user: { uid: 'buyer-uid' } };
     });
@@ -118,6 +122,33 @@ describe('PaymentReturnNotice', () => {
         expect(screen.getByText('Back from Stripe')).toBeInTheDocument();
         expect(mocks.watchFounderPayment).not.toHaveBeenCalled();
         expect(mocks.watchSubscriptionPayment).not.toHaveBeenCalled();
+        expect(mocks.watchCreditPackPayment).not.toHaveBeenCalled();
+    });
+
+    it('confirms a credit pack from the record for the checkout this tab started, then forgets it', () => {
+        window.sessionStorage.setItem('indii_pending_credit_session', 'cs_test_pack');
+        visit('/?payment=success&pack=starter');
+        render(<PaymentReturnNotice />);
+
+        expect(screen.getByText('Confirming your payment')).toBeInTheDocument();
+        expect(mocks.watchCreditPackPayment).toHaveBeenCalledWith('buyer-uid', 'cs_test_pack', expect.any(Function));
+
+        const onState = mocks.watchCreditPackPayment.mock.calls[0]?.[2] as (next: PaymentServerState) => void;
+        act(() => { onState('confirmed'); });
+
+        expect(screen.getByText('Payment received')).toBeInTheDocument();
+        expect(screen.getByText('Your credits are in your wallet.')).toBeInTheDocument();
+        expect(window.sessionStorage.getItem('indii_pending_credit_session')).toBeNull();
+    });
+
+    it('forgets the remembered checkout when the buyer cancels', () => {
+        window.sessionStorage.setItem('indii_pending_credit_session', 'cs_test_pack');
+        visit('/?payment=cancelled&pack=starter');
+        render(<PaymentReturnNotice />);
+
+        expect(screen.getByText('Checkout cancelled')).toBeInTheDocument();
+        expect(mocks.watchCreditPackPayment).not.toHaveBeenCalled();
+        expect(window.sessionStorage.getItem('indii_pending_credit_session')).toBeNull();
     });
 
     it('waits for sign-in before reading the server record', () => {

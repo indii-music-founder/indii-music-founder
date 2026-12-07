@@ -5322,6 +5322,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   - **Credit pack and marketplace:** the notice says it cannot confirm these yet and claims nothing.
 - **Evidence:** 29 unit tests (decision logic 10, status reader 8, notice 11), including "typing the parameter never shows received". Local dev server, signed out, real CSS: the cancelled and confirming notices render at 1024 px and 375 px, the address is cleaned, no console errors. Signed-in confirmation was not exercised: it needs a real webhook.
 - **Remaining:** confirm a credit pack from `users/{uid}/credit_transactions` (the return URL carries no session id today) and a marketplace order from its order record; Stripe Connect return pages (ISSUE-1778); deploy; one genuine test-mode purchase per checkout.
+- **Change (2026-12-07, branch `claude/wallet-no-client-credits`):** credit pack returns are now confirmed from the server record. The wallet remembers the Stripe session id of the checkout it starts (session storage, this tab only); on return the notice watches `users/{uid}/credit_transactions/{sessionId}`, the document the webhook writes, and says "Payment received" only when it exists. The remembered id is cleared once the return is confirmed, cancelled or dismissed. With no remembered id (another tab or device) the notice still says it cannot confirm.
+- **Remaining (updated):** marketplace order confirmation; Stripe Connect return pages; one genuine test-mode purchase per checkout.
 
 ## Connect-and-grow audit — 2026-12-03
 
@@ -5532,13 +5534,19 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1822: Statements lose their monthly detail on upload
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/monthly-statements-1822`: new uploads keep a monthly series and integer totals; older records are not upgraded; not run with a real statement)
 - **Severity:** 🟠 HIGH (prerequisite for ISSUE-1779, ISSUE-1820 and ISSUE-1821)
 - **Module:** `packages/firebase/src/functions/finance/normalizedStatementMapper.ts`, `ingestEarningsReport.ts`
 - **Evidence:** `normalizedStatementMapper.ts:82-83` takes the first and last sale month of a statement, so one earnings document covers one song across the whole span. Net revenue is stored as a float, and service and territory are dropped during aggregation.
 - **Impact:** No monthly series exists for any song.
 - **Fix:** Per-month streams and integer micros on the earnings document; re-uploading an old statement upgrades its documents without recording a second event.
 - **Acceptance:** A real DistroKid or TuneCore statement uploaded in Finance produces monthly figures that sum to its totals.
+- **Change (2026-12-07):**
+  - `normalizedStatementMapper.ts` passes each row's own sale month (`salePeriod`, `YYYY-MM`) through. It used only the first and last month of the whole statement.
+  - `ingestEarningsReport.ts` accepts an optional `salePeriod` per row (a value that is not a calendar month is dropped, never guessed) and writes on each earnings record: `breakdownVersion: 2`, integer `grossRevenueMicros` / `distributorFeeMicros` / `netRevenueMicros`, `months` (`{ 'YYYY-MM': { streams, downloads, grossMicros, feeMicros, netMicros } }`), and `netMicrosWithoutMonth` for rows that named no month. Existing fields are unchanged, so current readers keep working.
+- **Evidence:** 6 new unit tests (months add up to the record totals; integer totals; a row with no month is in the totals and in no month; the mapper carries months across a year boundary and the result still passes ledger validation). The 12 existing statement tests pass. Structural only.
+- **Not done:** service and territory are still dropped during aggregation. A statement uploaded before this change keeps its single record per song: re-uploading it returns "already processed" and does not add months.
+- **Remaining:** upgrade path for records written before this change; keep service and territory; upload a real DistroKid or TuneCore statement in Finance and confirm the monthly figures.
 
 ### ISSUE-1823: 224 renderer files are reachable from no entry point
 
@@ -5859,3 +5867,15 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Fix (on branch):** the three Studio CSPs (`**`, `/creative`, `/creative/**`) allow `https://apis.google.com` in `script-src` and `https://indii-music-founder.firebaseapp.com` in `frame-src`; `initializeAuth` no longer gets `popupRedirectResolver`; each popup call passes `browserPopupRedirectResolver` itself, so the helper loads only when an artist opens a Google popup. Tests: `hostingPolicy.test.ts` (both CSP entries in every Studio CSP), `firebase.appcheck.test.ts` (Auth starts without the resolver; fails on the old code), and the popup tests in `authSlice.test.ts`, `ReauthenticationService.test.ts`, `YouTubeAnalyticsService.connection.test.ts` check the resolver is passed. Landing has its own entry (ISSUE-1804).
 - **Verified:** in WebKit against the branch's CSP, the auth iframe loads with no CSP error.
 - **Acceptance:** on production, signed in for real with a Google account: a re-sign-in prompt (e.g. before deleting the account) and Settings → YouTube Analytics → Connect each open Google's popup, with no CSP error in the console; reopen on Safari/iPhone is no slower than before the deploy.
+
+### ISSUE-1838: Wallet top-up granted credits from the browser when checkout could not start
+
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/wallet-no-client-credits`: the path is removed; not yet run with a real account)
+- **Severity:** 🟠 HIGH (a fake-success path held back only by security rules)
+- **Module:** `packages/renderer/src/modules/settings/settings-panel/WalletSection.tsx`, `packages/renderer/src/services/MembershipService.ts`
+- **Evidence:** When `createCreditCheckoutSession` threw, `handlePurchasePack` fell through to `MembershipService.addCredits` with a made-up `pi_…` reference, labelled "Fallback for offline/test environments", and on success showed "Successfully added N credits to your wallet!". `addCredits` writes `users/{uid}/wallet/current` and `users/{uid}/credit_transactions` from the client. Both are `allow write: if false` in `firestore.rules`, so in production the write is refused and the buyer saw "Failed to complete credit purchase". The unit test "purchases a credit pack and updates balance" asserted the grant with the service mocked.
+- **Impact:** No credits were given away, because the rules refuse the write. But a failed checkout produced a misleading message, one rules line was all that stood between a Stripe outage and free credits, and a test certified the fake path.
+- **Change:** the fallback is removed. Credits come only from the Stripe webhook. If checkout cannot start the buyer is told "Checkout could not be started. No credits were added and nothing was charged." The test now asserts that no grant is attempted.
+- **Left in place:** `MembershipService.addCredits` now has no caller. It still cannot write (rules). Whether to remove it is the owner's call (CLAUDE.md §7).
+- **Remaining:** with a genuine account, start a credit pack checkout and cancel it, and confirm the wallet balance is unchanged.
+- **Acceptance:** No client code path adds credits; a failed or cancelled checkout leaves the balance unchanged and says so.
