@@ -10,7 +10,7 @@ import { earnedPerStream, hasStatementData } from '@/modules/finance/components/
 /*  this replaces drew a 30-day "actual" stream history and a forecast */
 /*  from the number of releases and a fixed per-stream rate. No        */
 /*  forecast is shown: statements are stored per period, not per day,  */
-/*  so there is no real series to project from yet (ISSUE-1787).       */
+/*  so there is no real series to project from yet (ISSUE-1802).       */
 /* ================================================================== */
 
 const MAX_ROWS = 8;

@@ -116,7 +116,7 @@ describe('WalletSection', () => {
         expect(screen.getByText('Power Pack')).toBeInTheDocument();
     });
 
-    it('adds no credits and says so when checkout cannot be started (ISSUE-1795)', async () => {
+    it('adds no credits and says so when checkout cannot be started (ISSUE-1804)', async () => {
         render(<WalletSection />);
 
         await waitFor(() => {

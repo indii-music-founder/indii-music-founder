@@ -166,7 +166,7 @@ export const WalletSection: React.FC = () => {
         setPurchasingPackId(pack.id);
         try {
             // Credits are granted only by the Stripe webhook after payment. If checkout
-            // cannot start, nothing is added and the buyer is told so (ISSUE-1795).
+            // cannot start, nothing is added and the buyer is told so (ISSUE-1804).
             const session = await MembershipService.createCreditCheckoutSession(pack.id, pack.credits);
             if (!session?.checkoutUrl) {
                 throw new Error('No checkout URL returned from server.');
