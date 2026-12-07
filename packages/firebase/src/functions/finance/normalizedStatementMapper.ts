@@ -97,8 +97,10 @@ export function mapNormalizedStatementToEarningsReport(
       totalUsageCount: report.totalQuantity,
       totalRevenue: report.totalGrossRevenue,
     },
-    transactions: report.transactions.map(transaction => ({
+    transactions: report.transactions.map((transaction, index) => ({
       transactionId: transaction.transactionId,
+      // ISSUE-1822: the month the row was sold in, so ingestion can keep a monthly series.
+      salePeriod: periods[index]!.startDate.slice(0, 7),
       resourceId: { isrc: transaction.isrc },
       usageType: transactionUsageType(transaction.transactionType),
       usageCount: transaction.quantity,

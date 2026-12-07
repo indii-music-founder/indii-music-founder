@@ -12,6 +12,9 @@ const MAX_TRANSACTIONS = 5_000;
 const MAX_BATCH_WRITES = 450;
 const MONEY_SCALE = 1_000_000;
 const ISRC_PATTERN = /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/;
+const SALE_PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+/** Earnings documents written with a per-month breakdown and integer totals (ISSUE-1822). */
+export const EARNINGS_BREAKDOWN_VERSION = 2;
 const USAGE_TYPES = new Set(['OnDemandStream', 'ProgrammedStream', 'Download', 'RingtoneDownload', 'Other']);
 
 interface EarningsTransaction {
@@ -26,6 +29,21 @@ interface EarningsTransaction {
     currencyCode: string;
     territoryCode: string;
     serviceName?: string;
+    /** Sale month (YYYY-MM) when the statement row names one. */
+    salePeriod?: string;
+}
+
+export interface EarningsMonthBreakdown {
+    streams: number;
+    downloads: number;
+    grossMicros: number;
+    feeMicros: number;
+    netMicros: number;
+}
+
+/** A row's sale month, or undefined when it is absent or not a calendar month. Never guessed. */
+export function salePeriodOf(value: unknown): string | undefined {
+    return typeof value === 'string' && SALE_PERIOD_PATTERN.test(value.trim()) ? value.trim() : undefined;
 }
 
 interface SanitizedEarningsReport {
@@ -205,6 +223,7 @@ export function sanitizeEarningsReport(raw: unknown): SanitizedEarningsReport {
             currencyCode: rowCurrency,
             territoryCode: requiredString(transaction.territoryCode, `report.transactions[${index}].territoryCode`, 8).toUpperCase(),
             serviceName: typeof transaction.serviceName === 'string' ? transaction.serviceName.trim().slice(0, 160) : undefined,
+            salePeriod: salePeriodOf(transaction.salePeriod),
         };
     });
 
@@ -307,6 +326,9 @@ export async function processEarningsReport(
         netRevenueMicros: number;
         sourceHashes: string[];
         track: { id: string; data: Record<string, unknown> };
+        months: Map<string, EarningsMonthBreakdown>;
+        /** Net of rows that named no sale month; they are in the totals but in no month. */
+        netMicrosWithoutMonth: number;
     }
     const aggregates = new Map<string, Aggregate>();
     report.transactions.forEach(transaction => {
@@ -321,6 +343,8 @@ export async function processEarningsReport(
             netRevenueMicros: 0,
             sourceHashes: [],
             track,
+            months: new Map<string, EarningsMonthBreakdown>(),
+            netMicrosWithoutMonth: 0,
         };
         if (transaction.usageType === 'OnDemandStream' || transaction.usageType === 'ProgrammedStream') {
             aggregate.streams += transaction.usageCount;
@@ -331,6 +355,21 @@ export async function processEarningsReport(
         aggregate.distributorFeeMicros += transaction.feeMicros;
         aggregate.netRevenueMicros += transaction.netMicros;
         if (transaction.sourceHash) aggregate.sourceHashes.push(transaction.sourceHash);
+        if (transaction.salePeriod) {
+            const month = aggregate.months.get(transaction.salePeriod)
+                ?? { streams: 0, downloads: 0, grossMicros: 0, feeMicros: 0, netMicros: 0 };
+            if (transaction.usageType === 'OnDemandStream' || transaction.usageType === 'ProgrammedStream') {
+                month.streams += transaction.usageCount;
+            } else if (transaction.usageType === 'Download' || transaction.usageType === 'RingtoneDownload') {
+                month.downloads += transaction.usageCount;
+            }
+            month.grossMicros += transaction.revenueMicros;
+            month.feeMicros += transaction.feeMicros;
+            month.netMicros += transaction.netMicros;
+            aggregate.months.set(transaction.salePeriod, month);
+        } else {
+            aggregate.netMicrosWithoutMonth += transaction.netMicros;
+        }
         aggregates.set(transaction.isrc, aggregate);
     });
 
@@ -359,6 +398,15 @@ export async function processEarningsReport(
             distributorFee: fromMicros(aggregate.distributorFeeMicros),
             platformFee: 0,
             netRevenue: fromMicros(aggregate.netRevenueMicros),
+            // ISSUE-1822: exact integer totals and the month-by-month series. `months`
+            // holds only rows whose statement named a sale month; the rest are counted
+            // in the totals and reported in `netMicrosWithoutMonth`.
+            breakdownVersion: EARNINGS_BREAKDOWN_VERSION,
+            grossRevenueMicros: aggregate.grossRevenueMicros,
+            distributorFeeMicros: aggregate.distributorFeeMicros,
+            netRevenueMicros: aggregate.netRevenueMicros,
+            months: Object.fromEntries([...aggregate.months].sort(([a], [b]) => a.localeCompare(b))),
+            netMicrosWithoutMonth: aggregate.netMicrosWithoutMonth,
             sourceHashes: aggregate.sourceHashes.sort(),
             currencyCode: report.currencyCode,
             sourceReceiptId: batchId,

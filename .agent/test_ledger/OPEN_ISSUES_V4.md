@@ -5532,13 +5532,19 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1822: Statements lose their monthly detail on upload
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/monthly-statements-1822`: new uploads keep a monthly series and integer totals; older records are not upgraded; not run with a real statement)
 - **Severity:** 🟠 HIGH (prerequisite for ISSUE-1779, ISSUE-1820 and ISSUE-1821)
 - **Module:** `packages/firebase/src/functions/finance/normalizedStatementMapper.ts`, `ingestEarningsReport.ts`
 - **Evidence:** `normalizedStatementMapper.ts:82-83` takes the first and last sale month of a statement, so one earnings document covers one song across the whole span. Net revenue is stored as a float, and service and territory are dropped during aggregation.
 - **Impact:** No monthly series exists for any song.
 - **Fix:** Per-month streams and integer micros on the earnings document; re-uploading an old statement upgrades its documents without recording a second event.
 - **Acceptance:** A real DistroKid or TuneCore statement uploaded in Finance produces monthly figures that sum to its totals.
+- **Change (2026-12-07):**
+  - `normalizedStatementMapper.ts` passes each row's own sale month (`salePeriod`, `YYYY-MM`) through. It used only the first and last month of the whole statement.
+  - `ingestEarningsReport.ts` accepts an optional `salePeriod` per row (a value that is not a calendar month is dropped, never guessed) and writes on each earnings record: `breakdownVersion: 2`, integer `grossRevenueMicros` / `distributorFeeMicros` / `netRevenueMicros`, `months` (`{ 'YYYY-MM': { streams, downloads, grossMicros, feeMicros, netMicros } }`), and `netMicrosWithoutMonth` for rows that named no month. Existing fields are unchanged, so current readers keep working.
+- **Evidence:** 6 new unit tests (months add up to the record totals; integer totals; a row with no month is in the totals and in no month; the mapper carries months across a year boundary and the result still passes ledger validation). The 12 existing statement tests pass. Structural only.
+- **Not done:** service and territory are still dropped during aggregation. A statement uploaded before this change keeps its single record per song: re-uploading it returns "already processed" and does not add months.
+- **Remaining:** upgrade path for records written before this change; keep service and territory; upload a real DistroKid or TuneCore statement in Finance and confirm the monthly figures.
 
 ### ISSUE-1823: 224 renderer files are reachable from no entry point
 
