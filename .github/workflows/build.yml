@@ -215,18 +215,6 @@ jobs:
     steps:
     - uses: actions/checkout@v5
 
-    # The system packages are needed only by the electron-builder step below, so
-    # they install in the background while dependencies restore and the app builds.
-    - name: Start installing system dependencies (Linux)
-      if: runner.os == 'Linux'
-      run: |
-        (
-          sudo apt-get update &&
-          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libgbm1 libpangocairo-1.0-0 libxss1 libgtk-3-0 libsecret-1-dev &&
-          { sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2; }
-          echo $? > "$RUNNER_TEMP/apt.status"
-        ) > "$RUNNER_TEMP/apt.log" 2>&1 &
-
     - name: Use Node.js
       uses: actions/setup-node@v5
       with:
@@ -260,8 +248,9 @@ jobs:
         fi
         npm run preflight:prod
         INDII_BUILD_TARGETS=main,preload npx electron-vite build
-        # Packaging runs no Electron binary (the bundled MCP check runs them with
-        # Node), so it does not wait for the system packages, still installing.
+        # Packaging runs no Electron binary (the bundled MCP check runs the servers
+        # with Node), so this job installs none of Electron's system libraries;
+        # release.yml installs them for the real Linux build.
         npx electron-builder --dir --linux --publish never --config electron-builder.verify.cjs > "$RUNNER_TEMP/package.log" 2>&1 &
         package_pid=$!
         INDII_BUILD_TARGETS=renderer npx electron-vite build
@@ -270,12 +259,7 @@ jobs:
         wait "$package_pid" || package_status=$?
         cat "$RUNNER_TEMP/package.log"
         echo "::endgroup::"
-        if [[ "$package_status" != "0" ]]; then exit "$package_status"; fi
-        echo "::group::System packages"
-        until [[ -f "$RUNNER_TEMP/apt.status" ]]; do sleep 1; done
-        cat "$RUNNER_TEMP/apt.log"
-        echo "::endgroup::"
-        exit "$(cat "$RUNNER_TEMP/apt.status")"
+        exit "$package_status"
       env:
         NODE_OPTIONS: "--max-old-space-size=4096"
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
