@@ -2,15 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Check, Info, Loader2, X } from 'lucide-react';
 import { useStore } from '@/core/store';
 import {
+    clearPendingCreditSession,
     describePaymentReturn,
     isVerifiablePaymentReturn,
     parsePaymentReturn,
+    readPendingCreditSession,
     stripPaymentReturnParams,
     PAYMENT_CONFIRMATION_WINDOW_MS,
     type PaymentReturnPhase,
     type PaymentServerState,
 } from '@/services/payment/paymentReturn';
-import { watchFounderPayment, watchSubscriptionPayment } from '@/services/payment/PaymentReturnStatusService';
+import {
+    watchCreditPackPayment,
+    watchFounderPayment,
+    watchSubscriptionPayment,
+} from '@/services/payment/PaymentReturnStatusService';
 
 const PHASE_STYLE: Record<PaymentReturnPhase, string> = {
     confirmed: 'border-emerald-400/30 bg-emerald-950/90 text-emerald-100',
@@ -36,8 +42,14 @@ function PhaseIcon({ phase }: { phase: PaymentReturnPhase }) {
 export function PaymentReturnNotice() {
     const uid = useStore(state => state.user?.uid ?? null);
     // Read once at first render, before any URL sync can rewrite the address.
-    const [paymentReturn] = useState(() =>
-        typeof window === 'undefined' ? null : parsePaymentReturn(window.location.search));
+    const [paymentReturn] = useState(() => {
+        if (typeof window === 'undefined') return null;
+        const parsed = parsePaymentReturn(window.location.search);
+        if (parsed?.kind !== 'credit_pack') return parsed;
+        // The wallet remembered which checkout this tab started; the URL does not say.
+        const creditSessionId = readPendingCreditSession();
+        return creditSessionId ? { ...parsed, creditSessionId } : parsed;
+    });
     const [serverState, setServerState] = useState<PaymentServerState>('unknown');
     const [startedAt] = useState(() => Date.now());
     const [elapsedMs, setElapsedMs] = useState(0);
@@ -52,13 +64,23 @@ export function PaymentReturnNotice() {
 
     const verifiable = paymentReturn !== null && isVerifiablePaymentReturn(paymentReturn);
     const kind = paymentReturn?.kind ?? null;
+    const creditSessionId = paymentReturn?.creditSessionId ?? null;
 
     useEffect(() => {
         if (!verifiable || !uid || dismissed) return;
-        return kind === 'founder'
-            ? watchFounderPayment(uid, setServerState)
-            : watchSubscriptionPayment(uid, setServerState);
-    }, [verifiable, kind, uid, dismissed]);
+        if (kind === 'founder') return watchFounderPayment(uid, setServerState);
+        if (kind === 'credit_pack' && creditSessionId) {
+            return watchCreditPackPayment(uid, creditSessionId, setServerState);
+        }
+        return watchSubscriptionPayment(uid, setServerState);
+    }, [verifiable, kind, creditSessionId, uid, dismissed]);
+
+    // The remembered checkout is single-use: forget it once the return is settled.
+    const creditReturnSettled = kind === 'credit_pack'
+        && (paymentReturn?.outcome === 'cancelled' || serverState === 'confirmed' || dismissed);
+    useEffect(() => {
+        if (creditReturnSettled) clearPendingCreditSession();
+    }, [creditReturnSettled]);
 
     const waiting = verifiable && serverState === 'unknown' && !dismissed
         && elapsedMs < PAYMENT_CONFIRMATION_WINDOW_MS;

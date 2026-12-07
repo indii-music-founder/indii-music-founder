@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-    doc: vi.fn((_db: unknown, collectionName: string, docId: string) => `${collectionName}/${docId}`),
+    doc: vi.fn((_db: unknown, ...segments: string[]) => segments.join('/')),
     onSnapshot: vi.fn(),
     unsubscribe: vi.fn(),
     getSubscription: vi.fn(),
@@ -16,6 +16,7 @@ vi.mock('@/utils/logger', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn
 
 import {
     isPaidSubscription,
+    watchCreditPackPayment,
     watchFounderPayment,
     watchSubscriptionPayment,
 } from '@/services/payment/PaymentReturnStatusService';
@@ -71,6 +72,32 @@ describe('watchFounderPayment', () => {
         onError(new Error('permission-denied'));
 
         expect(onState).toHaveBeenCalledWith('unavailable');
+    });
+});
+
+describe('watchCreditPackPayment', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.onSnapshot.mockReturnValue(mocks.unsubscribe);
+    });
+
+    it("confirms when the webhook's credit record for that checkout session exists", () => {
+        const onState = vi.fn();
+        watchCreditPackPayment('uid-1', 'cs_test_1', onState);
+
+        expect(mocks.doc).toHaveBeenCalledWith('mock-db', 'users', 'uid-1', 'credit_transactions', 'cs_test_1');
+        const [, onNext, onError] = mocks.onSnapshot.mock.calls[0] as [
+            unknown,
+            (snap: { exists: () => boolean }) => void,
+            (error: Error) => void,
+        ];
+
+        onNext({ exists: () => false });
+        expect(onState).toHaveBeenLastCalledWith('unknown');
+        onNext({ exists: () => true });
+        expect(onState).toHaveBeenLastCalledWith('confirmed');
+        onError(new Error('permission-denied'));
+        expect(onState).toHaveBeenLastCalledWith('unavailable');
     });
 });
 
