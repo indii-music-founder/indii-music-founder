@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "1f1aa6c7ce0f63cffa72252cda67b6cc0d97e31bc3fefe03e54816fa30ce2b8d",
+  "sourceDigest": "d612901c59652bbb216106aeecdb09a954c86b72070302d092cb767371520d95",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
@@ -764,9 +764,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "node --test scripts/deploy-cloud-run-worker.test.mjs && node scripts/check-production-deploy-guards.mjs",
-      "descriptionHash": "1298630ee2047f190006e17d6d9d7e35b8a4086ab16c10c528ed64ca4d73f9f5",
-      "contentHash": "8bf4687a60e038185aceb39e6d7d68e95c9dbc2518cd3e1eb03ca215adf11ad7",
+      "description": "node --test scripts/deploy-cloud-run-worker.test.mjs scripts/ci-dependency-caches.test.mjs && node scripts/check-production-deploy-guards.mjs",
+      "descriptionHash": "0604a0def29eeaec992b9db5e9df6560743ae05dfdb7e1b0ce7d3104c1768d3d",
+      "contentHash": "b0968d8ea20b60666374c8d0e25af256a2f92c3d704adaaef135d57be2e54401",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [

@@ -1,0 +1,60 @@
+name: Save dependencies without native binaries
+description: >-
+  Saves node_modules without the native binaries that only the desktop app uses
+  (Electron, ffmpeg, ffprobe, ONNX Runtime; about 0.9 GB of 3.9 GB), plus the
+  Vite dev server's dependency bundle for the browser tests. The lint, typecheck
+  and browser-test jobs restore it through node-deps with
+  `native-binaries: 'false'`. Nothing happens when a cache for this
+  package-lock.json and Vite config already exists. Restore node_modules first.
+  Keep `path` and `key` identical to node-deps: a cache is found only when both
+  match (scripts/ci-dependency-caches.test.mjs checks it).
+runs:
+  using: composite
+  steps:
+    - name: Look for the cache without native binaries
+      id: lookup
+      uses: actions/cache/restore@v4
+      with:
+        lookup-only: true
+        path: |
+          node_modules
+          packages/*/node_modules
+          packages/shared/dist
+          packages/shared/tsconfig.tsbuildinfo
+          packages/video-compiler/dist
+          packages/video-compiler/tsconfig.tsbuildinfo
+          !node_modules/electron/dist
+          !node_modules/ffprobe-static/bin
+          !node_modules/ffmpeg-static/ffmpeg
+          !node_modules/onnxruntime-node/bin
+        key: node-modules-lean-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', 'packages/renderer/vite.config.ts') }}
+
+    # The browser tests' dev server bundles its dependencies on first use (about
+    # 7 s locally, more on a CI runner, in every shard). Bundled here, with the
+    # same settings as playwright.config.ts's webServer, they ship in the cache.
+    - name: Bundle the dev server's dependencies (Vite)
+      if: steps.lookup.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VITE_E2E: 'true'
+        VITE_FIREBASE_E2E_MOCK: 'true'
+        VITE_RENDERER_ONLY: 'true'
+        VITE_FIREBASE_PROJECT_ID: mock-project
+      run: npx vite optimize --config packages/renderer/vite.config.ts
+
+    - name: Save the cache without native binaries
+      if: steps.lookup.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          node_modules
+          packages/*/node_modules
+          packages/shared/dist
+          packages/shared/tsconfig.tsbuildinfo
+          packages/video-compiler/dist
+          packages/video-compiler/tsconfig.tsbuildinfo
+          !node_modules/electron/dist
+          !node_modules/ffprobe-static/bin
+          !node_modules/ffmpeg-static/ffmpeg
+          !node_modules/onnxruntime-node/bin
+        key: node-modules-lean-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', 'packages/renderer/vite.config.ts') }}

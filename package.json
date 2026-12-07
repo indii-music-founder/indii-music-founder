@@ -90,7 +90,7 @@
     "check:dep-drift": "node scripts/check-dep-version-drift.cjs",
     "check:dep-integrity": "node scripts/check-dependency-integrity.cjs",
     "check:user-copy": "node --test scripts/check-user-copy.test.mjs && node scripts/check-user-copy.mjs",
-    "check:deploy-guards": "node --test scripts/deploy-cloud-run-worker.test.mjs && node scripts/check-production-deploy-guards.mjs",
+    "check:deploy-guards": "node --test scripts/deploy-cloud-run-worker.test.mjs scripts/ci-dependency-caches.test.mjs && node scripts/check-production-deploy-guards.mjs",
     "check:workflow-exits": "node scripts/check-workflow-pipeline-exits.mjs",
     "check:fn-memory": "node scripts/check-function-memory.cjs",
     "check:gen2-semantics": "node scripts/check-gen2-migration-semantics.cjs",
