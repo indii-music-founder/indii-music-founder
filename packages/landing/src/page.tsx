@@ -31,6 +31,9 @@ const OverlookedWorkSection = lazy(() => import('./components/sections/Overlooke
 const ConductorSection = lazy(() => import('./components/ConductorSection'));
 const AppStudioShowcase = lazy(() => import('./components/AppStudioShowcase'));
 const LegacyComparison = lazy(() => import('./components/LegacyComparison'));
+const FounderRoyaltyCalculator = lazy(() =>
+  import('./components/FounderRoyaltyCalculator').then((module) => ({ default: module.FounderRoyaltyCalculator })),
+);
 const DetroitSection = lazy(() => import('./components/sections/DetroitSection'));
 const ThesisSection = lazy(() => import('./components/sections/ThesisSection'));
 const PrinciplesSection = lazy(() => import('./components/sections/PrinciplesSection'));
@@ -479,6 +482,9 @@ export default function Home({ founder = true }: { founder?: boolean }) {
 
       <LazySection id="legacy-shift">
         <LegacyComparison />
+      </LazySection>
+      <LazySection id="distribution-fees">
+        <FounderRoyaltyCalculator />
       </LazySection>
       <LazySection id="capabilities">
         <AgentGrid />
