@@ -5454,7 +5454,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ## Session 2026-12-06 — Phone remote cleanup (ISSUE-1815 onward)
 
-Follow-up to the full UI audit. Real phones never see the studio's phone layout: `App.tsx` sends any phone to `/mobile-remote`, the indii Remote app. This session rebuilt that app's screens to be simpler and fixed what was broken in them. Code is on `claude/remote-app-cleanup` (ISSUE-1815, ISSUE-1816), `claude/error-boundary-recovery-cap` (ISSUE-1817) and `claude/fix-main-merge-duplicates` (ISSUE-1819). The audit's issues were renumbered from 1796–1812 to 1798–1814 when this ledger was rebased, because `main` had since used 1796 and 1797.
+Follow-up to the full UI audit. Real phones never see the studio's phone layout: `App.tsx` sends any phone to `/mobile-remote`, the indii Remote app. This session rebuilt that app's screens to be simpler and fixed what was broken in them. Code is on `claude/remote-app-cleanup` (ISSUE-1815, ISSUE-1816), `claude/error-boundary-recovery-cap` (ISSUE-1817) and `claude/fix-main-merge-duplicates` (ISSUE-1819, since fixed on `main` by `66adde3`). The audit's issues were renumbered from 1796–1812 to 1798–1814 when this ledger was rebased, because `main` had since used 1796 and 1797.
 
 **Correction to ISSUE-1798 and ISSUE-1799:** both were observed in a desktop browser narrowed to 375px. A real phone (iPhone or Android user agent) is routed to the Remote, so neither bug reaches phone users. They still affect narrow desktop windows and any tablet that is not routed to the Remote. Severity stays as filed until someone checks which devices still reach `MobileTabBar`.
 
@@ -5467,7 +5467,7 @@ Follow-up to the full UI audit. Real phones never see the studio's phone layout:
 - **Evidence (before):** `main` at `50da9372b`, local mock build (structural only, not real-user evidence), iPhone user agent, 390×844. Seven bottom tabs (Capture, Studio, Vault, Feed, Road, More, plus Boardroom routes) with Capture and Road disabled while unpaired. When pairing timed out, a "Pairing Failed" panel replaced Studio, Capture, Feed and Vault even though those work without a Studio. The artist profile was never loaded on the Remote (it skips `AppShell`), so "Share My Card" was disabled for every user. The chat composer cut its own placeholder off; the Jev hint was cut off at one line; neon green, cyan, purple, teal and amber accents competed on one screen, with glow shadows and all-caps mono labels throughout.
 - **Fix (on branch):** Four tabs (Capture, Studio, Vault, Road). The feed sits under Capture, and Settings is a header button. One gold accent, from `docs/design/DESIGN_AESTHETICS.md`, with shared tokens in `modules/mobile-remote/remoteUi.ts`. Studio-offline is a banner with Reconnect and never blocks a tab; only a failed or missing pairing blocks. The Remote loads the artist profile on sign-in. The chat text box has its own row. The Jev hint wraps to two lines. Plain sentence-case labels. The status reads Connecting while pairing. Chat says "offline" rather than "standby" when the phone is not paired. The Studio sub-view icons no longer shrink. Build number is in Settings.
 - **Acceptance:** On a real iPhone and a real Android phone, signed in and paired to a running desktop Studio: every tab opens; voice memo, photo, note and contact capture save to the feed; Share my card opens for a profile with a name; chat sends and shows the reply; Road requests reach Studio; Settings wake and auto-sleep work. With the desktop app closed, the same tabs still open and capture still saves.
-- **Verification so far:** on `claude/remote-app-cleanup` rebased onto `main` `c25b199`: `node scripts/typecheck.mjs` clean once ISSUE-1819 is fixed; `vitest` on mobile-remote, touring and config: 587 passed; Playwright `mobile-remote.spec.ts`, `mobile-remote-encounters.spec.ts` and the phone test in `cross-device-persistence.spec.ts`: 4 passed against a local mock build. Mock-backed, so structural only.
+- **Verification so far:** on `claude/remote-app-cleanup` rebased onto `main` `c25b199`: `node scripts/typecheck.mjs` clean with the ISSUE-1819 fix applied; `vitest` on mobile-remote, touring and config: 587 passed; Playwright `mobile-remote.spec.ts`, `mobile-remote-encounters.spec.ts` and the phone test in `cross-device-persistence.spec.ts`: 4 passed against a local mock build. Mock-backed, so structural only.
 
 ### ISSUE-1816: `/remote` served a stale static page that shows nothing
 
@@ -5501,7 +5501,7 @@ Follow-up to the full UI audit. Real phones never see the studio's phone layout:
 
 ### ISSUE-1819: `main` fails the type check after the #1127 and #1130 merges
 
-- **Status:** 🟡 PARTIAL (2026-12-06, fixed on `claude/fix-main-merge-duplicates`; not merged)
+- **Status:** ✅ FIXED (2026-12-06, `main` `66adde3`, the same two deletions; `claude/fix-main-merge-duplicates` carries an identical change and is no longer needed)
 - **Severity:** 🔴 CRITICAL (`npm run typecheck` fails on `main`, so every branch built from it fails CI)
 - **Module:** `packages/renderer/src/core/AppShell.tsx`, `packages/renderer/src/core/store/slices/profileSlice.ts`
 - **Found:** 2026-12-06, rebasing the phone remote cleanup onto `main` `c25b199`
