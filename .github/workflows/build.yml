@@ -166,14 +166,15 @@ jobs:
           build-shared: 'false'
           # Also brings the dev server's dependency bundle, so no shard re-bundles it.
           native-binaries: 'false'
-      # main's pipeline (deploy.yml, e2e-staging) saves this cache. Its key leaves out the
-      # lockfiles inside node_modules: hashing them walks the whole restored tree (12 s).
+      # main's pipeline (deploy.yml, e2e-staging) saves this cache. Its key hashes only the root
+      # lockfile, which pins Playwright: a `**` pattern walks the restored node_modules (8-12 s),
+      # even with node_modules excluded.
       - name: Restore Playwright browsers
         id: playwright-cache
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ hashFiles('**/package-lock.json', '!**/node_modules/**') }}
+          key: playwright-chromium-${{ hashFiles('package-lock.json') }}
       - name: Install Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium

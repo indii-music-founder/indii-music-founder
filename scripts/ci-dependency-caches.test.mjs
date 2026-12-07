@@ -44,8 +44,9 @@ test('the Playwright browser cache has the same path and key in build.yml and de
     const saved = cacheOf(stepNamed(deploy.jobs['e2e-staging'].steps, 'Cache Playwright browsers'));
     const restored = cacheOf(stepNamed(build.jobs['e2e-and-integration'].steps, 'Restore Playwright browsers'));
     assert.deepEqual(restored, saved);
-    // Both run after node_modules is restored, where `**/package-lock.json` alone walks the whole tree.
-    assert.ok(restored.key.includes("'!**/node_modules/**'"), 'the key must not hash lockfiles inside node_modules');
+    // Both run after node_modules is restored, where any `**` pattern walks the whole tree (8-12 s
+    // per job, even with node_modules excluded). The root lockfile pins Playwright's browsers.
+    assert.equal(restored.key, "playwright-chromium-${{ hashFiles('package-lock.json') }}");
     const branchSave = stepNamed(build.jobs['e2e-and-integration'].steps, 'Save Playwright browsers');
     assert.equal(branchSave.with.path.trim(), restored.path);
     assert.equal(branchSave.with.key, '${{ steps.playwright-cache.outputs.cache-primary-key }}');
