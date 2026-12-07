@@ -1,3 +1,13 @@
+# Handoff for Antigravity: `main` does not type-check after #1130; fix on `claude/fix-main-merge-1796608865` (2026-12-07)
+
+Antigravity manages GitHub for now: this branch is pushed with no PR. Based on `c25b199` (`origin/main`).
+
+- **What broke:** Deploy to Firebase Hosting run 47731736697 on `c25b199` failed (`build` typecheck and 8 unit shards; staging and production were skipped, so the live site did not change). PR #1130 (`5883ca7`) re-added an older `useOnboardingRouting` import in `packages/renderer/src/core/AppShell.tsx` and an older `const newProfile` in `packages/renderer/src/core/store/slices/profileSlice.ts`, beside the newer lines from `552b9948`. ISSUE-1798.
+- **Fix (`469cf4e`):** delete the two older lines; the kept `newProfile` still sets `isNewProfile: true`, which #1130's redirect fix relies on. Local: typecheck 12 projects clean, lint 0 errors, unit 903 files / 8,510 tests passed, `build:studio` passed (index.html carries the import map).
+- **Antigravity, please:** open a PR for `claude/fix-main-merge-1796608865` into `main`, merge when CI is green, then watch the Deploy to Firebase Hosting run on `main`.
+- **First deploy with the import map (ISSUE-1796, merged in #1127):** the deploy jobs now run `scripts/importmap-csp.mjs` before each Studio hosting deploy, and the app `predeploy` hook checks it. On staging and production, the sign-in page at `/` and at a nested route (e.g. an OAuth callback) must load with no CSP or "Failed to resolve module specifier" errors in the console. If the predeploy check fails, the CSP step did not run before `firebase deploy`; do not add `'unsafe-inline'`.
+- **Open, not started:** ISSUE-1797 (`bootstrap.js` and other unversioned root scripts cached for a year; owner to decide caching for the large root libraries). Signed-in Sentry check waits for the owner at the Mac.
+
 # Remote control /PP pass (phone remote, relay, Studio executor, remote UI) — Merged to `main` as #1101 (`66a8645a`); follow-up on `claude/remote-jev-hint-truncate` (2026-12-03)
 
 ERROR_LEDGER IDs: `RELAY_FEED_LISTENER_ERROR_SWALLOWED`, `STUDIO_COMMAND_LISTENER_DEATH_SILENT`, `REMOTE_MEDIA_HTTP_ERROR_AS_MEDIA`, `REMOTE_HANDOFF_CODE_LEFT_IN_URL`, `REMOTE_UI_UNNAMED_CONTROLS`. Based on `4cf4dd1b`.
