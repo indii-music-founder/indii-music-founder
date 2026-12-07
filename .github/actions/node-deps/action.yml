@@ -12,11 +12,38 @@ inputs:
       Rebuild packages/shared and packages/video-compiler. 'false' where only Vite
       reads them, from source.
     default: 'true'
+  native-binaries:
+    description: >-
+      'false' restores the smaller cache without the desktop app's native
+      binaries (see save-lean-deps), falling back to the full cache. For jobs
+      that never run Electron, ffmpeg, ffprobe or ONNX Runtime.
+    default: 'true'
+  save-lean:
+    description: >-
+      'true' saves the cache without native binaries when it is missing, on any
+      event but a pull request (whose caches no other branch can read). One job
+      per workflow run, so parallel jobs do not all build the same archive.
+    default: 'false'
 runs:
   using: composite
   steps:
+    - name: Restore node_modules cache without native binaries
+      id: lean
+      if: inputs.native-binaries == 'false'
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          node_modules
+          packages/*/node_modules
+          packages/shared/dist
+          packages/shared/tsconfig.tsbuildinfo
+          packages/video-compiler/dist
+          packages/video-compiler/tsconfig.tsbuildinfo
+        key: node-modules-no-native-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', '!**/node_modules/**', 'packages/renderer/vite.config.ts') }}
+
     - name: Restore node_modules cache
       id: cache
+      if: steps.lean.outputs.cache-hit != 'true'
       uses: actions/cache/restore@v4
       with:
         path: |
@@ -29,7 +56,7 @@ runs:
         key: node-modules-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
 
     - name: Install dependencies (no cache for this package-lock.json)
-      if: steps.cache.outputs.cache-hit != 'true'
+      if: steps.lean.outputs.cache-hit != 'true' && steps.cache.outputs.cache-hit != 'true'
       shell: bash
       run: |
         npm config set fetch-retries 5
@@ -44,3 +71,7 @@ runs:
       if: inputs.build-shared == 'true'
       shell: bash
       run: npx tsc -b packages/shared packages/video-compiler
+
+    - name: Save the cache without native binaries for later runs
+      if: inputs.save-lean == 'true' && steps.lean.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+      uses: ./.github/actions/save-lean-deps

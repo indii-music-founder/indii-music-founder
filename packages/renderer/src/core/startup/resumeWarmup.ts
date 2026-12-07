@@ -27,6 +27,12 @@ export function warmSignedInSurface(moduleId: ModuleId): boolean {
     started = true;
     import('@/services/auth/AccountBoundaryCleanup').catch(warn('the account boundary check'));
     import('@/services/security/ExecApprovalService').catch(warn('exec approvals'));
+    // Lazy parts of every signed-in screen, which React otherwise finds one after another
+    // as each one before them loads: the bug report dialog shares the shell's Suspense
+    // boundary, and the shell renders the other two (ISSUE-1793).
+    import('@/modules/debug/BugReportDialog').catch(warn('the bug report dialog'));
+    import('@/components/shared/AudioVisualizer').catch(warn('the audio visualizer'));
+    import('@/modules/distribution/components/TransmissionMonitor').catch(warn('the transmission monitor'));
     import('@/core/AppShell')
         .then(({ default: AppShell }) => AppShell.preloadModuleScreen(moduleId))
         .catch(warn(`the Studio shell and the ${moduleId} screen`));

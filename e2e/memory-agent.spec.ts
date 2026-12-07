@@ -6,12 +6,7 @@ import { test, expect } from './fixtures/auth';
  */
 
 test.describe('Memory Agent Module', () => {
-    test.beforeEach(async ({ authedPage: page }) => {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
-    });
-
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
     test('navigates to memory agent without crash', async ({ authedPage: page }) => {
         const nav = page.locator('[data-testid="nav-item-memory"]');
         const visible = await nav.isVisible().catch(() => false);

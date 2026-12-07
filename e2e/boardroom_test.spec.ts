@@ -16,7 +16,9 @@ test('Live Test: Boardroom', async ({ authedPage: page }) => {
     });
 
     const boardroom = page.locator('[data-testid="boardroom-module"]');
-    await expect(boardroom).toBeVisible();
+    // The Boardroom is a lazy module: when this is a worker's first test, the dev server
+    // compiles it on request, which in CI has taken longer than the 5 s default (run 47877238260).
+    await expect(boardroom).toBeVisible({ timeout: 20_000 });
 
     const input = page.locator('[data-testid="main-prompt-input"]:visible');
     await expect(input).toBeVisible();

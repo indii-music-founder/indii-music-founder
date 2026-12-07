@@ -28,7 +28,7 @@ const withImportMap = normalized.replace(
 if (!importMapFound) throw new Error('Hosted entry has no import map (scripts/import-map-chunks.mjs).');
 normalized = withImportMap;
 
-const bootstrap = normalized.match(/\bsrc=['"]\/bootstrap\.js['"]/);
+const bootstrap = normalized.match(/\bsrc=['"]\/(?:assets\/)?bootstrap(?:-[^'"/]+)?\.js['"]/);
 const moduleScript = normalized.match(/\bsrc=['"]\/assets\/[^'"]+\.js['"]/);
 if (!bootstrap || !moduleScript) {
   const assetReferences = [...normalized.matchAll(/\b(?:src|href)=['"][^'"]*(?:bootstrap\.js|assets\/)[^'"]*['"]/g)]

@@ -1,3 +1,23 @@
+# Claude handoff to Antigravity: faster PR CI and reopen — branch `claude/ci-speed-1796661030` (2026-12-07)
+
+Antigravity manages GitHub: Claude opened no PR. Please open one for this branch (cut from `main` at 5df40ce), merge when CI is green, and check the deploy.
+
+- **Urgent — ISSUE-1840 (`scripts/hashed-bootstrap.mjs`):** `bootstrap.js` is now emitted as `assets/bootstrap-<hash>.js` and cached `immutable`. Since ISSUE-1797 made root scripts `no-cache`, every reopen of the live Studio waits on a revalidation of `/bootstrap.js` (~180 ms) until this deploys. `normalize-hosted-entry-assets.mjs` and the "Verify build outputs" check in `deploy.yml` accept the new path (`scripts/hashed-bootstrap.test.mjs` replays that check).
+- **ISSUE-1793 (second pass):** `resumeWarmup.ts` starts the bug report dialog, audio visualizer and transmission monitor with the shell instead of one after another. Median reopen −24 to −39 ms, more at p90. 2× is not reached: with the owner's choice to keep Firebase's account check, that check alone ends ~530 ms in with an expired token.
+- **ISSUE-1841:** the chat image annotator lost a circle drawn faster than React re-renders (the e2e `image-annotation` flake); the drawing now lives in a ref. `ImageAnnotator.test.tsx` reproduces it.
+- **ISSUE-1797** is marked fixed with closure evidence.
+- **CI (ISSUE-1791, third and fourth pass):** packaging, shared packages, main and preload beside the renderer build; no apt step in `build`; Playwright browser cache keyed on the root `package-lock.json`; e2e shard times averaged across runs; `right-panel`/`chaos` in parallel mode; a longer Boardroom timeout for the cold dev-server compile; 17 specs no longer boot the Studio twice and sleep 2 s before every test (all 254 e2e tests keep their pass/skip status; two `chaos` tests now fail instead of skipping when the prompt box is missing); the `node_modules` cache "without native binaries" now really leaves them out. Measured 3 min 11 s, 3 min 14 s (about 2 min 57 s without the upload that PRs skip) and 3 min 24 s before the fourth pass, down from 4.1 min. **The fourth pass has no clean end-to-end number:** its runs sat in the runner queue, and the last one (47899738275) was still queued when this was written — from 19:14 UTC no workflow in the repository started a job, and other branches' runs ended `startup_failure`. Please check Actions (billing, runner setting or a GitHub incident) and re-run Build and Test on this branch.
+- **Cache key changes:** the Playwright browser key (`playwright-chromium-<root lockfile hash>`) and the smaller `node_modules` key (`node-modules-no-native-…`) are new. The first `main` run after merge misses each once and saves it again (`deploy.yml` setup and e2e-staging).
+- **Merged `main` (5a14b92) into this branch on 2026-12-07.** `main` had taken ISSUE-1838 and ISSUE-1839, so this branch's two entries are now ISSUE-1840 (hashed `bootstrap.js`) and ISSUE-1841 (image annotator); its older commit messages still say 1838/1839. New: ISSUE-1842 (the Dashboard a11y check flaked once, not fixed).
+- **Runs Claude started on this branch (`workflow_dispatch` of Build and Test, for measurement only):** 47867348612, 47871598936, 47875583984 (cancelled), 47876931628 (cancelled), 47877238260, 47878519010, 47881507576, 47883847161, 47885162121, 47886776557, 47888038885, 47892917302, 47896284830, 47898608041, 47899738275 (still queued).
+- **After deploy, please check:**
+  1. `curl -s https://app.indii.music/ | grep bootstrap` shows `/assets/bootstrap-<hash>.js`, and `curl -sI` on it shows `max-age=31536000, immutable`.
+  2. A Google re-sign-in popup opens (ISSUE-1837, from the earlier branch).
+  3. Diff the live import map against the owner's Mac copy `/tmp/indii-sentry-check/maps/map-caf6fd196.json`; only changed chunks should be renamed.
+- **Owner items still open:** confirm the ISSUE-1784 test event in the Sentry dashboard; decide whether unverified free accounts should be refused `getSubscription`/`getUsageStats`; delete the QA test account `indii-qa-20261207-61156b@example.com` when done.
+
+---
+
 # Claude handoff to Antigravity: Studio cache headers and Google sign-in popups — branch `claude/finish-lean-items-1796657056` (2026-12-07)
 
 Antigravity manages GitHub: Claude opened no PR. Please open one for this branch, merge when CI is green, and check the deploy.

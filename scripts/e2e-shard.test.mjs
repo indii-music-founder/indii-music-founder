@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assignShards, exactFilePattern, secondsPerFile, shardSeconds, testsPerFile } from './e2e-shard.mjs';
+import { assignShards, blendRecorded, exactFilePattern, secondsPerFile, shardSeconds, testsPerFile } from './e2e-shard.mjs';
 
 const report = {
     suites: [{
@@ -76,4 +76,15 @@ test('a file pattern matches its own file only', () => {
     assert.match('/repo/e2e/mega-stress-test-v1.spec.ts', pattern);
     assert.doesNotMatch('/repo/e2e/mega-stress-test-v10.spec.ts', pattern);
     assert.doesNotMatch('/repo/e2e/mega-stress-test-v1xspec.ts', pattern);
+});
+
+test('an update takes the mean of the recorded and the new run, keeps new files, drops unreported ones', () => {
+    const previous = { files: { 'e2e/a.spec.ts': 40, 'e2e/gone.spec.ts': 12 }, testsPerFile: { 'e2e/a.spec.ts': 2, 'e2e/gone.spec.ts': 1 } };
+    const seconds = new Map([['e2e/b.spec.ts', 7.25], ['e2e/a.spec.ts', 70]]);
+    const counts = new Map([['e2e/b.spec.ts', 1], ['e2e/a.spec.ts', 3]]);
+    assert.deepEqual(blendRecorded(previous, seconds, counts), {
+        files: { 'e2e/a.spec.ts': 55, 'e2e/b.spec.ts': 7.3 },
+        testsPerFile: { 'e2e/a.spec.ts': 3, 'e2e/b.spec.ts': 1 },
+    });
+    assert.deepEqual(Object.keys(blendRecorded(previous, seconds, counts).files), ['e2e/a.spec.ts', 'e2e/b.spec.ts']);
 });

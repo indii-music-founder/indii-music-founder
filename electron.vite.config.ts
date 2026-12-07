@@ -15,6 +15,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { noChunkImportsEntry, startupModuleMatcher } from './scripts/stable-chunks.mjs';
 import { importMapChunks } from './scripts/import-map-chunks.mjs';
+import { hashedBootstrap } from './scripts/hashed-bootstrap.mjs';
 
 const isStartupModule = startupModuleMatcher('packages/renderer/src/main.tsx');
 
@@ -110,7 +111,29 @@ const apiFallbackPlugin = (): Plugin => ({
     }
 });
 
-export default defineConfig({
+const BUILD_TARGETS = ['main', 'preload', 'renderer'] as const;
+
+/**
+ * `INDII_BUILD_TARGETS=main,preload` (or `renderer`) builds only those parts; electron-vite skips a
+ * part its config leaves out. On pull requests CI packages the desktop app while the renderer is
+ * still building (.github/workflows/build.yml). Unset, all three are built.
+ */
+function selectBuildTargets<T>(config: T): T {
+    const wanted = (process.env.INDII_BUILD_TARGETS ?? '').split(',').map(target => target.trim()).filter(Boolean);
+    if (wanted.length === 0) return config;
+    const unknown = wanted.filter(target => !(BUILD_TARGETS as readonly string[]).includes(target));
+    if (unknown.length > 0) {
+        throw new Error(`INDII_BUILD_TARGETS: unknown target ${unknown.join(', ')} (use ${BUILD_TARGETS.join(', ')})`);
+    }
+    if (!config || typeof config !== 'object') {
+        throw new Error('INDII_BUILD_TARGETS needs electron.vite.config.ts to export a plain config object');
+    }
+    return Object.fromEntries(
+        Object.entries(config).filter(([key]) => !(BUILD_TARGETS as readonly string[]).includes(key) || wanted.includes(key)),
+    ) as T;
+}
+
+export default selectBuildTargets(defineConfig({
     // ── Main Process (Node.js) ──────────────────────────────────────────────
     main: {
         plugins: [bundledGsapPlugin(), externalizeDepsPlugin()],
@@ -231,7 +254,9 @@ export default defineConfig({
             noChunkImportsEntry(),
             // ISSUE-1796: chunks name each other through an import map, so a release
             // renames only the files whose own code changed.
-            importMapChunks({ root: __dirname })
+            importMapChunks({ root: __dirname }),
+            // bootstrap.js from assets/ with a content hash, cached like the bundle (ISSUE-1840).
+            hashedBootstrap({ publicDir: resolve(__dirname, 'packages/renderer/public') }),
         ],
         esbuild: {
             // ISSUE-548: match packages/renderer/vite.config.ts — strip console
@@ -453,4 +478,4 @@ export default defineConfig({
             },
         },
     },
-});
+}));

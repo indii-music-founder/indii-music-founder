@@ -78,6 +78,10 @@ jobs:
           npm config set fetch-retry-maxtimeout 120000
           npm ci --prefer-offline --no-audit --no-fund
 
+      # Lint, typecheck and the browser tests on pull requests restore this
+      # smaller cache (no Electron, ffmpeg, ffprobe or ONNX Runtime binaries).
+      - uses: ./.github/actions/save-lean-deps
+
       - name: Build shared packages
         run: npx tsc -b packages/shared packages/video-compiler
 
@@ -362,7 +366,7 @@ jobs:
           # Normalize the hosted entry so nested OAuth callbacks load the bundles.
           node scripts/normalize-hosted-entry-assets.mjs dist/renderer/index.html
           # Nested OAuth routes must load the normalized root-hosted assets.
-          grep -q 'src="/bootstrap.js"' dist/renderer/index.html
+          grep -Eq 'src="/assets/bootstrap-[^"]+\.js"' dist/renderer/index.html
           grep -Eq 'src="/assets/[^\"]+\.js"' dist/renderer/index.html
 
       - name: Bundle size check
@@ -540,7 +544,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ hashFiles('**/package-lock.json') }}
+          key: playwright-chromium-${{ hashFiles('package-lock.json') }}
 
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'

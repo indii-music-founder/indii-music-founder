@@ -31,7 +31,6 @@ export const ImageAnnotator: React.FC<ImageAnnotatorProps> = ({ imageUrl, imageI
     const [annotations, setAnnotations] = useState<Annotation[]>([]);
     const [activeTool, setActiveTool] = useState<string>('#ef4444'); // default red
     const [prompts, setPrompts] = useState<Record<AnnotationColorName, string>>({ red: '', blue: '', yellow: '' });
-    const [isDrawing, setIsDrawing] = useState(false);
     const [currentCircle, setCurrentCircle] = useState<Annotation | null>(null);
     const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -40,6 +39,10 @@ export const ImageAnnotator: React.FC<ImageAnnotatorProps> = ({ imageUrl, imageI
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const imageRef = useRef<HTMLImageElement>(null);
+    // The circle being drawn, read by the mouse handlers. State alone is not enough: a fast drag
+    // can deliver its moves and the mouse-up before React renders in between, and the mouse-up
+    // then saw a stale circle (radius 0) and dropped the stroke.
+    const drawingRef = useRef<Annotation | null>(null);
 
     // Calculate natural image size vs rendered size to get proper coordinates
     useEffect(() => {
@@ -128,31 +131,35 @@ export const ImageAnnotator: React.FC<ImageAnnotatorProps> = ({ imageUrl, imageI
             return;
         }
 
-        setIsDrawing(true);
         const { x, y } = getMousePos(e);
-        setCurrentCircle({
+        const circle: Annotation = {
             id: uuidv4(),
             color: activeTool,
             cx: x,
             cy: y,
             r: 0
-        });
+        };
+        drawingRef.current = circle;
+        setCurrentCircle(circle);
     };
 
     const handlePointerMove = (e: React.MouseEvent | React.TouchEvent) => {
-        if (!isDrawing || !currentCircle || activeTool === 'eraser') return;
+        const circle = drawingRef.current;
+        if (!circle || activeTool === 'eraser') return;
         const { x, y } = getMousePos(e);
-        const dx = x - currentCircle.cx;
-        const dy = y - currentCircle.cy;
-        const r = Math.sqrt(dx * dx + dy * dy);
-        setCurrentCircle({ ...currentCircle, r });
+        const dx = x - circle.cx;
+        const dy = y - circle.cy;
+        const next = { ...circle, r: Math.sqrt(dx * dx + dy * dy) };
+        drawingRef.current = next;
+        setCurrentCircle(next);
     };
 
     const handlePointerUp = () => {
-        if (isDrawing && currentCircle && currentCircle.r > 5) {
-            setAnnotations(prev => [...prev, currentCircle]);
+        const circle = drawingRef.current;
+        drawingRef.current = null;
+        if (circle && circle.r > 5) {
+            setAnnotations(prev => [...prev, circle]);
         }
-        setIsDrawing(false);
         setCurrentCircle(null);
     };
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "1f1aa6c7ce0f63cffa72252cda67b6cc0d97e31bc3fefe03e54816fa30ce2b8d",
+  "sourceDigest": "5c533b34abe8ce5a1a2aac94b97e37d09bfad31bff8e9d373915fefc8e5bc798",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
@@ -764,9 +764,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "node --test scripts/deploy-cloud-run-worker.test.mjs && node scripts/check-production-deploy-guards.mjs",
-      "descriptionHash": "1298630ee2047f190006e17d6d9d7e35b8a4086ab16c10c528ed64ca4d73f9f5",
-      "contentHash": "8bf4687a60e038185aceb39e6d7d68e95c9dbc2518cd3e1eb03ca215adf11ad7",
+      "description": "node --test scripts/deploy-cloud-run-worker.test.mjs scripts/ci-dependency-caches.test.mjs && node scripts/check-production-deploy-guards.mjs",
+      "descriptionHash": "0604a0def29eeaec992b9db5e9df6560743ae05dfdb7e1b0ce7d3104c1768d3d",
+      "contentHash": "b0968d8ea20b60666374c8d0e25af256a2f92c3d704adaaef135d57be2e54401",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [
@@ -1034,9 +1034,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "node --test scripts/stable-chunks.test.mjs scripts/import-map-chunks.test.mjs scripts/importmap-csp.test.mjs",
-      "descriptionHash": "edc1194e10f2652d7ab675470ee7dbd26b7b9389484f9bebf2ae2132aec93606",
-      "contentHash": "1efd1f6a45d75977bc94228d26cf0c0646458f0deed78368b71f7e1367afc9e3",
+      "description": "node --test scripts/stable-chunks.test.mjs scripts/import-map-chunks.test.mjs scripts/importmap-csp.test.mjs scripts/hashed-bootstrap.test.mjs",
+      "descriptionHash": "c133b15d99b2dd54448a3fb6828f0fcf5d7868e9ab86f769c6876aed15d28be2",
+      "contentHash": "df43b42f9b049ff83580229a7116774a3d024bad46c626807c90fd312f0cafed",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [
