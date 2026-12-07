@@ -13,7 +13,12 @@ import {
     Mail,
     Landmark
 } from 'lucide-react';
-import { createOneTimePayment } from '@/services/payment/PaymentService';
+import {
+    createFoundingOwnerCheckout,
+    FoundingOwnerCheckoutError,
+    FOUNDING_OWNER_CHECKOUT_UNAVAILABLE_MESSAGE,
+    FOUNDING_OWNER_RECOGNITION_MAX_LENGTH,
+} from '@/services/founders/FoundingOwnerCheckoutService';
 import { logger } from '@/utils/logger';
 import { flushFounderFunnelQueue, trackFounderFunnelEvent } from '@/services/founders/founderFunnel';
 
@@ -68,38 +73,25 @@ export default function FoundersCheckout() {
 
         try {
             if (!user?.uid) {
-                throw new Error('Authentication required before initiating Founder checkout.');
+                throw new FoundingOwnerCheckoutError(
+                    'sign_in_required',
+                    'Sign in with a verified email address before purchasing Founding Owner access.',
+                );
             }
-            logger.info('[FoundersCheckout] Attempting to create a live Stripe Checkout session...');
-            const origin = window.location.origin;
-            const safeOrigin = (origin === 'https://app.indii.music' || origin === 'https://indii.music')
-                ? origin
-                : 'https://app.indii.music';
-            const successUrl = `${safeOrigin}/finance?payment=success&type=founder`;
-            const cancelUrl = `${safeOrigin}/finance?payment=cancelled&type=founder`;
+            // ISSUE-1424: the seat is sold only through the Founding Owner callable.
+            // It checks waitlist eligibility on the server and is the one checkout
+            // the Stripe webhook routes to founder fulfillment.
+            const { checkoutUrl } = await createFoundingOwnerCheckout({ recognitionName: recognitionMessage });
 
-            const checkoutUrl = await createOneTimePayment({
-                userId: user.uid,
-                customerEmail: user.email || undefined,
-                items: [{
-                    productId: 'founder_seat',
-                    name: 'indii Studio Founder Seat',
-                    description: 'Lifetime Founder membership seat & custom installer builds.',
-                    amount: 250000, // $2,500.00
-                    quantity: 1
-                }],
-                // Routes the Stripe webhook to founder fulfillment (ISSUE-866)
-                metadata: { type: 'founder_seat' },
-                successUrl,
-                cancelUrl
-            });
-
-            logger.info(`[FoundersCheckout] Directing to live Stripe URL: ${checkoutUrl}`);
+            logger.info('[FoundersCheckout] Redirecting to Stripe Checkout.');
             window.location.href = checkoutUrl;
         } catch (err: unknown) {
-            logger.warn('[FoundersCheckout] Real Stripe checkout is unavailable.', err);
+            logger.warn('[FoundersCheckout] Stripe checkout was not started.', err);
             setCheckoutState('payment-option');
-            setErrorMsg('Stripe checkout is temporarily unavailable. Please try again or contact support.');
+            // The server's own reason (not invited yet, already an owner, …) is shown as written.
+            setErrorMsg(err instanceof FoundingOwnerCheckoutError
+                ? err.message
+                : FOUNDING_OWNER_CHECKOUT_UNAVAILABLE_MESSAGE);
         }
     };
 
@@ -197,7 +189,7 @@ export default function FoundersCheckout() {
                                 onChange={(e) => setRecognitionMessage(e.target.value)}
                                 placeholder="Your name, business name, pseudonym, or dedication message..."
                                 className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-white text-sm placeholder-gray-600 focus:border-amber-500 focus:outline-none"
-                                maxLength={200}
+                                maxLength={FOUNDING_OWNER_RECOGNITION_MAX_LENGTH}
                                 rows={3}
                             />
                             <p className="text-xs text-gray-500 mt-1">Your message will be recorded as part of indii's permanent founder recognition.</p>

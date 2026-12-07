@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
-    TrendingUp, Zap, DollarSign, BarChart2,
+    Zap, BarChart2,
     Calendar, Activity, Flame, Loader2, type LucideIcon
 } from 'lucide-react';
 import {
@@ -21,7 +21,6 @@ interface DataPoint {
     day: number;
     label: string;
     streams: number;
-    adSpend: number;
 }
 
 const MILESTONE_EVENTS: MilestoneEvent[] = [
@@ -46,7 +45,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
             <p className="text-gray-400 mb-1.5">{label}</p>
             {payload.map((p) => (
                 <p key={p.name} style={{ color: p.color }} className="font-semibold">
-                    {p.name === 'streams' ? `${p.value.toLocaleString('en-US')} streams` : `$${p.value} ad spend`}
+                    {`${p.value.toLocaleString('en-US')} streams`}
                 </p>
             ))}
         </div>
@@ -74,7 +73,6 @@ export default function MomentumTracker() {
             day: index + 1,
             label: `Day ${index + 1} (${new Date(d.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`,
             streams: d.streams || 0,
-            adSpend: 0 // Mocked for now until Google Ads API / FB Ads API is integrated
         }));
     }, [rawAnalyticsData]);
 
@@ -88,18 +86,11 @@ export default function MomentumTracker() {
     );
 
     const totalStreams = useMemo(() => chartData.reduce((sum, d) => sum + d.streams, 0), [chartData]);
-    const totalAdSpend = useMemo(() => chartData.reduce((sum, d) => sum + d.adSpend, 0), [chartData]);
     // Use the most recent 7 days for week1Streams for momentum context relative to the time window
     const week1Streams = useMemo(() => {
         const recent7 = ALL_DATA.slice(-7);
         return recent7.reduce((sum, d) => sum + d.streams, 0);
     }, [ALL_DATA]);
-
-    const organicRatio = useMemo(() => {
-        if (totalStreams === 0) return 0;
-        const organic = totalStreams - totalAdSpend * 18;
-        return Math.max(0, Math.min(100, Math.round((organic / totalStreams) * 100)));
-    }, [totalStreams, totalAdSpend]);
 
     const relevantMoments = useMemo(
         () => KEY_MOMENTS.filter(m => m.day <= RANGE_DAYS[dateRange]),
@@ -115,7 +106,7 @@ export default function MomentumTracker() {
                         <Activity size={18} className="text-dept-marketing" />
                         Post-Release Momentum Tracker
                     </h2>
-                    <p className="text-xs text-gray-500 mt-1">Overlay ad spend vs. organic stream growth post-release.</p>
+                    <p className="text-xs text-gray-500 mt-1">Stream growth after release. Ad spend is not shown until campaign spend is connected.</p>
                 </div>
                 {/* Date Range Selector */}
                 <div className="flex gap-1 bg-white/5 rounded-xl p-1">
@@ -153,12 +144,10 @@ export default function MomentumTracker() {
                 </div>
             ) : (
                 <>
-                    <div className="grid grid-cols-4 gap-3">
+                    <div className="grid grid-cols-2 gap-3">
                         {[
                             { label: 'Total Streams', value: totalStreams.toLocaleString('en-US'), icon: BarChart2, color: 'text-dept-marketing' },
                             { label: 'Week 1 Streams', value: week1Streams.toLocaleString('en-US'), icon: Calendar, color: 'text-blue-400' },
-                            { label: 'Total Ad Spend', value: `$${totalAdSpend.toLocaleString('en-US')}`, icon: DollarSign, color: 'text-yellow-400' },
-                            { label: 'Organic %', value: `${organicRatio}%`, icon: TrendingUp, color: 'text-green-400' },
                         ].map(s => (
                             <div key={s.label} className="p-3 rounded-xl bg-white/[0.03] border border-white/5">
                                 <s.icon size={13} className={`${s.color} mb-1.5`} />
@@ -171,7 +160,7 @@ export default function MomentumTracker() {
                     {/* Timeline Chart */}
                     <div className="p-4 rounded-xl bg-white/[0.03] border border-white/5">
                         <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">
-                            Streams + Ad Spend Timeline
+                            Streams Timeline
                         </h3>
                         <ResponsiveContainer width="100%" height={220}>
                             <LineChart data={chartData} margin={{ top: 5, right: 10, bottom: 0, left: 0 }}>
@@ -190,15 +179,6 @@ export default function MomentumTracker() {
                                     tickLine={false}
                                     axisLine={false}
                                     tickFormatter={v => v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)}
-                                    width={36}
-                                />
-                                <YAxis
-                                    yAxisId="spend"
-                                    orientation="right"
-                                    tick={{ fill: '#6b7280', fontSize: 10 }}
-                                    tickLine={false}
-                                    axisLine={false}
-                                    tickFormatter={v => `$${v}`}
                                     width={36}
                                 />
                                 <Tooltip content={<CustomTooltip />} />
@@ -226,17 +206,6 @@ export default function MomentumTracker() {
                                     strokeWidth={2}
                                     dot={false}
                                     activeDot={{ r: 4, fill: '#a855f7' }}
-                                />
-                                <Line
-                                    yAxisId="spend"
-                                    type="monotone"
-                                    dataKey="adSpend"
-                                    name="adSpend"
-                                    stroke="#f59e0b"
-                                    strokeWidth={1.5}
-                                    dot={false}
-                                    strokeDasharray="4 3"
-                                    activeDot={{ r: 4, fill: '#f59e0b' }}
                                 />
                             </LineChart>
                         </ResponsiveContainer>

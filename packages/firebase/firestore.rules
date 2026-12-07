@@ -58,6 +58,21 @@ service cloud.firestore {
       ]);
     }
 
+    // ISSUE-1774: delivery state on a release is written only by the server
+    // (the DSP acknowledgement trigger and the delivery status poller). An
+    // owner may edit their release, but may not mark it delivered or live.
+    function releaseDeliveryFields() {
+      return ['deliveryStatus', 'deliveredAt', 'lastStatusCheck', 'statusHistory', 'lastDSPAck'];
+    }
+
+    function releaseDeliveryFieldsUnchanged() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(releaseDeliveryFields());
+    }
+
+    function releaseDeliveryFieldsAbsent() {
+      return !request.resource.data.keys().hasAny(releaseDeliveryFields());
+    }
+
     function clientIdentityFieldsMatchCaller() {
       return (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid) &&
         (!('ownerId' in request.resource.data) || request.resource.data.ownerId == request.auth.uid) &&
@@ -2608,10 +2623,11 @@ service cloud.firestore {
 
     match /releases/{releaseId} {
       allow read: if (isAuthenticated() && (resource.data.get('userId', null) == request.auth.uid || resource.data.get('ownerId', null) == request.auth.uid || (('orgId' in resource.data) && (resource.data.orgId == request.auth.uid || (resource.data.orgId != null && isOrgMember(resource.data.orgId)))))) || (isGuest() && (resource.data.get('userId', null) == 'founder-demo-uid' || (('orgId' in resource.data) && resource.data.orgId == 'founder-demo-uid')));
-      allow create: if isVerifiedUser() && ownerOrOrgCreateIsValid();
+      allow create: if isVerifiedUser() && ownerOrOrgCreateIsValid() && releaseDeliveryFieldsAbsent();
       allow update: if isVerifiedUser() &&
         (resource.data.get('userId', null) == request.auth.uid || resource.data.get('ownerId', null) == request.auth.uid || (('orgId' in resource.data) && resource.data.orgId is string && isOrgMember(resource.data.orgId))) &&
-        authorityFieldsUnchanged();
+        authorityFieldsUnchanged() &&
+        releaseDeliveryFieldsUnchanged();
       allow delete: if false;
     }
     match /workflows/{flowId} {
