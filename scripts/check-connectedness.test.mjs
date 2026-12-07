@@ -6,14 +6,16 @@ import {
     buildImportGraph,
     evaluateConnectedness,
     findEventTypesWithoutProducer,
-    findUncalledNames,
+    findUncalledJudgments,
     findUnreachable,
     globPatterns,
+    globToRegExp,
     importSpecifiers,
     isProductSource,
     parseEventTypes,
     parseHtmlEntries,
     parseJudgmentNames,
+    stripComments,
 } from './check-connectedness.mjs';
 
 const ROOT = 'packages/renderer/src';
@@ -110,12 +112,55 @@ test('event types with no quoted use anywhere have no producer', () => {
     assert.deepEqual(findEventTypesWithoutProducer(parseEventTypes(schema), sources), ['release.live', 'usage.reported']);
 });
 
-test('a judgment is uncalled only when no other file names it as a whole word', () => {
-    const judgments = 'export async function judgeAlpha() {}\nexport function judgeBeta() {}\nexport async function judgeAlphaPlus() {}\nfunction judgeInternal() {}';
-    assert.deepEqual(parseJudgmentNames(judgments), ['judgeAlpha', 'judgeBeta', 'judgeAlphaPlus']);
+test('judgments are found in the files that declare them, not in a barrel that re-exports them', () => {
+    const sources = new Map([
+        ['config/judgments.ts', "export { judgeAlpha, judgeBeta } from './judgments/part01';\nexport * from './judgments/part02';"],
+        ['config/judgments/part01.ts', 'export async function judgeAlpha() {}\nexport function judgeBeta() {}\nfunction judgeInternal() {}'],
+        ['config/judgments/part02.ts', 'export async function judgeGamma() {}\nexport async function judgeDelta() { return judgeGamma(); }'],
+        ['services/caller.ts', "import { judgeAlpha } from '@/config/judgments';\nawait judgeAlpha(input);\n// judgeBeta is mentioned only in this comment"],
+    ]);
+    assert.deepEqual(parseJudgmentNames(sources.get('config/judgments/part01.ts')), ['judgeAlpha', 'judgeBeta']);
+    // judgeAlpha: called from another file. judgeGamma: used again in its own file.
+    // judgeBeta: only re-exported and named in a comment. judgeDelta: declared, never used.
+    assert.deepEqual(findUncalledJudgments(sources), ['judgeBeta', 'judgeDelta']);
+});
 
-    const callers = new Map([['x.ts', 'await judgeAlphaPlus(input);']]);
-    assert.deepEqual(findUncalledNames(parseJudgmentNames(judgments), callers), ['judgeAlpha', 'judgeBeta']);
+test('a commented-out import is not an edge', () => {
+    assert.deepEqual(importSpecifiers("// import './feature';\n/* import './other'; */\nexport {};"), []);
+    const sources = src({
+        'main.tsx': "// import '@/feature';\nexport {};",
+        'feature.ts': 'export const feature = 1;',
+    });
+    assert.deepEqual(findUnreachable(sources, [`${ROOT}/main.tsx`], ALIASES), [`${ROOT}/feature.ts`]);
+});
+
+test('stripComments keeps URLs and code, drops comments', () => {
+    assert.equal(stripComments("const u = 'https://example.com/a'; // trailing"), "const u = 'https://example.com/a'; ");
+    assert.equal(stripComments('a /* gone */ b'), 'a  b');
+    assert.equal(stripComments("glob('./packs/**/*.ts') // note"), "glob('./packs/**/*.ts') ");
+});
+
+test('a recursive glob matches any depth, a single star stays inside one folder', () => {
+    const deep = globToRegExp('src/packs/**/*.ts');
+    assert.equal(deep.test('src/packs/one.ts'), true);
+    assert.equal(deep.test('src/packs/a/two.ts'), true);
+    assert.equal(deep.test('src/packs/a/b/three.ts'), true);
+    assert.equal(deep.test('src/other/one.ts'), false);
+
+    const flat = globToRegExp('src/packs/*.ts');
+    assert.equal(flat.test('src/packs/one.ts'), true);
+    assert.equal(flat.test('src/packs/a/two.ts'), false);
+
+    const sources = src({
+        'main.tsx': "const mods = import.meta.glob('./packs/**/*.ts');",
+        'packs/a/b/deep.ts': 'export default 1;',
+    });
+    assert.deepEqual(findUnreachable(sources, [`${ROOT}/main.tsx`], ALIASES), []);
+});
+
+test('event names with more than two segments are read from the enum', () => {
+    const schema = "export const MusicDomainEventTypeSchema = z.enum([\n  'release.live',\n  'catalog.migration.started',\n]);";
+    assert.deepEqual(parseEventTypes(schema), ['release.live', 'catalog.migration.started']);
 });
 
 test('the ratchet passes when the tree matches the allowlist exactly', () => {

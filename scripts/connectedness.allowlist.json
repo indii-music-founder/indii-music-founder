@@ -106,6 +106,8 @@
     "packages/firebase/src/test-express.ts"
   ],
   "eventTypesWithoutProducer": [
+    "catalog.migration.completed",
+    "catalog.migration.started",
     "catalog.state_changed",
     "delivery.status_changed",
     "identity.conflict_detected",
@@ -121,5 +123,7 @@
     "video.ready_for_tiktok",
     "video.ready_for_youtube"
   ],
-  "uncalledJudgments": []
+  "uncalledJudgments": [
+    "judgeDDEXPreFlight"
+  ]
 }

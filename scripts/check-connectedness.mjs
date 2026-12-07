@@ -39,7 +39,6 @@ const FUNCTIONS_ROOT = 'packages/firebase/src';
 const FUNCTIONS_ENTRY = 'packages/firebase/src/index.ts';
 const RENDERER_HTML = 'packages/renderer/index.html';
 const EVENT_SCHEMA = 'packages/shared/src/schemas/musicEvent.ts';
-const JUDGMENTS_FILE = 'packages/renderer/src/config/typesafeJudgments.ts';
 
 const NON_PRODUCT_PATTERNS = [
     /\.test\.[jt]sx?$/,
@@ -61,15 +60,51 @@ export function isProductSource(repoRelPath) {
 const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+|new URL\(\s*)['"`]([^'"`\n]+)['"`]/g;
 const GLOB_CALL = /import\.meta\.glob\(\s*(\[[^\]]*\]|['"`][^'"`\n]+['"`])/g;
 
+/**
+ * Source with block and line comments removed, so a commented-out import is not
+ * read as a live one. Text inside quotes is kept as written, because a recursive
+ * glob pattern and a URL both contain comment markers.
+ */
+export function stripComments(source) {
+    let out = '';
+    let quote = null;
+    for (let index = 0; index < source.length; index += 1) {
+        const char = source[index];
+        if (quote !== null) {
+            out += char;
+            if (char === '\\') {
+                index += 1;
+                if (index < source.length) out += source[index];
+            } else if (char === quote || (char === '\n' && quote !== '`')) {
+                quote = null;
+            }
+            continue;
+        }
+        if (char === '\'' || char === '"' || char === '`') {
+            quote = char;
+            out += char;
+        } else if (char === '/' && source[index + 1] === '/') {
+            const lineEnd = source.indexOf('\n', index);
+            index = lineEnd < 0 ? source.length : lineEnd - 1;
+        } else if (char === '/' && source[index + 1] === '*') {
+            const close = source.indexOf('*/', index + 2);
+            index = close < 0 ? source.length : close + 1;
+        } else {
+            out += char;
+        }
+    }
+    return out;
+}
+
 /** Module specifiers a file imports, re-exports, loads lazily or references through `new URL`. */
 export function importSpecifiers(source) {
-    return [...source.matchAll(IMPORT_SPECIFIER)].map((match) => match[1]);
+    return [...stripComments(source).matchAll(IMPORT_SPECIFIER)].map((match) => match[1]);
 }
 
 /** Literal patterns passed to `import.meta.glob`. */
 export function globPatterns(source) {
     const patterns = [];
-    for (const call of source.matchAll(GLOB_CALL)) {
+    for (const call of stripComments(source).matchAll(GLOB_CALL)) {
         for (const literal of call[1].matchAll(/['"`]([^'"`\n]+)['"`]/g)) patterns.push(literal[1]);
     }
     return patterns;
@@ -97,9 +132,24 @@ export function createResolver(knownFiles, aliases = []) {
     };
 }
 
-function globToRegExp(pattern) {
-    const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`^${escaped.replace(/\*\*\//g, '(?:.*/)?').replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*')}$`);
+export function globToRegExp(pattern) {
+    let out = '';
+    for (let index = 0; index < pattern.length; index += 1) {
+        if (pattern.startsWith('**/', index)) {
+            out += '(?:.*/)?';
+            index += 2;
+        } else if (pattern.startsWith('**', index)) {
+            out += '.*';
+            index += 1;
+        } else if (pattern[index] === '*') {
+            out += '[^/]*';
+        } else if (pattern[index] === '?') {
+            out += '[^/]';
+        } else {
+            out += pattern[index].replace(/[.+^${}()|[\]\\]/g, '\\$&');
+        }
+    }
+    return new RegExp(`^${out}$`);
 }
 
 /** file -> set of files it brings in. `sources` maps repo-relative path to text. */
@@ -161,7 +211,7 @@ export function parseEventTypes(schemaSource) {
     const open = schemaSource.indexOf('[', start);
     const close = schemaSource.indexOf(']', open);
     if (open < 0 || close < 0) return [];
-    return [...schemaSource.slice(open, close).matchAll(/['"]([a-z_]+\.[a-z_]+)['"]/g)].map((match) => match[1]);
+    return [...schemaSource.slice(open, close).matchAll(/['"]([a-z_]+(?:\.[a-z_]+)+)['"]/g)].map((match) => match[1]);
 }
 
 /** Event types whose quoted name appears in no source file. `sources` must exclude the schema itself. */
@@ -172,18 +222,45 @@ export function findEventTypesWithoutProducer(eventTypes, sources) {
         .sort();
 }
 
-/** Names of exported `judge…` functions in the judgments module. */
+const JUDGMENT_DECLARATION = /^export (?:async )?function (judge[A-Za-z0-9]+)/gm;
+const RE_EXPORT = /export\s*(?:\*|\{[^}]*\})\s*from\s*['"`][^'"`\n]+['"`];?/g;
+
+/** Names of exported `judge…` functions declared in one source file. */
 export function parseJudgmentNames(source) {
-    return [...source.matchAll(/^export (?:async )?function (judge[A-Za-z0-9]+)/gm)].map((match) => match[1]);
+    return [...source.matchAll(JUDGMENT_DECLARATION)].map((match) => match[1]);
 }
 
-/** Names that appear as a whole word in no source file. `sources` must exclude the defining file. */
-export function findUncalledNames(names, sources) {
-    const words = new Set();
-    for (const text of sources.values()) {
-        for (const word of text.match(/\bjudge[A-Za-z0-9]+/g) ?? []) words.add(word);
+/**
+ * Judgment functions that nothing calls. Declarations are found in every file,
+ * so a barrel that only re-exports them hides nothing. A judgment counts as
+ * called when another file names it outside a comment or a re-export, or when
+ * its own file uses it again after declaring it.
+ */
+export function findUncalledJudgments(sources) {
+    const declaredIn = new Map();
+    const usage = new Map();
+    for (const [file, text] of sources) {
+        for (const name of parseJudgmentNames(text)) declaredIn.set(name, file);
+        const counts = new Map();
+        for (const word of stripComments(text).replace(RE_EXPORT, '').match(/\bjudge[A-Za-z0-9]+/g) ?? []) {
+            counts.set(word, (counts.get(word) ?? 0) + 1);
+        }
+        usage.set(file, counts);
     }
-    return names.filter((name) => !words.has(name)).sort();
+    const uncalled = [];
+    for (const [name, file] of declaredIn) {
+        let called = (usage.get(file)?.get(name) ?? 0) > 1;
+        if (!called) {
+            for (const [other, counts] of usage) {
+                if (other !== file && counts.has(name)) {
+                    called = true;
+                    break;
+                }
+            }
+        }
+        if (!called) uncalled.push(name);
+    }
+    return uncalled.sort();
 }
 
 /**
@@ -242,13 +319,12 @@ export function collectFindings(cwd = process.cwd().split('\\').join('/')) {
 
     const producers = new Map([...renderer, ...functions]);
     const callers = new Map([...producers, ...readSources('packages/landing/src', cwd)]);
-    callers.delete(JUDGMENTS_FILE);
 
     return {
         unreachableRenderer: findUnreachable(renderer, rendererEntries, [['@', RENDERER_ROOT]]),
         unreachableFunctions: findUnreachable(functions, [FUNCTIONS_ENTRY]),
         eventTypesWithoutProducer: findEventTypesWithoutProducer(parseEventTypes(read(EVENT_SCHEMA)), producers),
-        uncalledJudgments: findUncalledNames(parseJudgmentNames(read(JUDGMENTS_FILE)), callers),
+        uncalledJudgments: findUncalledJudgments(callers),
     };
 }
 
