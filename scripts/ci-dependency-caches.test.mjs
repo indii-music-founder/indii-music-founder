@@ -32,9 +32,8 @@ test('the cache without native binaries has the same path and key wherever it is
     assert.deepEqual(looked, restored);
     assert.deepEqual(saved, restored);
     const full = cacheOf(stepNamed(deploy.jobs.setup.steps, 'Cache node_modules'));
-    const kept = restored.path.split('\n').filter((line) => !line.startsWith('!'));
-    assert.deepEqual(kept, full.path.split('\n'), 'same folders as the full cache, minus the excluded binaries');
-    assert.ok(restored.path.includes('!node_modules/electron/dist'));
+    assert.equal(restored.path, full.path, 'same folders as the full cache');
+    assert.notEqual(restored.key, full.key, 'a key of its own, or it would be read as the full cache');
     // save-lean-deps runs after node_modules is restored, when `**/package-lock.json` alone would
     // also hash the lockfiles inside node_modules and give a key no restore ever asks for.
     assert.ok(restored.key.includes("'!**/node_modules/**'"), 'the key must not hash lockfiles inside node_modules');
@@ -50,6 +49,23 @@ test('the Playwright browser cache has the same path and key in build.yml and de
     const branchSave = stepNamed(build.jobs['e2e-and-integration'].steps, 'Save Playwright browsers');
     assert.equal(branchSave.with.path.trim(), restored.path);
     assert.equal(branchSave.with.key, '${{ steps.playwright-cache.outputs.cache-primary-key }}');
+});
+
+test('the native binaries are out of node_modules while that cache is saved, and back afterwards', () => {
+    // actions/cache ignores a `!` exclusion below a folder it saves: with exclusions alone the
+    // "smaller" cache was 1,027 MB against 1,008 MB for the full one.
+    const steps = saveLean.runs.steps;
+    const index = (name) => steps.indexOf(stepNamed(steps, name));
+    const save = stepNamed(steps, 'Save the cache without native binaries');
+    assert.doesNotMatch(save.with.path, /^\s*!/m, 'exclusions below a saved folder do nothing');
+    const out = stepNamed(steps, 'Move the native binaries out of node_modules');
+    const back = stepNamed(steps, 'Put the native binaries back');
+    assert.ok(index(out.name) < index(save.name) && index(save.name) < index(back.name));
+    const folders = (run) => run.match(/node_modules\/[\w./-]+/g).filter((folder) => !folder.includes('$')).sort();
+    assert.deepEqual(folders(back.run), folders(out.run), 'every folder moved out is moved back');
+    assert.ok(folders(out.run).includes('node_modules/electron/dist'));
+    assert.match(back.if, /always\(\)/, 'put back even when the save fails');
+    assert.equal(out.if, save.if);
 });
 
 test('main saves the cache without native binaries', () => {
