@@ -1,5 +1,8 @@
 import { test, expect } from './fixtures/auth';
 
+// Each test gets its own signed-in page (authedPage), so the shard's two workers split them.
+test.describe.configure({ mode: 'parallel' });
+
 /**
  * Chaos E2E Tests — Resilience and Error Recovery
  *
