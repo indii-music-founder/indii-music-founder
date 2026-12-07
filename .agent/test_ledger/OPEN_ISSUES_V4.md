@@ -5566,13 +5566,15 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1824: Results that are fetched by nothing
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/latest-invoice-1824`: the invoice is shown; email, text and post results are not; not yet seen with a real paid account)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `packages/renderer/src/services/marketing/`, `packages/renderer/src/services/payment/PaymentService.ts`
 - **Evidence:** No caller for `EmailMarketingService.getCampaignStats`, `SMSMarketingService.getSMSStatus`, `SocialAutoPosterService.getPostInsights` or `PaymentService.getLatestInvoice`.
 - **Impact:** After sending an email, a text or a post, or paying, the artist sees no result.
 - **Fix:** Show each result where the action was taken, or retire the wrapper.
 - **Acceptance:** A genuine account sees delivery results and an invoice for an action it took.
+- **Change (2026-12-07), invoice:** Finance → Subscription shows the latest paid invoice under "Manage Billing" for a paid plan: number, date, total, status and a link to Stripe's PDF (`modules/finance/components/LatestInvoiceCard.tsx`, `services/payment/LatestInvoiceService.ts`, which calls `PaymentService.getLatestInvoice`). An account with no paid invoice is told so; a failed read shows as a failure; a PDF link that is not on Stripe is dropped. Evidence: 10 unit tests (structural).
+- **Remaining:** `EmailMarketingService.getCampaignStats`, `SMSMarketingService.getSMSStatus` and `SocialAutoPosterService.getPostInsights` still have no caller. With a genuine paid account, confirm the invoice card matches Stripe.
 
 ### ISSUE-1825: Landing calculator is unmounted and the team size is stated three ways
 
