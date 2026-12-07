@@ -5278,13 +5278,14 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1830: Jev judgments inside agent executions bypass the run's token budget
 
-- **Status:** 🟡 PARTIAL (2026-12-04 — routing and tool judgments repaired on branch `claude/primitives-review-20261204`; the ad-matrix autorater fallback and context-pipeline skill judgments remain)
+- **Status:** 🟡 PARTIAL (2026-12-07 — M1/M2 deployed; M3 and L1 repaired on branch `claude/budget-gaps-1830`; closure evidence pending a main CI run)
 - **Severity:** 🟡 MEDIUM (token spend inside a run goes uncounted and continues after the allowance is exhausted)
 - **Module:** Agent governance: `AgentOrchestrator.ts`, `config/typesafeJudgments.ts`, `MarketingTools.ts` / `MultiShapeAdMatrixService.ts`, `SwarmTools.ts`, `VideoAdAutorater.ts`, `ContextPipeline.ts`
 - **Evidence:** `docs/audits/primitives-review-2026-12-04.md` (findings M1–M3, L1), read at `aca85511a`. The routing model call is charged to `executionTokenBudget(context)`, but the four routing Jev judgments, `generate_ad_matrix`'s `judgeAdMatrixCut` calls (4 variants by default, up to 12, up to 2 calls each) and `consult_product_skill`'s `judgeSkillIntent` passed no `SemanticCallAdmission`.
 - **Impact:** Run budgets under-count real spend; an exhausted run keeps making judgment calls. The same class as the 2026-11-17 H1 finding.
 - **Fix:** Routing judgments share `routingAdmission(context)`; three judgments gained an optional `admission` parameter; both tools build an admission from their context; `generateAndScoreMatrix` accepts and passes one. Remaining: thread a reservation into `VideoAdAutorater`'s client fallback (M3) and give `ContextPipeline.buildContext` the turn budget (L1).
 - **Acceptance:** Structural tests prove each in-execution judgment receives the turn's budget and abstains when it is exhausted (added on the branch); M3 and L1 have the same proof; then main CI passes.
+- **Fix progress (2026-12-07):** M3 — the ad-matrix autorater's client fallback and `BrandVisionQC`'s vision call now reserve their projected cost through `runBudgetedModelCall` (`governance/ModelCallBudget.ts`) and hold the cut back when the run's allowance cannot cover them. L1 — `AgentService` passes the turn's budget into `ContextPipeline.buildContext` for the skill judgment, then binds the context to that budget. See `docs/audits/primitives-review-2026-12-04.md`.
 
 ### ISSUE-1828: No screen acknowledges a completed payment
 

@@ -8,6 +8,11 @@ import {
     type CreativeBrandKit,
     type VisionCheckResult,
 } from '@/services/agent/governance/BrandVisionQC';
+import type { ExecutionTokenBudget } from '@/services/agent/governance/ExecutionTokenBudget';
+import { runBudgetedModelCall } from '@/services/agent/governance/ModelCallBudget';
+
+/** Projected output for one structured cut score with a refinement patch. */
+const AUTORATER_OUTPUT_TOKENS = 1024;
 
 /**
  * VideoAdAutorater — Level 5 Multimodal Ad Cut Judge (Score /10 + BrandVisionQC)
@@ -65,6 +70,8 @@ export interface VideoAdEvaluationInput {
     keyframeBase64List: string[];
     mimeType?: string;
     brandKit?: CreativeBrandKit;
+    /** The calling agent run's allowance; client-side model calls are charged to it. */
+    tokenBudget?: ExecutionTokenBudget;
 }
 
 export interface VideoAdAutoRedoResult {
@@ -227,7 +234,7 @@ export class VideoAdAutorater {
         }
 
         const brandQcPromise = input.brandKit
-            ? runCreativeVisionCheck(input.keyframeBase64List[0]!, input.brandKit, mimeType).catch((err) => ({
+            ? runCreativeVisionCheck(input.keyframeBase64List[0]!, input.brandKit, mimeType, input.tokenBudget).catch((err) => ({
                   approved: false,
                   reason: err instanceof Error ? err.message : String(err),
               }))
@@ -254,16 +261,24 @@ export class VideoAdAutorater {
                 parts.push({ inlineData: { data: base64Data, mimeType } });
             }
 
-            rawScore = await AutonomousIntelligence.generateStructuredData<VideoAdEvaluationScore>(
-                parts,
-                SCORE_SCHEMA as unknown as Record<string, unknown>,
-                undefined,
-                undefined,
-                INTELLIGENCE_MODELS.TEXT.CONDUCTOR,
+            // The server callable is metered server-side; this client fallback is
+            // charged to the calling run's allowance and skipped when it cannot fit.
+            const fallback = await runBudgetedModelCall(input.tokenBudget, parts, AUTORATER_OUTPUT_TOKENS, () =>
+                AutonomousIntelligence.generateStructuredData<VideoAdEvaluationScore>(
+                    parts,
+                    SCORE_SCHEMA as unknown as Record<string, unknown>,
+                    undefined,
+                    undefined,
+                    INTELLIGENCE_MODELS.TEXT.CONDUCTOR,
+                ),
             ).catch(err => {
                 logger.error('[VideoAdAutorater] Multimodal evaluation failed:', err);
                 return null;
             });
+            if (fallback && !fallback.admitted) {
+                logger.warn("[VideoAdAutorater] Client evaluation skipped: the run's token allowance cannot cover it.");
+            }
+            rawScore = fallback?.admitted ? fallback.value : null;
         }
 
         const brandQc = await brandQcPromise;

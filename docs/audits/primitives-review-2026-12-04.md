@@ -54,7 +54,7 @@ that run *inside* an execution while a budget exists.
   `generateAndScoreMatrix` takes an optional `admission` and passes it to both judgment
   calls.
 
-### M3 — Ad-matrix autorater fallback spends model tokens outside the budget (Medium) — open
+### M3 — Ad-matrix autorater fallback spends model tokens outside the budget (Medium) — fixed 2026-12-07
 
 - **Where:** `VideoAdAutorater.evaluateWithAutoRedo`, called once per ad-matrix variant
   with up to 3 attempts (`VIDEO_AD_MAX_CORRECTION_ATTEMPTS = 2`).
@@ -62,18 +62,27 @@ that run *inside* an execution while a budget exists.
   server meters with `enforceOperationCost`. When the server path falls back, the
   client calls `AutonomousIntelligence.generateStructuredData` on the CONDUCTOR model
   with up to 4 keyframe images, with no execution-budget reservation.
-- **Fix needed:** thread the same admission (or a model-call reservation sized for the
-  multimodal request) into `evaluateWithAutoRedo` and its client fallback, or refuse
-  the client fallback inside an agent execution.
+- **Also found:** `BrandVisionQC.runCreativeVisionCheck`, run on every evaluation, is a
+  client-side vision call with the same gap.
+- **Fix (2026-12-07):** `runBudgetedModelCall` (`governance/ModelCallBudget.ts`) reserves
+  the projected cost of a client model call that reports no usage, keeps it afterwards,
+  and refuses the call when the allowance cannot cover it. The autorater's client
+  fallback and the brand vision check use it with the run budget that
+  `generateAndScoreMatrix` now passes as `tokenBudget`. A refused call holds the cut back
+  (no score, or a brand review that is not approved), as the existing fail-closed paths do.
 
-### L1 — Context-pipeline skill judgments run before a budget exists (Low) — open
+### L1 — Context-pipeline skill judgments run before a budget exists (Low) — fixed 2026-12-07
 
 - **Where:** `ContextPipeline.buildContext` calls
-  `searchProductSkillByIntentAsync` (→ `judgeSkillIntent`) up to twice per turn.
+  `searchProductSkillByIntentAsync` (→ `judgeSkillIntent`) once per turn (the second
+  call site runs only when the first did not).
 - **Defect:** The pipeline builds the context before the execution's `AgentContext`
   and budget exist, so these judgments cannot be charged today.
-- **Fix needed:** pass the turn's budget into `buildContext`, or move the skill
-  judgment after context creation.
+- **Fix (2026-12-07):** `AgentService` creates the turn's budget on a carrier object
+  before building context, passes it to `buildContext` as an admission for the skill
+  judgment, and binds the built context to that same budget with
+  `inheritExecutionTokenBudget`, so the run's later calls draw on the same allowance.
+  `runAgent` without a parent context does the same.
 
 ## Verification
 
@@ -92,3 +101,10 @@ Structural (mocked) tests only; no live Jev or model call was made.
     caller's budget (written after the service fix; it fails without the tool wiring).
 - Agent, tools, skills, marketing, config and orchestrator suites: 1,360 passed.
   Renderer agent + config suites: 3,218 passed. `npm run typecheck`: clean.
+
+## Follow-up verification (2026-12-07)
+
+Structural tests only. New: `ModelCallBudget.test.ts` (4), brand-QC budget tests (2),
+autorater fallback budget tests (2), ad-matrix `tokenBudget` pass-through (1, failed before
+the fix), `ContextPipeline.budget.test.ts` (2, the admission test failed before the fix).
+Agent, marketing and security suites: 502 passed. `npm run typecheck`: clean.

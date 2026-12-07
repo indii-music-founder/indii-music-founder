@@ -152,6 +152,7 @@ export class MultiShapeAdMatrixService {
                         briefSummary: `${brief.brandOrArtistName} — ${brief.title}: "${brief.hookHeadline}" -> CTA "${brief.ctaText}" (${activeVariant.channelLabel})`,
                         keyframeBase64List: initialKeyframes,
                         brandKit: options.brandKit,
+                        tokenBudget: options.admission?.budget,
                     },
                     async (patch: AdRefinementPatch) => {
                         activeVariant = compileAdMatrixVariant(

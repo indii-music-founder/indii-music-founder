@@ -16,6 +16,7 @@ import { IdeaParkingService } from '@/services/agent/tools/IdeaParking';
 import { buildAmbitionDialPrompt } from '@/services/agent/builders/AmbitionDialPrompt';
 import { ProductSkillRegistry } from '@/services/agent/skills/ProductSkillRegistry';
 import { artistDirectiveService } from '@/services/agent/skills/ArtistDirectiveService';
+import type { SemanticCallAdmission } from '@/services/agent/governance/SemanticCallBudget';
 
 export interface PipelineContext extends AgentContext {
     chatHistoryString: string;
@@ -43,7 +44,11 @@ export class ContextPipeline {
         this.historyManager = new HistoryManager();
     }
 
-    async buildContext(signal?: AbortSignal, meetingRoomId?: string | null): Promise<PipelineContext> {
+    /**
+     * `admission` charges the pre-turn skill judgment to the turn's execution
+     * budget; the caller binds the built context to that same budget.
+     */
+    async buildContext(signal?: AbortSignal, meetingRoomId?: string | null, admission?: SemanticCallAdmission): Promise<PipelineContext> {
         const preparation = new ContextPreparation(signal);
         const { useStore } = await preparation.wait('context store', () => importWithRetry(() => import('@/core/store')));
         const { isKnowledgeBaseEnabled, userProfile } = useStore.getState();
@@ -72,7 +77,7 @@ export class ContextPipeline {
             ? readOptionalContext('active plans', () => livingPlanService.getPlansForProject(stateContext.projectId!, 'executing'), 2_500, signal)
             : undefined;
         let skillReadPending = earlyRecentContext
-            ? readOptionalContext('product skill', () => ProductSkillRegistry.searchProductSkillByIntentAsync(earlyRecentContext), 2_500, signal)
+            ? readOptionalContext('product skill', () => ProductSkillRegistry.searchProductSkillByIntentAsync(earlyRecentContext, admission), 2_500, signal)
             : undefined;
         // Rejects only on Stop; awaited inside try/catch below. Avoids an unhandled
         // rejection if Stop lands before either is awaited.
@@ -99,7 +104,7 @@ export class ContextPipeline {
 
         const recentContext = earlyRecentContext || this.extractRecentContext(chatHistoryString);
         if (!skillReadPending && recentContext) {
-            skillReadPending = readOptionalContext('product skill', () => ProductSkillRegistry.searchProductSkillByIntentAsync(recentContext), 2_500, signal);
+            skillReadPending = readOptionalContext('product skill', () => ProductSkillRegistry.searchProductSkillByIntentAsync(recentContext, admission), 2_500, signal);
             skillReadPending.catch(() => undefined);
         }
         if (!recallPending && userId && isKnowledgeBaseEnabled) {
