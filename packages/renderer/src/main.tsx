@@ -15,6 +15,7 @@ if (typeof crypto !== 'undefined' && typeof crypto.randomUUID !== 'function') {
 import { logger } from '@/utils/logger';
 import { renderStartupFallback } from '@/startupFallback';
 import { shouldStartOnSignInForm } from '@/core/startup/signInFastPath';
+import { isBrowserSupported, renderUnsupportedBrowserNotice } from '@/core/startup/browserSupport';
 import { isFirebaseE2EMockEnabled } from '@/utils/e2eMode';
 import { INDII_BRAND_TITLE } from '@shared/brand';
 import '@/index.css';
@@ -22,19 +23,24 @@ import '@/index.css';
 logger.debug("indii.music");
 document.title = INDII_BRAND_TITLE;
 
-// A signed-out visitor who will only see the sign-in form gets the form alone,
-// and the Studio downloads behind it (core/startup/bootSignIn). Everyone else,
-// including anyone this browser remembers as signed in, starts the Studio at once.
-shouldStartOnSignInForm(isFirebaseE2EMockEnabled)
-    .then((signInForm) => signInForm
-        ? import('@/core/startup/bootSignIn').then(({ bootSignIn }) => bootSignIn())
-        : import('@/core/startup/bootStudio').then(({ bootStudio }) => bootStudio()))
-    .catch((fatalError: unknown) => {
-        // LAST RESORT: the startup code itself failed to load (network, import chain break).
-        logger.error('[FATAL] Startup failed:', fatalError);
-        const reason = fatalError instanceof Error ? fatalError.message : 'Unknown startup error';
-        renderStartupFallback(`Something went wrong during startup. ${reason}`);
-    });
+if (!isBrowserSupported()) {
+    // The rest of the app cannot load in this browser (core/startup/browserSupport).
+    renderUnsupportedBrowserNotice();
+} else {
+    // A signed-out visitor who will only see the sign-in form gets the form alone,
+    // and the Studio downloads behind it (core/startup/bootSignIn). Everyone else,
+    // including anyone this browser remembers as signed in, starts the Studio at once.
+    shouldStartOnSignInForm(isFirebaseE2EMockEnabled)
+        .then((signInForm) => signInForm
+            ? import('@/core/startup/bootSignIn').then(({ bootSignIn }) => bootSignIn())
+            : import('@/core/startup/bootStudio').then(({ bootStudio }) => bootStudio()))
+        .catch((fatalError: unknown) => {
+            // LAST RESORT: the startup code itself failed to load (network, import chain break).
+            logger.error('[FATAL] Startup failed:', fatalError);
+            const reason = fatalError instanceof Error ? fatalError.message : 'Unknown startup error';
+            renderStartupFallback(`Something went wrong during startup. ${reason}`);
+        });
+}
 
 // Disable Default Drag-and-Drop (HEY Audit Hardening)
 // Prevents the app from navigating to dropped files (potential RCE)

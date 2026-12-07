@@ -307,6 +307,9 @@
         "**/.*",
         "**/node_modules/**"
       ],
+      "predeploy": [
+        "node \"$PROJECT_DIR/scripts/importmap-csp.mjs\" --check \"$PROJECT_DIR/dist/renderer/index.html\""
+      ],
       "public": "dist/renderer",
       "rewrites": [
         {

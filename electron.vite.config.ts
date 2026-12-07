@@ -14,6 +14,7 @@ import { resolve } from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { noChunkImportsEntry, startupModuleMatcher } from './scripts/stable-chunks.mjs';
+import { importMapChunks } from './scripts/import-map-chunks.mjs';
 
 const isStartupModule = startupModuleMatcher('packages/renderer/src/main.tsx');
 
@@ -227,7 +228,10 @@ export default defineConfig({
             tailwindcss(),
             envSanitizerPlugin(),
             apiFallbackPlugin(),
-            noChunkImportsEntry()
+            noChunkImportsEntry(),
+            // ISSUE-1796: chunks name each other through an import map, so a release
+            // renames only the files whose own code changed.
+            importMapChunks({ root: __dirname })
         ],
         esbuild: {
             // ISSUE-548: match packages/renderer/vite.config.ts — strip console

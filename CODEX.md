@@ -278,7 +278,7 @@ import { AgentDef } from '@agents/creative';             // agents/*
 ### Module System
 
 - `packages/renderer/src/core/App.tsx` lazy-loads `AppShell`; feature modules are **lazy-loaded** in `packages/renderer/src/core/AppShell.tsx`
-- `packages/renderer/src/main.tsx` picks the startup: `core/startup/bootSignIn.tsx` draws the sign-in form alone for a signed-out visitor (no saved session, not a phone or public page; see `core/startup/signInFastPath.ts`) and loads the Studio behind it; everyone else gets `core/startup/bootStudio.tsx`. The form reaches the store only through `core/components/auth/loginAuthBridge.ts`, so it must not import `@/core/store`, Firebase or `motion`.
+- `packages/renderer/src/main.tsx` picks the startup: `core/startup/bootSignIn.tsx` draws the sign-in form alone for a signed-out visitor (no saved session, not a phone or public page; see `core/startup/signInFastPath.ts`) and loads the Studio behind it; everyone else gets `core/startup/bootStudio.tsx`. The form reaches the store only through `core/components/auth/loginAuthBridge.ts`, so it must not import `@/core/store`, Firebase or `motion`. A browser without import maps or `import.meta.resolve` gets an update notice instead (`core/startup/browserSupport.ts`).
 - Module components mapped in the `MODULE_COMPONENTS` record by `ModuleId` (`AppShell.tsx`)
 - Standalone modules (no chrome/sidebar) defined in `STANDALONE_MODULES`
 - Each module lives in `src/modules/<name>/` with its own components, hooks, and types
@@ -400,6 +400,7 @@ that the real customer path works.
 
 - `npm run build` runs `preflight:prod` (canonical-repo check + `scripts/production-gate.ts --prod` env gate), then `electron-vite build`.
 - `npm run build:ci` runs `npm run typecheck`, then `npm run lint`, then `electron-vite build`.
+- Renderer chunks name each other through an import map in `index.html` (`scripts/import-map-chunks.mjs`), so a release renames only the files whose own code changed (ISSUE-1796). The map is an inline script: every Studio hosting deploy must first run `node scripts/normalize-hosted-entry-assets.mjs dist/renderer/index.html && node scripts/importmap-csp.mjs dist/renderer/index.html`, which writes its hash into the Studio CSP in `firebase.json` (the app predeploy hook refuses a deploy without it). Do not commit that hash, and do not add `'unsafe-inline'` instead.
 
 ---
 
