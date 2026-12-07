@@ -5822,3 +5822,13 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Evidence:** `node scripts/typecheck.mjs` on `c25b199`: `AppShell.tsx(34,52): TS2300 Duplicate identifier 'useOnboardingRedirect'`, `profileSlice.ts(288,23)` and `(298,23): TS2451 Cannot redeclare block-scoped variable 'newProfile'`. Both files carry an older and a newer copy of the same line, the merge-resurrection pattern in CLAUDE.md §7.
 - **Fix (on branch):** Remove the older import (the newer one also brings `useHomeModuleRedirect`, which `AppShell` calls) and the older `newProfile` (the newer one keeps the sign-in fields and the signing-link home module).
 - **Acceptance:** `npm run typecheck` passes on `main`.
+
+### ISSUE-1836: On Node 25 the test runner's storage reset threw and silently skipped about half the local unit tests
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — repaired on branch `claude/node25-localstorage`; closure evidence pending a main CI run)
+- **Severity:** 🟡 MEDIUM (local `npm test` on Node 25 reported green while 495 of 915 test files never ran; CI on Node 24 unaffected)
+- **Module:** `vitest.recycling-runner.ts` (`resetDocument`)
+- **Evidence:** On Node 25.9, `npm test -- --run` ended with "Errors 497: TypeError: localStorage.clear is not a function" and only 420 test files / 4,906 tests. The runner's baseline snapshot is taken before `packages/renderer/src/test/setup.ts` replaces Node 25's native Web Storage with jsdom's; `restoreGlobals(baseline)` puts the native one back between files, and without `--localstorage-file` it has no `clear()`, so `resetDocument` threw before the next file collected.
+- **Impact:** Local runs on Node 25 under-tested by about half and looked green; the earlier Node 25 "localStorage assertion" failures noted in handoffs belong to the same class.
+- **Fix:** `resetDocument` clears jsdom's `localStorage`/`sessionStorage` (the storage the setup file installs for tests), falling back to the global, and only calls `clear()` when it exists.
+- **Acceptance:** On Node 25.9 locally, `npm test -- --run`: 912 test files passed, 3 skipped, 8,582 tests passed, 0 errors, exit 0 (after `npm run build:shared` in a fresh worktree). Main CI on Node 24 passes with the change.

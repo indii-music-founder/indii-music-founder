@@ -273,8 +273,14 @@ function resetDocument(): void {
         const name = cookie.split('=')[0]?.trim();
         if (name) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
     }
-    localStorage.clear();
-    sessionStorage.clear();
+    // Clear jsdom's storage, which the setup file installs for tests. On Node 25
+    // the restored baseline global is Node's own Web Storage, which (without
+    // --localstorage-file) has no clear(); calling it threw once per test file.
+    const jsdomWindow = (globalThis as { jsdom?: { window: Window } }).jsdom?.window;
+    for (const name of ['localStorage', 'sessionStorage'] as const) {
+        const storage = jsdomWindow?.[name] ?? globalThis[name];
+        if (typeof storage?.clear === 'function') storage.clear();
+    }
 }
 
 export default class RecyclingRunner extends VitestTestRunner {
