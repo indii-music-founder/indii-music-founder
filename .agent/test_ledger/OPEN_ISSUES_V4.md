@@ -5885,9 +5885,9 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 ### ISSUE-1839: The agent's Stripe Connect tool says it onboards a collaborator, and it cannot
 
 - **Status:** 🔴 OPEN
-- **Severity:** 🟡 MEDIUM (an agent can tell an artist a collaborator was onboarded when nothing of the kind happened)
+- **Severity:** 🟢 LOW (the tool is in the registry and the risk catalog but is declared to no agent, so nothing can call it today)
 - **Module:** `packages/renderer/src/services/agent/tools/FinanceTools.ts` (`onboard_stripe_connect`), `packages/firebase/src/stripe/connect.ts`
 - **Evidence:** Found 2026-12-07 while fixing ISSUE-1778. The tool sends `{ email, role, splitPercentage }` for a collaborator to `createStripeConnectAccount`. That function only ever creates or reuses a payout account for the signed-in caller, ignores `role` and `splitPercentage`, and refuses an email that differs from the caller's own. So with the collaborator's email the call is refused; with the artist's own email it sets up the artist's account, and the tool reports "Stripe Connect custom account onboarding initiated for <email>" with a `status` field the server never returns.
-- **Impact:** The agent cannot do what the tool says. A collaborator is onboarded only by signing a split sheet and using the payout card on their own page.
+- **Impact:** None today. The moment the tool is declared to an agent, that agent can tell an artist a collaborator was onboarded when nothing of the kind happened. A collaborator is onboarded only by signing a split sheet and using the payout card on their own page.
 - **Fix:** Either make the tool start the caller's own payout setup and say so, or replace it with one that sends the collaborator a split sheet to sign. Update the tool's declaration to match.
 - **Acceptance:** The tool's description, arguments and result match what the server does, proven by a test on the arguments it sends.
