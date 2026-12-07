@@ -476,7 +476,7 @@ if (!gotTheLock) {
 
         // Apply security configurations and Content Security Policy headers
         configureSecurity(session.defaultSession);
-        applyCSP();
+        applyCSP(path.join(__dirname, '../renderer/index.html'));
 
         // Register secure `safe-file` protocol handler
         protocol.handle('safe-file', (request) => {

@@ -13,6 +13,7 @@ import log from 'electron-log';
 
 import { session } from 'electron';
 import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { applyGoogleFirebaseCorsHeaders } from './cors';
 import { logSafeUrl } from './logSafeUrl';
 
@@ -90,7 +91,26 @@ export interface CSPDirectives {
     'child-src': string[];
 }
 
-export function buildCSPDirectives(isDevelopment: boolean): CSPDirectives {
+/**
+ * CSP sources for the inline scripts the packaged renderer's index.html must run: its import
+ * map (ISSUE-1796, `scripts/import-map-chunks.mjs`), whose text changes with every build.
+ */
+export function inlineScriptHashes(html: string): string[] {
+    return [...html.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)]
+        .map(([, text]) => `'sha256-${crypto.createHash('sha256').update(text ?? '', 'utf8').digest('base64')}'`);
+}
+
+function readInlineScriptHashes(rendererIndexPath: string): string[] {
+    try {
+        return inlineScriptHashes(readFileSync(rendererIndexPath, 'utf8'));
+    } catch (error) {
+        // Without the hash the renderer cannot load its chunks; say so where support will look.
+        log.error(`[Security] Could not read ${rendererIndexPath} for the import-map CSP hash`, error);
+        return [];
+    }
+}
+
+export function buildCSPDirectives(isDevelopment: boolean, scriptHashes: string[] = []): CSPDirectives {
     const directives: CSPDirectives = {
         // Default: only allow same-origin
         'default-src': ["'self'"],
@@ -100,6 +120,7 @@ export function buildCSPDirectives(isDevelopment: boolean): CSPDirectives {
             ? ["'self'", "'unsafe-inline'", "'unsafe-eval'"] // Dev needs eval for HMR
             : [
                 "'self'",
+                ...scriptHashes,
                 "'wasm-unsafe-eval'",
                 ...ALLOWED_ORIGINS.google, 
                 'https://www.google.com/recaptcha/', 
@@ -174,10 +195,12 @@ export function serializeCSP(directives: CSPDirectives): string {
 
 /**
  * Apply CSP headers to all web requests in Electron.
- * Call this in your main process after app.whenReady()
+ * Call this in your main process after app.whenReady(), with the packaged renderer's
+ * index.html so its inline import map is allowed (production only).
  */
-export function applyCSP(): void {
-    const cspDirectives = buildCSPDirectives(isDev);
+export function applyCSP(rendererIndexPath?: string): void {
+    const scriptHashes = !isDev && rendererIndexPath ? readInlineScriptHashes(rendererIndexPath) : [];
+    const cspDirectives = buildCSPDirectives(isDev, scriptHashes);
     const cspHeader = serializeCSP(cspDirectives);
 
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {

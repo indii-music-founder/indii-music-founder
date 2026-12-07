@@ -1,4 +1,3 @@
-import { useRef, useEffect } from 'react';
 import { AgentHeader } from '@/modules/dashboard/components/AgentHeader';
 import { EmptyState } from '@/modules/dashboard/components/EmptyState';
 import { WorkspaceCanvas } from '@/modules/dashboard/components/WorkspaceCanvas';
@@ -45,13 +44,10 @@ export default function AgentWorkspace({ studioSlot }: AgentWorkspaceProps = {})
         removeCanvasItem: s.removeCanvasItem
     })));
 
-    const scrollContainerRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (scrollContainerRef.current) {
-            scrollContainerRef.current.scrollTop = 0;
-        }
-    }, []);
+    // No scroll reset here: Dashboard returns every workspace scroller to the top
+    // after its first paint (scrollModuleScrollerToTopAfterPaint). Setting
+    // scrollTop during mount forced a layout of the whole Dashboard before it
+    // could be drawn (ISSUE-1793).
 
     return (
         <div className="flex-1 flex flex-col h-full bg-grid-white/[0.02] relative overflow-hidden" data-testid="agent-workspace">
@@ -63,7 +59,7 @@ export default function AgentWorkspace({ studioSlot }: AgentWorkspaceProps = {})
             <AgentHeader uptime={uptime} isProcessing={isAgentProcessing} />
 
             {/* Center: Canvas or Empty State */}
-            <div ref={scrollContainerRef} data-workspace-scroller className="flex-1 overflow-y-auto pb-32">
+            <div data-workspace-scroller className="flex-1 overflow-y-auto pb-32">
                 {/* Prioritized Operational Flow: Approval gates are always visible when autonomous agents halt */}
                 <OperationalApprovalGateBanner className="mx-auto w-full max-w-6xl px-4 pt-4 mb-2" />
 

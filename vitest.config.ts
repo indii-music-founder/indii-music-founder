@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import path from 'path';
+import { availableParallelism } from 'os';
 import workspace from './vitest.workspace';
 
 /**
@@ -62,18 +63,22 @@ export default defineConfig({
     testTimeout: 30000,
     teardownTimeout: 1000,
     hookTimeout: 30000,
-    // pool: 'forks' (not 'threads') — jsdom + isolate:true means every one of the
-    // ~940 test files gets a fresh jsdom global. Under 'threads', isolated contexts
-    // share one OS thread/heap and V8 doesn't reliably return that memory to the OS
-    // between files, so RSS compounds across a long shard until it blows the heap
-    // ceiling near the tail (ISSUE-1046). 'forks' isolates via real OS processes,
-    // so memory is actually reclaimed between files instead of merely context-
-    // switched. Switching pools surfaced (and this fixed) several real,
-    // pool-independent bugs that 'threads' + earlier CI OOM truncation had been
-    // masking — see ISSUE-1046 ledger entry for the full list.
+    // pool: 'forks' (not 'threads'): each worker is a real OS process, so its
+    // memory goes back to the OS when it exits (ISSUE-1046).
+    //
+    // Workers are reused from file to file (isolate: false) and
+    // vitest.recycling-runner.ts gives each file the clean modules, mocks,
+    // globals and document a fresh process would. Starting a process, a jsdom
+    // window and every library for each of ~920 files was most of the suite's
+    // time. `npm test -- --run` (scripts/vitest-run.mjs) re-runs any file that
+    // fails that way in a fresh process (VITEST_ISOLATE=1) before failing.
     pool: 'forks',
-    isolate: true,
-    maxWorkers: 2,
+    isolate: process.env.VITEST_ISOLATE === '1',
+    ...(process.env.VITEST_ISOLATE === '1' ? {} : { runner: path.resolve(import.meta.dirname, './vitest.recycling-runner.ts') }),
+    maxWorkers: Number(process.env.VITEST_MAX_WORKERS) || availableParallelism(),
+    // Keep transformed source on disk between runs (node_modules/.experimental-vitest-cache),
+    // so a run only re-transforms files that changed.
+    experimental: { fsModuleCache: true },
     // Test discovery is now handled by workspace projects
     projects: workspace,
     // Item 282: Coverage thresholds — build fails if coverage drops below these

@@ -442,6 +442,12 @@ jobs:
       # Firebase channel retention owns release cleanup. Site-wide version deletion
       # can remove the live deployment while preparing a staging preview.
 
+      # ISSUE-1796: index.html carries an inline import map; the Studio CSP must list its hash.
+      # The Firebase CLI reads firebase.json before predeploy hooks, so write it now
+      # (the app predeploy hook then checks it).
+      - name: Allow this build's import map in the Studio CSP
+        run: node scripts/importmap-csp.mjs dist/renderer/index.html
+
       - name: Deploy to staging preview channel
         id: channel-deploy
         run: |
@@ -767,6 +773,12 @@ jobs:
               exit "$STATUS"
             fi
           fi
+
+      # ISSUE-1796: index.html carries an inline import map; the Studio CSP must list its hash.
+      # The Firebase CLI reads firebase.json before predeploy hooks, so write it now
+      # (the app predeploy hook then checks it).
+      - name: Allow this build's import map in the Studio CSP
+        run: node scripts/importmap-csp.mjs dist/renderer/index.html
 
       - name: Deploy studio app to Firebase Hosting
         run: |

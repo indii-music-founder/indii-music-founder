@@ -23,7 +23,11 @@ export default defineConfig({
     maxFailures: process.env.CI ? 5 : 0,
     // Enforce serial worker execution for stable mocked tests
     workers: 1,
-    reporter: [['html'], ['list']],
+    // CI sets E2E_TIMINGS_JSON so each shard's timings can refresh
+    // e2e/shard-durations.json (scripts/e2e-shard.mjs --update).
+    reporter: process.env.E2E_TIMINGS_JSON
+        ? [['html'], ['list'], ['json', { outputFile: process.env.E2E_TIMINGS_JSON }]]
+        : [['html'], ['list']],
     timeout: 60_000,
     use: {
         baseURL,

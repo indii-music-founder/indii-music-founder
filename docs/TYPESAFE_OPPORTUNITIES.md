@@ -1,6 +1,6 @@
 # TypeSafe Opportunities — Intelligent Judgment for Fragile Code
 
-**Status:** Opportunity map (analysis only — nothing integrated). Produced per the TypeSafe agent-skill brainstorming prompt; grounded in live docs (docs.typesafe.ai, fetched 2026-09-23: System One, JS SDK v0.6.0, intent-routing/skill-suggestion/guardrails/pre-parsed-extraction cookbooks) and a code survey of `packages/renderer/src`.
+**Status:** Opportunity map written 2026-09-23, before integration. Many of these judgments have since shipped; for what is wired today see [`architecture/TYPESAFE_JEV_SYSTEM_ONE_GUIDE.md`](architecture/TYPESAFE_JEV_SYSTEM_ONE_GUIDE.md) §1. Produced per the TypeSafe agent-skill brainstorming prompt; grounded in live docs (docs.typesafe.ai, fetched 2026-09-23: System One, JS SDK v0.6.0, intent-routing/skill-suggestion/guardrails/pre-parsed-extraction cookbooks) and a code survey of `packages/renderer/src`.
 
 **Model:** Jev (System One) = text in → typed answers out. Three primitives: **Choice** (one of a defined set, with probability distribution), **Score** (degree on described levels), **Noul** (probability of yes). Answers carry **confidence**; code owns workflow, thresholds, and escalation.
 

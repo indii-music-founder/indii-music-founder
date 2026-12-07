@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getCSPPolicy, applyCSP, generateNonce, setupCSPReporting, securityHeaders } from './csp';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { getCSPPolicy, applyCSP, buildCSPDirectives, generateNonce, inlineScriptHashes, setupCSPReporting, securityHeaders } from './csp';
 import { session } from 'electron';
 import log from 'electron-log';
 
@@ -82,6 +86,34 @@ describe('Content Security Policy', () => {
         it('should log the reportUri if provided', () => {
             setupCSPReporting('https://example.com/report');
             expect(log.info).toHaveBeenCalledWith(expect.stringContaining('https://example.com/report'));
+        });
+    });
+
+    describe('import map hash (ISSUE-1796)', () => {
+        const map = '{"imports":{"@c/a":"./assets/a-AAAAAAAA.js"}}';
+        const expected = `'sha256-${createHash('sha256').update(map).digest('base64')}'`;
+
+        it('hashes the inline import map of the renderer page', () => {
+            expect(inlineScriptHashes(`<head><meta charset="UTF-8" /><script type="importmap">${map}</script></head>`)).toEqual([expected]);
+            expect(inlineScriptHashes('<head></head>')).toEqual([]);
+        });
+
+        it('allows the hash in the production script-src only', () => {
+            expect(buildCSPDirectives(false, [expected])['script-src']).toContain(expected);
+            expect(buildCSPDirectives(false)['script-src']).not.toContain("'unsafe-inline'");
+        });
+
+        it('reads the hash from the packaged index.html when applying the CSP', () => {
+            const dir = mkdtempSync(join(tmpdir(), 'csp-'));
+            const indexPath = join(dir, 'index.html');
+            writeFileSync(indexPath, `<head><script type="importmap">${map}</script></head>`);
+            applyCSP(indexPath);
+            type HeadersListener = (details: { responseHeaders: Record<string, string[]> }, cb: (r: Record<string, unknown>) => void) => void;
+            const callback = vi.mocked(session.defaultSession.webRequest.onHeadersReceived).mock.calls[0][0] as unknown as HeadersListener;
+            const cbFn = vi.fn();
+            callback({ responseHeaders: {} }, cbFn);
+            const [policy] = cbFn.mock.calls[0][0].responseHeaders['Content-Security-Policy'];
+            expect(policy).toMatch(new RegExp(`script-src 'self' ${expected.replace(/[+/=]/g, '\\$&')} `));
         });
     });
 

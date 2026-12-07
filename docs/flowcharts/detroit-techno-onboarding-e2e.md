@@ -10,7 +10,7 @@ graph TD
     classDef ai fill:#e8f5e9,stroke:#4caf50,stroke-width:2px;
     classDef error fill:#fce4ec,stroke:#d81b60,stroke-width:2px;
 
-    Runner["Playwright E2E Runner (e2e/detroit-techno-onboarding.spec.ts)"]:::logic
+    Runner["Playwright E2E Runner (e2e/detroit-techno-onboarding-*.spec.ts, journey in e2e/fixtures/detroitTechnoJourney.ts)"]:::logic
     DevServer["Vite Dev Server (localhost:4242)"]:::logic
     Store["Zustand Store (userProfile Slice)"]:::data
     RESTMock["Firestore REST Interceptor (Route Matcher)"]:::logic

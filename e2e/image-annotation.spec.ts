@@ -57,7 +57,10 @@ test.describe('Image Annotation Flow', () => {
     test('can open inline annotator and submit an edit', async ({ authedPage: page }) => {
         // 1. Navigate to Creative Studio explicitly
         await page.goto('/creative', { waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(1000);
+        // Inject only once the Studio has mounted: the store is loaded with it, after
+        // startup decides which screen to draw, and session loading would replace an
+        // earlier message.
+        await expect(page.getByTestId('creative-studio-container')).toBeVisible({ timeout: 30_000 });
 
         // 2. Inject an image message into the store and open the agent panel
         await page.evaluate(async (imageBase64) => {

@@ -1,17 +1,17 @@
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useState } from 'react';
-import { useStore, HistoryItem } from '@/core/store';
+import { useStore } from '@/core/store';
 import type { CanvasImage } from '@/core/store/slices/creative/creativeHistorySlice';
 import { useShallow } from 'zustand/react/shallow';
-import { ImageGeneration } from '@/services/image/ImageGenerationService';
-import { Editing } from '@/services/image/EditingService';
 import { imageAnalysisService, type DetectedObject } from '@/services/image/ImageAnalysisService';
 import { Loader2, Sparkles, Send, Crop } from 'lucide-react';
 import { InfiniteCanvasHUD } from '@/modules/creative/components/InfiniteCanvasHUD';
 import { useToast } from '@/core/context/ToastContext';
 import { logger } from '@/utils/logger';
 import { fetchAsBase64 } from '@/services/storage/safeStorageFetch';
-import { resolveStorageUrl } from '@/services/storage/resolveStorageUrl';
-import { readCreativeAssetDrag } from '@/services/creative/CreativeAssetDragService';
+import { dropOntoInfiniteCanvas } from '@/modules/creative/components/infiniteCanvas/infiniteCanvasDrop';
+import { fillCanvasRegion, flattenInfiniteCanvas } from '@/modules/creative/components/infiniteCanvas/infiniteCanvasEdits';
+import { generateCanvasVariations, retryFailedCanvasVariations } from '@/modules/creative/components/infiniteCanvas/infiniteCanvasVariations';
+import { drawInfiniteCanvasClean, drawInfiniteCanvasScene } from '@/modules/creative/components/infiniteCanvas/infiniteCanvasDrawing';
 
 export default function InfiniteCanvas() {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -128,223 +128,28 @@ export default function InfiniteCanvas() {
     }, [canvasImages, detectedObjects, selectedCanvasImageId, tool, requestDraw]);
 
     const draw = () => {
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        const scale = scaleRef.current;
-        const offset = offsetRef.current;
-
-        // Clear
-        ctx.fillStyle = '#151515';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        // Calculate visible viewport in world coordinates
-        const viewportLeft = -offset.x / scale;
-        const viewportTop = -offset.y / scale;
-        const viewportRight = (canvas.width - offset.x) / scale;
-        const viewportBottom = (canvas.height - offset.y) / scale;
-
-        ctx.save();
-        ctx.translate(offset.x, offset.y);
-        ctx.scale(scale, scale);
-
-        // Grid
-        drawGrid(ctx, canvas.width, canvas.height, scale, offset);
-
-        // Images
-        canvasImages.forEach(img => {
-            let image = imageCache.current.get(img.id);
-            if (!image) {
-                image = new window.Image();
-                imageCache.current.set(img.id, image);
-                
-                const src = img.base64;
-                if (src.startsWith('gs://')) {
-                    // ISSUE-1395 (audit): a gs:// URI in canvasImages.base64
-                    // (e.g. staged by the editor send-to-canvas flow) was
-                    // assigned straight to image.src — browsers cannot decode
-                    // it, silently breaking the layer. Resolve to a download
-                    // URL first.
-                    resolveStorageUrl(src)
-                        .then((resolved) => {
-                            if (resolved.startsWith('gs://')) {
-                                throw new Error(`Could not resolve ${src}`);
-                            }
-                            return fetchAsBase64(resolved);
-                        })
-                        .then(({ base64, mimeType }) => {
-                            if (typeof image!.removeAttribute === 'function') image!.removeAttribute('crossOrigin');
-                            image!.src = `data:${mimeType};base64,${base64}`;
-                        })
-                        .catch(err => {
-                            logger.error("Failed to load canvas image via safe fetch:", src, err);
-                            if (typeof image!.removeAttribute === 'function') image!.removeAttribute('crossOrigin');
-                            image!.src = src;
-                        });
-                } else if (src.startsWith('http')) {
-                    // Fetch as base64 to avoid CORS tainting issues
-                    fetchAsBase64(src).then(({ base64, mimeType }) => {
-                        if (typeof image!.removeAttribute === 'function') image!.removeAttribute('crossOrigin');
-                        image!.src = `data:${mimeType};base64,${base64}`;
-                    }).catch(err => {
-                        logger.error("Failed to load canvas image via safe fetch:", src, err);
-                        // Fallback
-                        image!.crossOrigin = 'anonymous';
-                        image!.src = src + (src.includes('?') ? '&' : '?') + 'cb=' + Date.now();
-                    });
-                } else {
-                    if (typeof image.removeAttribute === 'function') image.removeAttribute('crossOrigin');
-                    image.src = src;
-                }
-
-                image.onload = () => requestDraw();
-                image.onerror = () => {
-                    logger.error("Failed to load canvas image:", src);
-                };
-            }
-
-            if (image.complete && image.naturalWidth > 0) {
-                // Ensure width/height are numbers
-                const w = img.width ?? 0;
-                const h = img.height ?? 0;
-
-                let drawX = img.x;
-                let drawY = img.y;
-                let drawW = w;
-                let drawH = h;
-
-                if (img.id === dragImageId.current) {
-                    if (isResizing.current) {
-                        drawX += resizeAccumulator.current.x;
-                        drawY += resizeAccumulator.current.y;
-                        drawW += resizeAccumulator.current.w;
-                        drawH += resizeAccumulator.current.h;
-                    } else {
-                        drawX += dragAccumulator.current.x;
-                        drawY += dragAccumulator.current.y;
-                    }
-                } else if (img.parentId === dragImageId.current && !isResizing.current) {
-                    drawX += dragAccumulator.current.x;
-                    drawY += dragAccumulator.current.y;
-                }
-
-                if (drawX + drawW < viewportLeft || drawX > viewportRight ||
-                    drawY + drawH < viewportTop || drawY > viewportBottom) {
-                    return;
-                }
-
-                ctx.drawImage(image, drawX, drawY, drawW, drawH);
-
-                if (img.id === selectedCanvasImageId) {
-                    ctx.strokeStyle = '#3b82f6';
-                    ctx.lineWidth = 4 / scale;
-                    ctx.strokeRect(drawX, drawY, drawW, drawH);
-                    
-                    // Draw resize handles
-                    ctx.fillStyle = '#ffffff';
-                    const hs = 10 / scale; // handle size
-                    ctx.fillRect(drawX - hs/2, drawY - hs/2, hs, hs); // tl
-                    ctx.fillRect(drawX + drawW - hs/2, drawY - hs/2, hs, hs); // tr
-                    ctx.fillRect(drawX - hs/2, drawY + drawH - hs/2, hs, hs); // bl
-                    ctx.fillRect(drawX + drawW - hs/2, drawY + drawH - hs/2, hs, hs); // br
-                    
-                    ctx.lineWidth = 1.5 / scale;
-                    ctx.strokeRect(drawX - hs/2, drawY - hs/2, hs, hs);
-                    ctx.strokeRect(drawX + drawW - hs/2, drawY - hs/2, hs, hs);
-                    ctx.strokeRect(drawX - hs/2, drawY + drawH - hs/2, hs, hs);
-                    ctx.strokeRect(drawX + drawW - hs/2, drawY + drawH - hs/2, hs, hs);
-                }
-            }
+        drawInfiniteCanvasScene({
+            canvasRef,
+            scaleRef,
+            offsetRef,
+            imageCache,
+            requestDraw,
+            canvasImages,
+            selectedCanvasImageId,
+            dragImageId,
+            isResizing,
+            resizeAccumulator,
+            dragAccumulator,
+            selectionStart,
+            lastPos,
+            tool,
+            detectedObjects,
         });
-
-        // ISSUE-1395 (audit): detected-object overlays were drawn AFTER
-        // ctx.restore() with world coordinates — they only lined up at
-        // scale=1/offset=(0,0) and drifted off position/size after any
-        // pan/zoom. Draw them inside the transformed context instead.
-        if (detectedObjects) {
-            const sourceImage = canvasImages.find(img => img.id === detectedObjects.sourceImageId);
-            if (sourceImage) {
-                const labelPadX = 8 / scale;
-                const labelPadY = 4 / scale;
-                const labelHeight = 18 / scale;
-
-                ctx.save();
-                ctx.strokeStyle = 'rgba(168, 85, 247, 0.95)';
-                ctx.fillStyle = 'rgba(168, 85, 247, 0.16)';
-                ctx.lineWidth = 2 / scale;
-                ctx.font = `${12 / scale}px ui-sans-serif, system-ui, sans-serif`;
-
-                detectedObjects.objects.forEach((detected) => {
-                    const x = sourceImage.x + ((detected.box.xmin / 1000) * sourceImage.width);
-                    const y = sourceImage.y + ((detected.box.ymin / 1000) * sourceImage.height);
-                    const w = ((detected.box.xmax - detected.box.xmin) / 1000) * sourceImage.width;
-                    const h = ((detected.box.ymax - detected.box.ymin) / 1000) * sourceImage.height;
-
-                    if (w <= 0 || h <= 0) return;
-
-                    ctx.fillRect(x, y, w, h);
-                    ctx.strokeRect(x, y, w, h);
-
-                    const labelWidth = ctx.measureText(detected.label).width + labelPadX * 2;
-                    const labelY = Math.max(sourceImage.y, y - labelHeight - (2 / scale));
-
-                    ctx.fillStyle = 'rgba(17, 24, 39, 0.92)';
-                    ctx.fillRect(x, labelY, labelWidth, labelHeight);
-                    ctx.strokeRect(x, labelY, labelWidth, labelHeight);
-
-                    ctx.fillStyle = '#f5f3ff';
-                    ctx.fillText(detected.label, x + labelPadX, labelY + labelPadY + (8 / scale));
-                    ctx.fillStyle = 'rgba(168, 85, 247, 0.16)';
-                });
-
-                ctx.restore();
-            }
-        }
-
-        ctx.restore();
-
-        // Selection Box (Screen Space)
-        if (selectionStart.current && (tool === 'generate' || tool === 'crop')) {
-            const mx = lastPos.current.x; // Current mouse pos stored in lastPos during drag
-            const my = lastPos.current.y;
-            const sx = selectionStart.current.x;
-            const sy = selectionStart.current.y;
-
-            ctx.strokeStyle = tool === 'crop' ? '#3b82f6' : '#9333ea';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([5, 5]);
-            ctx.strokeRect(sx, sy, mx - sx, my - sy);
-            ctx.setLineDash([]);
-        }
     };
 
     useLayoutEffect(() => {
         drawRef.current = draw;
     });
-
-    const drawGrid = (ctx: CanvasRenderingContext2D, w: number, h: number, scale: number, offset: { x: number, y: number }) => {
-        const gridSize = 100;
-        const startX = (-offset.x / scale) - 100;
-        const startY = (-offset.y / scale) - 100;
-        const endX = ((w - offset.x) / scale) + 100;
-        const endY = ((h - offset.y) / scale) + 100;
-
-        ctx.strokeStyle = '#2a2a2a';
-        ctx.lineWidth = 1 / scale;
-        ctx.beginPath();
-
-        for (let x = Math.floor(startX / gridSize) * gridSize; x <= endX; x += gridSize) {
-            ctx.moveTo(x, startY);
-            ctx.lineTo(x, endY);
-        }
-        for (let y = Math.floor(startY / gridSize) * gridSize; y <= endY; y += gridSize) {
-            ctx.moveTo(startX, y);
-            ctx.lineTo(endX, y);
-        }
-        ctx.stroke();
-    };
 
     // Event Handlers
     const handleMouseDown = (e: React.MouseEvent) => {
@@ -576,311 +381,57 @@ export default function InfiniteCanvas() {
      * Used for capturing clean image data before sending to Autonomous editing.
      */
     const drawClean = () => {
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        const scale = scaleRef.current;
-        const offset = offsetRef.current;
-
-        // Clear
-        ctx.fillStyle = '#151515';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        ctx.save();
-        ctx.translate(offset.x, offset.y);
-        ctx.scale(scale, scale);
-
-        // Grid (background only)
-        drawGrid(ctx, canvas.width, canvas.height, scale, offset);
-
-        // Images — NO selection borders, NO tool overlays
-        canvasImages.forEach(img => {
-            const image = imageCache.current.get(img.id);
-            if (image && image.complete && image.naturalWidth > 0) {
-                const w = img.width ?? 0;
-                const h = img.height ?? 0;
-                ctx.drawImage(image, img.x, img.y, w, h);
-            }
+        drawInfiniteCanvasClean({
+            canvasRef,
+            scaleRef,
+            offsetRef,
+            imageCache,
+            canvasImages,
         });
-
-        ctx.restore();
-        // NO selection box drawn — this is a clean capture pass
     };
 
     const handleGeneration = async (sx: number, sy: number, w: number, h: number, prompt: string) => {
-        setIsGenerating(true);
-        const scale = scaleRef.current;
-        const offset = offsetRef.current;
-
-        try {
-            // World Coords for new image
-            const wx = (sx - offset.x) / scale;
-            const wy = (sy - offset.y) / scale;
-            const ww = w / scale;
-            const wh = h / scale;
-
-            // Capture Context — CRITICAL: draw a clean pass without overlays first
-            const canvas = canvasRef.current;
-            if (!canvas) throw new Error("No canvas");
-
-            drawClean();
-
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = w;
-            tempCanvas.height = h;
-            const tCtx = tempCanvas.getContext('2d');
-            if (!tCtx) throw new Error("No temp context");
-
-            tCtx.drawImage(canvas, sx, sy, w, h, 0, 0, w, h);
-
-            const contextDataUrl = tempCanvas.toDataURL('image/png');
-            const base64Data = contextDataUrl.split(',')[1] ?? '';
-
-            requestDraw();
-
-            // Use ImageService for generation (Edit Mode / Magic Fill)
-            const result = await Editing.editImage({
-                image: { mimeType: 'image/png', data: base64Data },
-                prompt: prompt
-            });
-
-            if (result) {
-                addCanvasImage({
-                    id: result.id,
-                    base64: result.url,
-                    x: wx, y: wy, width: ww, height: wh,
-                    aspect: ww / wh,
-                    projectId: currentProjectId,
-                    prompt: prompt,
-                    parentId: selectedCanvasImageId || undefined,
-                    originalX: wx, originalY: wy,
-                    originalWidth: ww, originalHeight: wh,
-                    parentOffsetX: selectedCanvasImageId ? (wx - (canvasImages.find(i => i.id === selectedCanvasImageId)?.x || 0)) : undefined,
-                    parentOffsetY: selectedCanvasImageId ? (wy - (canvasImages.find(i => i.id === selectedCanvasImageId)?.y || 0)) : undefined,
-                });
-
-                addToHistory({
-                    id: result.id,
-                    url: result.url,
-                    type: 'image',
-                    prompt: prompt,
-                    timestamp: Date.now(),
-                    projectId: currentProjectId,
-                    origin: 'generated'
-                });
-            } else {
-                // Fallback to pure generation if edit returns null (unlikely)
-                const results = await ImageGeneration.generateImages({
-                    prompt: prompt,
-                    count: 1,
-                    aspectRatio: "1:1"
-                });
-                if (results.length > 0) {
-                    const res = results[0]!;
-                    addCanvasImage({
-                        id: res.id,
-                        base64: res.url,
-                        x: wx, y: wy, width: ww, height: wh,
-                        aspect: ww / wh,
-                        projectId: currentProjectId,
-                        prompt: prompt,
-                        parentId: selectedCanvasImageId || undefined,
-                        originalX: wx, originalY: wy,
-                        originalWidth: ww, originalHeight: wh,
-                        parentOffsetX: selectedCanvasImageId ? (wx - (canvasImages.find(i => i.id === selectedCanvasImageId)?.x || 0)) : undefined,
-                        parentOffsetY: selectedCanvasImageId ? (wy - (canvasImages.find(i => i.id === selectedCanvasImageId)?.y || 0)) : undefined,
-                    });
-
-                    addToHistory({
-                        id: res.id,
-                        url: res.url,
-                        type: 'image',
-                        prompt: prompt,
-                        timestamp: Date.now(),
-                        projectId: currentProjectId,
-                        origin: 'generated'
-                    });
-                } else {
-                    // ISSUE-1395 (audit): both paths returned nothing and no
-                    // error was raised — the overlay closed silently with no
-                    // result, no history entry, and no feedback.
-                    toast.error('Generation returned no image. Please try again.');
-                }
-            }
-        } catch (e: unknown) {
-            logger.error(e instanceof Error ? e.message : String(e));
-            const isQuota = e instanceof Error && (e.name === 'QuotaExceededError' || ('code' in e && (e as { code?: string }).code === 'QUOTA_EXCEEDED'));
-            if (isQuota && e instanceof Error) {
-                toast.error(e.message || 'Quota exceeded during generation.');
-            } else if (e instanceof Error) {
-                toast.error(`Generation failed: ${e.message}`);
-            } else {
-                toast.error('Generation failed: An unknown error occurred.');
-            }
-        } finally {
-            setIsGenerating(false);
-            setTool('select');
-        }
+        await fillCanvasRegion(sx, sy, w, h, prompt, {
+            canvasRef,
+            scaleRef,
+            offsetRef,
+            drawClean,
+            requestDraw,
+            canvasImages,
+            selectedCanvasImageId,
+            currentProjectId,
+            addCanvasImage,
+            addToHistory,
+            setIsGenerating,
+            setTool,
+            toast,
+        });
     };
 
     const handleGenerateVariations = async () => {
-        if (!selectedCanvasImageId) return;
-        const selectedImg = canvasImages.find(img => img.id === selectedCanvasImageId);
-        if (!selectedImg) return;
-
-        setIsGenerating(true);
-        try {
-            let base64Data = selectedImg.base64;
-            let mimeType = 'image/png';
-
-            if (base64Data.startsWith('http')) {
-                const fetched = await fetchAsBase64(base64Data);
-                base64Data = fetched.base64;
-                mimeType = fetched.mimeType;
-            } else if (base64Data.startsWith('data:')) {
-                const parts = base64Data.split(',');
-                mimeType = parts[0]?.split(':')[1]?.split(';')[0] || 'image/png';
-                base64Data = parts[1] || '';
-            }
-
-            const prompt = selectedImg.prompt || "A visually stunning variation of this image, keeping the exact same structure and composition but enhancing the details.";
-
-            // Run 4 parallel requests to bypass "Multiple candidates is not enabled for this model" error
-            const requestNonce = `${Date.now()}-${crypto.randomUUID()}`;
-            const generatePromises = Array.from({ length: 4 }).map((_, requestIndex) =>
-                ImageGeneration.generateImages({
-                    prompt: prompt,
-                    count: 1,
-                    sourceImages: [{ mimeType, data: base64Data }],
-                    // ImageGenerationService coalesces identical concurrent calls.
-                    // A unique seed makes each requested variation a distinct job.
-                    seed: `${requestNonce}-${requestIndex}`,
-                })
-            );
-
-            const settledResults = await Promise.allSettled(generatePromises);
-            const successfulResults = settledResults.flatMap((settled, requestIndex) => (
-                settled.status === 'fulfilled'
-                    ? settled.value.map((result) => ({ result, requestIndex }))
-                    : []
-            ));
-            const failedCount = settledResults.filter((settled) => (
-                settled.status === 'rejected' || settled.value.length === 0
-            )).length;
-            const failedSlots = settledResults.flatMap((settled, requestIndex) => (
-                settled.status === 'rejected' || settled.value.length === 0 ? [requestIndex] : []
-            ));
-
-            if (successfulResults.length > 0) {
-                const padding = 40;
-                const ww = selectedImg.width ?? 512;
-                const wh = selectedImg.height ?? 512;
-                
-                const positions = [
-                    { x: selectedImg.x + ww + padding, y: selectedImg.y },
-                    { x: selectedImg.x + ww + padding, y: selectedImg.y + wh + padding },
-                    { x: selectedImg.x, y: selectedImg.y + wh + padding },
-                    { x: selectedImg.x + ww + padding + ww + padding, y: selectedImg.y }
-                ];
-
-                successfulResults.forEach(({ result: res, requestIndex }) => {
-                    const pos = positions[requestIndex % 4]!;
-                    addCanvasImage({
-                        id: res.id,
-                        base64: res.url,
-                        x: pos.x, y: pos.y, width: ww, height: wh,
-                        aspect: ww / wh,
-                        projectId: currentProjectId,
-                        prompt: prompt,
-                        parentId: selectedCanvasImageId,
-                        originalX: pos.x, originalY: pos.y,
-                        originalWidth: ww, originalHeight: wh,
-                        parentOffsetX: pos.x - selectedImg.x,
-                        parentOffsetY: pos.y - selectedImg.y,
-                    });
-
-                    addToHistory({
-                        id: res.id,
-                        url: res.url,
-                        type: 'image',
-                        prompt: prompt,
-                        timestamp: Date.now(),
-                        projectId: currentProjectId,
-                        origin: 'generated'
-                    });
-                });
-                
-                if (failedCount > 0) {
-                    setFailedVariationBatch({ source: { ...selectedImg }, prompt, mimeType, base64Data, projectId: currentProjectId, slots: failedSlots });
-                    toast.warning(`Generated ${successfulResults.length} variation${successfulResults.length === 1 ? '' : 's'}; ${failedCount} failed.`);
-                } else {
-                    setFailedVariationBatch(null);
-                    toast.success(`Generated ${successfulResults.length} variations!`);
-                }
-            } else {
-                setFailedVariationBatch({ source: { ...selectedImg }, prompt, mimeType, base64Data, projectId: currentProjectId, slots: failedSlots });
-                toast.error('All variation requests failed. Your source image is unchanged.');
-            }
-        } catch (e: unknown) {
-            logger.error(e instanceof Error ? e.message : String(e));
-            toast.error('Failed to generate variations.');
-        } finally {
-            setIsGenerating(false);
-        }
+        await generateCanvasVariations({
+            selectedCanvasImageId,
+            canvasImages,
+            currentProjectId,
+            addCanvasImage,
+            addToHistory,
+            setFailedVariationBatch,
+            setIsGenerating,
+            toast,
+        });
     };
 
     const handleRetryFailedVariations = async () => {
-        const batch = failedVariationBatch;
-        if (!batch || batch.projectId !== currentProjectId) {
-            toast.error('Failed variation batch belongs to a different project and cannot be retried here.');
-            return;
-        }
-        if (!canvasImages.some(image => image.id === batch.source.id)) {
-            toast.error('The original variation source is no longer on this canvas.');
-            return;
-        }
-        setIsGenerating(true);
-        try {
-            const retryNonce = `${Date.now()}-${crypto.randomUUID()}`;
-            const settled = await Promise.allSettled(batch.slots.map((slot) => ImageGeneration.generateImages({
-                prompt: batch.prompt, count: 1, sourceImages: [{ mimeType: batch.mimeType, data: batch.base64Data }],
-                seed: `${retryNonce}-${slot}`,
-            })));
-            const stillFailed: number[] = [];
-            const padding = 40;
-            const width = batch.source.width ?? 512;
-            const height = batch.source.height ?? 512;
-            const positions = [
-                { x: batch.source.x + width + padding, y: batch.source.y },
-                { x: batch.source.x + width + padding, y: batch.source.y + height + padding },
-                { x: batch.source.x, y: batch.source.y + height + padding },
-                { x: batch.source.x + width + padding + width + padding, y: batch.source.y },
-            ];
-            let recovered = 0;
-            settled.forEach((result, retryIndex) => {
-                const slot = batch.slots[retryIndex]!;
-                if (result.status !== 'fulfilled' || result.value.length === 0) {
-                    stillFailed.push(slot);
-                    return;
-                }
-                result.value.forEach(asset => {
-                    const position = positions[slot]!;
-                    addCanvasImage({ id: asset.id, base64: asset.url, x: position.x, y: position.y, width, height, aspect: width / height, projectId: currentProjectId, prompt: batch.prompt, parentId: batch.source.id, originalX: position.x, originalY: position.y, originalWidth: width, originalHeight: height, parentOffsetX: position.x - batch.source.x, parentOffsetY: position.y - batch.source.y });
-                    addToHistory({ id: asset.id, url: asset.url, type: 'image', prompt: batch.prompt, timestamp: Date.now(), projectId: currentProjectId, origin: 'generated' });
-                    recovered += 1;
-                });
-            });
-            setFailedVariationBatch(stillFailed.length ? { ...batch, slots: stillFailed } : null);
-            if (recovered > 0) toast.success(`Recovered ${recovered} failed variation${recovered === 1 ? '' : 's'}.`);
-            if (stillFailed.length) toast.warning(`${stillFailed.length} variation slot${stillFailed.length === 1 ? '' : 's'} still failed and can be retried.`);
-        } catch (error) {
-            logger.error('[InfiniteCanvas] Failed variation retry error:', error);
-            toast.error('Failed variations could not be retried. Your completed variants are safe.');
-        } finally {
-            setIsGenerating(false);
-        }
+        await retryFailedCanvasVariations({
+            failedVariationBatch,
+            canvasImages,
+            currentProjectId,
+            addCanvasImage,
+            addToHistory,
+            setFailedVariationBatch,
+            setIsGenerating,
+            toast,
+        });
     };
 
 
@@ -965,96 +516,17 @@ export default function InfiniteCanvas() {
     };
 
     const handleFlatten = async () => {
-        if (canvasImages.length <= 1) {
-            toast.success("Nothing to flatten");
-            return;
-        }
-
-        const unavailableLayer = canvasImages.find((img) => {
-            const image = imageCache.current.get(img.id);
-            return !image || !image.complete || image.naturalWidth <= 0;
+        await flattenInfiniteCanvas({
+            canvasImages,
+            imageCache,
+            currentProjectId,
+            addCanvasImage,
+            removeCanvasImage,
+            selectCanvasImage,
+            saveDesignVersion,
+            setFlattenRevision,
+            toast,
         });
-        if (unavailableLayer) {
-            toast.error(`Cannot flatten yet: layer ${unavailableLayer.id.slice(0, 8)} is still loading or unavailable.`);
-            return;
-        }
-
-        // A flatten replaces every source layer. Persist the exact pre-flatten
-        // document before the destructive state change so recovery survives a
-        // reload, unlike the short-lived in-component Undo control.
-        try {
-            const durable = await saveDesignVersion(`Before flatten — ${new Date().toLocaleString()}`);
-            if (!durable) {
-                // ISSUE-1395 (audit): the cloud revision failed (e.g. the
-                // full-res canvas state exceeds the Firestore document
-                // limit). Proceed with an honest warning — the in-session
-                // Undo still works, but reload recovery will not.
-                logger.warn('Pre-flatten revision was not persisted to the cloud.');
-                toast.warning('Pre-flatten revision could not be saved to the cloud — Undo works only until you leave this page.');
-            }
-        } catch (error) {
-            logger.error('Could not save a recoverable pre-flatten revision:', error);
-            toast.error('Flatten was not performed because its recovery revision could not be saved.');
-            return;
-        }
-
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        canvasImages.forEach(img => {
-            const w = img.width ?? 0;
-            const h = img.height ?? 0;
-            if (img.x < minX) minX = img.x;
-            if (img.y < minY) minY = img.y;
-            if (img.x + w > maxX) maxX = img.x + w;
-            if (img.y + h > maxY) maxY = img.y + h;
-        });
-
-        if (minX === Infinity) return;
-
-        const w = maxX - minX;
-        const h = maxY - minY;
-
-        const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = w;
-        tempCanvas.height = h;
-        const tCtx = tempCanvas.getContext('2d');
-        if (!tCtx) return;
-
-        // Ensure we draw in the right order (z-index is array order)
-        canvasImages.forEach(img => {
-            const image = imageCache.current.get(img.id);
-            if (image && image.complete && image.naturalWidth > 0) {
-                tCtx.drawImage(image, img.x - minX, img.y - minY, img.width ?? 0, img.height ?? 0);
-            }
-        });
-
-        let dataUrl: string;
-        try {
-            dataUrl = tempCanvas.toDataURL('image/png');
-        } catch (error: unknown) {
-            logger.error('Failed to flatten canvas:', error);
-            toast.error('Could not flatten layers. The original layers were preserved.');
-            return;
-        }
-        
-        // Create the replacement only after every source was rendered. Keep an
-        // in-memory revision so this destructive-looking action has an immediate undo.
-        const sourceRevision = canvasImages.map(image => ({ ...image }));
-        const newId = crypto.randomUUID();
-        canvasImages.forEach(img => removeCanvasImage(img.id));
-        addCanvasImage({
-            id: newId,
-            base64: dataUrl,
-            x: minX,
-            y: minY,
-            width: w,
-            height: h,
-            aspect: w / h,
-            projectId: currentProjectId,
-            prompt: "Flattened Canvas"
-        });
-        setFlattenRevision({ flattenedId: newId, sources: sourceRevision });
-        selectCanvasImage(newId);
-        toast.success("Layers flattened successfully. Undo is available until the next flatten.");
     };
 
     const handleUndoFlatten = () => {
@@ -1223,165 +695,16 @@ export default function InfiniteCanvas() {
     };
 
     const handleDrop = async (e: React.DragEvent) => {
-        e.preventDefault();
-        const state = useStore.getState();
-
-        // Handle file drop from OS
-        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-            const file = e.dataTransfer.files[0];
-            if (!file) return;
-            const rect = canvasRef.current?.getBoundingClientRect();
-            if (!rect) return;
-            addLocalImageFile(file, {
-                x: e.clientX - rect.left,
-                y: e.clientY - rect.top,
-                attachToParent: true,
-            });
-            return;
-        }
-
-        const creativePayload = readCreativeAssetDrag(e.dataTransfer);
-        const rawData = e.dataTransfer.getData('text/plain');
-        let id = creativePayload?.asset.id || rawData;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let droppedPayload: any = creativePayload?.asset || null;
-
-        if (!creativePayload) {
-            try {
-                const parsed = JSON.parse(rawData);
-                if (parsed && typeof parsed === 'object' && parsed.id) {
-                    id = parsed.id;
-                    droppedPayload = parsed;
-                }
-            } catch (_) {
-                // Keep original string if not valid JSON
-            }
-        }
-        
-        // Find in history, uploads, or file nodes
-        let historyItem = state.generatedHistory.find(h => h.id === id) || state.uploadedImages.find(u => u.id === id);
-        
-        if (!historyItem) {
-            const fileNode = state.fileNodes.find(f => f.id === id);
-            if (fileNode) {
-                const mime = fileNode.data?.mimeType || '';
-                historyItem = {
-                    id: fileNode.id,
-                    type: mime.startsWith('image') ? 'image' : mime.startsWith('video') ? 'video' : 'text',
-                    url: fileNode.data?.url || '',
-                    thumbnailUrl: fileNode.data?.url || '',
-                    prompt: fileNode.name,
-                    timestamp: fileNode.updatedAt || 0,
-                    projectId: fileNode.projectId || '',
-                    origin: 'uploaded'
-                } as HistoryItem;
-            }
-        }
-
-        // If still not found and we have dropped JSON payload, reconstruct it
-        if (!historyItem && droppedPayload && droppedPayload.url) {
-            historyItem = {
-                id: droppedPayload.id,
-                url: droppedPayload.url,
-                type: droppedPayload.type || 'image',
-                prompt: droppedPayload.prompt || 'Clipboard Asset',
-                timestamp: Date.now(),
-                projectId: currentProjectId,
-                origin: 'generated'
-            } as HistoryItem;
-        }
-
-        if (historyItem && (historyItem.type === 'image' || historyItem.type === 'video')) { // Allow videos as static frames for now
-            const rect = canvasRef.current!.getBoundingClientRect();
-            const mx = e.clientX - rect.left;
-            const my = e.clientY - rect.top;
-
-            const scale = scaleRef.current;
-            const offset = offsetRef.current;
-
-            const wx = (mx - offset.x) / scale;
-            const wy = (my - offset.y) / scale;
-
-            // ISSUE-1395 (audit): a video drop used to feed the mp4 URL into
-            // an HTMLImageElement — always onerror. Use the thumbnail when
-            // present; otherwise fail with an honest message.
-            const dropSource = historyItem.type === 'video'
-                ? (historyItem.thumbnailUrl || '')
-                : historyItem.url;
-            if (!dropSource) {
-                toast.error('This video has no thumbnail — extract a frame first, then drop that image.');
-                return;
-            }
-
-            try {
-                let dataUrl = dropSource;
-                
-                // If it's a remote URL, fetch and convert to Data URL to prevent canvas tainting
-                if (dataUrl.startsWith('http')) {
-                    const { base64, mimeType } = await fetchAsBase64(dataUrl);
-                    dataUrl = `data:${mimeType};base64,${base64}`;
-                }
-                if (dataUrl.startsWith('gs://')) {
-                    const resolved = await resolveStorageUrl(dataUrl);
-                    if (!resolved.startsWith('gs://')) {
-                        const { base64, mimeType } = await fetchAsBase64(resolved);
-                        dataUrl = `data:${mimeType};base64,${base64}`;
-                    }
-                }
-
-                const img = new window.Image(); // Explicit window.Image to avoid conflict if imported
-                if (dataUrl.startsWith('data:')) {
-                    img.removeAttribute('crossOrigin');
-                } else {
-                    img.crossOrigin = 'anonymous';
-                }
-                img.onload = () => {
-                    const aspect = img.width / img.height;
-                    const newId = crypto.randomUUID();
-                    
-                    // If dropped on another image, set it as parent
-                    let parentId: string | undefined = undefined;
-                    let parentOffsetX: number | undefined = undefined;
-                    let parentOffsetY: number | undefined = undefined;
-                    
-                    for (let i = canvasImages.length - 1; i >= 0; i--) {
-                        const cImg = canvasImages[i]!;
-                        const w = cImg.width ?? 0;
-                        const h = cImg.height ?? 0;
-                        if (wx >= cImg.x && wx <= cImg.x + w && wy >= cImg.y && wy <= cImg.y + h) {
-                            parentId = cImg.id;
-                            parentOffsetX = (wx - 150) - cImg.x;
-                            parentOffsetY = (wy - (150 / aspect)) - cImg.y;
-                            break;
-                        }
-                    }
-                    
-                    addCanvasImage({
-                        id: newId,
-                        base64: dataUrl,
-                        x: wx - 150, y: wy - (150 / aspect),
-                        width: 300, height: 300 / aspect,
-                        aspect,
-                        projectId: currentProjectId,
-                        parentId,
-                        originalX: wx - 150,
-                        originalY: wy - (150 / aspect),
-                        originalWidth: 300,
-                        originalHeight: 300 / aspect,
-                        parentOffsetX,
-                        parentOffsetY
-                    });
-                };
-                img.onerror = () => {
-                    toast.error("Failed to load dropped image. The format may be unsupported.");
-                    logger.error("Failed to load dropped image from URL:", dataUrl.substring(0, 50) + "...");
-                };
-                img.src = dataUrl;
-            } catch (err) {
-                toast.error("Failed to fetch image. It may not support cross-origin requests.");
-                logger.error("Drop image error:", err);
-            }
-        }
+        await dropOntoInfiniteCanvas(e, {
+            canvasRef,
+            scaleRef,
+            offsetRef,
+            canvasImages,
+            currentProjectId,
+            addCanvasImage,
+            addLocalImageFile,
+            toast,
+        });
     };
 
     const handleDoubleClick = (e: React.MouseEvent) => {

@@ -14,14 +14,15 @@ import { VideoGeneration } from "@/services/video/VideoGenerationService";
 import { WhiskService } from "@/services/WhiskService";
 import { httpsCallable } from 'firebase/functions';
 import { auth, functions } from '@/services/firebase';
-import { saveBlenderRender } from '@/services/blender/BlenderRenderAssetService';
 import { materializeVideoFrameForHandoff } from '@/services/creative/CreativeMediaHandoffService';
 import { creativeAssetPayloadToHistoryItem, readCreativeAssetDrag, writeCreativeAssetDrag } from '@/services/creative/CreativeAssetDragService';
-import { Clapperboard, Scissors, Shuffle, ChevronDown, ChevronUp, Hash, Music, Trash2, Layers, Send, Settings, Box } from 'lucide-react';
+import { Scissors, ChevronDown, ChevronUp, Music, Trash2, Send } from 'lucide-react';
 import { ErrorBoundary } from '@/core/components/ErrorBoundary';
-import { StoryboardTimeline } from '@/modules/creative/video/components/StoryboardTimeline';
+import { StoryboardSyncView } from '@/modules/creative/video/components/StoryboardSyncView';
 import { SessionIngestionPanel } from '@/modules/creative/video/components/SessionIngestionPanel';
-import { BlenderVideoPanel } from '@/modules/creative/video/components/BlenderVideoPanel';
+import { BlenderStudioView } from '@/modules/creative/video/components/BlenderStudioView';
+import { VideoModeSwitcher } from '@/modules/creative/video/components/VideoModeSwitcher';
+import { VideoTechnicalSettings } from '@/modules/creative/video/components/VideoTechnicalSettings';
 
 import { IntelligencePromptInput } from '@/modules/creative/components/veo/IntelligencePromptInput';
 import { DailiesStrip } from '@/modules/creative/video/components/DailiesStrip';
@@ -115,17 +116,7 @@ export default function VideoWorkflow() {
     // Director State
     const [activeVideo, setActiveVideo] = useState<HistoryItem | null>(null);
     const [sourceJobId, setSourceJobId] = useState<string | null>(null);
-    const [showSettings, setShowSettings] = useState(false);
 
-    const randomizeSeed = useCallback(() => {
-        const rand = () => {
-            const randValues = new Uint32Array(1);
-            crypto.getRandomValues(randValues);
-            return (randValues[0] ?? 0) / 4294967295;
-        };
-        const newSeed = Math.floor(rand() * 2147483647).toString();
-        setStudioControls({ seed: newSeed });
-    }, [setStudioControls]);
 
     // Stable handler for drag start
     const handleDragStart = React.useCallback((e: React.DragEvent, item: HistoryItem) => {
@@ -856,74 +847,7 @@ export default function VideoWorkflow() {
                 </div>
 
                 {/* Video Production Mode Switcher — persistent labeled segmented pill */}
-                <div
-                    className="absolute top-3 left-1/2 -translate-x-1/2 z-40 flex items-center gap-0.5 bg-black/80 border border-white/20 rounded-full p-1 shadow-2xl backdrop-blur-xl"
-                    data-testid="video-mode-switcher"
-                    role="tablist"
-                    aria-label="Video production mode"
-                >
-                    <button
-                        role="tab"
-                        aria-selected={viewMode === 'director'}
-                        onClick={() => setViewMode('director')}
-                        className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all ${
-                            viewMode === 'director'
-                                ? 'bg-white/20 text-white shadow-sm ring-1 ring-white/20'
-                                : 'text-gray-300 hover:text-white hover:bg-white/10'
-                        }`}
-                        title="Director — generate &amp; preview video (⌘E to toggle)"
-                        data-testid="video-mode-director"
-                    >
-                        <Clapperboard size={13} className={viewMode === 'director' ? 'text-green-400' : 'text-gray-400'} />
-                        <span>Director</span>
-                    </button>
-                    <button
-                        role="tab"
-                        aria-selected={viewMode === 'editor'}
-                        onClick={() => setViewMode('editor')}
-                        className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all ${
-                            viewMode === 'editor'
-                                ? 'bg-white/20 text-white shadow-sm ring-1 ring-white/20'
-                                : 'text-gray-300 hover:text-white hover:bg-white/10'
-                        }`}
-                        title="Timeline Editor — cut, trim &amp; arrange clips (⌘E to toggle)"
-                        data-testid="video-mode-editor"
-                    >
-                        <Scissors size={13} className={viewMode === 'editor' ? 'text-blue-400' : 'text-gray-400'} />
-                        <span>Timeline Editor</span>
-                        <kbd className="hidden md:inline-block ml-0.5 px-1 py-0.2 text-[9px] font-mono rounded bg-white/10 text-gray-400 border border-white/10">⌘E</kbd>
-                    </button>
-                    <button
-                        role="tab"
-                        aria-selected={viewMode === 'storyboard'}
-                        onClick={() => setViewMode('storyboard')}
-                        className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all ${
-                            viewMode === 'storyboard'
-                                ? 'bg-white/20 text-white shadow-sm ring-1 ring-white/20'
-                                : 'text-gray-300 hover:text-white hover:bg-white/10'
-                        }`}
-                        title="Storyboard — plan &amp; sequence your shots"
-                        data-testid="video-mode-storyboard"
-                    >
-                        <Layers size={13} className={viewMode === 'storyboard' ? 'text-indigo-400' : 'text-gray-400'} />
-                        <span>Storyboard</span>
-                    </button>
-                    <button
-                        role="tab"
-                        aria-selected={viewMode === '3d'}
-                        onClick={() => setViewMode('3d')}
-                        className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all ${
-                            viewMode === '3d'
-                                ? 'bg-cyan-500/20 text-cyan-300 shadow-sm ring-1 ring-cyan-500/30'
-                                : 'text-gray-300 hover:text-white hover:bg-white/10'
-                        }`}
-                        title="3D Blender — render 3D music videos, audio tunnels & turntables"
-                        data-testid="video-mode-3d"
-                    >
-                        <Box size={13} className={viewMode === '3d' ? 'text-cyan-400' : 'text-gray-400'} />
-                        <span>3D Blender</span>
-                    </button>
-                </div>
+                <VideoModeSwitcher viewMode={viewMode} setViewMode={setViewMode} />
 
                 {/* Session Ingestion (keep in top-left, separate from mode pill) */}
                 <div className="absolute left-4 top-3 z-40" data-testid="video-mode-actions">
@@ -935,101 +859,12 @@ export default function VideoWorkflow() {
                 </div>
 
                 {/* Technical Settings Panel (Collapsible, Bottom-Right) */}
-                <div
-                    className={`absolute right-3 top-3 z-30 ${
-                        workspaceMode === 'focused'
-                            ? 'w-[min(18rem,calc(100%-4.5rem))]'
-                            : 'w-72'
-                    }`}
-                    data-testid="video-technical-settings"
-                >
-                    <button
-                        onClick={() => setShowSettings(s => !s)}
-                        data-testid="toggle-settings-btn"
-                        className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-gray-400 hover:text-white hover:bg-white/10 transition-all text-[10px] font-bold uppercase tracking-wider mb-1 ml-auto"
-                        aria-label="Toggle Technical Settings"
-                        aria-expanded={showSettings}
-                    >
-                        <Settings size={12} />
-                        Settings
-                        {showSettings ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
-                    </button>
-
-                    {showSettings && (
-                        <div className="glass max-h-[min(30rem,calc(100vh-8rem))] overflow-y-auto rounded-xl p-4 space-y-3 border border-white/10 shadow-2xl shadow-black/60 animate-in fade-in slide-in-from-top-2 duration-200">
-                            {/* Seed Control */}
-                            <div className="space-y-1.5">
-                                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
-                                    <Hash size={10} className="text-blue-400" />
-                                    Seed (Reproducibility)
-                                </label>
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        pattern="[0-9]*"
-                                        value={studioControls.seed || ''}
-                                        onChange={(e) => {
-                                            const val = e.target.value.replace(/[^0-9]/g, '');
-                                            setStudioControls({ seed: val });
-                                        }}
-                                        placeholder="Random"
-                                        data-testid="seed-input"
-                                        aria-label="Seed value for reproducible generation"
-                                        className="flex-1 bg-black/40 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/30 outline-none font-mono transition-all"
-                                    />
-                                    <button
-                                        onClick={randomizeSeed}
-                                        data-testid="randomize-seed-btn"
-                                        title="Generate random seed"
-                                        aria-label="Generate random seed"
-                                        className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/20 hover:text-blue-300 transition-all"
-                                    >
-                                        <Shuffle size={14} />
-                                    </button>
-                                    {studioControls.seed && (
-                                        <button
-                                            onClick={() => setStudioControls({ seed: '' })}
-                                            data-testid="clear-seed-btn"
-                                            title="Clear seed (use random)"
-                                            aria-label="Clear seed"
-                                            className="p-2 rounded-lg bg-white/5 border border-white/10 text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
-                                        >
-                                            ×
-                                        </button>
-                                    )}
-                                </div>
-                                <p className="text-[9px] text-gray-600 leading-snug">
-                                    {studioControls.seed
-                                        ? `Seed: ${studioControls.seed} — Same prompt + seed = same output`
-                                        : 'Empty = random seed each generation'
-                                    }
-                                </p>
-                            </div>
-
-                            {/* Last used seed from active video */}
-                            {activeVideo?.meta && (() => {
-                                try {
-                                    const meta = JSON.parse(activeVideo.meta);
-                                    const usedSeed = meta?.seed;
-                                    if (usedSeed) {
-                                        return (
-                                            <button
-                                                onClick={() => setStudioControls({ seed: String(usedSeed) })}
-                                                data-testid="reuse-seed-btn"
-                                                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-green-500/5 border border-green-500/20 text-green-400 hover:bg-green-500/10 transition-all text-[10px] font-bold"
-                                            >
-                                                <Hash size={10} />
-                                                Reuse seed from selected: {usedSeed}
-                                            </button>
-                                        );
-                                    }
-                                } catch { /* ignore */ }
-                                return null;
-                            })()}
-                        </div>
-                    )}
-                </div>
+                <VideoTechnicalSettings
+                    focused={workspaceMode === 'focused'}
+                    studioControls={studioControls}
+                    setStudioControls={setStudioControls}
+                    activeVideoMeta={activeVideo?.meta}
+                />
 
                 {/* Dailies Strip (Bottom Overlay) */}
                 <DailiesStrip
@@ -1127,77 +962,22 @@ export default function VideoWorkflow() {
                 </div>
             )}
             {/* Storyboard Sync Container */}
-            {viewMode === 'storyboard' && (
-                <div className="absolute inset-0 z-50 bg-background flex flex-col">
-                    <div className="flex justify-between items-center p-4 border-b border-white/5 bg-[#0e1117]/40 shrink-0">
-                        <div className="flex items-center gap-2">
-                            <button
-                                onClick={() => setViewMode('director')}
-                                className="p-2 hover:bg-white/5 rounded-lg text-gray-400 hover:text-white transition-colors"
-                                title="Back to Director View"
-                            >
-                                <ChevronDown size={20} className="rotate-90" />
-                            </button>
-                            <h2 className="text-white font-bold uppercase tracking-wider text-xs flex items-center gap-2">
-                                <Layers size={14} className="text-green-400 animate-pulse" />
-                                Audio-Storyboard Sync Workspace
-                            </h2>
-                        </div>
-                    </div>
-                    <div className="flex-1 min-h-0">
-                        <ErrorBoundary fallback={<div className="p-6 text-red-500">Storyboard Sync Error</div>}>
-                            <StoryboardTimeline />
-                        </ErrorBoundary>
-                    </div>
-                </div>
-            )}
+            {viewMode === 'storyboard' && <StoryboardSyncView onBack={() => setViewMode('director')} />}
             {/* 3D Blender Video Studio */}
             {viewMode === '3d' && (
-                <div
-                    id="blender-panel"
-                    role="tabpanel"
-                    aria-label="3D Blender Studio"
-                    className="absolute inset-0 z-50 bg-background flex flex-col overflow-y-auto"
-                >
-                    <div className="flex justify-between items-center p-4 border-b border-white/5 bg-[#0e1117]/40 shrink-0">
-                        <div className="flex items-center gap-2">
-                            <button
-                                onClick={() => setViewMode('director')}
-                                className="p-2 hover:bg-white/5 rounded-lg text-gray-400 hover:text-white transition-colors"
-                                title="Back to Director View"
-                            >
-                                <ChevronDown size={20} className="rotate-90" />
-                            </button>
-                            <h2 className="text-white font-bold uppercase tracking-wider text-xs flex items-center gap-2">
-                                <Box size={14} className="text-cyan-400" />
-                                3D Blender Music Video Studio
-                            </h2>
-                        </div>
-                    </div>
-                    <div className="flex-1 p-6 max-w-5xl mx-auto w-full">
-                        <ErrorBoundary fallback={<div className="p-6 text-red-500">3D Blender Studio Error</div>}>
-                            <BlenderVideoPanel
-                                currentAudioPath={inputAudio || storyboardProject?.audioUrl || ''}
-                                currentCoverArtPath=""
-                                artistName={userProfile?.displayName || 'Artist'}
-                                trackTitle={storyboardProject?.name || userProfile?.brandKit?.releaseDetails?.title || 'Track'}
-                                bpm={storyboardProject?.bpm && storyboardProject.bpm > 0 ? storyboardProject.bpm : 120}
-                                bpmSource={storyboardProject?.bpm && storyboardProject.bpm > 0 ? 'measured' : 'estimated'}
-                                pendingSaveKey={blenderOwnerUid && currentProjectId ? JSON.stringify([blenderOwnerUid, currentProjectId, currentOrganizationId || 'org-default']) : undefined}
-                                onRenderComplete={async (outPath) => {
-                                    if (!blenderOwnerUid || !currentProjectId) throw new Error('Open a signed-in project before saving this video.');
-                                    const item = await saveBlenderRender(outPath, {
-                                        ownerUid: blenderOwnerUid, projectId: currentProjectId,
-                                        organizationId: currentOrganizationId || 'org-default',
-                                    });
-                                    setActiveVideo(item);
-                                    toast.success('3D video saved to your project.');
-                                    return item.url;
-                                }}
-                            />
-                        </ErrorBoundary>
-                    </div>
-                </div>
+                <BlenderStudioView
+                    onBack={() => setViewMode('director')}
+                    inputAudio={inputAudio}
+                    storyboardProject={storyboardProject}
+                    userProfile={userProfile}
+                    ownerUid={blenderOwnerUid}
+                    projectId={currentProjectId}
+                    organizationId={currentOrganizationId}
+                    onSaved={(item) => {
+                        setActiveVideo(item);
+                        toast.success('3D video saved to your project.');
+                    }}
+                />
             )}
         </div>
     );

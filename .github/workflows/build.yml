@@ -88,11 +88,8 @@ jobs:
       uses: actions/setup-node@v5
       with:
         node-version: '24.x'
-        cache: 'npm'
-        cache-dependency-path: '**/package-lock.json'
 
-    - name: Install dependencies
-      run: npm ci --prefer-offline --no-audit --no-fund
+    - uses: ./.github/actions/node-deps
 
     - name: Lint
       run: npm run lint
@@ -100,6 +97,8 @@ jobs:
     - name: Frontend API boundary guard
       run: npm run security:frontend-api-boundary
 
+  # Typecheck, then the canonical music unit tests (seconds; a job of their own
+  # spent a minute restoring dependencies and held one of the runners).
   typecheck:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -114,36 +113,13 @@ jobs:
       uses: actions/setup-node@v5
       with:
         node-version: '24.x'
-        cache: 'npm'
-        cache-dependency-path: '**/package-lock.json'
 
-    - name: Install dependencies
-      run: npm ci --prefer-offline --no-audit --no-fund
+    - uses: ./.github/actions/node-deps
 
     - name: Typecheck
       run: npm run typecheck
       env:
         NODE_OPTIONS: "--max-old-space-size=4096"
-
-  unit-tests:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-    - uses: actions/checkout@v5
-
-    - name: Use Node.js
-      uses: actions/setup-node@v5
-      with:
-        node-version: '24.x'
-        cache: 'npm'
-        cache-dependency-path: '**/package-lock.json'
-
-    - name: Install dependencies
-      run: npm ci --prefer-offline --no-audit --no-fund
 
     - name: Canonical music unit tests
       run: npx vitest run packages/shared/src/schemas/musicEntity.test.ts packages/shared/src/schemas/musicEntityCompatibility.test.ts packages/shared/src/schemas/musicRelationship.test.ts packages/shared/src/distribution/ddexStandardsRegistry.test.ts packages/shared/src/distribution/ecmContracts.test.ts
@@ -160,23 +136,32 @@ jobs:
       # Structural E2E requests are intercepted by the test fixture; Firebase
       # still needs a non-empty project ID to construct valid document paths.
       VITE_FIREBASE_PROJECT_ID: mock-project
+      # playwright.config.ts adds a JSON reporter writing here; uploaded below so
+      # e2e/shard-durations.json can be refreshed from CI's own timings.
+      E2E_TIMINGS_JSON: e2e-timings/shard-${{ matrix.shard }}.json
+    # Sixteen shards, two Playwright workers each. Each shard spends about a minute
+    # restoring dependencies: free on GitHub-hosted runners while the repository is
+    # public, billed per minute on a private repository or a paid CI_RUNNER.
+    # scripts/e2e-shard.mjs gives each shard spec files by recorded run time
+    # (e2e/shard-durations.json), simulating Playwright's in-order hand-out to the
+    # two workers so no long scenario starts late.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '24.x'
-          cache: npm
-          cache-dependency-path: '**/package-lock.json'
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - name: Build shared packages
-        run: npx tsc -b packages/shared packages/video-compiler
-      - name: Cache Playwright browsers
+      - uses: ./.github/actions/node-deps
+        with:
+          # The dev server reads @indii/shared and @indii/video-compiler from source.
+          build-shared: 'false'
+      # main's pipeline (deploy.yml, e2e-staging) saves this cache.
+      - name: Restore Playwright browsers
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ hashFiles('**/package-lock.json') }}
@@ -184,7 +169,22 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
       - name: Run local Playwright structural tests
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: |
+          mapfile -t files < <(node scripts/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }} 2)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "No spec files assigned to this shard."
+            exit 0
+          fi
+          printf 'Spec files in this shard:\n'; printf '  %s\n' "${files[@]}"
+          npm run test:e2e -- --workers=2 "${files[@]}"
+      - name: Upload e2e timings
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-timings-${{ matrix.shard }}
+          path: e2e-timings/
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -192,8 +192,11 @@ jobs:
           path: playwright-report/
           retention-days: 2
 
+  # Runs alongside lint, typecheck and tests rather than after them: ci-gate
+  # still requires every job, so nothing merges unless all of them pass.
   build:
-    needs: [lint-and-format, typecheck, unit-tests, setup-matrix]
+    needs: [changes, setup-matrix]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -204,25 +207,24 @@ jobs:
     steps:
     - uses: actions/checkout@v5
 
+    # The system packages are needed only by the electron-builder step below, so
+    # they install in the background while dependencies restore and the app builds.
+    - name: Start installing system dependencies (Linux)
+      if: runner.os == 'Linux'
+      run: |
+        (
+          sudo apt-get update &&
+          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libgbm1 libpangocairo-1.0-0 libxss1 libgtk-3-0 libsecret-1-dev &&
+          { sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2; }
+          echo $? > "$RUNNER_TEMP/apt.status"
+        ) > "$RUNNER_TEMP/apt.log" 2>&1 &
+
     - name: Use Node.js
       uses: actions/setup-node@v5
       with:
         node-version: '24.x'
-        cache: 'npm'
-        cache-dependency-path: '**/package-lock.json'
 
-    - name: Install system dependencies (Linux)
-      if: runner.os == 'Linux'
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libgbm1 libpangocairo-1.0-0 libxss1 libgtk-3-0 libsecret-1-dev
-        sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2
-
-    - name: Install dependencies
-      run: npm ci
-
-    - name: Build shared package
-      run: npx tsc -b packages/shared
+    - uses: ./.github/actions/node-deps
 
     # Item 376: Windows code signing — inject WINDOWS_CERTIFICATE secret for NSIS installer
     - name: Decode Windows certificate
@@ -236,15 +238,6 @@ jobs:
         [System.IO.File]::WriteAllBytes("win_cert.pfx", $certBytes)
         Import-PfxCertificate -FilePath win_cert.pfx -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText)
         Remove-Item win_cert.pfx -Force
-
-    - name: Restore frontend build caches
-      uses: actions/cache@v4
-      with:
-        path: |
-          node_modules/.vite
-          packages/*/node_modules/.vite
-          packages/*/.next/cache
-        key: frontend-build-node24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/package-lock.json') }}
 
     - name: Build Electron App
       run: npm run build
@@ -276,6 +269,14 @@ jobs:
         VITE_DDEX_DPID_SPOTIFY: ${{ secrets.VITE_DDEX_DPID_SPOTIFY }}
         PRINTFUL_API_KEY: ${{ secrets.PRINTFUL_API_KEY }}
 
+    - name: Finish installing system dependencies (Linux)
+      if: runner.os == 'Linux'
+      timeout-minutes: 5
+      run: |
+        until [[ -f "$RUNNER_TEMP/apt.status" ]]; do sleep 1; done
+        cat "$RUNNER_TEMP/apt.log"
+        exit "$(cat "$RUNNER_TEMP/apt.status")"
+
     - name: Verify unsigned Linux package resources
       if: runner.os == 'Linux'
       run: npx electron-builder --dir --linux --publish never
@@ -301,7 +302,10 @@ jobs:
       env:
         CSC_IDENTITY_AUTO_DISCOVERY: false
 
+    # About 210 MB that no job or person downloads on a pull request (21 s of
+    # upload); kept for pushes and manual runs.
     - name: Upload Artifacts
+      if: github.event_name != 'pull_request'
       uses: actions/upload-artifact@v4
       with:
         name: release-${{ matrix.os }}
@@ -324,7 +328,7 @@ jobs:
   # docs-only pull request, red when any job failed or was cancelled.
   ci-gate:
     if: always()
-    needs: [changes, setup-matrix, lint-and-format, typecheck, unit-tests, e2e-and-integration, build]
+    needs: [changes, setup-matrix, lint-and-format, typecheck, e2e-and-integration, build]
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:

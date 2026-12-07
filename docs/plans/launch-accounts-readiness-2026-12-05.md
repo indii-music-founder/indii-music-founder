@@ -25,7 +25,7 @@ Every launch account is either one of these or depends on them. Work top to bott
 | 3 | **Stripe** (Checkout, Billing, Connect Express) | Subscriptions, credit packs, marketplace, licensing, founder seats, POD, collaborator payouts (PR #1122) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ESCROW_WEBHOOK_SECRET` | (a) **Test-mode run first** (plan §8: still last). (b) Activate the live account: business details, bank, tax ID. (c) **Connect platform profile**: Express, US, separate charges and transfers. Set branding and the support email. (d) Add a live webhook endpoint for `stripeWebhook` with the events the handler routes, then store the live `whsec_`. (e) Swap to live keys in Secret Manager only after (a). (f) Turn on Radar rules for card testing. | No subscription; per-transaction fees |
 | 4 | **Resend** (transactional email from `onboarding@indii.music` and `founder@indii.music`) | Onboarding, founder notes, marketing callables, Inngest jobs (`email/sendEmail.ts`, `lib/notify.ts`) | `RESEND_API_KEY`, optional `RESEND_FROM_EMAIL` | (a) **Verify the `indii.music` domain** in Resend with SPF, DKIM and a DMARC policy at the DNS host. (b) The free plan is reported at 100 emails/day and 3,000/month. One founder-wave send would hit that, so **move to Pro before any invite wave**. (c) Set up a bounce/complaint webhook, or at least watch the dashboard. Firebase Auth's own emails (verify, reset) do not go through Resend. | Pro |
 | 5 | **Arcjet** (bot, rate and abuse shield on every callable, `mode: LIVE`) | `protectAuthenticatedApiRequest`; without a key, calls return 503 | `ARCJET_KEY` | Confirm the production key's plan covers launch traffic. Every callable makes at least one Arcjet decision per request (`docs/ARCJET_PROTECTION_MATRIX.md`: 236 guarded triggers). Check the request quota in the Arcjet dashboard. | Paid tier sized to traffic |
-| 6 | **Sentry** (`@sentry/react`, replay) | Production error reporting | `VITE_SENTRY_DSN` (build), `SENTRY_AUTH_TOKEN/ORG/PROJECT` (source maps) | **ISSUE-1784:** the production build never received `VITE_SENTRY_DSN`, so `initSentry()` skipped and production reported nothing. Source maps were uploaded with no events to match. This branch adds the env line to `deploy.yml`. **Add the `VITE_SENTRY_DSN` GitHub secret.** Settings to know: replay samples 10% of sessions and 100% of error sessions, `sendDefaultPii: true`, and capture is consent-gated. Pick a plan that fits replay volume, or lower `replaysSessionSampleRate`. | Team, or free with replay off |
+| 6 | **Sentry** (`@sentry/react`, replay) | Production error reporting | `VITE_SENTRY_DSN` (build), `SENTRY_AUTH_TOKEN/ORG/PROJECT` (source maps) | **ISSUE-1784:** the production build never received `VITE_SENTRY_DSN`, so `initSentry()` skipped and production reported nothing. Source maps were uploaded with no events to match. The env line is in `deploy.yml` (#1123), and the `VITE_SENTRY_DSN` GitHub secret already existed (set 2026-05-31), so production builds carry the DSN since 2026-12-06. **Check that a test error reaches the Sentry dashboard.** Settings to know: replay samples 10% of sessions and 100% of error sessions, `sendDefaultPii: true`, and capture is consent-gated. Pick a plan that fits replay volume, or lower `replaysSessionSampleRate`. | Team, or free with replay off |
 | 7 | **Domain `indii.music`** and its mailboxes | Landing, app, auth domain, email senders, `support@indii.music` in DDEX headers | DNS | Confirm auto-renew and registrar lock. Confirm the `support@`, `onboarding@` and `founder@` mailboxes or aliases exist and are read. | n/a |
 
 ## 2. Feature-dependent: needed only if that feature is on at launch
@@ -103,12 +103,12 @@ The secret-scanning policy holds (no true secrets found), but this is a disclosu
 1. **Today, no code:**
    - billing budgets (1b);
    - reCAPTCHA admin domain (2a);
-   - add the `VITE_SENTRY_DSN` secret (6);
+   - confirm a production test error reaches Sentry (6);
    - Resend domain verification (4a);
-   - Apple and Microsoft enrollment (both take days, so start now).
+   - Apple and Microsoft enrollment (both take days, so start now);
+   - **Arcjet subscription (5):** move the production key to a paid plan sized to launch traffic. The owner asked on 2026-12-06 for this within days.
 2. **Before any invite wave:**
    - Resend Pro (4b);
-   - Arcjet plan check (5);
    - submit the social OAuth app reviews (§2).
 3. **Stripe:**
    - test-mode run with genuine test users (covers PR #1122 funding);
@@ -130,3 +130,7 @@ The secret-scanning policy holds (no true secrets found), but this is a disclosu
   - Inventory written from repository evidence only. No dashboard was checked.
   - ISSUE-1784 (Sentry DSN missing from the production build) is opened. The `deploy.yml` env line is added on `claude/launch-accounts-readiness`, but the secret is not yet set.
   - Every account plan and secret value is **unverified** until someone with the dashboards fills in this section.
+- **2026-12-06:**
+  - Owner decision: set up the Arcjet subscription in the next few days. It moved from "before any invite wave" to step 1 of §5. To do: choose the plan in the Arcjet dashboard against the request quota (one decision per callable request, 236 guarded triggers), and confirm that the production `ARCJET_KEY` in Secret Manager belongs to that account.
+  - Arcjet added to `compliance/vendors/vendor-inventory.md` as Tier 1 (callables return 503 without it). Its security review is pending: request Arcjet's SOC 2 report or security documentation when buying the plan.
+  - Sentry (6): the `VITE_SENTRY_DSN` secret was not missing. It has existed since 2026-05-31; only the `deploy.yml` line was, and #1123 added it. The 2026-12-06 13:01 UTC production deploy log shows the build received it (masked) and ran the source-map upload. Still to check: a test error appears in the dashboard.
