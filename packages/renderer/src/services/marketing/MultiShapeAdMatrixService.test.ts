@@ -110,6 +110,29 @@ describe('MultiShapeAdMatrixService', () => {
         }
     });
 
+    it('passes the execution budget to the autorater so its client model calls are charged (ISSUE-1830 M3)', async () => {
+        mockEvaluateWithAutoRedo.mockImplementation(async (input: { variantId: string; shape: string; durationSeconds: number }) => ({
+            variantId: input.variantId, shape: input.shape, durationSeconds: input.durationSeconds,
+            approved: false, discardedForRegression: false, attemptsUsed: 0, bestScore: null, brandQc: null, appliedPatches: [], history: [],
+        }));
+        const budget = { remaining: 1000 };
+        await MultiShapeAdMatrixService.generateAndScoreMatrix({
+            campaignId: 'camp_budget_autorater',
+            title: 'Neon Highway',
+            brandOrArtistName: 'Nova',
+            hookHeadline: 'Out midnight everywhere',
+            ctaText: 'Stream now',
+            verticalFootageUrl: 'https://storage.googleapis.com/b/v.mp4',
+            shapes: ['9:16'],
+            durations: [15],
+        }, {
+            admission: { budget, checkpoint: async () => {} } as never,
+            previewExtractor: { extractKeyframes: async () => ['data:image/jpeg;base64,AAAA'] } as never,
+        });
+        expect(mockEvaluateWithAutoRedo).toHaveBeenCalledTimes(1);
+        expect(mockEvaluateWithAutoRedo.mock.calls[0]?.[0]?.tokenBudget).toBe(budget);
+    });
+
     it('fans out all 4 shapes in parallel and separates >= 9.0 approved cuts from held-back cuts', async () => {
         mockEvaluateWithAutoRedo.mockImplementation(async (input: { variantId: string; shape: string; durationSeconds: number }) => ({
             variantId: input.variantId,

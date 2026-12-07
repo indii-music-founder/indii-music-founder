@@ -3,6 +3,11 @@ import { INTELLIGENCE_MODELS } from '@/core/config/intelligence-models';
 import { logger } from '@/utils/logger';
 import type { JSONSchemaObject } from '@/services/agent/instruments/InstrumentTypes';
 import type { CreativeBrandKit } from '@/services/agent/governance/creativeBrandKit';
+import type { ExecutionTokenBudget } from '@/services/agent/governance/ExecutionTokenBudget';
+import { runBudgetedModelCall } from '@/services/agent/governance/ModelCallBudget';
+
+/** Projected output for one brand verdict (approved flag plus a short reason). */
+const VISION_CHECK_OUTPUT_TOKENS = 512;
 
 export { toCreativeBrandKit } from '@/services/agent/governance/creativeBrandKit';
 export type { CreativeBrandKit } from '@/services/agent/governance/creativeBrandKit';
@@ -81,6 +86,7 @@ export async function runCreativeVisionCheck(
     base64Image: string,
     brandKit: CreativeBrandKit,
     mimeType: string = 'image/jpeg',
+    tokenBudget?: ExecutionTokenBudget,
 ): Promise<VisionCheckResult> {
     if (!base64Image) {
         return { approved: false, reason: 'No image was supplied for brand review.' };
@@ -109,13 +115,20 @@ export async function runCreativeVisionCheck(
             { inlineData: { data: base64Data, mimeType } },
         ];
 
-        const result = await AutonomousIntelligence.generateStructuredData<VisionCheckResult>(
-            parts,
-            RESULT_SCHEMA as unknown as Record<string, unknown>,
-            undefined,
-            undefined,
-            QC_MODEL,
+        // Inside an agent run the vision call draws on the run's token allowance.
+        const call = await runBudgetedModelCall(tokenBudget, parts, VISION_CHECK_OUTPUT_TOKENS, () =>
+            AutonomousIntelligence.generateStructuredData<VisionCheckResult>(
+                parts,
+                RESULT_SCHEMA as unknown as Record<string, unknown>,
+                undefined,
+                undefined,
+                QC_MODEL,
+            ),
         );
+        if (!call.admitted) {
+            return { approved: false, reason: "This run's token allowance cannot cover the brand review, so the creative was held back." };
+        }
+        const result = call.value;
 
         // Structured output is schema-constrained but not schema-guaranteed;
         // a partial object must not read as an approval.

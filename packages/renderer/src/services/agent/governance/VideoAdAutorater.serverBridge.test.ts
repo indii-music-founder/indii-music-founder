@@ -135,3 +135,37 @@ describe('VideoAdAutorater server callable bridge (evaluateVideoAdCut)', () => {
         expect(mocks.generateStructuredData.mock.calls[1]?.[4]).toBe('gemini-4-neon');
     });
 });
+
+describe('VideoAdAutorater client spend inside an agent execution (ISSUE-1830 M3)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.getFunctions.mockReturnValue({ app: 'mock' });
+        mocks.httpsCallable.mockReturnValue(mocks.callableFn);
+        mocks.runCreativeVisionCheck.mockResolvedValue({ approved: true, reason: 'On brand.' });
+    });
+
+    it('skips the client scoring fallback when the run budget cannot cover it', async () => {
+        const { ExecutionTokenBudget } = await import('@/services/agent/governance/ExecutionTokenBudget');
+        mocks.callableFn.mockResolvedValueOnce({ data: null });
+        const result = await VideoAdAutorater.evaluateCut({ ...BASE_INPUT, tokenBudget: new ExecutionTokenBudget(10) });
+        expect(mocks.generateStructuredData).not.toHaveBeenCalled();
+        expect(result.score).toBeNull();
+    });
+
+    it('charges the client scoring fallback and passes the budget to brand QC', async () => {
+        const { ExecutionTokenBudget } = await import('@/services/agent/governance/ExecutionTokenBudget');
+        const budget = new ExecutionTokenBudget(1_000_000);
+        mocks.callableFn.mockResolvedValueOnce({ data: null });
+        mocks.generateStructuredData.mockResolvedValueOnce({
+            firstTwoSecondHook: 9, mobileLegibility: 9, safeZoneIntegrity: 9, audioVisualPacing: 9,
+            brandAlignment: 9, overallScore: 9, overallPass: true, gapsFound: 'None',
+        });
+        await VideoAdAutorater.evaluateCut({
+            ...BASE_INPUT,
+            brandKit: { primaryColors: ['#FFE135'], forbiddenElements: [], vibe: 'Minimalist' },
+            tokenBudget: budget,
+        });
+        expect(budget.spent).toBeGreaterThan(0);
+        expect(mocks.runCreativeVisionCheck.mock.calls[0]?.[3]).toBe(budget);
+    });
+});

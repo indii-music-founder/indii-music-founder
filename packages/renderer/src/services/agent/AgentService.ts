@@ -4,7 +4,13 @@
  */
 import { delegatedAgentText } from '@/services/agent/executionFailure';
 import { resolveActiveMeetingRoomId } from '@/core/store/slices/meetingRoomContext';
-import { inheritExecutionTokenBudget } from '@/services/agent/governance/ExecutionTokenBudget';
+import { executionTokenBudget, inheritExecutionTokenBudget } from '@/services/agent/governance/ExecutionTokenBudget';
+import type { SemanticCallAdmission } from '@/services/agent/governance/SemanticCallBudget';
+
+/** Admission for judgments made while a turn's context is still being built. */
+function preTurnAdmission(turnBudget: object): SemanticCallAdmission {
+    return { budget: executionTokenBudget(turnBudget, 1_500_000), checkpoint: async () => {} };
+}
 import { runWithAgentDeadline } from '@/services/agent/governance/AgentRunDeadline';
 import { logger } from '@/utils/logger';
 import { v4 as uuidv4 } from 'uuid';
@@ -219,8 +225,12 @@ export class AgentService extends AgentChatFlows {
 
             // Preparation has its own deadline and Stop fence before execution is admitted.
             let context: PipelineContext;
+            // The turn's token budget exists before its context: pre-turn judgments
+            // draw on it, and the built context is then bound to the same budget.
+            const turnBudget = {};
             try {
-                context = await this.contextPipeline.buildContext(executionSignal, meetingRoom?.id ?? null);
+                context = await this.contextPipeline.buildContext(executionSignal, meetingRoom?.id ?? null, preTurnAdmission(turnBudget));
+                inheritExecutionTokenBudget(turnBudget, context);
                 executionSignal?.throwIfAborted();
             } catch (error) {
                 store.getState().updateAgentMessage(responseId, {
@@ -530,7 +540,9 @@ export class AgentService extends AgentChatFlows {
                 context.attachments = [...parentContext.attachments];
             }
         } else {
-            context = await this.contextPipeline.buildContext();
+            const runBudget = {};
+            context = await this.contextPipeline.buildContext(undefined, null, preTurnAdmission(runBudget));
+            inheritExecutionTokenBudget(runBudget, context);
         }
 
         // Ensure minimal context exists

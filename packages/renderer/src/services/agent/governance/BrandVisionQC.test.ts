@@ -140,3 +140,22 @@ describe('toCreativeBrandKit', () => {
         expect(kit.forbiddenElements).toEqual([]);
     });
 });
+
+describe('runCreativeVisionCheck inside an agent execution (ISSUE-1830 M3)', () => {
+    it('holds the creative back without calling the model when the run budget cannot cover the check', async () => {
+        const { ExecutionTokenBudget } = await import('@/services/agent/governance/ExecutionTokenBudget');
+        const budget = new ExecutionTokenBudget(10);
+        const result = await runCreativeVisionCheck(IMAGE, BRAND_KIT, 'image/jpeg', budget);
+        expect(result.approved).toBe(false);
+        expect(result.reason).toMatch(/allowance/i);
+        expect(generateStructuredData).not.toHaveBeenCalled();
+    });
+
+    it('charges the check to the run budget when it fits', async () => {
+        const { ExecutionTokenBudget } = await import('@/services/agent/governance/ExecutionTokenBudget');
+        const budget = new ExecutionTokenBudget(1_000_000);
+        generateStructuredData.mockResolvedValue({ approved: true, reason: 'On brand.' });
+        await runCreativeVisionCheck(IMAGE, BRAND_KIT, 'image/jpeg', budget);
+        expect(budget.spent).toBeGreaterThan(0);
+    });
+});
