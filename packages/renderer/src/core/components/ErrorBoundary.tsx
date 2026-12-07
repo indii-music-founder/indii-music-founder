@@ -17,8 +17,15 @@ interface State {
 
 const CHUNK_RELOAD_KEY = 'app_last_chunk_error';
 const RELOAD_THRESHOLD_MS = 10000; // 10 seconds
+// A Firestore assertion that keeps coming back is not the transient kind the
+// silent recovery is for: remounting forever freezes the page. Recover quietly a
+// few times, then show the error screen.
+const FIRESTORE_RECOVERY_WINDOW_MS = 10_000;
+const MAX_FIRESTORE_RECOVERIES = 3;
 
 export class ErrorBoundary extends Component<Props, State> {
+    private firestoreRecoveries: number[] = [];
+
     public state: State = {
         hasError: false,
         error: null,
@@ -52,12 +59,19 @@ export class ErrorBoundary extends Component<Props, State> {
         // SDK resets itself on the next subscription. We silently recover instead of
         // showing the crash screen.
         if (this.isFirestoreAssertionError(error)) {
-            logger.warn(`[ErrorBoundary] Firestore SDK internal assertion caught (${this.state.errorId}). Auto-recovering...`);
-            // Use a microtask to avoid setState during render cycle
-            queueMicrotask(() => {
-                this.setState({ hasError: false, error: null, errorId: undefined });
-            });
-            return;
+            const now = Date.now();
+            this.firestoreRecoveries = this.firestoreRecoveries
+                .filter((at) => now - at < FIRESTORE_RECOVERY_WINDOW_MS)
+                .concat(now);
+            if (this.firestoreRecoveries.length <= MAX_FIRESTORE_RECOVERIES) {
+                logger.warn(`[ErrorBoundary] Firestore SDK internal assertion caught (${this.state.errorId}). Auto-recovering...`);
+                // Use a microtask to avoid setState during render cycle
+                queueMicrotask(() => {
+                    this.setState({ hasError: false, error: null, errorId: undefined });
+                });
+                return;
+            }
+            logger.warn(`[ErrorBoundary] Firestore SDK internal assertion repeated ${this.firestoreRecoveries.length} times in ${FIRESTORE_RECOVERY_WINDOW_MS / 1000}s; showing the error screen instead of remounting again.`);
         }
 
         logger.error(`[ErrorBoundary] Uncaught error (${this.state.errorId}):`, error, errorInfo);
