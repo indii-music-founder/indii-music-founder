@@ -95,7 +95,7 @@ const MessageRating = memo(({
 
     return (
         <div className="flex items-center gap-1 mt-3 pt-3 border-t border-white/5 opacity-60 hover:opacity-100 transition-opacity">
-            <span className="text-[9px] text-gray-500 uppercase tracking-widest mr-2">Rate Agent</span>
+            <span className="text-[11px] text-stone-500 mr-2">Rate this reply</span>
             {[1, 2, 3, 4, 5].map((star) => (
                 <button
                     key={star}
@@ -581,12 +581,12 @@ export default function AgentChat({
     if (!isAuthenticated) {
         return (
             <div className="flex flex-col h-[60vh] items-center justify-center text-center p-8">
-                <div className="w-16 h-16 rounded-3xl bg-[#D936D9]/15 flex items-center justify-center mb-6 border border-[#D936D9]/30 shadow-[0_0_20px_rgba(217,54,217,0.15)]">
-                    <LogIn className="w-8 h-8 text-[#D936D9]" />
+                <div className="size-14 rounded-2xl bg-white/[0.05] flex items-center justify-center mb-5 border border-white/10">
+                    <LogIn className="size-6 text-stone-300" aria-hidden="true" />
                 </div>
-                <h3 className="text-base font-bold font-display text-white mb-2">Secure Connection Required</h3>
+                <h3 className="text-base font-semibold text-stone-50 mb-2">Sign in to chat with your team</h3>
                 <p className="text-sm text-[#a1a1a6] font-sans leading-relaxed max-w-[280px]">
-                    Please log in to your indii account to access your studio agents remotely.
+                    Pair this phone with indii on your computer to talk to your agents from here.
                 </p>
             </div>
         );
@@ -594,19 +594,15 @@ export default function AgentChat({
 
     return (
         <div className="flex flex-col h-full relative">
-            {/* Connection Banner */}
-            <div className={cn(
-                "flex items-center gap-2 px-3.5 py-2.5 mb-4 rounded-xl text-[10px] font-extrabold uppercase tracking-widest transition-all duration-500 font-mono",
-                isStudioOnline
-                    ? "text-[#00ff66] bg-[#00ff66]/10 border border-[#00ff66]/20 shadow-[0_2px_8px_rgba(0,255,102,0.1)]"
-                    : "text-amber-400 bg-amber-500/10 border border-amber-500/20 shadow-[0_2px_8px_rgba(245,158,11,0.05)]"
-            )}>
-                <div className={cn(
-                    "w-2 h-2 rounded-full",
-                    isStudioOnline ? "bg-[#00ff66] animate-pulse shadow-[0_0_8px_rgba(0,255,102,0.8)]" : "bg-amber-400 shadow-[0_0_6px_rgba(245,158,11,0.6)]"
-                )} />
-                {isStudioOnline ? "Studio Connected" : "Studio Standby — Send to Wake"}
-            </div>
+            {/* Connection status */}
+            <p role="status" className="mb-3 flex items-center gap-2 text-xs text-stone-400">
+                <span aria-hidden="true" className={cn('size-2 rounded-full', isStudioOnline ? 'bg-[#00C853]' : isPaired ? 'bg-amber-400' : 'bg-stone-500')} />
+                {isStudioOnline
+                    ? 'Studio connected'
+                    : isPaired
+                        ? 'Studio on standby. Sending a message wakes it.'
+                        : 'Studio is offline. Open indii on your computer to chat.'}
+            </p>
 
             {/* Messages Area */}
             <div
@@ -619,10 +615,10 @@ export default function AgentChat({
                 className="flex-1 overflow-y-auto space-y-6 pr-1 custom-scrollbar pb-4"
             >
                 {messages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-20 text-center opacity-70">
-                        <Sparkles className="w-12 h-12 text-[#00ff66] mb-4 animate-pulse" />
-                        <p className="text-sm font-bold text-white uppercase tracking-[0.2em] font-display">Start a Session</p>
-                        <p className="text-xs text-stone-400 mt-2 max-w-[220px] font-sans">Your agents are ready to assist with distribution, creative, and more.</p>
+                    <div className="flex flex-col items-center justify-center py-16 text-center">
+                        <Sparkles className="size-8 text-stone-500 mb-3" aria-hidden="true" />
+                        <p className="text-[15px] font-semibold text-stone-100">Start a conversation</p>
+                        <p className="text-sm text-stone-400 mt-1.5 max-w-[260px]">Ask your team about a release, artwork, a show or your numbers.</p>
                     </div>
                 ) : (
                     messages.map((msg) => {
@@ -643,14 +639,14 @@ export default function AgentChat({
                             >
                                 {showAgentHeader && agentIdentity && (
                                     <span
-                                        className="text-[10px] font-bold uppercase tracking-[0.2em] ml-2 mb-0.5 font-display"
+                                        className="text-xs font-semibold ml-2 mb-0.5"
                                         style={{ color: agentIdentity.cssProperties['--agent-accent'] }}
                                     >
                                         {agentIdentity.displayName}
                                     </span>
                                 )}
                                 {showAgentHeader && msg.runtime === 'cloud-advisory' && (
-                                    <span className="text-[9px] uppercase tracking-[0.15em] ml-2 mb-0.5 text-stone-500 font-mono">
+                                    <span className="text-[11px] ml-2 mb-0.5 text-stone-500">
                                         Cloud advisory — Studio runtime unavailable
                                     </span>
                                 )}
@@ -658,8 +654,8 @@ export default function AgentChat({
                                 <div className={cn(
                                     "max-w-[85%] px-4 py-3.5 rounded-[22px] text-sm leading-[1.6] shadow-lg font-sans",
                                     isUser 
-                                        ? "bg-linear-to-br from-stone-800 to-stone-900 border border-white/10 text-stone-100 rounded-tr-none shadow-black/40"
-                                        : "bg-[#1c1815]/90 border border-white/10 text-[#f5f2eb] rounded-tl-none backdrop-blur-md shadow-xl"
+                                        ? "bg-[#2b241d] border border-white/10 text-stone-100 rounded-tr-none"
+                                        : "bg-[#1c1713] border border-white/[0.08] text-stone-100 rounded-tl-none"
                                 )}>
                                     {msg.text}
                                     {msg.imageUrls && msg.imageUrls.length > 0 && (
@@ -696,7 +692,7 @@ export default function AgentChat({
                                         />
                                     ))}
                                     {msg.isStreaming && (
-                                        <span className="inline-block w-2 h-3.5 bg-[#00ff66] animate-pulse ml-1 align-middle rounded-xs" />
+                                        <span className="inline-block w-2 h-3.5 bg-[#FFB800] motion-safe:animate-pulse ml-1 align-middle rounded-xs" />
                                     )}
                                     {/* Agent Grading / Feedback */}
                                     {!isUser && !msg.isStreaming && msg.boardroomMessageId && desktopState?.activeSessionId && (
@@ -708,7 +704,7 @@ export default function AgentChat({
                                     )}
                                 </div>
                                 
-                                <span className="text-[9px] text-stone-500 font-bold uppercase tracking-widest mx-2 font-mono">
+                                <span className="text-[11px] text-stone-500 mx-2 tabular-nums">
                                     {new Date(msg.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                                 </span>
                             </motion.div>
@@ -726,8 +722,8 @@ export default function AgentChat({
                             exit={{ opacity: 0, y: 10 }}
                             className="flex items-center gap-3 px-4 py-3.5 rounded-[20px] bg-white/[0.04] border border-white/10 w-fit"
                         >
-                            <Loader2 className="w-4 h-4 text-[#00ff66] animate-spin" />
-                            <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest font-mono">Thinking…</span>
+                            <Loader2 className="size-4 text-stone-400 animate-spin" aria-hidden="true" />
+                            <span className="text-xs text-stone-400">Thinking…</span>
                         </motion.div>
                     )}
                 </AnimatePresence>
@@ -756,10 +752,10 @@ export default function AgentChat({
                         </div>
                         <button 
                             onClick={() => setShowAgentPicker(false)}
-                            className="w-full py-4.5 bg-white/[0.05] text-white text-xs font-bold uppercase tracking-[0.2em] border-t border-white/5 hover:bg-white/10 transition-colors cursor-pointer"
+                            className="w-full py-3 bg-white/[0.04] text-stone-100 text-sm font-medium border-t border-white/[0.06] hover:bg-white/[0.08] transition-colors cursor-pointer"
                             style={{ minHeight: '44px' }}
                         >
-                            Close Selector
+                            Done
                         </button>
                     </motion.div>
                 )}
@@ -793,9 +789,9 @@ export default function AgentChat({
                     }
                     onTargetClick={() => setShowAgentPicker(!showAgentPicker)}
                     targetIcon={
-                        selectedMode === 'boardroom' ? <LayoutGrid className="w-5 h-5 text-[#00ff66]" /> :
-                        selectedMode === 'department' ? <Users className="w-5 h-5 text-indigo-400" /> :
-                        <UserIcon className="w-5 h-5 text-amber-400" />
+                        selectedMode === 'boardroom' ? <LayoutGrid className="size-5 text-stone-200" /> :
+                        selectedMode === 'department' ? <Users className="size-5 text-stone-200" /> :
+                        <UserIcon className="size-5 text-stone-200" />
                     }
                     submitLabel="Send"
                     attachments={stagedAttachments}

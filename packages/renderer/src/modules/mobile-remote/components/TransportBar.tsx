@@ -218,7 +218,7 @@ export default function TransportBar({ track, onNext, onPrevious }: TransportBar
         <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative overflow-hidden rounded-[32px] bg-[#1a1512]/90 backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.5)] p-6"
+            className={cn(track ? 'relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#1c1713] p-5' : 'hidden')}
         >
             <audio ref={audioRef} style={{ display: 'none' }} playsInline crossOrigin="anonymous" />
 
@@ -234,7 +234,7 @@ export default function TransportBar({ track, onNext, onPrevious }: TransportBar
                         <div className="w-16 h-16 rounded-full bg-white/[0.03] border border-white/5 flex items-center justify-center mb-4">
                             <Headphones className="w-8 h-8 text-white/20" />
                         </div>
-                        <h4 className="text-[10px] font-bold font-mono text-[#8e8e93] uppercase tracking-[0.2em] mb-1">Secure Streaming</h4>
+                        <h4 className="text-sm font-medium text-stone-300 mb-1">Nothing playing</h4>
                         <p className="text-xs text-white/50">Select a track to stream from Cloud</p>
                     </motion.div>
                 ) : (
@@ -249,16 +249,16 @@ export default function TransportBar({ track, onNext, onPrevious }: TransportBar
                         <div className="flex items-start justify-between gap-4">
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2 mb-1">
-                                    <Activity className="w-3 h-3 text-[#00ff66]" />
-                                    <span className="text-[10px] font-bold font-mono text-[#00ff66] uppercase tracking-widest">Streaming Now</span>
+                                    <Activity className="w-3 h-3 text-[#FFB800]" aria-hidden="true" />
+                                    <span className="text-xs font-medium text-[#FFB800]">Playing on this phone</span>
                                 </div>
-                                <h4 className="text-base font-bold font-display text-white truncate tracking-tight">
+                                <h4 className="text-base font-semibold text-stone-50 truncate">
                                     {trackTitle || 'Master Preview'}
                                 </h4>
-                                <p className="text-[11px] font-bold font-mono text-[#8e8e93] uppercase tracking-widest mt-1">Cloud Storage</p>
+                                <p className="text-xs text-stone-400 mt-0.5">From your vault</p>
                             </div>
-                            <div className="w-12 h-12 rounded-2xl bg-[#00ff66]/10 border border-[#00ff66]/20 flex items-center justify-center shadow-inner">
-                                <Music2 className="w-6 h-6 text-[#00ff66]" />
+                            <div className="w-12 h-12 rounded-xl bg-white/[0.05] flex items-center justify-center">
+                                <Music2 className="w-6 h-6 text-stone-300" aria-hidden="true" />
                             </div>
                         </div>
 
@@ -269,12 +269,12 @@ export default function TransportBar({ track, onNext, onPrevious }: TransportBar
                                     initial={{ width: 0 }}
                                     animate={{ width: `${progress}%` }}
                                     transition={{ duration: 0.3, ease: "linear" }}
-                                    className="absolute inset-0 bg-gradient-to-r from-[#00ff66] via-[#3BEAF0] to-[#D936D9] shadow-[0_0_15px_rgba(0,255,102,0.4)]"
+                                    className="absolute inset-0 bg-[#FFB800]"
                                 />
                             </div>
                             <div className="flex justify-between items-center px-1">
-                                <span className="text-[10px] font-mono font-bold text-white/40">{formatTime(currentTime)}</span>
-                                <span className="text-[10px] font-mono font-bold text-white/40">{formatTime(duration)}</span>
+                                <span className="text-[11px] tabular-nums text-stone-500">{formatTime(currentTime)}</span>
+                                <span className="text-[11px] tabular-nums text-stone-500">{formatTime(duration)}</span>
                             </div>
                         </div>
 
@@ -309,7 +309,7 @@ export default function TransportBar({ track, onNext, onPrevious }: TransportBar
                                     whileTap={{ scale: 0.92 }}
                                     onClick={togglePlay}
                                     aria-label={isPlaying ? 'Pause' : 'Play'}
-                                    className="w-20 h-20 rounded-[28px] bg-[#00ff66] flex items-center justify-center text-black shadow-[0_12px_28px_rgba(0,255,102,0.3)] hover:brightness-105 active:scale-[0.96] transition-all cursor-pointer"
+                                    className="size-16 rounded-full bg-[#FFB800] flex items-center justify-center text-[#1A1205] hover:brightness-105 active:scale-[0.96] transition-all cursor-pointer"
                                 >
                                     {isPlaying ? <Pause className="w-8 h-8" /> : <Play className="w-8 h-8 ml-1" />}
                                 </motion.button>
@@ -335,8 +335,6 @@ export default function TransportBar({ track, onNext, onPrevious }: TransportBar
             </AnimatePresence>
 
             {/* Ambient Background Blur */}
-            <div className="absolute -top-12 -left-12 w-32 h-32 bg-[#D936D9]/10 blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-[#00ff66]/10 blur-3xl pointer-events-none" />
         </motion.div>
     );
 }

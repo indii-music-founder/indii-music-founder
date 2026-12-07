@@ -15,6 +15,7 @@ import CameraViewfinderModal from '@/modules/mobile-remote/components/CameraView
 import { judgeMobileRemoteIntent, type MobileRemoteIntentJudgment } from '@/config/typesafeJudgments';
 import { JevRemoteHintBar } from '@/modules/mobile-remote/components/JevRemoteHintBar';
 import { audioExtensionForMimeType, downloadCapturedMedia, pickSupportedAudioMimeType } from '@/modules/mobile-remote/components/captureMedia';
+import { remoteUi } from '@/modules/mobile-remote/remoteUi';
 
 export interface QuickCaptureAttachment {
     url: string;
@@ -60,6 +61,7 @@ export default function QuickCaptureView({
     const selfieInputRef = useRef<HTMLInputElement>(null);
     const docInputRef = useRef<HTMLInputElement>(null);
     const receiptInputRef = useRef<HTMLInputElement>(null);
+    const noteInputRef = useRef<HTMLInputElement>(null);
     const videoInputRef = useRef<HTMLInputElement>(null);
     
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -663,181 +665,121 @@ export default function QuickCaptureView({
         if (videoInputRef.current) videoInputRef.current.value = '';
     };
 
+    const captureBusy = isDispatching || isRecording || isFinalizingRecording;
+    const captureTypes: Array<{ label: string; icon: typeof Mic; onClick: () => void; title: string; disabled?: boolean }> = [
+        { label: 'Contact', icon: UserPlus, title: 'Add Contact', onClick: () => { triggerHaptic(30); setShowContactModal(true); } },
+        { label: 'Photo', icon: ImageIcon, title: 'Take Photo', onClick: () => setCameraMode('photo') },
+        { label: 'Video', icon: Video, title: 'Record Video', onClick: () => setCameraMode('video') },
+        { label: 'Selfie', icon: Smile, title: 'Take Selfie', onClick: () => selfieInputRef.current?.click() },
+        { label: 'Document', icon: FileText, title: 'Scan Document', onClick: () => docInputRef.current?.click() },
+        { label: 'Receipt', icon: Receipt, title: 'Scan Expense Receipt', onClick: () => receiptInputRef.current?.click() },
+        { label: hasGeolocation ? 'Location' : 'Location off', icon: MapPin, title: 'Drop Pin', onClick: handlePinDrop, disabled: !hasGeolocation },
+        { label: 'Note', icon: Keyboard, title: 'Write a note', onClick: () => noteInputRef.current?.focus() },
+    ];
+
     return (
-        <div className="flex flex-col h-full justify-between items-center px-4 pt-1 pb-4 select-none">
-            <div className="w-full flex flex-col items-center space-y-4 max-w-sm">
-                <div className="text-center space-y-0.5">
-                    <h2 className="text-xl font-bold text-stone-100 tracking-tight font-display">Live Capture</h2>
-                    <p className="text-stone-400 text-xs font-medium">Capture notes, media, and contacts to desktop</p>
-                </div>
+        <div className="flex flex-col items-center select-none">
+            {shortcutAction && (
+                <button
+                    type="button"
+                    onClick={() => shortcutAction === 'photo' ? photoInputRef.current?.click() : void handleMicTap()}
+                    className={cn(remoteUi.primaryButton, 'mb-4 w-full')}
+                >
+                    {shortcutAction === 'photo' ? 'Open camera' : 'Start voice memo'}
+                </button>
+            )}
 
-                {shortcutAction && (
-                    <button
-                        type="button"
-                        onClick={() => shortcutAction === 'photo' ? photoInputRef.current?.click() : void handleMicTap()}
-                        className="w-full rounded-2xl border border-cyan-400/40 bg-cyan-400/10 px-4 py-3 text-sm font-bold text-cyan-200"
-                    >
-                        {shortcutAction === 'photo' ? 'Open camera' : 'Start voice memo'}
-                    </button>
+            {/* The one bold element: the record button. */}
+            <div className="relative flex items-center justify-center pt-2 pb-1">
+                {isRecording && (
+                    <motion.div
+                        initial={{ scale: 0.9, opacity: 0.5 }}
+                        animate={{ scale: 1.35, opacity: 0 }}
+                        transition={{ repeat: Infinity, duration: 1.4 }}
+                        className="absolute inset-0 rounded-full bg-[#E53935] pointer-events-none"
+                    />
                 )}
-
-                {/* Primary Action: Acoustic Mic Ring */}
-                <div className="relative flex items-center justify-center py-1">
-                    {isRecording && (
-                        <motion.div 
-                            initial={{ scale: 0.8, opacity: 0 }}
-                            animate={{ scale: 1.5, opacity: 0 }}
-                            transition={{ repeat: Infinity, duration: 1.5 }}
-                            className="absolute inset-0 bg-[#00ff66] rounded-full pointer-events-none"
-                        />
+                <motion.button
+                    whileTap={{ scale: 0.94 }}
+                    onClick={handleMicTap}
+                    disabled={!isRecording && isDispatching}
+                    aria-pressed={isRecording}
+                    aria-label={isRecording ? 'Stop recording' : 'Start recording a voice memo'}
+                    className={cn(
+                        'relative z-10 size-36 rounded-full flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer',
+                        'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FFB800]/40',
+                        isRecording
+                            ? 'bg-[#E53935] text-white'
+                            : 'bg-gradient-to-b from-[#FFD700] via-[#FFB800] to-[#E65100] text-[#1A1205] shadow-[0_12px_40px_rgba(255,184,0,0.25)]'
                     )}
-                    
-                    <motion.button
-                        whileTap={(isPaired || isRecording) ? { scale: 0.9 } : undefined}
-                        onClick={handleMicTap}
-                        disabled={!isRecording && isDispatching}
-                        aria-pressed={isRecording}
-                        aria-label={isRecording ? 'Stop recording' : 'Start recording a voice memo'}
-                        className={cn(
-                            "relative z-10 w-32 h-32 rounded-full flex flex-col items-center justify-center gap-1.5 transition-all shadow-[0_0_40px_rgba(0,0,0,0.6)] border-4 backdrop-blur-xl",
-                            isRecording
-                                ? "bg-[#00ff66] border-[#00ff66] text-[#061806] shadow-[0_0_40px_rgba(0,255,102,0.4)]"
-                                : "bg-[#1a1512]/90 border-white/10 text-stone-100 hover:border-[#00ff66]/50 hover:shadow-[0_0_30px_rgba(0,255,102,0.15)]",
-                            !isPaired && !isRecording && "border-white/10 opacity-70"
-                        )}
-                    >
-                        <Mic className={cn("w-9 h-9", isRecording ? "animate-pulse text-[#061806]" : "text-[#00ff66]")} />
-                        <span className="text-[10px] font-bold uppercase tracking-widest font-mono" role="status">
-                            {isRecording ? 'Listening — tap to stop' : 'Voice Memo'}
-                        </span>
-                    </motion.button>
-                </div>
-
-                {/* Secondary Actions Grid */}
-                <div className="grid grid-cols-7 gap-1 w-full max-w-sm font-sans">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            triggerHaptic(30);
-                            setShowContactModal(true);
-                        }}
-                        disabled={isDispatching || isRecording || isFinalizingRecording}
-                        className="flex flex-col items-center justify-center gap-1 p-1 min-h-[54px] min-w-[38px] rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400 hover:text-white hover:bg-emerald-500/20 transition-colors disabled:opacity-50 cursor-pointer"
-                        title="Add Contact"
-                    >
-                        <UserPlus className="w-4 h-4 text-emerald-400" />
-                        <span className="text-[8px] font-bold uppercase tracking-wider font-mono">Contact</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => docInputRef.current?.click()}
-                        disabled={isDispatching || isRecording || isFinalizingRecording}
-                        className="flex flex-col items-center justify-center gap-1 p-1 min-h-[54px] min-w-[38px] rounded-2xl border border-white/10 bg-[#1a1512]/70 text-stone-400 hover:text-stone-100 hover:bg-white/10 transition-colors disabled:opacity-50 cursor-pointer"
-                        title="Scan Document"
-                    >
-                        <FileText className="w-4 h-4 text-stone-300" />
-                        <span className="text-[8px] font-bold uppercase tracking-wider font-mono">Doc</span>
-                    </button>
-                    <input type="file" accept="image/*" capture="environment" className="hidden" ref={docInputRef} onChange={(e) => handleImageCapture(e, 'document')} />
-
-                    <button
-                        type="button"
-                        onClick={() => setCameraMode('photo')}
-                        disabled={isDispatching || isRecording || isFinalizingRecording}
-                        className="flex flex-col items-center justify-center gap-1 p-1 min-h-[54px] min-w-[38px] rounded-2xl border border-white/10 bg-[#1a1512]/70 text-stone-400 hover:text-stone-100 hover:bg-white/10 transition-colors disabled:opacity-50 cursor-pointer"
-                        title="Take Photo"
-                    >
-                        <ImageIcon className="w-4 h-4 text-cyan-400" />
-                        <span className="text-[8px] font-bold uppercase tracking-wider font-mono">Photo</span>
-                    </button>
-                    <input type="file" accept="image/*" capture="environment" className="hidden" ref={photoInputRef} onChange={(e) => handleImageCapture(e, 'photo')} />
-
-                    <button
-                        type="button"
-                        onClick={() => selfieInputRef.current?.click()}
-                        disabled={isDispatching || isRecording || isFinalizingRecording}
-                        className="flex flex-col items-center justify-center gap-1 p-1 min-h-[54px] min-w-[38px] rounded-2xl border border-[#D936D9]/30 bg-[#D936D9]/10 text-[#D936D9] hover:text-white hover:bg-[#D936D9]/20 transition-colors disabled:opacity-50 cursor-pointer"
-                        title="Take Selfie"
-                    >
-                        <Smile className="w-4 h-4 text-[#D936D9]" />
-                        <span className="text-[8px] font-bold uppercase tracking-wider font-mono">Selfie</span>
-                    </button>
-                    <input type="file" accept="image/*" capture="user" className="hidden" ref={selfieInputRef} onChange={(e) => handleImageCapture(e, 'photo')} />
-
-                    <button
-                        type="button"
-                        onClick={() => setCameraMode('video')}
-                        disabled={isDispatching || isRecording || isFinalizingRecording}
-                        className="flex flex-col items-center justify-center gap-1 p-1 min-h-[54px] min-w-[38px] rounded-2xl border border-white/10 bg-[#1a1512]/70 text-stone-400 hover:text-stone-100 hover:bg-white/10 transition-colors disabled:opacity-50 cursor-pointer"
-                        title="Record Video"
-                    >
-                        <Video className="w-4 h-4 text-purple-400" />
-                        <span className="text-[8px] font-bold uppercase tracking-wider font-mono">Video</span>
-                    </button>
-                    <input type="file" accept="video/*" capture="environment" className="hidden" ref={videoInputRef} onChange={handleVideoCapture} />
-
-                    <button
-                        type="button"
-                        onClick={() => receiptInputRef.current?.click()}
-                        disabled={isDispatching || isRecording || isFinalizingRecording}
-                        className="flex flex-col items-center justify-center gap-1 p-1 min-h-[54px] min-w-[38px] rounded-2xl border border-[#FFC107]/25 bg-[#FFC107]/10 text-[#FFC107] hover:text-white hover:bg-[#FFC107]/20 transition-colors disabled:opacity-50 cursor-pointer"
-                        title="Scan Expense Receipt"
-                    >
-                        <Receipt className="w-4 h-4" />
-                        <span className="text-[8px] font-bold uppercase tracking-wider font-mono">Receipt</span>
-                    </button>
-                    <input type="file" accept="image/*" capture="environment" className="hidden" ref={receiptInputRef} onChange={(e) => handleImageCapture(e, 'receipt')} />
-
-                    <button
-                        type="button"
-                        onClick={handlePinDrop}
-                        disabled={isDispatching || isRecording || isFinalizingRecording || !hasGeolocation}
-                        className="flex flex-col items-center justify-center gap-1 p-1 min-h-[54px] min-w-[38px] rounded-2xl border border-white/10 bg-[#1a1512]/70 text-stone-400 hover:text-stone-100 hover:bg-white/10 transition-colors disabled:opacity-50 cursor-pointer"
-                        title="Drop Pin"
-                    >
-                        <MapPin className="w-4 h-4 text-emerald-400" />
-                        <span className="text-[8px] font-bold uppercase tracking-wider font-mono">{hasGeolocation ? 'Pin' : 'Pin N/A'}</span>
-                    </button>
-                </div>
-
-                {!hasGeolocation && (
-                    <p className="w-full max-w-sm text-center text-[10px] text-stone-500">
-                        Location capture is unavailable in this browser.
-                    </p>
-                )}
-                {geoError && (
-                    <p className="w-full max-w-sm text-center text-[10px] text-red-400">
-                        {geoError}
-                    </p>
-                )}
+                >
+                    <Mic className={cn('size-10', isRecording && 'motion-safe:animate-pulse')} strokeWidth={2.2} />
+                    <span className="text-sm font-semibold" role="status">
+                        {isRecording ? 'Tap to stop' : 'Voice memo'}
+                    </span>
+                </motion.button>
             </div>
+            <p className={cn(remoteUi.muted, 'mt-3 text-center')}>
+                {isRecording
+                    ? 'Recording. Tap again to stop and review.'
+                    : isPaired ? 'Saves to your feed and sends to Studio.' : 'Saves to your feed. Studio gets it when it reconnects.'}
+            </p>
 
-            {/* Silent Text Command */}
-            <div className="w-full max-w-sm font-sans mt-2 space-y-2">
+            <div className="mt-6 grid w-full grid-cols-4 gap-2">
+                {captureTypes.map(({ label, icon: Icon, onClick, title, disabled }) => (
+                    <button
+                        key={title}
+                        type="button"
+                        onClick={onClick}
+                        disabled={captureBusy || disabled}
+                        title={title}
+                        className={remoteUi.tile}
+                    >
+                        <Icon className="size-5 text-stone-300" aria-hidden="true" />
+                        <span className="text-xs font-medium">{label}</span>
+                    </button>
+                ))}
+            </div>
+            <input type="file" accept="image/*" capture="environment" className="hidden" aria-label="Document photo" ref={docInputRef} onChange={(e) => handleImageCapture(e, 'document')} />
+            <input type="file" accept="image/*" capture="environment" className="hidden" aria-label="Photo" ref={photoInputRef} onChange={(e) => handleImageCapture(e, 'photo')} />
+            <input type="file" accept="image/*" capture="user" className="hidden" aria-label="Selfie" ref={selfieInputRef} onChange={(e) => handleImageCapture(e, 'photo')} />
+            <input type="file" accept="video/*" capture="environment" className="hidden" aria-label="Video file" ref={videoInputRef} onChange={handleVideoCapture} />
+            <input type="file" accept="image/*" capture="environment" className="hidden" aria-label="Receipt photo" ref={receiptInputRef} onChange={(e) => handleImageCapture(e, 'receipt')} />
+
+            {!hasGeolocation && (
+                <p className={cn(remoteUi.muted, 'mt-2 w-full text-center')}>
+                    Location capture is unavailable in this browser.
+                </p>
+            )}
+            {geoError && (
+                <p role="alert" className="mt-2 w-full text-center text-xs text-red-300">
+                    {geoError}
+                </p>
+            )}
+
+            <div className="mt-4 w-full space-y-2">
                 <JevRemoteHintBar
                     judgment={captureSignal.length >= 4 ? jevHint : null}
                     onAction={onNavigateTab ? (judgment) => onNavigateTab(judgment.recommendedTab) : undefined}
                 />
-                <form onSubmit={handleTextSubmit} className="relative flex items-center">
-                    <div className="absolute left-4 text-stone-400">
-                        <Keyboard className="w-4 h-4" />
-                    </div>
+                <form onSubmit={handleTextSubmit} className="flex items-center gap-2">
                     <input
+                        ref={noteInputRef}
                         type="text"
                         value={momentText}
                         onChange={(e) => setMomentText(e.target.value)}
-                        placeholder="Capture a live moment..."
-                        disabled={isDispatching || isRecording || isFinalizingRecording}
-                        className="w-full bg-[#1a1512]/90 border border-white/10 rounded-2xl py-3 pl-11 pr-12 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-[#00ff66]/50 shadow-[0_4px_16px_rgba(0,0,0,0.3)] transition-all font-sans"
+                        placeholder="Write a note…"
+                        aria-label="Note"
+                        disabled={captureBusy}
+                        className={remoteUi.input}
                     />
                     <button
                         type="submit"
-                        aria-label="Save live moment"
+                        aria-label="Save note"
                         disabled={!momentText.trim() || isDispatching}
-                        className="absolute right-1 w-9 h-9 rounded-xl flex items-center justify-center bg-[#00ff66] text-[#061806] disabled:opacity-40 disabled:bg-white/10 disabled:text-stone-500 transition-all hover:bg-[#36D96F] cursor-pointer"
+                        className={cn(remoteUi.sendButton, 'size-11')}
                     >
-                        {isDispatching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                        {isDispatching ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
                     </button>
                 </form>
             </div>
@@ -861,39 +803,27 @@ export default function QuickCaptureView({
                 }}
             />}
 
-            {/* Floating Review Card for Media */}
+            {/* Review card for captured media */}
             <AnimatePresence>
                 {(capturedAudioBlob || capturedImageBlob || capturedVideoBlob) && !isRecording && (
                     <motion.div
-                        initial={{ opacity: 0, y: 20 }}
+                        initial={{ opacity: 0, y: 16 }}
                         animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 20 }}
-                        className="fixed bottom-24 inset-x-6 z-50 mx-auto w-[calc(100%-3rem)] max-w-sm overflow-hidden rounded-[28px] border border-white/10 bg-[#1a1512]/95 backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.7)] font-sans"
+                        exit={{ opacity: 0, y: 16 }}
+                        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] inset-x-3 z-50 mx-auto max-w-md max-h-[75dvh] overflow-y-auto rounded-2xl border border-white/10 bg-[#211b16] shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
                     >
-                        <div className="p-5">
-                            <div className="flex items-start justify-between gap-4">
-                                <div className="min-w-0">
-                                    <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#00ff66] font-mono">Review before saving</p>
-                                    <p className="mt-1.5 text-sm font-semibold text-stone-100 font-display">
-                                        {capturedAudioBlob || capturedImageBlob?.type === 'receipt'
-                                            ? 'Uploads to your vault for analysis. Review the result in Encounters.'
-                                            : 'Uploads to your vault, then writes it into Notes for the team.'}
-                                    </p>
-                                    <p className="mt-1 text-[11px] text-stone-400">
-                                        {reviewKind ? `Captured ${reviewKind}` : 'Captured media'}
-                                    </p>
-                                </div>
-                                <div className="w-10 h-10 rounded-2xl bg-[#00ff66]/10 flex items-center justify-center shrink-0 border border-[#00ff66]/20">
-                                    {capturedAudioBlob && <Mic className="w-5 h-5 text-[#00ff66]" />}
-                                    {capturedImageBlob?.type === 'photo' && <ImageIcon className="w-5 h-5 text-cyan-400" />}
-                                    {capturedImageBlob?.type === 'document' && <FileText className="w-5 h-5 text-stone-300" />}
-                                    {capturedVideoBlob && <Video className="w-5 h-5 text-purple-400" />}
-                                </div>
-                            </div>
+                        <div className="p-4">
+                            <p className={remoteUi.sectionTitle}>Review before saving</p>
+                            <p className={cn(remoteUi.muted, 'mt-1')}>
+                                {reviewKind ? `Captured ${reviewKind}. ` : ''}
+                                {capturedAudioBlob || capturedImageBlob?.type === 'receipt'
+                                    ? 'It uploads to your vault and the result shows up in your feed.'
+                                    : 'It uploads to your vault and is saved to Notes for your team.'}
+                            </p>
 
-                            <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-black/40">
+                            <div className="mt-3 overflow-hidden rounded-xl border border-white/10 bg-black/40">
                                 {capturedAudioBlob && reviewUrl && (
-                                    <div className="p-4">
+                                    <div className="p-3">
                                         <audio controls src={reviewUrl} className="w-full" />
                                     </div>
                                 )}
@@ -901,78 +831,56 @@ export default function QuickCaptureView({
                                     <img
                                         src={reviewUrl}
                                         alt={capturedImageBlob.type === 'photo' ? 'Captured photo preview' : 'Captured document preview'}
-                                        className="max-h-72 w-full object-contain bg-black"
+                                        className="max-h-64 w-full object-contain bg-black"
                                     />
                                 )}
                                 {capturedVideoBlob && reviewUrl && (
-                                    <video controls src={reviewUrl} className="max-h-72 w-full bg-black" />
+                                    <video controls src={reviewUrl} className="max-h-64 w-full bg-black" />
                                 )}
                             </div>
 
-                            {/* Direct Attach to Boardroom Action for Media */}
-                            {(capturedImageBlob || capturedVideoBlob) && (
-                                <button
-                                    onClick={handleSendToBoardroom}
-                                    disabled={isDispatching}
-                                    className="mt-3 w-full py-2.5 px-3 rounded-xl bg-linear-to-r from-emerald-500/20 via-teal-500/20 to-emerald-500/20 border border-emerald-500/40 text-emerald-200 hover:text-white hover:bg-emerald-500/30 flex items-center justify-center gap-2 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
-                                >
-                                    <Sparkles className="w-4 h-4 text-[#00ff66]" />
-                                    <span>Attach to Boardroom</span>
-                                </button>
-                            )}
+                            <div className="mt-3 grid gap-2">
+                                {(capturedImageBlob || capturedVideoBlob) && (
+                                    <button onClick={handleSendToBoardroom} disabled={isDispatching} className={remoteUi.secondaryButton}>
+                                        <Sparkles className="size-4" aria-hidden="true" />
+                                        Attach to Boardroom chat
+                                    </button>
+                                )}
+                                {capturedImageBlob?.type === 'photo' && (
+                                    <button onClick={() => void handleSendToEditor('photo')} disabled={isDispatching} className={remoteUi.secondaryButton}>
+                                        <ImageIcon className="size-4" aria-hidden="true" />
+                                        Open in Studio Photo Editor
+                                    </button>
+                                )}
+                                {(capturedVideoBlob || capturedAudioBlob || (capturedImageBlob && capturedImageBlob.type === 'photo')) && (
+                                    <button onClick={() => void handleSendToEditor('video')} disabled={isDispatching} className={remoteUi.secondaryButton}>
+                                        <Film className="size-4" aria-hidden="true" />
+                                        Open &amp; Edit in Studio Video Editor
+                                    </button>
+                                )}
+                            </div>
 
-                            {capturedImageBlob?.type === 'photo' && (
-                                <button
-                                    onClick={() => void handleSendToEditor('photo')}
-                                    disabled={isDispatching}
-                                    className="mt-2 w-full py-2.5 px-3 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-200 flex items-center justify-center gap-2 text-xs font-bold cursor-pointer disabled:opacity-50"
-                                >
-                                    <ImageIcon className="w-4 h-4" />
-                                    <span>Open in Studio Photo Editor</span>
-                                </button>
-                            )}
-
-                            {/* Direct Video Editor Pipeline Action for Media */}
-                            {(capturedVideoBlob || capturedAudioBlob || (capturedImageBlob && capturedImageBlob.type === 'photo')) && (
-                                <button
-                                    onClick={() => void handleSendToEditor('video')}
-                                    disabled={isDispatching}
-                                    className="mt-2 w-full py-2.5 px-3 rounded-xl bg-purple-600/20 border border-purple-500/40 text-purple-200 hover:text-white hover:bg-purple-600/30 flex items-center justify-center gap-2 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
-                                >
-                                    <Film className="w-4 h-4 text-purple-400" />
-                                    <span>Open &amp; Edit in Studio Video Editor</span>
-                                </button>
-                            )}
-
-                            <div className="mt-3 flex items-center gap-3">
+                            <div className="mt-3 flex items-center gap-2">
                                 <button
                                     onClick={downloadReviewCopy}
                                     disabled={isDispatching}
-                                    className="h-12 w-12 shrink-0 rounded-2xl border border-white/10 bg-white/5 text-white/80 transition-colors hover:bg-white/10 disabled:opacity-50 cursor-pointer"
+                                    className={cn(remoteUi.iconButton, 'border border-white/10')}
                                     aria-label="Download local copy"
                                     title="Download local copy"
                                 >
-                                    <Download className="mx-auto h-4 w-4" />
+                                    <Download className="size-4" />
                                 </button>
-                                <button 
-                                    onClick={clearCapture}
-                                    disabled={isDispatching}
-                                    className="flex-1 h-12 rounded-2xl border border-white/10 bg-white/5 text-stone-300 hover:text-white text-sm font-semibold transition-colors hover:bg-white/10 disabled:opacity-50 cursor-pointer"
-                                >
+                                <button onClick={clearCapture} disabled={isDispatching} className={cn(remoteUi.secondaryButton, 'flex-1')}>
                                     Retake
                                 </button>
-                                <button
-                                    onClick={handleDispatchMedia}
-                                    disabled={isDispatching}
-                                    className="flex-1 h-12 rounded-2xl bg-[#00ff66] text-[#061806] text-sm font-bold shadow-lg transition-all active:scale-[0.98] hover:bg-[#36D96F] disabled:opacity-50 cursor-pointer"
-                                >
+                                <button onClick={handleDispatchMedia} disabled={isDispatching} className={cn(remoteUi.primaryButton, 'flex-1')}>
                                     {isDispatching ? (
-                                        <span className="inline-flex items-center gap-2">
-                                            <Loader2 className="w-4 h-4 animate-spin" />
-                                            Sending
-                                        </span>
+                                        <>
+                                            <Loader2 className="size-4 animate-spin" />
+                                            Saving
+                                        </>
                                     ) : (
-                                        capturedAudioBlob || capturedImageBlob?.type === 'receipt' ? 'Save for Analysis' : 'Save to Notes'
+                                        capturedAudioBlob || capturedImageBlob?.type === 'receipt' ? 'Save for analysis' : 'Save to Notes'
                                     )}
                                 </button>
                             </div>

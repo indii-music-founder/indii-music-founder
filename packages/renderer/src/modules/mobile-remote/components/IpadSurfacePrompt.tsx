@@ -77,7 +77,6 @@ export default function IpadSurfacePrompt({
         >
           {/* Subtle Ambient Background Gradient */}
           <div className="absolute -top-24 -left-24 w-48 h-48 bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-purple-500/15 rounded-full blur-3xl pointer-events-none" />
 
           {/* Close Button */}
           <button

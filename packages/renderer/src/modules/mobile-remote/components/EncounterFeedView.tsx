@@ -14,6 +14,8 @@ import { StorageService } from '@/services/StorageService';
 import ArtistShareCardModal from '@/modules/mobile-remote/components/ArtistShareCardModal';
 import { judgeMobileRemoteIntent, type MobileRemoteIntentJudgment } from '@/config/typesafeJudgments';
 import { JevRemoteHintBar } from '@/modules/mobile-remote/components/JevRemoteHintBar';
+import { cn } from '@/lib/utils';
+import { remoteUi, segmentItem } from '@/modules/mobile-remote/remoteUi';
 
 type FeedFilter = 'all' | 'contacts' | 'media' | 'memos';
 
@@ -254,23 +256,19 @@ export default function EncounterFeedView({
     }, [leadEncounterKey, leadEncounter]);
 
     const contactHeader = <>
-        <div className="flex items-center justify-between px-1">
-            <span className="text-xs uppercase tracking-widest font-mono text-stone-400">Field Feed</span>
-            <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded-full font-mono">Live Synced</span>
-        </div>
         <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={!canShare} onClick={() => setShareOpen(true)} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-bold text-emerald-200 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66]">
-                <QrCode size={16} /> Share My Card
+            <button type="button" disabled={!canShare} onClick={() => setShareOpen(true)} className={remoteUi.secondaryButton}>
+                <QrCode size={16} aria-hidden="true" /> Share my card
             </button>
-            <button type="button" disabled={isScanningCard} onClick={() => cardInputRef.current?.click()} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66]">
-                <Camera size={16} /> {isScanningCard ? 'Scanning…' : 'Scan Card'}
+            <button type="button" disabled={isScanningCard} onClick={() => cardInputRef.current?.click()} className={remoteUi.secondaryButton}>
+                <Camera size={16} aria-hidden="true" /> {isScanningCard ? 'Scanning…' : 'Scan a card'}
             </button>
             <input ref={cardInputRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" aria-label="Business card photo" onChange={event => void scanCard(event.target.files?.[0])} />
         </div>
         {!canShare && (
-            <p className="text-[11px] text-stone-400 px-1">Set your display name in Profile to share your card.</p>
+            <p className={cn(remoteUi.muted, 'px-1')}>To share your card, add your name under Settings → Profile in indii on your computer.</p>
         )}
-        <div className="grid grid-cols-4 gap-1 bg-[#181411] p-1 rounded-2xl border border-white/[0.08]" role="group" aria-label="Filter feed captures">
+        <div className={remoteUi.segment} role="group" aria-label="Filter feed captures">
             {FEED_FILTERS.map((filter) => {
                 const isSelected = activeFilter === filter.id;
                 return (
@@ -279,11 +277,7 @@ export default function EncounterFeedView({
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => { triggerHaptic(10); setActiveFilter(filter.id); }}
-                        className={`min-h-[36px] rounded-xl text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66] ${
-                            isSelected
-                                ? 'bg-[#00ff66] text-black shadow-lg'
-                                : 'text-stone-400 hover:text-white'
-                        }`}
+                        className={segmentItem(isSelected)}
                     >
                         {filter.label}
                     </button>
@@ -295,10 +289,10 @@ export default function EncounterFeedView({
 
     if (filteredEncounters.length === 0) {
         return (
-            <div className="w-full flex flex-col space-y-4 px-3 pb-24">
+            <div className="w-full flex flex-col space-y-3">
                 {contactHeader}
-                <div className="flex flex-col items-center justify-center p-8 text-center text-stone-400 space-y-3 bg-[#1c1815] border border-white/10 rounded-2xl">
-                    <Clock className="w-8 h-8 text-stone-600 motion-safe:animate-pulse" />
+                <div className={cn(remoteUi.card, 'flex flex-col items-center justify-center p-6 text-center space-y-2')}>
+                    <Clock className="size-6 text-stone-500" aria-hidden="true" />
                     <p className="text-sm font-medium text-stone-300">
                         {encounters.length === 0 ? 'No captures in your feed yet.' : `No ${activeFilter} captures yet.`}
                     </p>
@@ -313,7 +307,7 @@ export default function EncounterFeedView({
     }
 
     return (
-        <div className="w-full flex flex-col space-y-4 px-3 pb-24">
+        <div className="w-full flex flex-col space-y-3">
             {contactHeader}
 
             <JevRemoteHintBar
@@ -330,7 +324,7 @@ export default function EncounterFeedView({
                 return (
                     <div
                         key={enc.id}
-                        className="bg-[#1c1815] border border-white/10 rounded-2xl overflow-hidden shadow-lg transition-all"
+                        className={cn(remoteUi.card, 'overflow-hidden')}
                     >
                         {/* Header Banner */}
                         <div className="p-4 flex items-start justify-between gap-3">
@@ -351,7 +345,7 @@ export default function EncounterFeedView({
                                         {enc.extractedContact?.name || enc.title || 'Field Interaction'}
                                     </h4>
                                     {enc.extractedContact?.organization && (
-                                        <p className="text-xs text-emerald-400 font-medium">
+                                        <p className="text-xs text-stone-300 font-medium">
                                             {enc.extractedContact.organization} {enc.extractedContact.role ? `• ${enc.extractedContact.role}` : ''}
                                         </p>
                                     )}
@@ -366,12 +360,12 @@ export default function EncounterFeedView({
                             {/* Status Badge */}
                             <div>
                                 {enc.status === 'completed' && (
-                                    <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full font-mono">
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
                                         <CheckCircle className="w-3 h-3" /> Processed
                                     </span>
                                 )}
                                 {enc.status === 'analyzing' && (
-                                    <span className="inline-flex items-center gap-1 text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full font-mono motion-safe:animate-pulse">
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full motion-safe:animate-pulse">
                                         <Clock className="w-3 h-3" /> Analyzing
                                     </span>
                                 )}
@@ -379,7 +373,7 @@ export default function EncounterFeedView({
                                     <span role="alert" className="text-xs text-red-400">Analysis failed — capture saved</span>
                                 )}
                                 {enc.status === 'pending' && (
-                                    <span className="inline-flex items-center gap-1 text-[10px] text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full font-mono">
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full">
                                         Queued
                                     </span>
                                 )}
@@ -401,18 +395,18 @@ export default function EncounterFeedView({
                                             type="button"
                                             aria-label={playingAudioId === audioAsset.id ? 'Pause voice note' : 'Play voice note'}
                                             onClick={() => togglePlayAudio(audioAsset.id, audioAsset.downloadUrl)}
-                                            className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-emerald-500 text-black flex items-center justify-center shadow-md active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66]"
+                                            className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-[#FFB800] text-[#1A1205] flex items-center justify-center shadow-md active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFB800]/60"
                                         >
                                             {playingAudioId === audioAsset.id ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
                                         </button>
-                                        <span className="text-xs font-mono text-stone-300">Voice Note</span>
+                                        <span className="text-xs text-stone-300">Voice note</span>
                                     </div>
                                     {enc.audioTranscript && (
                                         <button
                                             type="button"
                                             aria-expanded={isExpanded}
                                             onClick={() => setExpandedId(isExpanded ? null : enc.id)}
-                                            className="text-[11px] text-stone-400 flex items-center gap-1 underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66]"
+                                            className="text-[11px] text-stone-400 flex items-center gap-1 underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFB800]/60"
                                         >
                                             {isExpanded ? 'Hide transcript' : 'Read transcript'}
                                             {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -453,7 +447,7 @@ export default function EncounterFeedView({
                                             type="button"
                                             disabled={openingId !== null}
                                             onClick={() => void openInEditor(enc, videoAsset.downloadUrl, 'video')}
-                                            className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 hover:text-white text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                            className={cn(remoteUi.secondaryButton, 'min-h-9 px-3 text-xs')}
                                         >
                                             <span>{openingId === enc.id ? 'Opening…' : 'Open in Video Editor'}</span>
                                         </button>
@@ -468,7 +462,7 @@ export default function EncounterFeedView({
                                         type="button"
                                         disabled={openingId !== null}
                                         onClick={() => void openInEditor(enc, photoAsset.downloadUrl, 'image')}
-                                        className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-stone-300 hover:text-white text-[10px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                                        className={cn(remoteUi.secondaryButton, 'min-h-9 px-3 text-xs')}
                                     >
                                         <span>{openingId === enc.id ? 'Opening…' : 'Open in Photo Editor'}</span>
                                     </button>
@@ -477,52 +471,54 @@ export default function EncounterFeedView({
                         </div>
 
                         {reviewId === enc.id && (
-                            <form className="p-4 space-y-2" onSubmit={event => { event.preventDefault(); void saveReview(); }}>
+                            <form className="p-4 pt-0 space-y-3" onSubmit={event => { event.preventDefault(); void saveReview(); }}>
                                 {(['name', 'phone', 'email', 'organization', 'notes'] as const).map(field => (
-                                    <label key={field} className="block text-xs text-stone-300 capitalize">
+                                    <label key={field} className="block text-xs font-medium text-stone-400 capitalize">
                                         {field}
-                                        <input className="block w-full p-2 rounded bg-stone-900 text-white" value={reviewFields[field]}
+                                        <input className={cn(remoteUi.input, 'mt-1')} value={reviewFields[field]}
                                             required={field === 'name'} maxLength={field === 'notes' ? 2000 : field === 'name' ? 200 : field === 'phone' ? 80 : field === 'email' ? 320 : 300}
                                             onChange={event => setReviewFields(current => ({ ...current, [field]: event.target.value }))} />
                                     </label>
                                 ))}
-                                <label className="block text-xs text-stone-300">Role
-                                    <select className="block w-full p-2 rounded bg-stone-900 text-white" value={reviewFields.role}
+                                <label className="block text-xs font-medium text-stone-400">Role
+                                    <select className={cn(remoteUi.input, 'mt-1')} value={reviewFields.role}
                                         onChange={event => setReviewFields(current => ({ ...current, role: event.target.value as FieldContact['role'] }))}>
                                         {(['musician', 'promoter', 'venue_staff', 'engineer', 'manager', 'fan', 'industry', 'media', 'other'] as const).map(role => <option key={role} value={role}>{role.replace('_', ' ')}</option>)}
                                     </select>
                                 </label>
-                                <button type="submit" disabled={isSavingReview} className="px-3 py-2 rounded bg-emerald-400 text-black">{isSavingReview ? 'Saving…' : 'Confirm and save contact'}</button>
-                                <button type="button" disabled={isSavingReview} onClick={() => setReviewId(null)} className="px-3 py-2 text-stone-300">Cancel</button>
+                                <div className="flex gap-2 pt-1">
+                                    <button type="button" disabled={isSavingReview} onClick={() => setReviewId(null)} className={cn(remoteUi.secondaryButton, 'flex-1')}>Cancel</button>
+                                    <button type="submit" disabled={isSavingReview} className={cn(remoteUi.primaryButton, 'flex-1')}>{isSavingReview ? 'Saving…' : 'Confirm and save contact'}</button>
+                                </div>
                             </form>
                         )}
                         {/* Action Bar (Contacts + Notes Bridge) */}
-                        <div className="border-t border-white/5 bg-white/[0.02] px-4 py-2.5 flex items-center justify-between gap-2">
+                        <div className="border-t border-white/[0.06] px-4 py-3 flex flex-wrap items-center gap-2">
                             {enc.extractedContact?.phone ? (
                                 <a
                                     href={`tel:${enc.extractedContact.phone}`}
-                                    className="flex items-center gap-1.5 text-xs text-stone-300 hover:text-white bg-white/5 px-2.5 py-1.5 rounded-lg active:scale-95 transition-transform"
+                                    className={cn(remoteUi.secondaryButton, 'min-h-9 px-3 text-xs')}
                                 >
-                                    <Phone className="w-3.5 h-3.5 text-emerald-400" />
+                                    <Phone className="size-3.5 text-stone-400" aria-hidden="true" />
                                     {enc.extractedContact.phone}
                                 </a>
                             ) : (
-                                <span className="text-[11px] text-stone-500 font-mono">{enc.noteId ? 'Saved to Notes' : 'Capture saved'}</span>
+                                <span className={remoteUi.muted}>{enc.noteId ? 'Saved to Notes' : 'Capture saved'}</span>
                             )}
 
                             {enc.extractedContact?.name && (
-                                <button type="button" onClick={() => startReview(enc)} className="text-xs text-emerald-300 rounded px-1.5 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66]">
-                                    Review / edit contact
+                                <button type="button" onClick={() => startReview(enc)} className="ml-auto min-h-9 px-2 text-xs font-medium text-stone-300 underline underline-offset-4 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFB800]/60 cursor-pointer">
+                                    Edit contact
                                 </button>
                             )}
                             {enc.extractedContact?.name && enc.contactReviewStatus !== 'needs_review' && (
                                 <button
                                     type="button"
                                     onClick={() => handleSaveToIPhone(enc)}
-                                    className="flex items-center gap-1.5 text-xs font-semibold text-black bg-emerald-400 hover:bg-emerald-300 px-3 py-1.5 rounded-lg shadow active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66]"
+                                    className={cn(remoteUi.primaryButton, 'min-h-9 px-3 text-xs')}
                                 >
-                                    <UserPlus className="w-3.5 h-3.5" />
-                                    Add to iPhone
+                                    <UserPlus className="size-3.5" aria-hidden="true" />
+                                    Save to contacts
                                 </button>
                             )}
                         </div>

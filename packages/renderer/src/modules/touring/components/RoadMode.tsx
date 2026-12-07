@@ -13,7 +13,6 @@ import {
     Navigation,
     MapPin,
     Clock,
-    ChevronUp,
     Send,
     Loader2,
     Star,
@@ -22,6 +21,7 @@ import {
     ArrowLeft,
     LucideIcon,
     Car,
+    Keyboard,
 } from 'lucide-react';
 import MobileMileageModal from '@/modules/mobile-remote/components/MobileMileageModal';
 import { useVoice } from '@/core/context/VoiceContext';
@@ -57,8 +57,8 @@ const QUICK_ACTIONS: QuickAction[] = [
         id: 'restroom',
         icon: Bath,
         label: 'Restroom',
-        color: 'text-cyan-400',
-        bgColor: 'bg-[#1a1512]/80 border-white/10 hover:border-cyan-500/40 shadow-[0_4px_16px_rgba(0,0,0,0.4)]',
+        color: 'text-stone-300',
+        bgColor: 'bg-[#1c1713] border-white/[0.08] hover:bg-[#241e18]',
         prompt: 'Find me the nearest clean restroom or bathroom. I need one right now. Use my current GPS location.',
         usePlacesAPI: true,
     },
@@ -66,8 +66,8 @@ const QUICK_ACTIONS: QuickAction[] = [
         id: 'gas',
         icon: Fuel,
         label: 'Gas',
-        color: 'text-amber-400',
-        bgColor: 'bg-[#1a1512]/80 border-white/10 hover:border-amber-500/40 shadow-[0_4px_16px_rgba(0,0,0,0.4)]',
+        color: 'text-stone-300',
+        bgColor: 'bg-[#1c1713] border-white/[0.08] hover:bg-[#241e18]',
         prompt: 'Find the nearest gas station close to my current location. Show me which ones are open right now with their prices if possible.',
         usePlacesAPI: true,
     },
@@ -75,8 +75,8 @@ const QUICK_ACTIONS: QuickAction[] = [
         id: 'food',
         icon: UtensilsCrossed,
         label: 'Food',
-        color: 'text-yellow-400',
-        bgColor: 'bg-[#1a1512]/80 border-white/10 hover:border-yellow-500/40 shadow-[0_4px_16px_rgba(0,0,0,0.4)]',
+        color: 'text-stone-300',
+        bgColor: 'bg-[#1c1713] border-white/[0.08] hover:bg-[#241e18]',
         prompt: 'Find me somewhere good to eat nearby. Show me options — fast food, sit-down, whatever is close and open right now.',
         usePlacesAPI: true,
     },
@@ -84,8 +84,8 @@ const QUICK_ACTIONS: QuickAction[] = [
         id: 'reroute',
         icon: RefreshCw,
         label: 'Reroute',
-        color: 'text-[#00ff66]',
-        bgColor: 'bg-[#1a1512]/80 border-white/10 hover:border-[#00ff66]/40 shadow-[0_4px_16px_rgba(0,0,0,0.4)]',
+        color: 'text-stone-300',
+        bgColor: 'bg-[#1c1713] border-white/[0.08] hover:bg-[#241e18]',
         prompt: 'I need to change my route. Check for traffic issues or road closures on my current path and suggest an alternative route to my next destination.',
         usePlacesAPI: false, // Conversational — needs the agent
     },
@@ -93,8 +93,8 @@ const QUICK_ACTIONS: QuickAction[] = [
         id: 'lodging',
         icon: Hotel,
         label: 'Lodging',
-        color: 'text-teal-400',
-        bgColor: 'bg-[#1a1512]/80 border-white/10 hover:border-teal-500/40 shadow-[0_4px_16px_rgba(0,0,0,0.4)]',
+        color: 'text-stone-300',
+        bgColor: 'bg-[#1c1713] border-white/[0.08] hover:bg-[#241e18]',
         prompt: 'Find me a place to stay tonight. Show me hotels or motels near my current location with availability and prices. Budget-friendly options preferred.',
         usePlacesAPI: true,
     },
@@ -103,7 +103,7 @@ const QUICK_ACTIONS: QuickAction[] = [
         icon: ShieldAlert,
         label: 'Emergency',
         color: 'text-red-400',
-        bgColor: 'bg-[#1a1512]/80 border-white/10 hover:border-red-500/40 shadow-[0_4px_16px_rgba(0,0,0,0.4)]',
+        bgColor: 'bg-[#1c1713] border-white/[0.08] hover:bg-[#241e18]',
         prompt: 'I need emergency assistance. Please identify the nearest hospital, police station, and emergency services from my current location. Also show me my current coordinates.',
         usePlacesAPI: true,
     },
@@ -139,13 +139,13 @@ function NearbyResultsView({ results, action, onClose, onNavigate }: NearbyResul
                     type="button"
                     aria-label="Back to Road actions"
                     onClick={onClose}
-                    className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-slate-400 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66]"
+                    className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-slate-400 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFB800]"
                 >
                     <ArrowLeft size={16} />
                 </button>
                 <ActionIcon size={18} className={action.color} />
                 <span className="text-sm font-bold text-white">{action.label} Nearby</span>
-                <span className="text-[10px] text-slate-500 font-mono ml-auto">
+                <span className="text-[10px] text-slate-500 ml-auto">
                     {results.places.length} found
                 </span>
             </div>
@@ -189,7 +189,7 @@ function NearbyResultsView({ results, action, onClose, onNavigate }: NearbyResul
                                     {place.rating !== null && (
                                         <div className="flex items-center gap-1 text-xs">
                                             <Star size={10} className="text-amber-400 fill-amber-400" />
-                                            <span className="text-amber-400 font-mono">{place.rating.toFixed(1)}</span>
+                                            <span className="text-amber-400">{place.rating.toFixed(1)}</span>
                                             {place.totalRatings > 0 && (
                                                 <span className="text-slate-600">({place.totalRatings})</span>
                                             )}
@@ -207,7 +207,7 @@ function NearbyResultsView({ results, action, onClose, onNavigate }: NearbyResul
 
                             {/* Distance + navigate */}
                             <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                                <span className="text-xs font-mono text-slate-400">
+                                <span className="text-xs text-slate-400">
                                     {place.distanceText}
                                 </span>
                                 <ExternalLink size={14} className="text-slate-600" />
@@ -218,7 +218,7 @@ function NearbyResultsView({ results, action, onClose, onNavigate }: NearbyResul
             )}
 
             {/* GPS context */}
-            <div className="mt-4 flex items-center gap-1.5 text-[10px] text-slate-600 font-mono justify-center">
+            <div className="mt-4 flex items-center gap-1.5 text-[10px] text-slate-600 justify-center">
                 <MapPin size={8} />
                 <span>Searched near {results.locationText}</span>
             </div>
@@ -456,12 +456,12 @@ export const RoadMode: React.FC<{ onSubmitPrompt?: (prompt: string) => Promise<v
                 <div className="flex items-center justify-between">
                     {/* Next destination */}
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-[#00ff66]/15 flex items-center justify-center flex-shrink-0">
-                            <Navigation size={16} className="text-[#00ff66]" />
+                        <div className="w-8 h-8 rounded-lg bg-white/[0.05] flex items-center justify-center flex-shrink-0">
+                            <Navigation size={16} className="text-stone-300" aria-hidden="true" />
                         </div>
                         <div className="min-w-0">
-                            <div className="text-xs text-slate-400 font-mono uppercase tracking-widest">
-                                Next Stop
+                            <div className="text-xs text-stone-400">
+                                Next stop
                             </div>
                             <div className="text-sm font-bold text-white truncate font-display">
                                 {nextStop?.city || 'No itinerary active'}
@@ -473,7 +473,7 @@ export const RoadMode: React.FC<{ onSubmitPrompt?: (prompt: string) => Promise<v
                     {nextStop && (
                         <div className="flex items-center gap-2 text-xs text-slate-400 flex-shrink-0">
                             <Clock size={12} />
-                            <span className="font-mono">
+                            <span className="tabular-nums">
                                 {new Date(nextStop.date).toLocaleDateString('en-US', {
                                     month: 'short',
                                     day: 'numeric',
@@ -485,10 +485,10 @@ export const RoadMode: React.FC<{ onSubmitPrompt?: (prompt: string) => Promise<v
 
                 {/* GPS coordinates */}
                 {currentLocationText && (
-                    <div className="flex items-center gap-1.5 mt-2 text-[10px] text-slate-400 font-mono">
+                    <div className="flex items-center gap-1.5 mt-2 text-xs text-stone-400 tabular-nums">
                         <MapPin size={10} />
                         <span>GPS: {currentLocationText}</span>
-                        <div className="w-1.5 h-1.5 rounded-full bg-[#00ff66] animate-pulse ml-1" />
+                        <div className="w-1.5 h-1.5 rounded-full bg-[#00C853] ml-1" aria-hidden="true" />
                     </div>
                 )}
                 <button type="button" onClick={() => setMileageOpen(true)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-white">
@@ -530,8 +530,8 @@ export const RoadMode: React.FC<{ onSubmitPrompt?: (prompt: string) => Promise<v
                                 setMileageOpen(true);
                             }}
                         />
-                        <div className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.2em] mb-3 px-1">
-                            Quick Actions
+                        <div className="text-[15px] font-semibold text-stone-100 mb-3 px-1">
+                            Nearby
                         </div>
                         <div className="grid grid-cols-3 gap-3">
                             {QUICK_ACTIONS.map((action) => (
@@ -576,7 +576,7 @@ export const RoadMode: React.FC<{ onSubmitPrompt?: (prompt: string) => Promise<v
                         {/* Venue quick-info — if we have an itinerary with venue */}
                         {nextStop?.venue && (
                             <div className="mt-5 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
-                                <div className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.2em] mb-2">
+                                <div className="text-xs text-stone-400 mb-1">
                                     Venue
                                 </div>
                                 <div className="text-sm font-semibold text-white">{nextStop.venue}</div>
@@ -608,7 +608,7 @@ export const RoadMode: React.FC<{ onSubmitPrompt?: (prompt: string) => Promise<v
                                     onChange={(e) => setManualInput(e.target.value)}
                                     onKeyDown={(e) => e.key === 'Enter' && handleManualSubmit()}
                                     placeholder={t('touring.hints.agent_request')}
-                                    className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00ff66]/50"
+                                    className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#FFB800]/50"
                                     autoFocus
                                 />
                                 <button
@@ -616,7 +616,7 @@ export const RoadMode: React.FC<{ onSubmitPrompt?: (prompt: string) => Promise<v
                                     aria-label="Send road prompt"
                                     onClick={handleManualSubmit}
                                     disabled={!manualInput.trim()}
-                                    className="p-3 bg-[#00ff66] text-black font-bold rounded-xl hover:bg-[#00ff66]/90 disabled:opacity-30 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66]"
+                                    className="p-3 bg-[#FFB800] text-[#1A1205] font-bold rounded-xl hover:bg-[#FFC933] disabled:opacity-30 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFB800]"
                                 >
                                     <Send size={18} />
                                 </button>
@@ -630,18 +630,16 @@ export const RoadMode: React.FC<{ onSubmitPrompt?: (prompt: string) => Promise<v
                     <button
                         type="button"
                         aria-label={showInput ? 'Hide road text input' : 'Show road text input'}
+                        aria-expanded={showInput}
                         onClick={() => {
                             setShowInput(!showInput);
                             if (!showInput) {
                                 setTimeout(() => inputRef.current?.focus(), 100);
                             }
                         }}
-                        className="p-3 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00ff66]"
+                        className={`p-3 rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFB800] ${showInput ? 'bg-white/10 border-white/20 text-white' : 'bg-white/5 border-white/10 text-stone-400 hover:text-white'}`}
                     >
-                        <ChevronUp
-                            size={18}
-                            className={`transition-transform ${showInput ? 'rotate-180' : ''}`}
-                        />
+                        <Keyboard size={18} aria-hidden="true" />
                     </button>
 
                     {/* Main mic button */}
@@ -651,7 +649,7 @@ export const RoadMode: React.FC<{ onSubmitPrompt?: (prompt: string) => Promise<v
                         onClick={toggleRoadListening}
                         className={`flex-1 flex items-center justify-center gap-3 py-4 rounded-2xl font-bold font-display text-sm transition-all cursor-pointer ${isListening
                             ? 'bg-red-500 text-white shadow-lg shadow-red-500/30 animate-pulse'
-                            : 'bg-[#00ff66] text-black shadow-lg shadow-[#00ff66]/20 hover:brightness-105 active:scale-[0.98]'
+                            : 'bg-[#FFB800] text-[#1A1205] hover:bg-[#FFC933] active:scale-[0.98]'
                             }`}
                     >
                         {isListening ? (

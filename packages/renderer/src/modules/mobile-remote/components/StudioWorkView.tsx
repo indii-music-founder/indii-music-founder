@@ -10,12 +10,21 @@ import { judgeMobileRemoteIntent, type MobileRemoteIntentJudgment } from '@/conf
 import { JevRemoteHintBar } from '@/modules/mobile-remote/components/JevRemoteHintBar';
 import RelayFeedAlert from '@/modules/mobile-remote/components/RelayFeedAlert';
 import { useRelayFeed } from '@/modules/mobile-remote/useRelayFeed';
+import { cn } from '@/lib/utils';
+import { remoteUi, segmentItem } from '@/modules/mobile-remote/remoteUi';
 
 const AgentChat = lazy(() => import('@/modules/mobile-remote/components/AgentChat'));
 const GenerationMonitor = lazy(() => import('@/modules/mobile-remote/components/GenerationMonitor'));
 const CommandPad = lazy(() => import('@/modules/mobile-remote/components/CommandPad'));
 
 type StudioSubTab = 'outputs' | 'generate' | 'actions' | 'chat';
+
+const STUDIO_VIEWS: Array<{ id: StudioSubTab; label: string; icon: typeof ImageIcon }> = [
+    { id: 'outputs', label: 'Outputs', icon: ImageIcon },
+    { id: 'generate', label: 'Generate', icon: Wand2 },
+    { id: 'actions', label: 'Actions', icon: LayoutGrid },
+    { id: 'chat', label: 'Chat', icon: MessageSquare },
+];
 
 interface StudioWorkViewProps {
     initialSubTab?: StudioSubTab;
@@ -158,56 +167,28 @@ export default function StudioWorkView({
     };
 
     return (
-        <div className="flex flex-col h-full overflow-hidden font-sans">
-            {/* Sub-navigation Segmented Control */}
-            <div className="flex items-center justify-center px-4 pt-1 pb-3">
-                <div className="flex items-center p-1 bg-white/[0.05] border border-white/10 rounded-2xl w-full shadow-inner">
+        <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            {/* Sub-navigation */}
+            <div className={cn(remoteUi.segment, 'mb-3 shrink-0')} role="group" aria-label="Studio views">
+                {STUDIO_VIEWS.map(({ id, label, icon: Icon }) => (
                     <button
+                        key={id}
                         type="button"
-                        onClick={() => {
-                            triggerHaptic(30);
-                            setSubTab('outputs');
-                        }}
-                        className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer font-display ${
-                            subTab === 'outputs'
-                                ? 'bg-[#00ff66] text-[#061806] shadow-sm'
-                                : 'text-stone-400 hover:text-white'
-                        }`}
+                        aria-pressed={subTab === id}
+                        onClick={() => { triggerHaptic(30); setSubTab(id); }}
+                        className={segmentItem(subTab === id)}
                     >
-                        <ImageIcon className="w-3.5 h-3.5" />
-                        <span>Flyers & Outputs</span>
+                        <Icon className="size-4 shrink-0" aria-hidden="true" />
+                        <span>{label}</span>
                     </button>
-                    <button type="button" onClick={() => { triggerHaptic(30); setSubTab('generate'); }}
-                        className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${subTab === 'generate' ? 'bg-[#00ff66] text-[#061806]' : 'text-stone-400 hover:text-white'}`}>
-                        <Wand2 className="w-3.5 h-3.5" /><span>Generate</span>
-                    </button>
-                    <button type="button" onClick={() => { triggerHaptic(30); setSubTab('actions'); }}
-                        className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${subTab === 'actions' ? 'bg-[#00ff66] text-[#061806]' : 'text-stone-400 hover:text-white'}`}>
-                        <LayoutGrid className="w-3.5 h-3.5" /><span>Actions</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            triggerHaptic(30);
-                            setSubTab('chat');
-                        }}
-                        className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer font-display ${
-                            subTab === 'chat'
-                                ? 'bg-[#00ff66] text-[#061806] shadow-sm'
-                                : 'text-stone-400 hover:text-white'
-                        }`}
-                    >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        <span>Agent Chat</span>
-                    </button>
-                </div>
+                ))}
             </div>
 
             {/* TypeSafe Jev Contextual Hint (non-chat subtabs) */}
             {subTab !== 'chat' && studioSignal && jevHint && (
                 <JevRemoteHintBar
                     judgment={jevHint}
-                    className="mx-4 mb-2 shrink-0"
+                    className="mb-3 shrink-0"
                     onAction={(judgment) => {
                         if (judgment.recommendedTab !== 'studio' && onNavigateRemoteTab && (
                             judgment.recommendedTab === 'home' ||
@@ -229,7 +210,7 @@ export default function StudioWorkView({
             {/* SubTab Views */}
             {subTab === 'chat' ? (
                 <div className="flex-1 min-h-0 overflow-hidden">
-                    <Suspense fallback={<div className="flex items-center justify-center h-48"><Loader2 className="w-6 h-6 animate-spin text-[#00ff66]" /></div>}>
+                    <Suspense fallback={<div className="flex items-center justify-center h-48"><Loader2 className="w-6 h-6 animate-spin text-stone-400" /></div>}>
                         <AgentChat
                             isPaired={isPaired}
                             onSendCommand={onSendCommand || (() => {})}
@@ -241,14 +222,14 @@ export default function StudioWorkView({
                     </Suspense>
                 </div>
             ) : subTab === 'generate' ? (
-                <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-28 custom-scrollbar">
-                    <Suspense fallback={<Loader2 className="w-6 h-6 animate-spin text-[#00ff66]" />}>
+                <div className="flex-1 min-h-0 overflow-y-auto pb-4 custom-scrollbar">
+                    <Suspense fallback={<Loader2 className="w-6 h-6 animate-spin text-stone-400" />}>
                         <GenerationMonitor isPaired={isPaired} />
                     </Suspense>
                 </div>
             ) : subTab === 'actions' ? (
-                <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-28 custom-scrollbar">
-                    <Suspense fallback={<Loader2 className="w-6 h-6 animate-spin text-[#00ff66]" />}>
+                <div className="flex-1 min-h-0 overflow-y-auto pb-4 custom-scrollbar">
+                    <Suspense fallback={<Loader2 className="w-6 h-6 animate-spin text-stone-400" />}>
                         <CommandPad
                             isPaired={isPaired}
                             onSendCommand={onSendCommand || (() => {})}
@@ -264,22 +245,22 @@ export default function StudioWorkView({
             ) : (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                     {/* Quick Flyer Prompt Bar */}
-                    <form onSubmit={handleGenerateFlyer} className="px-4 pb-3">
+                    <form onSubmit={handleGenerateFlyer} className="pb-3">
                         <div className="relative flex items-center">
                             <Sparkles className="w-4 h-4 absolute left-3.5 text-stone-500 pointer-events-none" />
                             <input
                                 type="text"
                                 value={flyerPrompt}
                                 onChange={(e) => setFlyerPrompt(e.target.value)}
-                                placeholder="Create a flyer for Friday night show..."
+                                placeholder="Make a flyer for Friday’s show…"
                                 aria-label="Flyer prompt"
-                                className="w-full h-11 pl-10 pr-12 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-[#00ff66]/50 transition-all font-sans"
+                                className={cn(remoteUi.input, 'pl-10 pr-12')}
                             />
                             <button
                                 type="submit"
                                 aria-label={isGenerating ? 'Sending flyer request' : 'Send flyer request'}
                                 disabled={!flyerPrompt.trim() || isGenerating}
-                                className="absolute right-1 w-9 h-9 rounded-xl bg-[#00ff66] text-[#061806] flex items-center justify-center disabled:opacity-30 disabled:bg-white/10 disabled:text-stone-500 hover:bg-[#36D96F] transition-all cursor-pointer"
+                                className={cn(remoteUi.sendButton, 'absolute right-0.5 size-10')}
                             >
                                 {isGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                             </button>
@@ -287,16 +268,16 @@ export default function StudioWorkView({
                     </form>
 
                     {/* Outputs Grid */}
-                    <div className="flex-1 overflow-y-auto px-4 pb-28 custom-scrollbar">
+                    <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar">
                         {feedError && <RelayFeedAlert message={feedError} onRetry={retryFeed} />}
                         {allImages.length === 0 ? (feedError ? null : (
-                            <div className="flex flex-col items-center justify-center py-16 text-center text-stone-400 space-y-3 bg-[#181411]/60 border border-white/5 rounded-3xl p-6">
-                                <div className="w-12 h-12 rounded-2xl bg-[#00ff66]/10 border border-[#00ff66]/20 flex items-center justify-center text-[#00ff66]">
+                            <div className={cn(remoteUi.card, 'flex flex-col items-center justify-center py-12 px-6 text-center space-y-2')}>
+                                <div className="size-11 rounded-xl bg-white/[0.05] flex items-center justify-center text-stone-400">
                                     <ImageIcon className="w-6 h-6" />
                                 </div>
-                                <h4 className="text-sm font-bold text-stone-200 font-display">No Studio Outputs Yet</h4>
+                                <h4 className="text-sm font-semibold text-stone-100">No outputs yet</h4>
                                 <p className="text-xs text-stone-500 max-w-[240px]">
-                                    Tell your desktop team to make a flyer or generate artwork, and the high-res results will appear here.
+                                    Ask for a flyer above or use Generate. Finished images from Studio show up here.
                                 </p>
                             </div>
                         )) : (
@@ -335,7 +316,7 @@ export default function StudioWorkView({
                                                     type="button"
                                                     onClick={() => handleDownload(img.url, `flyer-${idx + 1}.png`)}
                                                     aria-label={`Download flyer ${idx + 1}`}
-                                                    className="w-9 h-9 rounded-lg bg-[#00ff66] text-[#061806] flex items-center justify-center hover:bg-[#36D96F] transition-all cursor-pointer"
+                                                    className="w-9 h-9 rounded-lg bg-[#FFB800] text-[#1A1205] flex items-center justify-center hover:bg-[#FFC933] transition-all cursor-pointer"
                                                     title="Download"
                                                 >
                                                     <Download className="w-3.5 h-3.5" />
@@ -378,7 +359,7 @@ export default function StudioWorkView({
                             <button
                                 type="button"
                                 onClick={() => handleDownload(selectedImage.url, 'studio-flyer.png')}
-                                className="h-12 px-6 rounded-2xl bg-[#00ff66] text-[#061806] font-bold text-sm flex items-center gap-2 shadow-lg shadow-[#00ff66]/20 hover:bg-[#36D96F] transition-all cursor-pointer font-display"
+                                className="h-12 px-6 rounded-2xl bg-[#FFB800] text-[#1A1205] font-bold text-sm flex items-center gap-2 hover:bg-[#FFC933] transition-all cursor-pointer font-display"
                             >
                                 <Download className="w-4 h-4" />
                                 <span>Save to Phone</span>

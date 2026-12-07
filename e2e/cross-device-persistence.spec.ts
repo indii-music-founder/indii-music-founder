@@ -84,8 +84,8 @@ test.describe('Cross-Device Persistence (ISSUE-755/756/757/761)', () => {
   // Real, verified architecture (not a bug): phone-class viewports never reach
   // the Studio at all. App.tsx:31-46 (isRemoteSurfaceDevice /
   // isStudioExecutorSurface) forces `currentModule = 'mobile-remote'` whenever
-  // `isAnyPhone` is true, rendering MobileRemote.tsx's "Studio Disconnected"
-  // pairing screen instead — by design ("The Controller is a command
+  // `isAnyPhone` is true, rendering MobileRemote.tsx's controller
+  // ("No Studio is online" banner) instead — by design ("The Controller is a command
   // producer, never a Studio executor" — App.tsx:38). Confirmed by actually
   // running this test: the original assumption (MobileTabBar renders with a
   // 'More' drawer) was wrong — that component never mounts on phone widths
@@ -99,9 +99,10 @@ test.describe('Cross-Device Persistence (ISSUE-755/756/757/761)', () => {
     // is what a phone is sent to, so open it directly.
     await phonePage.goto('/mobile-remote', { waitUntil: 'domcontentloaded' });
 
-    // The controller reports that no Studio is online (the pairing code is issued by the
-    // desktop, so there is no "Show Pairing Code" button here) and shows its build.
-    await expect(phonePage.getByRole('heading', { name: /Pairing Failed|Studio Disconnected/ })).toBeVisible({ timeout: 15_000 });
+    // With no Studio online the controller says so in a banner (the pairing link is issued by
+    // the desktop, so there is no "Show Pairing Code" button here). Its build is under Settings.
+    await expect(phonePage.getByRole('heading', { name: 'No Studio is online' })).toBeVisible({ timeout: 30_000 });
+    await phonePage.getByRole('button', { name: 'Settings' }).click();
     await expect(phonePage.getByTestId('controller-build')).toBeVisible();
 
     // Neither the desktop Sidebar nor any Notes/Boardroom surface is reachable from here.
