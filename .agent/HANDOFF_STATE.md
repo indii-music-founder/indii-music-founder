@@ -10,10 +10,10 @@ Antigravity manages GitHub: Claude opened no PR. Please open one for this branch
   1. `curl -sI https://app.indii.music/bootstrap.js` shows `no-cache`.
   2. An `/assets/*.js` file still shows `max-age=31536000, immutable`.
   3. `/login` in Safari has no CSP errors.
-- **Still for the owner (real sign-in, no injected session):**
-  - Signed-in Dashboard on production.
-  - Sentry receives an error.
-  - A Google re-sign-in popup opens.
+- **Signed-in production check done (2026-12-07):** at the owner's request, a new free test account was made through the real sign-up form (`indii-qa-20261207-61156b@example.com`, unverified; password only on the owner's Mac in `/tmp/indii-sentry-check/credentials.json`). Dashboard and Settings render through the import map with no errors, and Sentry ingest accepted a labelled test error (HTTP 200). Still open:
+  - Confirm in the Sentry dashboard that the event (ISSUE-1784) shows with a symbolicated stack.
+  - After this branch deploys, check that a Google re-sign-in popup opens.
+  - For an unverified new account, `getSubscription`/`getUsageStats` answer "A verified signed-in user is required" and the client retries. Check whether that is intended for free accounts.
 - The live import map of deploy `caf6fd196` is saved on the owner's Mac (`/tmp/indii-sentry-check/maps/`), to diff against the next release.
 
 ---
