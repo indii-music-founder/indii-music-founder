@@ -4982,7 +4982,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   - Not built: money held for a collaborator who has no payout account (held amounts sit on the batch record, not in any payee event); routing a returning collaborator-only account to their page instead of the studio.
 - **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.
 
-### ISSUE-1794: Jev judgments inside agent executions bypass the run's token budget
+### ISSUE-1830: Jev judgments inside agent executions bypass the run's token budget
 
 - **Status:** 🟡 PARTIAL (2026-12-04 — routing and tool judgments repaired on branch `claude/primitives-review-20261204`; the ad-matrix autorater fallback and context-pipeline skill judgments remain)
 - **Severity:** 🟡 MEDIUM (token spend inside a run goes uncounted and continues after the allowance is exhausted)

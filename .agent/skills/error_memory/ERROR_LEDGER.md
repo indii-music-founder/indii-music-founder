@@ -1,6 +1,6 @@
 ## 2026-12-04 Optional admission let in-turn judgments skip the run budget (UNBUDGETED_TURN_JUDGMENT)
 
-- **SEVERITY:** Medium (uncounted token spend inside agent runs; calls continue after the allowance is spent; ISSUE-1794).
+- **SEVERITY:** Medium (uncounted token spend inside agent runs; calls continue after the allowance is spent; ISSUE-1830).
 - **ERROR:** `invokeTypesafeJudge` charges the execution budget only when a `SemanticCallAdmission` is passed. Admission is optional so UI-triggered judgments can run without a budget, but agent-side callers silently omitted it: `AgentOrchestrator`'s four routing judgments, `generate_ad_matrix` and `consult_product_skill`, even though each had the agent context in hand.
 - **FIX:** Build an admission from the context the caller already has (`{ budget: executionTokenBudget(context, 1_500_000), checkpoint }`) and pass it through; give judgments used on agent paths a trailing optional `admission` parameter.
 - **PREVENTION:** Any judgment or model call reachable from an agent tool, router, or loop must take an admission when an `AgentContext` is in scope. Test it by asserting the admission's `budget` is `executionTokenBudget(context, …)` and that an exhausted budget makes the call abstain without contacting the callable.
