@@ -6,7 +6,9 @@ import { db, functions } from '@/services/firebase';
  * Client for the owner's payout batches (BOS plan §4.2). The server stages
  * batches (`functions/finance/payouts/`) and is the only writer. This reads
  * them for review and asks the server to approve one. Approval is bound to the
- * batch's content hash, so it only ever applies to the figures shown.
+ * batch's content hash, so it only ever applies to the figures shown. The
+ * owner keeps their own share; collaborators' shares are paid for by card
+ * (Stripe Checkout) and sent once that payment clears.
  */
 
 /** Ten years of monthly batches; anything older is not shown here. */
@@ -22,14 +24,25 @@ export type PayoutBatchStatus =
     | 'partially_settled'
     | 'settled';
 
-export type TransferState = 'pending' | 'in_flight' | 'settled' | 'failed';
+/** `kept`: the owner's own share, which is never transferred. */
+export type TransferState = 'pending' | 'in_flight' | 'settled' | 'failed' | 'kept';
+
+export type PayoutFundingState = 'not_needed' | 'unfunded' | 'checkout_open' | 'funded' | 'mismatch';
+
+/** What the owner pays by card before collaborators are paid, in cents. */
+export interface PayoutFundingView {
+    state: PayoutFundingState;
+    owedCents: number;
+    feeCents: number;
+    totalCents: number;
+}
 
 export interface PayoutRecipientView {
     uid: string;
     name: string;
     role: 'owner' | 'collaborator';
     amountMicros: number;
-    accountStatus: 'verified' | 'blocked' | 'missing';
+    accountStatus: 'verified' | 'blocked' | 'missing' | 'kept_by_owner';
     blockReason?: string;
     transferState?: TransferState;
     transferError?: string;
@@ -65,6 +78,7 @@ export interface PayoutBatchView {
     waits: PayoutWaitView[];
     held: PayoutHeldView[];
     stagedAt?: string;
+    funding?: PayoutFundingView;
 }
 
 const KNOWN_STATUSES: ReadonlySet<string> = new Set<PayoutBatchStatus>([
@@ -76,6 +90,20 @@ const asRecord = (value: unknown): Record<string, unknown> => (value && typeof v
 const asArray = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(asRecord) : []);
 const micros = (value: unknown) => (Number.isSafeInteger(value) ? Number(value) : 0);
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+const FUNDING_STATES: ReadonlySet<string> = new Set<PayoutFundingState>(['not_needed', 'unfunded', 'checkout_open', 'funded', 'mismatch']);
+const ACCOUNT_STATUSES: ReadonlySet<string> = new Set(['verified', 'blocked', 'kept_by_owner']);
+
+/** A stored funding record; undefined when absent or unreadable. */
+export function toFundingView(raw: unknown): PayoutFundingView | undefined {
+    const funding = asRecord(raw);
+    const state = text(funding.state);
+    if (!FUNDING_STATES.has(state)) return undefined;
+    return { state: state as PayoutFundingState, owedCents: micros(funding.owedCents), feeCents: micros(funding.feeCents), totalCents: micros(funding.totalCents) };
+}
+
+/** Cents as micros, for formatUsdMicros. */
+export const centsToMicros = (cents: number) => cents * 10_000;
 
 /** A stored batch as the review screen shows it. Unknown or missing fields read as empty, never as invented values. */
 export function toPayoutBatchView(id: string, raw: Record<string, unknown>, ownerUid: string): PayoutBatchView {
@@ -104,7 +132,7 @@ export function toPayoutBatchView(id: string, raw: Record<string, unknown>, owne
                 name: nameOf(uid),
                 role: recipient.role === 'owner' ? 'owner' as const : 'collaborator' as const,
                 amountMicros: micros(recipient.amountMicros),
-                accountStatus: accountStatus === 'verified' || accountStatus === 'blocked' ? accountStatus : 'missing' as const,
+                accountStatus: ACCOUNT_STATUSES.has(accountStatus) ? accountStatus as PayoutRecipientView['accountStatus'] : 'missing' as const,
                 ...(text(recipient.blockReason) ? { blockReason: text(recipient.blockReason) } : {}),
                 ...(text(transfer.state) ? { transferState: text(transfer.state) as TransferState } : {}),
                 ...(text(transfer.lastError) ? { transferError: text(transfer.lastError) } : {}),
@@ -121,8 +149,13 @@ export function toPayoutBatchView(id: string, raw: Record<string, unknown>, owne
             })),
         held: asArray(raw.heldEarnings).map(entry => ({ isrc: text(entry.isrc), netMicros: micros(entry.netMicros), reason: text(entry.reason) })),
         ...(text(raw.stagedAt) ? { stagedAt: text(raw.stagedAt) } : {}),
+        ...(toFundingView(raw.funding) ? { funding: toFundingView(raw.funding) } : {}),
     };
 }
+
+/** Whether the owner still has to pay by card before collaborators can be paid. */
+export const awaitingFunding = (batch: Pick<PayoutBatchView, 'funding'>) =>
+    batch.funding?.state === 'unfunded' || batch.funding?.state === 'checkout_open';
 
 /** The owner's batches, newest month first. */
 export async function listPayoutBatches(ownerUid: string): Promise<PayoutBatchView[]> {
@@ -142,6 +175,8 @@ export interface ApprovePayoutBatchResponse {
     approvedNow: boolean;
     status: string;
     payees: { payeeUid: string; amountMicros: number; state: TransferState | 'busy'; transferId?: string; error?: string }[];
+    /** Present when nothing was sent because the owner's card payment is still due. */
+    funding?: PayoutFundingView;
 }
 
 export async function approvePayoutBatch(request: ApprovePayoutBatchRequest): Promise<ApprovePayoutBatchResponse> {
@@ -149,13 +184,49 @@ export async function approvePayoutBatch(request: ApprovePayoutBatchRequest): Pr
     return (await call(request)).data;
 }
 
-/** Micros as US dollars with cents, e.g. 52_000_000 → "$52.00". Sub-cent amounts round to the nearest cent. */
-export function formatUsdMicros(value: number): string {
-    const cents = Math.round(value / 10_000);
-    const sign = cents < 0 ? '-' : '';
-    const absolute = Math.abs(cents);
-    return `${sign}$${Math.floor(absolute / 100).toLocaleString('en-US')}.${String(absolute % 100).padStart(2, '0')}`;
+export interface PayoutFundingCheckoutRequest {
+    payoutBatchId: string;
+    successUrl: string;
+    cancelUrl: string;
 }
+
+export type PayoutFundingCheckoutResponse =
+    | { kind: 'checkout'; url: string; sessionId: string }
+    /** Stripe already took the payment and indii is recording it. */
+    | { kind: 'processing' };
+
+/** The query parameter the Checkout return URLs carry. */
+export const PAYOUT_FUNDING_RETURN_PARAM = 'payout_funding';
+
+const STRIPE_RETURN_ORIGINS: ReadonlySet<string> = new Set(['https://app.indii.music', 'https://indii.music', 'https://www.indii.music']);
+
+/** Where Stripe sends the owner back to: this Finance page on an indii origin the server accepts. */
+export function payoutFundingReturnUrls(location: Pick<Location, 'origin' | 'hostname'> = window.location): { successUrl: string; cancelUrl: string } {
+    const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    const origin = STRIPE_RETURN_ORIGINS.has(location.origin) || local ? location.origin : 'https://app.indii.music';
+    return {
+        successUrl: `${origin}/finance?${PAYOUT_FUNDING_RETURN_PARAM}=paid`,
+        cancelUrl: `${origin}/finance?${PAYOUT_FUNDING_RETURN_PARAM}=cancelled`,
+    };
+}
+
+/** Only Stripe's own hosted Checkout is ever opened. */
+export function isStripeCheckoutUrl(url: string): boolean {
+    try {
+        const parsed = new URL(url);
+        return parsed.protocol === 'https:' && parsed.hostname === 'checkout.stripe.com';
+    } catch {
+        return false;
+    }
+}
+
+export async function createPayoutFundingCheckout(request: PayoutFundingCheckoutRequest): Promise<PayoutFundingCheckoutResponse> {
+    const call = httpsCallable<PayoutFundingCheckoutRequest, PayoutFundingCheckoutResponse>(functions, 'createPayoutFundingCheckout');
+    return (await call(request)).data;
+}
+
+/** Micros as US dollars with cents, e.g. 52_000_000 → "$52.00" (shared, BigInt-exact). */
+export { formatUsdMicros } from '@indii/shared';
 
 const USER_FACING_CODES = new Set([
     'functions/not-found',
@@ -166,6 +237,8 @@ const USER_FACING_CODES = new Set([
     'functions/unauthenticated',
     // Approval refuses a batch that changed since it was shown; the owner needs that message.
     'functions/aborted',
+    // Funding refuses a payout that is already paid for.
+    'functions/already-exists',
 ]);
 
 /** Plain message for a failed payout call; internal errors never leak their text. */

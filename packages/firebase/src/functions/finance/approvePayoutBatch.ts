@@ -6,14 +6,17 @@ import { arcjetKey, stripeSecretKey } from '../../config/secrets';
 import { validateAppCheckV2 } from '../../middleware/appCheck';
 import { protectAuthenticatedApiRequest } from '../security/arcjet';
 import { ApprovalRefusal, approvePayoutBatch as approveBatch, type ApprovalRefusalCode } from './payouts/approvePayoutBatch';
+import * as admin from 'firebase-admin';
 import { executePayoutBatch, type ExecutionResult } from './payouts/executePayoutBatch';
+import { fundingCleared, fundingQuote, PayoutFundingRequired, type PayoutFunding } from './payouts/payoutFunding';
 
 /**
- * The owner approves a staged payout batch and its transfers are sent
- * (BOS plan §4.2 steps 3 and 4). The owner must present the batch's content
- * hash, so approval applies only to the figures they reviewed. Calling again
- * with the same hash retries any payee not yet paid; a paid payee is never
- * paid twice.
+ * The owner approves a staged payout batch (BOS plan §4.2 step 3). The owner
+ * must present the batch's content hash, so approval applies only to the
+ * figures they reviewed. Transfers (step 4) go out here only when nothing is
+ * owed or the owner's funding payment is recorded; otherwise the response
+ * carries what the owner must pay (fundPayoutBatch.ts). Calling again with the
+ * same hash retries any payee not yet paid; a paid payee is never paid twice.
  */
 
 const REFUSAL_TO_HTTPS: Record<ApprovalRefusalCode, ConstructorParameters<typeof HttpsError>[0]> = {
@@ -30,6 +33,8 @@ const REFUSAL_TO_HTTPS: Record<ApprovalRefusalCode, ConstructorParameters<typeof
 
 export interface ApprovePayoutBatchResponse extends ExecutionResult {
     approvedNow: boolean;
+    /** What the batch's funding stands at; present when nothing was sent because payment is still due. */
+    funding?: PayoutFunding;
 }
 
 export async function processApprovePayoutBatch(ownerUid: string, rawInput: unknown): Promise<ApprovePayoutBatchResponse> {
@@ -44,8 +49,22 @@ export async function processApprovePayoutBatch(ownerUid: string, rawInput: unkn
         if (error instanceof ApprovalRefusal) throw new HttpsError(REFUSAL_TO_HTTPS[error.code], error.message, { code: error.code });
         throw error;
     }
-    const execution = await executePayoutBatch(input.payoutBatchId);
-    return { ...execution, approvedNow };
+    const batch = (await admin.firestore().collection('payoutBatches').doc(input.payoutBatchId).get()).data() || {};
+    const fundingDue = () => ({
+        payoutBatchId: input.payoutBatchId as string,
+        status: String(batch.status),
+        payees: [],
+        approvedNow,
+        funding: (batch.funding as PayoutFunding | undefined) ?? fundingQuote(batch.transfers ?? {}),
+    });
+    if (!fundingCleared(batch)) return fundingDue();
+    try {
+        return { ...await executePayoutBatch(input.payoutBatchId), approvedNow };
+    } catch (error) {
+        // Funding changed between the read above and execution's own check.
+        if (error instanceof PayoutFundingRequired) return fundingDue();
+        throw error;
+    }
 }
 
 export const approvePayoutBatch = onCall(

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { z } from 'zod';
+import { CollaboratorViewRequestSchema } from '@indii/shared';
 import { arcjetKey } from '../config/secrets';
 import { validateAppCheckV2 } from '../middleware/appCheck';
 import { protectAuthenticatedApiRequest } from '../functions/security/arcjet';
@@ -15,11 +16,13 @@ import {
     type AgreementDeps,
     type AgreementFirestore,
 } from './agreements';
+import { buildCollaboratorView } from './collaboratorView';
 
 /**
- * Callables for in-app agreement signing (BOS plan §3.3). Each requires App
- * Check, a signed-in non-anonymous account with a verified email, and Arcjet
- * admission, matching the other owner-facing callables.
+ * Callables for in-app agreement signing (BOS plan §3.3) and the collaborator
+ * view (§6.1). Each requires App Check, a signed-in non-anonymous account with
+ * a verified email, and Arcjet admission, matching the other owner-facing
+ * callables.
  */
 
 const AgreementIdSchema = z.string().regex(/^agr_[0-9a-f]{40}$/);
@@ -97,4 +100,10 @@ export const signAgreementCallable = onCall(options, async request => {
 export const voidAgreementCallable = onCall(options, async request => {
     const uid = await admit(request, 'void-agreement');
     return voidAgreement(deps(), uid, parse(schemas.void, request.data));
+});
+
+/** A collaborator's signed agreements, share lines and payouts (BOS plan §6.1); always the caller's own. */
+export const getCollaboratorViewCallable = onCall(options, async request => {
+    const uid = await admit(request, 'get-collaborator-view');
+    return buildCollaboratorView(getFirestore(), uid, parse(CollaboratorViewRequestSchema, request.data ?? {}));
 });

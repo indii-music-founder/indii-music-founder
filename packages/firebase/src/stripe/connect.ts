@@ -7,6 +7,23 @@ import { protectAuthenticatedApiRequest } from '../functions/security/arcjet';
 import { validateAppCheckV2 } from '../middleware/appCheck';
 
 /**
+ * Where Stripe sends the person after onboarding (`return`) or when the link
+ * expired (`refresh`). Callers pick a page by name; URLs are never taken from
+ * the client. `collaborations` is the collaborator's page (BOS plan §6.1).
+ */
+export const STRIPE_CONNECT_RETURN_URLS = {
+    finance: {
+        refresh: 'https://app.indii.music/finance/stripe/refresh',
+        return: 'https://app.indii.music/finance/stripe/success',
+    },
+    collaborations: {
+        refresh: 'https://app.indii.music/collaborations?payouts=refresh',
+        return: 'https://app.indii.music/collaborations?payouts=return',
+    },
+} as const;
+type StripeConnectReturnTo = keyof typeof STRIPE_CONNECT_RETURN_URLS;
+
+/**
  * Triggered by the client to onboard a collaborator to Stripe Connect.
  * Moved from createStripeConnectAccount.ts to connect.ts to consolidate duplicates.
  */
@@ -40,7 +57,11 @@ export const createStripeConnectAccount = onCall(
             }
         }
 
-        const { email: clientEmail, businessType } = (request.data ?? {}) as { email?: string; businessType?: string };
+        const { email: clientEmail, businessType, returnTo } = (request.data ?? {}) as { email?: string; businessType?: string; returnTo?: unknown };
+        if (returnTo !== undefined && !(typeof returnTo === 'string' && Object.hasOwn(STRIPE_CONNECT_RETURN_URLS, returnTo))) {
+            throw new HttpsError('invalid-argument', "Parameter 'returnTo' is not a known page.");
+        }
+        const returnUrls = STRIPE_CONNECT_RETURN_URLS[(returnTo as StripeConnectReturnTo | undefined) ?? 'finance'];
         const verifiedTokenEmail = typeof request.auth.token?.email === 'string' ? request.auth.token.email.trim() : '';
         const candidateEmail = verifiedTokenEmail || (typeof clientEmail === 'string' ? clientEmail.trim() : '');
 
@@ -95,8 +116,8 @@ export const createStripeConnectAccount = onCall(
             // Generate the onboarding link
             const accountLink = await stripe.accountLinks.create({
                 account: accountId,
-                refresh_url: 'https://app.indii.music/finance/stripe/refresh',
-                return_url: 'https://app.indii.music/finance/stripe/success',
+                refresh_url: returnUrls.refresh,
+                return_url: returnUrls.return,
                 type: 'account_onboarding',
             });
 

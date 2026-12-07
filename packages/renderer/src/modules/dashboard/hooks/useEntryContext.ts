@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
-import { alwaysOnMemoryEngine } from '@/services/agent/memory/AlwaysOnMemoryEngine';
+import { loadStartedMemoryEngine } from '@/core/store/slices/memoryAgentSlice';
+import { auth } from '@/services/firebase';
 import { 
     Sparkles, 
     Play, 
@@ -75,6 +76,13 @@ export function useEntryContext(): EntryContext {
             }
 
             try {
+                // The engine is fetched here rather than with the dashboard, and the
+                // app starts it only after the first screen, so ask for it now:
+                // an engine that is not started answers with no memories.
+                const userId = auth.currentUser?.uid;
+                if (userId) useStore.getState().startMemoryEngine(userId);
+                const alwaysOnMemoryEngine = await loadStartedMemoryEngine();
+
                 // Fetch recent high-priority memories to inject into greeting
                 const results = await alwaysOnMemoryEngine.retrieve({
                     query: 'recent activity and current focus',

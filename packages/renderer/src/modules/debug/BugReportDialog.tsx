@@ -2,7 +2,6 @@ import React, { useState, useCallback } from 'react';
 import { AlertCircle, MessageSquare, Lightbulb, X } from 'lucide-react';
 import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
-import { agentService } from '@/services/agent/AgentService';
 import { logger } from '@/utils/logger';
 import { Modal } from '@/components/ui/Modal';
 import { cn } from '@/lib/utils';
@@ -118,6 +117,8 @@ export const BugReportDialog: React.FC = () => {
 
             // 2. Also forward as message to active agent if available
             try {
+                // The agent runtime is fetched when a report is sent, not with this always-mounted dialog.
+                const { agentService } = await import('@/services/agent/AgentService');
                 const { agentRegistry } = await import('@/services/agent/registry');
                 const { useStore: useStoreFresh } = await import('@/core/store');
 

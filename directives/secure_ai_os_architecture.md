@@ -33,21 +33,19 @@ indii Conductor (`agents/conductor/`) is the **single secure router** for all 17
 
 ---
 
-## 2. Mobile Viewport Node (Local-First Mobile Remote)
+## 2. Mobile Remote (Firestore Cloud Relay)
 
-The `/mobile-remote` route (`src/modules/mobile-remote/MobileRemote.tsx`) provides a native, local-first remote control without third-party messaging.
+The `/mobile-remote` route (`packages/renderer/src/modules/mobile-remote/MobileRemote.tsx`) controls Desktop Studio from a phone through a Firestore relay (`packages/renderer/src/services/agent/RemoteRelayService.ts`). It works across networks. The legacy local WebSocket/ngrok transport (`mobile_remote.ts`) was removed in ISSUE-1284.
 
-### Pairing Protocol
-1. Electron main spins up a local WebSocket server on a random port (via `electron/handlers/mobile_remote.ts`)
-2. A 6-digit passcode is generated per-session (never persisted to disk)
-3. The QR code encodes: `ws://<local-ip>:<port>` — the passcode is transmitted only via the QR
-4. Mobile device must send `{ type: "auth", passcode: "<code>" }` as the first WS message
-5. Unauthenticated connections are closed with code 4001 within 5 seconds
+### Pairing
+1. Desktop Studio issues a pairing link carrying a single-use handoff code (64 hex characters).
+2. The phone strips the code from the URL as soon as it reads it, then redeems it once through the `redeemHandoffCode` function (`packages/firebase/src/functions/auth/handoff.ts`).
+3. Relay documents live under `users/{userId}/remote-relay*`; Firestore rules (`packages/firebase/firestore.rules`) restrict them to the owner.
 
 ### Rules
-- **No cloud relay** — all traffic stays on local Wi-Fi by default
-- **Global access** — only via Tailscale Serve or APP_PASSWORD-protected ngrok tunnel, configured explicitly by the user
-- **Passcode rotation** — new passcode generated on every Electron app launch
+- **The phone only requests** — it may create a `pending` command and cancel its own pending command; it can never claim, complete, or answer one.
+- **Server-owned trust** — Studio presence, command claims, and responses are written only by server functions (`packages/firebase/src/functions/remote/issueStudioExecutorLease.ts`) after validating a short-lived executor lease exchanged for the Electron keychain enrollment credential.
+- **No client-readable lease tokens** — `studioExecutors/{deviceId}` is closed to all client reads and writes.
 
 ---
 

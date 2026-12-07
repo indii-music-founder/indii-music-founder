@@ -20,10 +20,12 @@ import {
     UnifiedAttributionEventSchema,
     UnifiedCampaignDirectiveSchema,
 } from '../../types/ad-execution.types';
+import { MIN_PLATFORM_CAMPAIGN_BUDGET_CENTS } from '@indii/shared';
 
 export type AdapterFetch = (url: string, init: RequestInit) => Promise<Response>;
 
-export const MIN_PLATFORM_CAMPAIGN_BUDGET_CENTS = 100;
+// Defined in shared so the budget planner shows the same floor the adapters enforce.
+export { MIN_PLATFORM_CAMPAIGN_BUDGET_CENTS };
 
 export type AdAdapterErrorCode =
     | 'INVALID_DIRECTIVE_PAYLOAD'

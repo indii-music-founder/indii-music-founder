@@ -40,7 +40,8 @@ offline, without changing product behavior when online:
      `/apple-touch-icon.png`, `/icon-web-512.png`
    - The "core" asset set for the login/startup path:
      `index-*.js`, `vendor-react-*`, `vendor-ui-*`, `vendor-motion-*`,
-     `vendor-lucide-*`, `vendor-firebase-*`, `vendor-i18n-*`,
+     `vendor-firebase-*`, `vendor-i18n-*` (icons have no chunk of their
+     own since ISSUE-1780: each rides with the code that draws it),
      `vendor-preload-helper-*`, CSS files, `bootstrap.js`,
      `firebase-messaging-sw.js`.
    - Generated at build time (Vite `generateSW` or a small manifest script)

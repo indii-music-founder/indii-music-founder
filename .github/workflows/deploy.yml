@@ -17,10 +17,14 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # A retry may be for an older commit. Let it wait rather than cancelling the
-  # current mainline deployment; otherwise a manual retry can supersede the
-  # deploy that actually contains the fix.
-  cancel-in-progress: ${{ github.run_attempt == '1' }}
+  # Never cancel a deploy that is running: a full deploy takes ~20-25 minutes
+  # and pushes functions, rules, workers and hosting in sequence, so a mid-run
+  # cancel can leave production half-updated. GitHub keeps at most one pending
+  # run per group and replaces it with each newer push, so the newest commit
+  # still deploys next and intermediate commits are skipped. This also covers
+  # retries of an older commit: they wait instead of superseding the fix.
+  # See ERROR_LEDGER DEPLOY_CANCEL_STARVATION.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -39,7 +43,7 @@ jobs:
   # ─── Setup & Sanity Checks ──────────────────────────────────────────────────
   # Prepares dependencies and runs fast sanity checks to fail early.
   setup:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -115,7 +119,7 @@ jobs:
   # driving peak memory. Cap CI at one worker and keep shards short; leave
   # vitest.config.ts's maxWorkers: 2 untouched for local development speed.
   unit-tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     needs: setup
     strategy:
       # ISSUE-1298: default fail-fast cancels the other ~19 shards the moment
@@ -179,7 +183,7 @@ jobs:
   # because they require live emulators. This job must prove both the Firestore
   # and Storage suites ran before any production rules deployment is eligible.
   rules-tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     needs: setup
     timeout-minutes: 15
     steps:
@@ -221,7 +225,7 @@ jobs:
 
   # ─── Build & Static Analysis ────────────────────────────────────────────────
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     needs: setup
     outputs:
       artifact-id: ${{ steps.upload-build.outputs.artifact-id }}
@@ -338,6 +342,8 @@ jobs:
           VITE_SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           VITE_TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           VITE_META_APP_ID: ${{ secrets.VITE_META_APP_ID }}
+          # ISSUE-1784: without the DSN, SentryService skips init and production reports no errors.
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_ENABLE_GOOGLE_MAPS: "true"
           VITE_USE_FINE_TUNED_AGENTS: "true"
           VITE_INGESTION_SYSTEM_IDENTIFIER: indii-studio
@@ -395,7 +401,7 @@ jobs:
 
   # ─── Staging Deploy ──────────────────────────────────────────────────────────
   deploy-staging:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     needs: [build, unit-tests]
     outputs:
       staging-url: ${{ steps.channel-deploy.outputs.staging_url }}
@@ -499,7 +505,7 @@ jobs:
   e2e-staging:
     # Playwright 1.60 does not yet support Ubuntu 26.04, which ubuntu-latest
     # now selects. Keep this E2E runner on the supported Ubuntu 24.04 image.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-24.04' }}
     needs: deploy-staging
 
     steps:
@@ -564,7 +570,7 @@ jobs:
 
   # ─── Production Deploy ──────────────────────────────────────────────────────
   deploy-production:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     needs: [build, deploy-staging, e2e-staging, rules-tests]
     if: ${{ always() && needs.deploy-staging.result == 'success' && needs.e2e-staging.result == 'success' && needs.rules-tests.result == 'success' }}
 

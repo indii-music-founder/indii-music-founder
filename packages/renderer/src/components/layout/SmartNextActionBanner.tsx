@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight, Sparkles, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/core/store';
-import { judgeNextBestModule, NextBestModuleVerdict } from '@/config/typesafeJudgments';
+import type { NextBestModuleVerdict } from '@/config/typesafeJudgments';
+import { loadTypesafeJudgments } from '@/config/typesafeJudgmentsLoader';
+import { afterFirstScreen } from '@/core/startup/firstScreen';
 import { deriveNextActionFacts } from '@/components/layout/nextActionFacts';
 import { MODULE_DISPLAY_NAMES, type ModuleId } from '@/core/constants';
 
@@ -58,21 +60,26 @@ export const SmartNextActionBanner: React.FC<SmartNextActionBannerProps> = ({
             };
         }
 
-        judgeNextBestModule(candidates)
-            .then((verdict) => {
-                if (!active) return;
-                if (!verdict) {
-                    setRecommendation(null);
-                    return;
-                }
-                setRecommendation({ module: currentModule, verdict });
-            })
-            .catch(() => {
-                if (active) setRecommendation(null);
-            });
+        // A suggestion is not part of the first screen: its judgment code loads once the screen is up.
+        const cancelDeferredJudgment = afterFirstScreen(() => {
+            loadTypesafeJudgments()
+                .then(({ judgeNextBestModule }) => judgeNextBestModule(candidates))
+                .then((verdict) => {
+                    if (!active) return;
+                    if (!verdict) {
+                        setRecommendation(null);
+                        return;
+                    }
+                    setRecommendation({ module: currentModule, verdict });
+                })
+                .catch(() => {
+                    if (active) setRecommendation(null);
+                });
+        });
 
         return () => {
             active = false;
+            cancelDeferredJudgment();
         };
     }, [currentModule, releases, releasesLoading, earnings, earningsLoading]);
 

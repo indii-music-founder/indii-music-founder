@@ -2,13 +2,14 @@
  * Privacy Settings Section
  *
  * Lets the user change the consent they gave in the cookie banner at any time
- * and record a "Do Not Sell or Share" opt-out.
+ * and record a "Do Not Sell or Share" opt-out and the benchmark opt-in.
  */
 
 import React, { useEffect, useState } from 'react';
 import { Bug, ExternalLink } from 'lucide-react';
 import { SectionHeader, SettingRow, Toggle } from '@/modules/settings/settings-panel/SettingsShared';
 import { DoNotSellToggle } from '@/components/shared/DoNotSellToggle';
+import { BenchmarkConsentToggle } from '@/modules/settings/settings-panel/BenchmarkConsentToggle';
 import {
     CONSENT_CHANGED_EVENT,
     getConsentPreferences,
@@ -45,6 +46,8 @@ const PrivacySection: React.FC = () => {
                 </SettingRow>
 
                 <DoNotSellToggle />
+
+                <BenchmarkConsentToggle />
             </div>
 
             <a

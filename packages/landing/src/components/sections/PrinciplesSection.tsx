@@ -15,8 +15,8 @@ const operatingPrinciples = [
     number: '02',
     label: 'Replace them, not you',
     hex: '#FF3366',
-    title: '100% human-made music only.',
-    text: 'Trained intelligence replaces the administrative overhead, legal paperwork, and middlemen you cannot afford to hire—never the music. We require artists to declare how each recording was made and refuse releases declared as fully generated. Human producers, beatmakers, and artists working with cleared samples can prepare releases and organize evidence of their rights; platform decisions and takedowns remain outside our control.',
+    title: 'Human-led music. Never fully generated.',
+    text: 'Trained intelligence replaces the administrative overhead, legal paperwork, and middlemen you cannot afford to hire—never the music. Artists may use generated samples, sounds, and other elements inside music they make. Every release declares how the recording was made, and releases declared as fully generated are refused. Producers, beatmakers, and artists working with samples, generated or cleared, can prepare releases and organize evidence of their rights; platform decisions and takedowns remain outside our control.',
   },
 ];
 

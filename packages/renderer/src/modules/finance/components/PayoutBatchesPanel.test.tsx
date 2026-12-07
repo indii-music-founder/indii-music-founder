@@ -11,10 +11,12 @@ vi.mock('@/components/ui/ConfirmDialog', () => ({
 
 const mockList = vi.fn();
 const mockApprove = vi.fn();
+const mockFund = vi.fn();
 vi.mock('@/services/finance/PayoutBatchService', async importOriginal => ({
     ...(await importOriginal<typeof import('@/services/finance/PayoutBatchService')>()),
     listPayoutBatches: (...args: unknown[]) => mockList(...args),
     approvePayoutBatch: (...args: unknown[]) => mockApprove(...args),
+    createPayoutFundingCheckout: (...args: unknown[]) => mockFund(...args),
 }));
 
 const storeState: { user: { uid: string } | null } = { user: { uid: 'owner-1' } };
@@ -35,7 +37,7 @@ function batch(overrides: Partial<PayoutBatchView> = {}): PayoutBatchView {
         awaitingAllocationNetMicros: 0,
         recoupmentAppliedMicros: 0,
         recipients: [
-            { uid: 'owner-1', name: 'You', role: 'owner', amountMicros: 50_000_000, accountStatus: 'verified' },
+            { uid: 'owner-1', name: 'You', role: 'owner', amountMicros: 50_000_000, accountStatus: 'kept_by_owner' },
             { uid: 'collab-1', name: 'Dana Producer', role: 'collaborator', amountMicros: 30_000_000, accountStatus: 'verified' },
         ],
         waits: [],
@@ -67,8 +69,8 @@ describe('PayoutBatchesPanel', () => {
         render(<PayoutBatchesPanel />);
         fireEvent.click(await screen.findByRole('button', { name: 'Approve $80.00' }));
         await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(1));
-        expect(mockConfirm.mock.calls[0]![0]).toMatchObject({ confirmText: 'Approve and send' });
-        expect(mockConfirm.mock.calls[0]![0].message).toContain('Send $80.00 to 2 people for November 2026');
+        expect(mockConfirm.mock.calls[0]![0]).toMatchObject({ confirmText: 'Approve' });
+        expect(mockConfirm.mock.calls[0]![0].message).toContain('Approve $30.00 for 1 collaborator for November 2026? You keep your $50.00.');
         expect(mockApprove).not.toHaveBeenCalled();
     });
 
@@ -76,12 +78,13 @@ describe('PayoutBatchesPanel', () => {
         mockList.mockResolvedValueOnce([batch()]).mockResolvedValueOnce([batch({ status: 'settled' })]);
         mockConfirm.mockResolvedValue(true);
         mockApprove.mockResolvedValue({ payoutBatchId: 'pb_1', approvedNow: true, status: 'settled', payees: [
-            { payeeUid: 'owner-1', amountMicros: 50_000_000, state: 'settled' },
+            { payeeUid: 'owner-1', amountMicros: 50_000_000, state: 'kept' },
             { payeeUid: 'collab-1', amountMicros: 30_000_000, state: 'settled' },
         ] });
         render(<PayoutBatchesPanel />);
+        expect(await screen.findByText('Kept by you')).toBeInTheDocument();
         fireEvent.click(await screen.findByRole('button', { name: 'Approve $80.00' }));
-        expect(await screen.findByText('All 2 payments sent.')).toBeInTheDocument();
+        expect(await screen.findByText('All 1 payment sent.')).toBeInTheDocument();
         expect(mockApprove).toHaveBeenCalledWith({ payoutBatchId: 'pb_1', contentHash: 'hash-1' });
         expect(await screen.findByText('Paid')).toBeInTheDocument();
     });
@@ -101,21 +104,84 @@ describe('PayoutBatchesPanel', () => {
             contentHash: 'hash-2',
             approvedContentHash: 'hash-1',
             recipients: [
-                { uid: 'owner-1', name: 'You', role: 'owner', amountMicros: 50_000_000, accountStatus: 'verified', transferState: 'settled' },
+                { uid: 'owner-1', name: 'You', role: 'owner', amountMicros: 50_000_000, accountStatus: 'kept_by_owner', transferState: 'kept' },
                 { uid: 'collab-1', name: 'Dana Producer', role: 'collaborator', amountMicros: 30_000_000, accountStatus: 'verified', transferState: 'failed', transferError: 'Account closed' },
             ],
         })]);
         mockConfirm.mockResolvedValue(true);
         mockApprove.mockResolvedValue({ payoutBatchId: 'pb_1', approvedNow: false, status: 'partially_settled', payees: [
-            { payeeUid: 'owner-1', amountMicros: 50_000_000, state: 'settled' },
+            { payeeUid: 'owner-1', amountMicros: 50_000_000, state: 'kept' },
             { payeeUid: 'collab-1', amountMicros: 30_000_000, state: 'failed', error: 'Account closed' },
         ] });
         render(<PayoutBatchesPanel />);
         expect(await screen.findByText('Failed: Account closed')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Send unpaid payments' }));
-        expect(await screen.findByText('1 of 2 payments sent. The rest can be sent again below.')).toBeInTheDocument();
+        expect(await screen.findByText('0 of 1 payments sent. The rest can be sent again below.')).toBeInTheDocument();
         expect(mockApprove).toHaveBeenCalledWith({ payoutBatchId: 'pb_1', contentHash: 'hash-1' });
+    });
+
+    it('after approval, asks the owner to pay the collaborators share by card', async () => {
+        const unfunded = { state: 'unfunded' as const, owedCents: 3000, feeCents: 121, totalCents: 3121 };
+        mockList.mockResolvedValueOnce([batch()]).mockResolvedValue([batch({ status: 'approved', approvedContentHash: 'hash-1', funding: unfunded })]);
+        mockConfirm.mockResolvedValue(true);
+        mockApprove.mockResolvedValue({ payoutBatchId: 'pb_1', approvedNow: true, status: 'approved', payees: [], funding: unfunded });
+        render(<PayoutBatchesPanel />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Approve $80.00' }));
+        expect(await screen.findByText('Approved. Next, pay $31.21 by card to send your collaborators’ share.')).toBeInTheDocument();
+        expect(screen.getByText('Approved: waiting for your card payment')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Pay collaborators $30.00 + $1.21 card processing' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Send unpaid payments' })).not.toBeInTheDocument();
+    });
+
+    it('opens only Stripe Checkout with return URLs back to Finance', async () => {
+        const assign = vi.fn();
+        const original = window.location;
+        Object.defineProperty(window, 'location', { configurable: true, value: { ...original, href: 'https://app.indii.music/finance', origin: 'https://app.indii.music', hostname: 'app.indii.music', assign } });
+        try {
+            mockList.mockResolvedValue([batch({ status: 'approved', approvedContentHash: 'hash-1', funding: { state: 'checkout_open', owedCents: 3000, feeCents: 121, totalCents: 3121 } })]);
+            mockConfirm.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+            mockFund.mockResolvedValueOnce({ kind: 'checkout', url: 'https://checkout.stripe.com/c/pay/cs_1', sessionId: 'cs_1' })
+                .mockResolvedValueOnce({ kind: 'checkout', url: 'https://evil.test/pay', sessionId: 'cs_2' });
+            render(<PayoutBatchesPanel />);
+            fireEvent.click(await screen.findByRole('button', { name: /^Pay collaborators/ }));
+            await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_1'));
+            expect(mockConfirm.mock.calls[0]![0].message).toContain('Pay $31.21 by card for November 2026? $30.00 goes to your collaborators and $1.21 covers card processing');
+            expect(mockFund).toHaveBeenCalledWith({
+                payoutBatchId: 'pb_1',
+                successUrl: 'https://app.indii.music/finance?payout_funding=paid',
+                cancelUrl: 'https://app.indii.music/finance?payout_funding=cancelled',
+            });
+
+            fireEvent.click(await screen.findByRole('button', { name: /^Pay collaborators/ }));
+            expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was charged');
+            expect(assign).toHaveBeenCalledTimes(1);
+        } finally {
+            Object.defineProperty(window, 'location', { configurable: true, value: original });
+        }
+    });
+
+    it('says a completed payment is being confirmed, and flags a payment that did not match', async () => {
+        mockList.mockResolvedValue([
+            batch({ status: 'approved', approvedContentHash: 'hash-1', funding: { state: 'checkout_open', owedCents: 3000, feeCents: 121, totalCents: 3121 } }),
+            batch({ id: 'pb_2', payoutPeriod: '2026-10', status: 'approved', approvedContentHash: 'hash-0', funding: { state: 'mismatch', owedCents: 3000, feeCents: 121, totalCents: 3121 } }),
+        ]);
+        mockConfirm.mockResolvedValue(true);
+        mockFund.mockResolvedValue({ kind: 'processing' });
+        render(<PayoutBatchesPanel />);
+        expect(await screen.findByText('Payment needs checking')).toBeInTheDocument();
+        expect(screen.getByText(/didn’t match this payout, so nothing was sent/)).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: /^Pay collaborators/ })).toHaveLength(1);
+        fireEvent.click(screen.getByRole('button', { name: /^Pay collaborators/ }));
+        expect(await screen.findByText(/went through and is being confirmed/)).toBeInTheDocument();
+    });
+
+    it('tells the owner how they came back from Stripe and clears it from the address', async () => {
+        window.history.replaceState(null, '', '/finance?payout_funding=cancelled');
+        mockList.mockResolvedValue([]);
+        render(<PayoutBatchesPanel />);
+        expect(await screen.findByText('Payment cancelled. Nothing was charged and nothing was sent.')).toBeInTheDocument();
+        expect(window.location.search).toBe('');
     });
 
     it('explains waits, holds, recoupment and unallocated earnings in plain words', async () => {

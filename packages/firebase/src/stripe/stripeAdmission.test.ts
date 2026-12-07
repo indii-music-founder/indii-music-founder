@@ -372,6 +372,34 @@ describe('Stripe Connect, Escrow, Payment Links & Webhook Admission (ISSUE-1543 
     }
   });
 
+  describe('createStripeConnectAccount return pages (BOS plan §6.1)', () => {
+    const call = (data: Record<string, unknown>) => (createStripeConnectAccount as unknown as CallableHandler)({
+      auth: { uid: 'user-123', token: { email: 'artist@example.com' } },
+      rawRequest: { headers: {}, ip: '127.0.0.1' },
+      data,
+    });
+
+    it('keeps the finance pages by default and sends collaborators back to their own page', async () => {
+      await call({});
+      expect(mocks.stripeAccountLinksCreate).toHaveBeenLastCalledWith(expect.objectContaining({
+        refresh_url: 'https://app.indii.music/finance/stripe/refresh',
+        return_url: 'https://app.indii.music/finance/stripe/success',
+      }));
+      await call({ returnTo: 'collaborations' });
+      expect(mocks.stripeAccountLinksCreate).toHaveBeenLastCalledWith(expect.objectContaining({
+        refresh_url: 'https://app.indii.music/collaborations?payouts=refresh',
+        return_url: 'https://app.indii.music/collaborations?payouts=return',
+      }));
+    });
+
+    it('refuses any other page, including URLs and inherited object keys', async () => {
+      for (const returnTo of ['https://evil.example/steal', 'constructor', '__proto__', 7]) {
+        await expect(call({ returnTo })).rejects.toMatchObject({ code: 'invalid-argument' });
+      }
+      expect(mocks.stripeAccountLinksCreate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('HTTP Webhook Admission Gates', () => {
     describe('handleEscrowWebhook', () => {
       it('rejects when Arcjet denies the webhook', async () => {

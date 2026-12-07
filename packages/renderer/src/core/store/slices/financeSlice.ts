@@ -3,6 +3,8 @@ import { type EarningsSummary } from '@/services/revenue/schema';
 import type { ProfileSlice } from '@/core/store/slices/profileSlice';
 import type { SubscriptionSlice } from '@/core/store/slices/subscriptionSlice';
 import { logger } from '@/utils/logger';
+import { auth } from '@/services/firebase';
+import { getRealAuthenticatedUserId } from '@/utils/authGuards';
 
 let financeUnsubscribe: (() => void) | null = null;
 
@@ -28,7 +30,10 @@ export const createFinanceSlice: StateCreator<FinanceSlice & ProfileSlice & Subs
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     fetchEarnings: async (period) => {
         const state = get();
-        const userId = state.userProfile?.id;
+        // 'pending' is the store placeholder while the profile loads; the signed-in
+        // account is the same person, so use it rather than subscribing as 'pending'.
+        const profileId = state.userProfile?.id;
+        const userId = profileId && profileId !== 'pending' ? profileId : getRealAuthenticatedUserId(auth.currentUser);
 
         if (!userId) {
             logger.warn('[FinanceSlice] No user ID found for fetching earnings.');

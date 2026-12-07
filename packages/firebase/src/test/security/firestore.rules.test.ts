@@ -445,6 +445,35 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('founders/{uid} and founders_meta/summary', () => {
+        const record = { seat: 2, name: 'Alice', joinedAt: '2026-12-06T10:00:00.000Z', verificationHash: 'a'.repeat(64), agreementVersion: '1.0.0' };
+
+        beforeEach(async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), 'founders', ALICE_UID), { ...record, uid: ALICE_UID, activatedBy: 'admin-uid' });
+                await setDoc(doc(ctx.firestore(), 'founders_meta', 'summary'), { count: 2, founders: [record] });
+            });
+        });
+
+        it('lets a founder and admins read the founder record, and nobody else', async () => {
+            if (requireEmulator()) return;
+            await assertSucceeds(getDoc(doc(verifiedCtx(ALICE_UID).firestore(), 'founders', ALICE_UID)));
+            await assertSucceeds(getDoc(doc(testEnv.authenticatedContext('admin-uid', { admin: true }).firestore(), 'founders', ALICE_UID)));
+            await assertFails(getDoc(doc(verifiedCtx(BOB_UID).firestore(), 'founders', ALICE_UID)));
+            await assertFails(getDoc(doc(unauthCtx().firestore(), 'founders', ALICE_UID)));
+            await assertFails(getDocs(query(collection(unauthCtx().firestore(), 'founders'), limit(1))));
+        });
+
+        it('lets anyone read the public record and nobody write either document', async () => {
+            if (requireEmulator()) return;
+            await assertSucceeds(getDoc(doc(unauthCtx().firestore(), 'founders_meta', 'summary')));
+            const alice = verifiedCtx(ALICE_UID).firestore();
+            await assertFails(setDoc(doc(alice, 'founders_meta', 'summary'), { count: 11, founders: [] }));
+            await assertFails(updateDoc(doc(alice, 'founders', ALICE_UID), { seat: 1 }));
+        });
+    });
+
     describe('users/{userId}/proSubmissionDrafts/{draftId}', () => {
         const validDraft = {
             workTitle: 'Midnight Drive',
@@ -4059,6 +4088,19 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('benchmarkConsents (BOS plan §6.2 opt-in)', () => {
+        it('denies the artist direct reads and writes of their own choice and its history', async () => {
+            if (requireEmulator()) return;
+            const db = verifiedCtx(ALICE_UID).firestore();
+            const consent = doc(db, 'benchmarkConsents', ALICE_UID);
+
+            await assertFails(getDoc(consent));
+            await assertFails(setDoc(consent, { uid: ALICE_UID, optedIn: true, consentVersion: '2026-12-04', countingVersion: '2026-12-04' }));
+            await assertFails(getDoc(doc(db, 'benchmarkConsents', ALICE_UID, 'history', 'h1')));
+            await assertFails(setDoc(doc(db, 'benchmarkConsents', ALICE_UID, 'history', 'h1'), { optedIn: true }));
+        });
+    });
+
     describe('semantic catalog projections (P5 server-only)', () => {
         it('denies direct client reads and writes — the public JSON-LD API is the only reader', async () => {
             if (requireEmulator()) return;
@@ -4193,6 +4235,38 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    describe('users/{userId}/collaborations (BOS plan §6.1 collaborator index)', () => {
+        const collaborationPath = ['users', BOB_UID, 'collaborations', `${ALICE_UID}_agr_${'a'.repeat(40)}`] as const;
+        const signoffPath = ['foundingArtistEvents', `${BOB_UID}_collaborator_signoff`] as const;
+        const seed = () => testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+            await setDoc(doc(ctx.firestore(), ...collaborationPath), { schemaVersion: 'collaboration.v1', ownerUid: ALICE_UID, agreementId: `agr_${'a'.repeat(40)}` });
+            await setDoc(doc(ctx.firestore(), ...signoffPath), { uid: BOB_UID, type: 'collaborator_signoff', source: 'collaborator_signoff', invitedByUid: ALICE_UID });
+        });
+
+        it('lets the collaborator read and list their own index but never write it', async () => {
+            if (requireEmulator()) return;
+            await seed();
+            const bob = verifiedCtx(BOB_UID).firestore();
+            await assertSucceeds(getDoc(doc(bob, ...collaborationPath)));
+            await assertSucceeds(getDocs(collection(bob, 'users', BOB_UID, 'collaborations')));
+            await assertFails(updateDoc(doc(bob, ...collaborationPath), { ownerUid: BOB_UID }));
+            await assertFails(setDoc(doc(bob, 'users', BOB_UID, 'collaborations', 'forged'), { ownerUid: ALICE_UID }));
+            await assertFails(deleteDoc(doc(bob, ...collaborationPath)));
+        });
+        it('hides the index from everyone else, including the inviting artist, and the signoff event from every client', async () => {
+            if (requireEmulator()) return;
+            await seed();
+            for (const context of [verifiedCtx(ALICE_UID), unauthCtx()]) {
+                await assertFails(getDoc(doc(context.firestore(), ...collaborationPath)));
+                await assertFails(getDocs(collection(context.firestore(), 'users', BOB_UID, 'collaborations')));
+            }
+            for (const context of [verifiedCtx(BOB_UID), verifiedCtx(ALICE_UID), unauthCtx()]) {
+                await assertFails(getDoc(doc(context.firestore(), ...signoffPath)));
+                await assertFails(setDoc(doc(context.firestore(), ...signoffPath), { uid: BOB_UID }));
+            }
+        });
+    });
+
     describe('users/{userId}/master_admin/{docId} (P1 server-owned lifecycle)', () => {
         const masterAdminPath = ['users', ALICE_UID, 'master_admin', 'a'.repeat(40)] as const;
 
@@ -4259,6 +4333,34 @@ describe('Firestore Security Rules', () => {
             for (const db of [verifiedCtx(BOB_UID).firestore(), unauthCtx().firestore()]) {
                 await assertFails(getDoc(doc(db, ...ledgerPath)));
                 await assertFails(setDoc(doc(db, ...ledgerPath), { forged: true }));
+            }
+        });
+    });
+
+    describe('users/{userId}/budget_plans/{releaseId} (BOS P3 server-saved budget plans)', () => {
+        const planPath = ['users', ALICE_UID, 'budget_plans', 'release-1'] as const;
+
+        beforeEach(async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(doc(ctx.firestore(), ...planPath), { schemaVersion: 'budget-plan.v1', ownerUid: ALICE_UID, releaseId: 'release-1', revision: 1 });
+            });
+        });
+
+        it('owner can read but cannot create, change, or delete a plan', async () => {
+            if (requireEmulator()) return;
+            const aliceDb = verifiedCtx(ALICE_UID).firestore();
+            await assertSucceeds(getDoc(doc(aliceDb, ...planPath)));
+            await assertFails(updateDoc(doc(aliceDb, ...planPath), { revision: 2 }));
+            await assertFails(setDoc(doc(aliceDb, 'users', ALICE_UID, 'budget_plans', 'release-2'), { schemaVersion: 'budget-plan.v1', revision: 1 }));
+            await assertFails(deleteDoc(doc(aliceDb, ...planPath)));
+        });
+
+        it('other users and signed-out callers cannot read or write it', async () => {
+            if (requireEmulator()) return;
+            for (const db of [verifiedCtx(BOB_UID).firestore(), unauthCtx().firestore()]) {
+                await assertFails(getDoc(doc(db, ...planPath)));
+                await assertFails(setDoc(doc(db, ...planPath), { revision: 9 }));
             }
         });
     });

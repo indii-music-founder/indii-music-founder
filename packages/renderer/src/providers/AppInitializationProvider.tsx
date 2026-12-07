@@ -4,6 +4,7 @@ import { resetStoreForAccountBoundary, useStore } from '@/core/store';
 import { AUTH_LISTENER_TIMEOUT_MESSAGE } from '@/core/store/slices/authSlice';
 import { useAuthHealth } from '@/hooks/useAuthHealth';
 import { logger } from '@/utils/logger';
+import { afterFirstScreen, isFirstScreenShown } from '@/core/startup/firstScreen';
 
 /**
  * Auth-only bootstrap for signed-out Studio routes. Public pages and the
@@ -53,9 +54,23 @@ export const AuthInitializationProvider: React.FC<{ children: React.ReactNode }>
         // Signed-out users must be able to reach authentication even if a
         // browser cache refuses cleanup. A subsequent authenticated Studio
         // mount still enforces the same boundary fail-closed before rendering.
-        void import('@/services/auth/AccountBoundaryCleanup')
-            .then(({ enforceAccountBoundaryCleanup }) => enforceAccountBoundaryCleanup(null))
-            .catch(err => logger.error('[AuthInit] Signed-out cache cleanup failed:', err));
+        const cleanUp = () => {
+            void import('@/services/auth/AccountBoundaryCleanup')
+                .then(({ enforceAccountBoundaryCleanup }) => enforceAccountBoundaryCleanup(null))
+                .catch(err => logger.error('[AuthInit] Signed-out cache cleanup failed:', err));
+        };
+
+        // A sign-out in a running app is cleaned up at once. On a cold load the
+        // cleanup imports every account-bound service (the agent runtime among
+        // them) to reset it, so it waits for the sign-in form to be on screen
+        // rather than competing with it for the network (ISSUE-1780). If an
+        // account signs in first, this pass is dropped and the authenticated
+        // mount enforces the boundary before it renders.
+        if (isFirstScreenShown()) {
+            cleanUp();
+            return;
+        }
+        return afterFirstScreen(cleanUp);
     }, [user, isUndecided]);
 
     useEffect(() => {
@@ -162,18 +177,25 @@ export const AppInitializationProvider: React.FC<{ children: React.ReactNode }> 
                 if (isMounted) assetObserver.initialize();
             }).catch(err => logger.error('Failed to load AssetObserver', err));
 
-            // Initialize Always-On Memory Engine — starts background consolidation
-            useStore.getState().startMemoryEngine(user.uid);
+            // Initialize Always-On Memory Engine — starts background consolidation.
+            // It is background work, so it and the pipeline it loads wait for the
+            // first screen (ISSUE-1780); the memory dashboard starts it itself.
+            const cancelMemoryEngineStart = afterFirstScreen(() => {
+                if (isMounted) useStore.getState().startMemoryEngine(user.uid);
+            });
 
             // Initialize Push Notification foreground listener
+            // (after the first screen: Firebase Messaging is not needed to draw it)
             let pushUnsub: (() => void) | null = null;
-            import('@/services/notifications/PushNotificationService').then(({ pushNotificationService }) => {
-                if (isMounted) {
-                    pushUnsub = pushNotificationService.onForegroundMessage((payload) => {
-                        logger.info('[AppInit] Push notification received in foreground:', payload?.notification?.title);
-                    });
-                }
-            }).catch(err => logger.warn('Push notifications unavailable:', err));
+            const cancelPushListenerStart = afterFirstScreen(() => {
+                import('@/services/notifications/PushNotificationService').then(({ pushNotificationService }) => {
+                    if (isMounted) {
+                        pushUnsub = pushNotificationService.onForegroundMessage((payload) => {
+                            logger.info('[AppInit] Push notification received in foreground:', payload?.notification?.title);
+                        });
+                    }
+                }).catch(err => logger.warn('Push notifications unavailable:', err));
+            });
 
             // Initialize Cross-Device Handoff — syncs active route to Firestore
             let handoffUnsub: (() => void) | null = null;
@@ -192,6 +214,8 @@ export const AppInitializationProvider: React.FC<{ children: React.ReactNode }> 
 
             return () => {
                 isMounted = false;
+                cancelMemoryEngineStart();
+                cancelPushListenerStart();
                 if (pushUnsub) pushUnsub();
                 if (handoffUnsub) handoffUnsub();
                 import('@/services/agent/ProactiveService').then(({ proactiveService }) => {

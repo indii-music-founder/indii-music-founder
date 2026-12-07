@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { getAuth } from 'firebase/auth';
 import { getFunctions } from 'firebase/functions';
 
@@ -27,6 +28,18 @@ if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
 }
 
 export const app = initializeApp(firebaseConfig);
+
+/**
+ * Admin callables (Benchmarks, founding-artist invitations) check App Check in
+ * production, as the studio's do. This uses the studio's reCAPTCHA Enterprise
+ * key, so the dashboard's host must be on that key's allowed domains.
+ */
+const appCheckKey = import.meta.env.VITE_FIREBASE_APP_CHECK_KEY;
+if (appCheckKey) {
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheckKey), isTokenAutoRefreshEnabled: true });
+} else {
+  console.warn('[firebase] VITE_FIREBASE_APP_CHECK_KEY is not set: admin callables will be refused where App Check is enforced.');
+}
 export const auth = getAuth(app);
 export const functions = getFunctions(app, 'us-central1');
 

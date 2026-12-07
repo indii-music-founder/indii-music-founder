@@ -16,6 +16,7 @@ const messageWriteChains = new Map<string, Promise<void>>();
 const sessionClearChains = new Map<string, Promise<void>>();
 const pendingTextWrites = new Map<string, { latest: string }>();
 const recoveredInterruptedMessageIds = new Set<string>();
+const attachmentLoads = new Map<string, Promise<void>>();
 /**
  * Pins every locally-appended message to the session it was appended to.
  * Streaming agent runs can outlive a session switch; without this registry,
@@ -239,7 +240,11 @@ export interface AgentMessage {
     role: 'user' | 'model' | 'system';
     text: string;
     timestamp: number;
-    attachments?: { mimeType: string; base64: string; filename?: string; loadFailed?: boolean }[];
+    /**
+     * `deferred` marks a stored attachment whose bytes have not been downloaded
+     * yet (base64 is empty); loadMessageAttachments() fetches it when shown.
+     */
+    attachments?: { mimeType: string; base64: string; filename?: string; loadFailed?: boolean; deferred?: boolean }[];
     isStreaming?: boolean;
     thoughts?: AgentThought[];
     agentId?: string;
@@ -319,6 +324,8 @@ export interface AgentSessionSlice {
     addMessageToSession: (sessionId: string, msg: AgentMessage) => void;
     updateAgentMessage: (id: string, updates: Partial<AgentMessage>) => void;
     clearAgentHistory: (sessionId?: string) => void;
+    /** Downloads a message's stored attachments the first time they are shown. */
+    loadMessageAttachments: (sessionId: string, messageId: string) => Promise<void>;
 
     // Participant Actions
     addParticipant: (sessionId: string, agentId: string) => void;
@@ -334,7 +341,10 @@ export interface AgentSessionSlice {
 export function buildAgentSessionState(
     set: Parameters<StateCreator<AgentSessionSlice>>[0],
     get: Parameters<StateCreator<AgentSessionSlice>>[1],
-    loadSessionService: () => Promise<Pick<typeof import('@/services/agent/SessionService')['sessionService'], 'createSession' | 'appendMessage' | 'deleteSession' | 'subscribeToMessages'>> =
+    loadSessionService: () => Promise<
+        Pick<typeof import('@/services/agent/SessionService')['sessionService'], 'createSession' | 'appendMessage' | 'deleteSession' | 'subscribeToMessages'>
+        & Partial<Pick<typeof import('@/services/agent/SessionService')['sessionService'], 'loadMessageAttachments'>>
+    > =
         () => import('@/services/agent/SessionService').then(module => module.sessionService),
 ): AgentSessionSlice {
     const markAppendFailed = (sessionId: string, messageId: string) => set(state => {
@@ -800,6 +810,35 @@ export function buildAgentSessionState(
                 }
             };
         }),
+
+        loadMessageAttachments: async (sessionId, messageId) => {
+            const key = messageWriteKey(sessionId, messageId);
+            if (attachmentLoads.has(key)) return attachmentLoads.get(key);
+            const load = (async () => {
+                const sessionService = await loadSessionService();
+                const loaded = await sessionService.loadMessageAttachments?.(sessionId, messageId);
+                if (!loaded) return;
+                set(state => {
+                    const session = state.sessions[sessionId];
+                    const message = session?.messages.find(item => item.id === messageId);
+                    if (!session || !message?.attachments?.some(attachment => attachment.deferred)) return {};
+                    // Only fill slots that are still waiting; never replace bytes already here.
+                    const attachments = message.attachments.map((attachment, index) =>
+                        attachment.deferred && loaded[index] ? loaded[index]! : attachment);
+                    const messages = session.messages.map(item => item.id === messageId ? { ...item, attachments } : item);
+                    return {
+                        sessions: { ...state.sessions, [sessionId]: { ...session, messages } },
+                        ...(state.activeSessionId === sessionId ? { agentHistory: messages } : {}),
+                    };
+                });
+            })().catch(error => {
+                logger.error('[AgentSlice] Attachment load failed:', error);
+            }).finally(() => {
+                if (attachmentLoads.get(key) === load) attachmentLoads.delete(key);
+            });
+            attachmentLoads.set(key, load);
+            return load;
+        },
 
         loadSessions: async () => {
             const { sessionService } = await import('@/services/agent/SessionService');

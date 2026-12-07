@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Users, Crown, Clock, AlertTriangle, Compass } from 'lucide-react';
+import { Users, Crown, Clock, AlertTriangle, Compass, BarChart3 } from 'lucide-react';
 import { WaitlistPanel } from './WaitlistPanel';
 import { ProspectsPanel } from './ProspectsPanel';
+import { BenchmarksPanel } from './BenchmarksPanel';
 
 /**
  * Founders Portal.
@@ -39,7 +40,7 @@ export const FoundersPortal: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
   const [data, setData] = useState<FoundersResponse | null>(null);
-  const [subTab, setSubTab] = useState<'roster_waitlist' | 'passport_leads'>('roster_waitlist');
+  const [subTab, setSubTab] = useState<'roster_waitlist' | 'passport_leads' | 'benchmarks'>('roster_waitlist');
 
   useEffect(() => {
     let cancelled = false;
@@ -116,11 +117,25 @@ export const FoundersPortal: React.FC = () => {
             <Compass className="w-3.5 h-3.5" />
             Passport Leads
           </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('benchmarks')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              subTab === 'benchmarks'
+                ? 'bg-[#4bd5ee]/20 text-[#4bd5ee] border border-[#4bd5ee]/40'
+                : 'bg-white/5 text-white/50 border border-white/5 hover:text-white'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            Benchmarks
+          </button>
         </div>
       </div>
 
       {subTab === 'passport_leads' ? (
         <ProspectsPanel />
+      ) : subTab === 'benchmarks' ? (
+        <BenchmarksPanel />
       ) : (
         <>
           {authRequired ? (

@@ -1,126 +1,51 @@
-import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import React from 'react';
 import { useStore } from '@/core/store';
-import type { FounderRecord } from '@/config/founders';
 
-const mocks = vi.hoisted(() => ({
-    founders: [] as FounderRecord[],
-    shareSheetCall: vi.fn().mockResolvedValue('shared'),
+const service = vi.hoisted(() => ({
+    fetchPublicFounders: vi.fn(),
+    fetchFounderRecord: vi.fn(),
 }));
 
-vi.mock('@/config/founders', () => ({
-    get FOUNDERS() {
-        return mocks.founders;
-    },
+vi.mock('@/services/founders/FoundersService', () => ({
+    ...service,
+    PUBLIC_FOUNDERS_URL: 'https://indii.music/founders',
 }));
-
-vi.mock('@/components/share/ShareSheet', () => ({
-    ShareSheet: {
-        call: mocks.shareSheetCall,
-    },
-}));
+vi.mock('@/components/share/ShareSheet', () => ({ ShareSheet: { call: vi.fn() } }));
 
 import FoundersRecognition from '@/modules/founders/FoundersRecognition';
 
-const SAMPLE_FOUNDERS: FounderRecord[] = [
-    {
-        seat: 2,
-        name: 'Nova Reign',
-        joinedAt: '2026-03-17T00:00:00.000Z',
-        verificationHash: '9f86d081884c7d659a2feaa0c55ad015',
-        uid: 'uid-nova',
-    },
-    {
-        seat: 3,
-        name: 'Juno K',
-        joinedAt: '2026-03-18T00:00:00.000Z',
-        verificationHash: 'abcdef1234567890abcdef1234567890',
-        uid: 'uid-juno',
-    },
-];
+const record = (seat: number, name: string) => ({
+    seat, name, joinedAt: '2026-12-06T10:00:00.000Z', verificationHash: String(seat).repeat(64), agreementVersion: '1.0.0',
+});
 
 describe('FoundersRecognition', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        mocks.founders = [...SAMPLE_FOUNDERS];
-        (useStore as unknown as { setState: (patch: Record<string, unknown>) => void }).setState({
-            setModule: vi.fn(),
-            user: null,
-            userProfile: { id: 'viewer-1', uid: 'viewer-1', displayName: 'Guest', isFounder: false },
-        });
+        (useStore as any).setState({ setModule: vi.fn(), user: { uid: 'u-ada' } });
     });
 
-    it('renders the empty state safely when FOUNDERS is empty', () => {
-        mocks.founders = [];
+    it('lists the published founders and offers sharing only on the viewer\'s own seat', async () => {
+        service.fetchPublicFounders.mockResolvedValue([record(1, 'wiil'), record(2, 'Ada')]);
+        service.fetchFounderRecord.mockResolvedValue({ ...record(2, 'Ada') });
+
         render(<FoundersRecognition />);
-        expect(screen.getByText(/Founder recognition records will appear here/i)).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Share my seat/i })).not.toBeInTheDocument();
+
+        expect(await screen.findByText('wiil')).toBeInTheDocument();
+        expect(screen.getByText('Ada')).toBeInTheDocument();
+        expect(await screen.findAllByRole('button', { name: /Share my seat/ })).toHaveLength(1);
+        expect(service.fetchFounderRecord).toHaveBeenCalledWith('u-ada');
+        expect(screen.getByRole('link', { name: 'indii.music/founders' })).toHaveAttribute('href', 'https://indii.music/founders');
     });
 
-    it('never shows Share my seat to non-founder viewers even if name or uid matches', () => {
-        (useStore as unknown as { setState: (patch: Record<string, unknown>) => void }).setState({
-            userProfile: { id: 'uid-nova', uid: 'uid-nova', displayName: 'Nova Reign', isFounder: false },
-        });
-        render(<FoundersRecognition />);
-        expect(screen.getByText('Nova Reign')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Share my seat/i })).not.toBeInTheDocument();
-    });
+    it('shows an error with the public page link when the record cannot be loaded', async () => {
+        service.fetchPublicFounders.mockRejectedValue(new Error('offline'));
+        service.fetchFounderRecord.mockResolvedValue(null);
 
-    it('shows Share my seat only on the signed-in founder record and opens ShareSheet', () => {
-        (useStore as unknown as { setState: (patch: Record<string, unknown>) => void }).setState({
-            userProfile: { id: 'uid-nova', uid: 'uid-nova', displayName: 'Nova Reign', isFounder: true },
-        });
         render(<FoundersRecognition />);
 
-        const shareButtons = screen.getAllByRole('button', { name: /Share my seat/i });
-        expect(shareButtons).toHaveLength(1);
-
-        fireEvent.click(shareButtons[0]);
-        expect(mocks.shareSheetCall).toHaveBeenCalledWith({
-            title: 'Founder Seat Card',
-            template: {
-                kind: 'founder',
-                name: 'Nova Reign',
-                seat: 2,
-                joinedAt: '2026-03-17T00:00:00.000Z',
-                verificationHash: '9f86d081884c7d659a2feaa0c55ad015',
-            },
-            options: {
-                brandColors: ['#FFB800', '#E65100'],
-            },
-        });
-    });
-
-    it('falls back to case-insensitive displayName matching when founder.uid is absent', () => {
-        mocks.founders = [
-            {
-                seat: 4,
-                name: 'Aria Pulse',
-                joinedAt: '2026-04-01T00:00:00.000Z',
-                verificationHash: '1122334455667788',
-            },
-            {
-                seat: 5,
-                name: 'Other Artist',
-                joinedAt: '2026-04-02T00:00:00.000Z',
-                verificationHash: '9988776655443322',
-            },
-        ];
-        (useStore as unknown as { setState: (patch: Record<string, unknown>) => void }).setState({
-            userProfile: { id: 'uid-aria', uid: 'uid-aria', displayName: '  aria pulse ', subscriptionTier: 'founder' },
-        });
-        render(<FoundersRecognition />);
-
-        const shareButtons = screen.getAllByRole('button', { name: /Share my seat/i });
-        expect(shareButtons).toHaveLength(1);
-        fireEvent.click(shareButtons[0]);
-        expect(mocks.shareSheetCall).toHaveBeenCalledWith(expect.objectContaining({
-            template: expect.objectContaining({
-                kind: 'founder',
-                name: 'Aria Pulse',
-                seat: 4,
-            }),
-        }));
+        expect((await screen.findByRole('alert')).textContent).toContain('could not be loaded');
+        expect(screen.queryByRole('button', { name: /Share my seat/ })).toBeNull();
     });
 });

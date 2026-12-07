@@ -126,6 +126,24 @@ function objectValue(value: unknown, field: string): Record<string, unknown> {
     return value as Record<string, unknown>;
 }
 
+/** Event arrays hold at most this many entries (`MusicDomainEventSchema`). */
+const MAX_EVENT_ARRAY = 100;
+
+/**
+ * Net earnings per matched ISRC, as parallel arrays in ISRC order, for the
+ * statement's ledger event. Benchmarks join these to the ISRC an ad campaign
+ * promoted (BOS plan §6.2), reading events only.
+ */
+export function statementIsrcNet(aggregates: Iterable<{ isrc: string; netRevenueMicros: number }>) {
+    const rows = [...aggregates].sort((a, b) => (a.isrc < b.isrc ? -1 : a.isrc > b.isrc ? 1 : 0));
+    const kept = rows.slice(0, MAX_EVENT_ARRAY);
+    return {
+        isrcs: kept.map(row => row.isrc),
+        isrcNetMicros: kept.map(row => row.netRevenueMicros),
+        isrcsTruncated: rows.length > MAX_EVENT_ARRAY,
+    };
+}
+
 export function sanitizeEarningsReport(raw: unknown): SanitizedEarningsReport {
     const report = objectValue(raw, 'report');
     const period = objectValue(report.reportingPeriod, 'report.reportingPeriod');
@@ -414,6 +432,7 @@ export async function processEarningsReport(
             unmatchedIsrcCount: unmatchedISRCs.length,
             totalRevenueMicros: report.summary.totalRevenueMicros,
             sourceTrust: 'user_uploaded_unverified',
+            ...statementIsrcNet(aggregates.values()),
         },
         provenance: {
             state: 'USER_DECLARED',

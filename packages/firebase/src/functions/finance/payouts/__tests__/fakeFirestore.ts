@@ -1,6 +1,6 @@
 /**
  * In-memory Firestore covering what the payout code uses: documents, equality
- * queries with limits, collection-group queries paged by document path,
+ * queries (dotted field paths reach into maps) with limits, collection-group queries paged by document path,
  * getAll, and transactions with all reads before writes applied atomically on
  * success. Paths are slash-joined strings.
  */
@@ -16,7 +16,7 @@ export interface FakeDocRef {
     create: (data: Data) => Promise<void>;
     update: (data: Data) => Promise<void>;
 }
-interface QuerySpec { path?: string; group?: string; field?: string; value?: unknown; count?: number; after?: string }
+interface QuerySpec { path?: string; group?: string; field?: string; op?: '==' | 'array-contains'; value?: unknown; count?: number; after?: string }
 export interface FakeQuery {
     __query: QuerySpec;
     limit: (count: number) => FakeQuery;
@@ -24,7 +24,7 @@ export interface FakeQuery {
     startAfter: (snap: FakeDocSnap) => FakeQuery;
     get: () => Promise<FakeQuerySnap>;
 }
-export interface FakeCollection extends FakeQuery { doc: (id?: string) => FakeDocRef; where: (field: string, op: '==', value: unknown) => FakeQuery }
+export interface FakeCollection extends FakeQuery { doc: (id?: string) => FakeDocRef; where: (field: string, op: '==' | 'array-contains', value: unknown) => FakeQuery }
 export interface FakeDocSnap { exists: boolean; id: string; ref: FakeDocRef; data: () => Data | undefined; get: (field: string) => unknown }
 export interface FakeQuerySnap { empty: boolean; size: number; docs: FakeDocSnap[] }
 
@@ -44,11 +44,18 @@ export function createFakeFirestore() {
         }
         return path.startsWith(`${query.path}/`) && !path.slice(query.path!.length + 1).includes('/');
     };
+    // Dotted paths reach into maps, as Firestore field paths do.
+    const fieldAt = (data: Data | undefined, field: string): unknown =>
+        field.split('.').reduce<unknown>((value, key) => (value && typeof value === 'object' ? (value as Data)[key] : undefined), data);
     const runQuery = (query: QuerySpec): FakeQuerySnap => {
         const matches = [...docs.keys()].sort()
             .filter(path => inScope(query, path))
             .filter(path => query.after === undefined || path > query.after)
-            .filter(path => query.field === undefined || docs.get(path)?.[query.field] === query.value)
+            .filter(path => {
+                if (query.field === undefined) return true;
+                const value = fieldAt(docs.get(path), query.field);
+                return query.op === 'array-contains' ? Array.isArray(value) && value.includes(query.value) : value === query.value;
+            })
             .slice(0, query.count ?? Infinity)
             .map(snapshot);
         return { empty: matches.length === 0, size: matches.length, docs: matches };
@@ -82,7 +89,7 @@ export function createFakeFirestore() {
     const collectionRef = (path: string): FakeCollection => ({
         ...makeQuery({ path }),
         doc: (id?: string) => docRef(`${path}/${id ?? `auto${++autoId}`}`),
-        where: (field: string, _op: '==', value: unknown) => makeQuery({ path, field, value }),
+        where: (field: string, op: '==' | 'array-contains', value: unknown) => makeQuery({ path, field, op, value }),
     });
 
     const commits: Array<Array<[string, string, Data]>> = [];

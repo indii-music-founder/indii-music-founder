@@ -889,7 +889,7 @@ describe('admin-dashboard server.ts', () => {
 
             const res = await request('GET', route, { headers: { Authorization: 'Bearer good-token' } });
             expect(res.status).toBe(200);
-            expect(res.body[key]).toMatchObject([
+            expect((res.body as Record<string, unknown>)[key]).toMatchObject([
                 { id: 'known', time: '2026-11-08T10:00:00.000Z' },
                 { id: 'unknown', time: '' },
                 { id: 'invalid', time: '' },

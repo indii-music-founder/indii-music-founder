@@ -4732,6 +4732,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Verification (structural):** `node --test scripts/deploy-cloud-run-worker.test.mjs` 5/5 with a local `gcloud` stand-in; removing the revision check and retrying every failure each turn tests red. The refusal text is read with the same query from the real refused revision. Runs in `check:deploy-guards`.
 - **Acceptance:** A main deploy in which a worker's source changed shows "deployed on attempt N" for it; record the run URL here.
 - **Acceptance evidence (2026-12-03):** Run 46965322358 changed both workers and logged "print-prep deployed on attempt 1." and "engine-dsp deployed on attempt 1." through `scripts/deploy-cloud-run-worker.sh`. The quota retry itself has not been needed in production yet; its tests cover it.
+- **Closure evidence:** Fix landed in commit 97538ebb4 (#1080, `scripts/deploy-cloud-run-worker.sh`). Main deploy of commit 195c1aa91, which contains it, deployed both workers through that script on attempt 1: CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/46965322358
 
 
 ### ISSUE-1758: Campaign posts are unreachable when the campaign description is long
@@ -4786,7 +4787,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1753: Files takes more than 10 seconds to show project files on a cold load
 
-- **Status:** 🟡 PARTIAL (2026-12-03, index added on `claude/files-index`; cold-load time not yet re-measured)
+- **Status:** ✅ FIXED (2026-12-04, merged in #1104, #1111 and #1118; CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47384986259)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `core/store/slices/fileSystemSlice.ts` (fetchFileNodes), `services/FileSystemService.ts` (getProjectNodes)
 - **Evidence:** Found 2026-11-30 in production (https://app.indii.music, founder account, Founding Member access, 1400x900), view-only. A cold load still showed "Loading project files…" after 10 seconds and had finished by about 20. The project holds about 400 files. Cause not investigated.
@@ -4794,6 +4795,12 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** A cold load of the same project shows files within 3 seconds.
 - **Cause found (2026-12-03):** `getProjectNodes` sorts by `createdAt` after filtering on `userId` and `projectId`, which needs a composite index. Neither the repo nor production had one (production lists 107 composite indexes, none for `file_nodes`), so every load failed with `failed-precondition` and ran a second, unsorted query. Added `file_nodes (userId, projectId, createdAt)` to `firestore.indexes.json`, which the deploy publishes. Whether this explains the whole 10–20 seconds is unmeasured.
 - **Live check (2026-12-03):** #1104 merged; production now has the composite index `CICAgLix4JsK` on `file_nodes` (userId, projectId, createdAt) in state READY. Three cold reloads of /files reached the first file name 4.5 s, 12.5 s and 2.6 s after navigation start (was 10–20 s). The Browser pane was hidden during these runs, so the page ran as a background page and the numbers are not a clean measurement; the 12.5 s run is unexplained. Re-time with the window in view before closing.
+- **Live check (2026-12-04, pane visible, after the #1108 deploy):** four loads of /files reached the first file name in 10.6 s, 2.3 s, 2.5 s and 2.1 s after navigation start. The repeat loads (scripts from browser cache) meet the 3 s acceptance; the first load after a new release does not. The Files page loads 76 script files, 7.0 MB decoded, including `vendor-three` (828 KB) and `vendor-recharts` (451 KB), which Files does not use; the Firestore queries finished by about 1.6 s on a warm load. Unverified hypothesis: the first-visit time is mostly downloading and parsing those scripts. Next: measure a first visit with an empty cache and keep 3D and chart libraries out of the Files route.
+- **Second cause found (2026-12-04):** `FileDashboard` statically imported `vendor-three` (847 KB), which side-imports `vendor-recharts` (461 KB). Its drop zone (`react-dropzone`) uses `prop-types`, which no `manualChunks` rule assigned, so rollup placed it in `vendor-three`. Confirmed in production chunks (`FileDashboard-BbuUVZAj.js` → `import{P as h}from"./vendor-three-CmeXyGlm.js"`, used as `propTypes`) and reproduced by a local build with the same `vendor-three` hash. **Fix (merged in #1111):** `prop-types` joins `vendor-react` in `electron.vite.config.ts` and `packages/renderer/vite.config.ts`. Local build after: only `CanvasRenderer` imports `vendor-three`; `prop-types` is in `vendor-react` (+0.9 KB, still imports nothing); 303 chunks before and after; Files tests 14/14; `check:deploy-guards` passes. Still needed: deploy, then a first visit to /files with an empty cache within 3 s.
+- **Live check (2026-12-04, after deploy run 47250176690 of 5d585ec57, which contains #1111; pane visible):** `/files` no longer loads `vendor-three` or `vendor-recharts`; 74 scripts, 5.8 MB decoded (was 7.0 MB). First visit after the deploy (56 of 74 scripts downloaded fresh, 1.2 MB transferred): first file name at **4.2 s** (was 10.6 s). Repeat visit: 2.6 s. Still over the 3 s acceptance on a first visit; a fully empty cache was not measured. Next: find what else on the first visit blocks the list (remaining script weight, App Check and profile load order).
+- **Third cause (2026-12-04):** `services/firebase.ts` set `experimentalForceLongPolling: true` (added in May for ISSUE-075, a guest permissions blank page). The backend closed each Listen response after one batch, so the 434-document Files query arrived over ~15 sequential ~350 ms requests (~5.5 s). #1118 switches to `experimentalAutoDetectLongPolling` (the SDK default since 9.22).
+- **Closure evidence:** commit f649fc3c7 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47384986259 (production deploy of f649fc3c7, completed success 2026-12-04 17:35Z)
+- **Acceptance evidence (2026-12-04, production, founder account, 1400x900, pane visible):** the deployed `index-CFg3oQKx.js` carries `experimentalAutoDetectLongPolling:!0` and no forced long-polling. Reloading /files with the app's scripts cached showed "Loading project files" at 1.1–1.3 s and the first file name at **2.4 s and 1.8 s** (originally 10–20 s; acceptance 3 s). The first visit right after a release, which also downloads 47 new scripts (934 KB transferred), took 7.3 s; that remainder is tracked as ISSUE-1780.
 
 
 ### ISSUE-1754: On-screen copy uses the banned word "AI"
@@ -4887,8 +4894,257 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 ### ISSUE-1764: Opening any page by link or reload sends a signed-in artist to Onboarding
 
 - **Status:** 🟡 PARTIAL (2026-12-03, repaired on `claude/onboarding-redirect-race`; not merged or deployed)
+- **Status:** ✅ FIXED (2026-12-04, merged in #1107; CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47242138423)
 - **Severity:** 🟠 HIGH (every bookmark, shared link and page reload outside Dashboard lands on Onboarding instead of the page)
 - **Module:** `core/hooks/useOnboardingRouting.ts` (moved from `core/AppShell.tsx`), `core/store/slices/profileSlice.ts`
 - **Evidence:** Found 2026-12-03 in production (https://app.indii.music, founder account, 1400x900), view-only. Opening /files and /marketing directly both ended on /onboarding with neither `onboarding_dismissed` nor `indii_founder_preview_pending` set. The redirect treated `userProfile.id === 'pending'` as a new account, but that value is the placeholder shown while Firestore is still answering; `loadUserProfile` gives a created profile the account's uid. So the redirect fired for returning artists during every cold load, and a new account only reached onboarding by the same race. Introduced 2026-03-11 (`7beeb1929`), whose stated intent was "never trap returning users".
 - **Fix:** `loadUserProfile` records `isNewProfile` (true only when it had to create the profile). The redirect waits until the profile has loaded, decides once per account, and sends only a new account to Onboarding; an explicit skip, a standalone page (checkout) and a `?module=` link still win, and the founder preview still starts at once. The Sentry user effect that shared the old hook is now its own hook. Tests: `useOnboardingRouting.test.ts` (6), `profileSlice.test.ts` (flag on load and on create).
 - **Acceptance:** On production, signed in, reload /files and /marketing: each stays on its page. A brand-new email account still opens on Onboarding once.
+- **Closure evidence:** commit e42b09127 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47242138423 (main deploy of e81407986, which contains e42b09127, completed success 2026-12-04 01:37Z)
+- **Acceptance evidence (2026-12-04):** Production (https://app.indii.music, founder account, 1400x900, pane visible) served the new build (`isNewProfile` present in `index-Woce5cgH.js` and `AppShell-B_Ps_szw.js`). With `onboarding_dismissed` and `indii_founder_preview_pending` both absent, cold loads of /files, /marketing, /dashboard and /settings?section=privacy each stayed on their own page after 8 s. Before the fix, /files and /marketing ended on /onboarding every time. Not checked: a brand-new email account still opening on Onboarding once (no new account was created).
+
+
+### ISSUE-1765: The website and the app publish two contradictory Terms of Service
+
+- **Status:** 🔴 OPEN (2026-12-03; unified draft written, awaiting owner facts and attorney review)
+- **Severity:** 🟠 HIGH (new accounts agree to the app version while the website shows different governing law, refunds and dispute terms; existing users have accepted no version)
+- **Module:** `packages/landing/src/pages/Terms.tsx`, `packages/renderer/src/modules/legal/pages/LegalPages.tsx`, `packages/renderer/src/services/legal/termsAcceptance.ts`
+- **Evidence:** Read 2026-12-03. Website: "Last updated: April 2026", 15 sections, "the laws of the United States", AAA arbitration, no refunds for partial months. App: version `2026-04-15`, 11 sections, Michigan law, arbitration in Detroit, refunds within 14 days. The sign-up checkbox links to the app version.
+- **Work so far:** `docs/legal/TERMS_OF_SERVICE_DRAFT_2026-12-03.md` — one Terms text for both surfaces, with a dedicated section on samples and generated elements (library, cleared, interpolated, licensed beats and declared generated elements allowed; fully generated recordings refused; proof, tool-license, voice and content-identification rules; no penalty for honest disclosure; notice before removal), a no-training-on-your-music commitment, decisions for the owner (Part B), sources read (Part C) and publishing steps (Part D). Website copy now says the same: "100% human-made" claims replaced by "Human-led music" with generated samples welcome when declared (`PrinciplesSection.tsx`, `PassportSingularityHero.tsx`, `ArtistPassportPage.tsx`).
+- **Depends on:** owner answers to Part B (address, state of formation, DMCA agent registration, refund and age choices); attorney approval; ISSUE-1766.
+- **Acceptance:** One approved Terms text rendered by both `/terms` routes, a bumped `STUDIO_TERMS_VERSION`, and existing users asked to accept it at sign-in, verified in production.
+
+### ISSUE-1766: Dormant DMCA policy page lists a made-up agent address and phone number
+
+- **Status:** 🔴 OPEN (2026-12-03)
+- **Severity:** 🟡 MEDIUM (not routed today; publishing it would misstate the designated agent required by 17 U.S.C. § 512(c)(2))
+- **Module:** `packages/renderer/src/modules/legal/pages/LegalPages.tsx` (`DMCAPolicy`)
+- **Evidence:** Read 2026-12-03. The agent block shows "123 Innovation Drive, Suite 400, Detroit, MI 48226" and "(313) 555-0199". `DMCAPolicy` is exported but imported nowhere, so production does not show it. `docs/PRODUCTION_300.md` item 308 is checked as done, but no registration was found.
+- **Fix needed:** Owner registers the agent with the U.S. Copyright Office and supplies the real name, address and phone; replace the placeholders, then route the page and link it from the Terms (draft Section 11).
+- **Acceptance:** The published agent details match the Copyright Office directory entry.
+
+### ISSUE-1767: P3 work card — pre-release budget and break-even calculator
+
+- **Status:** 🟡 PARTIAL (2026-12-04, all 4 units on `claude/nice-planck-zucn3x`; not deployed, not checked with a real account)
+- **Severity:** 🟢 FEATURE (BOS plan §5, phase P3; no money moves)
+- **Module:** `packages/shared/src/finance/releaseBudget.ts`, `packages/renderer/src/modules/finance/components/LabelDealRecoupment.tsx`
+- **Evidence:** Plan §1 audit: no unified pre-release budget model, recoupment math lived in components with float dollars, no break-even solver. Re-checked against the code on 2026-12-03: `ad_spend.committed` events carry `releaseId`; credit consumption records carry no release, so generation cost per release stays an artist estimate; `earnings` records carry `streams` and net revenue per release.
+- **Change (unit 1):** Shared, integer-only budget model: cost lines and the per-stream rate each carry their source, and any artist estimate marks the result `assumption_based`. Break-even recoups from the owner's share only, as the payout path does, using the payout allocator. The label-deal screen now uses the shared recoupment math; it no longer shows a negative "% remaining" when a deal is over-recouped.
+- **Change (unit 2):** `saveBudgetPlan` callable (App Check, verified account, Arcjet) saves `users/{uid}/budget_plans/{releaseId}` with a summary and content hash, and records `budget_plan.saved` in the same transaction. An unchanged save records nothing; `expectedRevision` refuses a save over a plan changed since it was loaded. Rules: owner read, no client write.
+- **Change (unit 3):** Finance → Spending → Release Budget screen (`ReleaseBudgetPlanner.tsx`, `releaseBudgetForm.ts`, `BudgetPlanService.ts`). The artist picks a release, enters cost lines with their source (ad lines can take the $1.00 platform minimum, labelled as such), and chooses the per-stream rate from their own statements or their own labelled estimate; there is no default rate. Splits name the owner and collaborators. The result shows the basis badge, every assumption, break-even streams and who gets what at break-even, or lists what is still missing. Saving sends `expectedRevision`. Dollar and percent text is parsed and formatted exactly by `@indii/shared` `money.ts`.
+- **Change (unit 4):** `getReleaseBudgetActuals` callable (App Check, verified account, Arcjet; reads only), for a Publishing release the caller owns:
+  - Ad budget committed through indii campaigns for that release, from the caller's `ad_spend.committed` events, split by platform from the ledger reservation's receipts when they add up. Otherwise the amount is reported as unattributed.
+  - The caller's earnings matched on the release's ISRCs. Earnings `releaseId` is the track's UPC or track ID, not the Publishing release ID, so ISRCs are the join.
+  - A release that is missing or someone else's reads as not found.
+  - The planner's "After release: plan vs actual" panel shows, by platform:
+    - planned vs committed ad spend;
+    - streams against break-even;
+    - the owner's share of actual net against the plan's costs;
+    - caveats: unreconciled lines, no ISRC, committed is not delivered spend.
+  - The panel can put committed ad spend into the plan as paid lines.
+- **Change (Jev plausibility hint, §5.2, on `claude/p3-plausibility-hint`):** `config/budgetAssumptionJudgments.ts` (`judgeBudgetAssumptionPlausibility`, one `noul` question). It lives outside the allowlisted `typesafeJudgments.ts` and reuses its `invokeTypesafeJudge`, `judgmentsAvailable` and `noteJudgmentFailure`.
+  - It looks only at a per-stream rate the artist typed as their own estimate, and only against their own statement rate. It needs at least 1,000 streams of history; without that it says nothing.
+  - Deterministic baseline first: an estimate three or more times above or below the artist's rate is flagged, in integers. Jev refines it: at least 0.7 flags, at most 0.3 clears (a stated reason, such as a sync fee, can explain the difference), anything between keeps the baseline. A failure or malformed answer keeps the baseline and starts the cooldown. Calls are debounced 800 ms with a 5 s timeout.
+  - The planner shows "Check this estimate: about N× higher/lower than your own statements ($X per stream)…" under the estimate. The number stays as typed and is saved as typed; nothing is substituted.
+  - Evidence: module 6/6 and planner 10/10 tests. Live Jev, sent the exact question (2026-12-04), gave 0.90 for 5× above and for 4× below with "My guess", 0.51 for 2.25× with a sync-fee reason, and 0.37 for 1.1×. The deployed app path is not yet checked.
+- **Merge reconciliation (2026-12-04):** Renumbered from ISSUE-1764 because the onboarding-redirect fix on `main` independently used that ID; both findings are retained.
+- **Remaining:** deploy the two callables and the rules; check the screen with a real signed-in account per `.agent/REAL_USER_AUTHENTICITY.md`.
+- **Acceptance:** §5.3 exit gate: parity with the label-deal screen, integer-only money, every assumption labelled on screen, empty state when inputs are missing.
+
+### ISSUE-1768: P5 work card — collaborator funnel and opt-in benchmarks
+
+- **Status:** 🟡 PARTIAL (2026-12-04, not deployed). Collaborator funnel (units 1–3) merged to `main` as #1114 (squash `c9f71a84`); benchmarks (guard, units 4–5) code-complete on `claude/p5-benchmarks`, PR #1115.
+- **Severity:** 🟢 FEATURE (BOS plan §6, phase P5; no money moves)
+- **Module:** `packages/firebase/src/legal/collaborations.ts`, `packages/firebase/src/legal/agreements.ts`, `packages/shared/src/benchmarks/benchmarkGuard.ts`, `packages/firebase/src/benchmarks/{benchmarks,benchmarkCallables}.ts`, `packages/admin-dashboard/src/components/modules/BenchmarksPanel.tsx`
+- **Evidence:** Checked against the code on 2026-12-04:
+  - A collaborator cannot see anything they signed: agreements are owner-read only, signing links are server-only, and nothing indexes agreements by signer.
+  - The signing page ends at "Signature recorded" with no way into the app.
+  - Payout events name the payee only on `payout.transfer_*`, in the artist's server-only event log.
+  - There is no payee-facing payout setup screen; `StripeConnectOnboarding.tsx` is a stub.
+  - `foundingArtistEvents` has no collaborator source.
+- **Change (benchmark guard, on `claude/p5-benchmarks`):** Shared `summarizeBenchmark`. A metric publishes only with at least 20 contributing artists (configurable upward, never lower) and no single artist above 30% of observations; otherwise it reads "not enough data". Quartiles are nearest-rank integers. `BENCHMARK_CONSENT_VERSION` is `2026-12-04`. No data source is wired yet.
+- **Change (unit 1):** Signing another artist's split sheet now also writes, in the same transaction:
+  - `users/{signerUid}/collaborations/{ownerUid}_{agreementId}`: pointers and the song title only; the signer reads it, only the server writes it.
+  - Once per account, `foundingArtistEvents/{signerUid}_collaborator_signoff` with `source: 'collaborator_signoff'`, the inviting artist's uid and the agreement id; no names or emails.
+  - An owner signing their own line records neither.
+- **Change (unit 2):** `getCollaboratorView` callable (App Check, verified account, Arcjet; reads only; always the caller's own view):
+  - The agreements in the caller's index, each read live from the owner's record. It is shown only while that record still carries this account's signature; otherwise it reads `cancelled` (also after the artist restarts a sheet) or `unavailable`.
+  - Only the caller's own share lines, plus signed and total counts; no other names.
+  - The exact signed text, only for the one agreement asked for.
+  - Payouts from the owners' `payout.transfer_settled` / `payout.transfer_failed` events naming the caller: one line per batch, a settled retry wins, no error text, no other payees. Each payout is labelled with the songs the caller signed for that artist, not the artist's id.
+  - Whether a Stripe payout account is linked to the login (linked is not verified).
+  - At most 50 agreements and 100 payout events per artist; more is reported as truncated.
+- **Change (unit 3):** The collaborator's page at `/collaborations` (standalone, like `/sign`):
+  - The split sheets they signed, each with its status and their own shares.
+  - The exact signed text, loaded on request.
+  - Payouts to them: sent, or failed (the artist can retry).
+  - **Payout setup:** a button starts Stripe onboarding. `createStripeConnectAccount` takes an allowlisted `returnTo: 'collaborations'` and the client follows only `https://*.stripe.com` links; on return, `?payouts=return|refresh` is explained.
+  - "Set up my artist workspace" opens onboarding.
+  - **After signing**, a collaborator sees "See your split sheets and payouts"; `signAgreement` now returns `collaborationId` for collaborators only. An owner signing their own line still just closes the page.
+  - **Signed out**, the sign-in form on `/sign#t=` or `/collaborations` now says why it is there.
+- **Change (unit 4, benchmark consent and report):**
+  - `benchmarkConsents/{uid}` plus `history`: server-only (rules deny all client access), stamped with `BENCHMARK_CONSENT_VERSION`. `countingVersion` is set only while opted in under the current version; the report selects on that field alone, so no other artist's events are read.
+  - `getBenchmarkConsent` / `setBenchmarkConsent` (App Check, verified non-anonymous account, Arcjet; the caller's own choice only).
+  - `getBenchmarkReport`, for verified `@indii.music` administrators. k comes from the `BENCHMARK_MIN_ARTISTS` param (default 20, never below 20). It reads consenting artists' domain events only: release lead time (first `INGESTED`, then the next `DISTRIBUTION_READY`, per master), time to fully signed (first `agreement.signature_requested` to `agreement.signed`, per agreement), and committed ad spend per release. Each metric passes `summarizeBenchmark`; artist ids never leave memory; read caps set `truncated`.
+  - Settings → Privacy: "Contribute to artist benchmarks", off by default; an opt-in under an older version shows as off and asks again.
+- **Change (unit 5):** Founders Portal → Benchmarks tab. Every metric card shows its sample size ("n = X artists · Y observations", or why it is withheld). The client refuses a report whose metrics lack a sample size.
+- **Change (gaps 1–2, on `claude/p5-collaborator-gaps`, PR #1119):**
+  - Money held for a collaborator with no payout account: `payout.batch_staged` carries the waiting payees and amounts as flat arrays; `/collaborations` shows "Waiting for your payout setup" with the amount and reason. Only the caller's own line leaves the server.
+  - An account first created on `/sign` or `/collaborations` is stored with `homeModule: 'collaborations'` and later opens on its split sheets from the default page.
+  - The local test-user pass (2026-12-04, emulators + real UI) found the home did not stick for email sign-ups: the profile was never created because the sign-up stub was read as a profile. Fixed under ISSUE-1781 on the same branch; the verification email and stale-token 401 on the signing path are ISSUE-1782.
+- **Remaining:**
+  - Deploy, then check with real accounts per `.agent/REAL_USER_AUTHENTICITY.md`: a new collaborator signs up from a signing link (including email verification and Google sign-in keeping the `#t=` code), signs, opens their page, and starts payout setup.
+  - Stripe leg of payout setup: with the owner's Stripe test keys, in the Stripe test-mode run.
+  - Benchmarks: merge #1115, deploy, then a real account turns the opt-in on and off and a real `@indii.music` admin opens the Benchmarks tab (expect "not enough data" until 20 artists opt in).
+- **Change (ad spend against outcome bands, on `claude/p5-benchmarks`):**
+  - `ad_spend.committed` events now carry the promoted `isrc`, in the hyphen-free form statements use (`functions/finance/statementIsrc.ts`, shared with plan vs actual).
+  - Each statement's ingest event (`royalty_ledger.updated:{batch}:1`) now carries `isrcs`, `isrcNetMicros` (parallel arrays, ISRC order, at most 100) and `isrcsTruncated`.
+  - New metric `ad_outcome_band` (unit `band`). Per promoted ISRC and currency, once its first commitment is 90 days old, it bands net earnings on that ISRC against all committed budget. Earnings count from statements in the campaign's currency whose period ends on or after the first commitment. The five bands (`AD_OUTCOME_BANDS`, shared) run from "Nothing earned yet" to "Two times the spend or more". An ISRC that a truncated statement may have left out is skipped. It goes through the same guard; the admin card shows band names, never ratios or amounts.
+  - The consent text in Settings → Privacy now names it. The consent version is unchanged because #1115 has not shipped.
+  - Campaigns and statements recorded before their events carried ISRCs are left out and stated under `notYetMeasured`.
+- **Review fixes (2026-12-05, PR #1115):**
+  - The admin dashboard now starts App Check (studio reCAPTCHA Enterprise key). Without it, production refused `getBenchmarkReport` and the existing founding-artist admin callables. Deploy step: the dashboard's host must be on that key's allowed domains.
+  - `ad_spend_committed_per_release` counts USD commitments only; other currencies are left out, not converted, and the report says so.
+  - Account deletion now removes `benchmarkConsents/{uid}` with its history (`account/userKeyedRootDocuments.ts`).
+  - Ad outcome bands read statement period ends written as timestamps or other parseable dates, as ingest accepts them.
+- **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.
+
+### ISSUE-1780: The first visit after a release downloads 5.7 MB of scripts before Files shows anything
+
+- **Status:** 🟡 PARTIAL — change on `claude/serene-archimedes-8nurzw` (2026-12-06); measured on local emulators with a made-up account only, the production check under Acceptance is still to do
+- **Severity:** 🟡 MEDIUM
+- **Module:** renderer bundle (`electron.vite.config.ts` chunking, `core/App.tsx` / `AppShell` eager imports)
+- **Evidence:** Production, 2026-12-04, founder account, pane visible, first load of /files after the f649fc3c7 deploy: 74 scripts (5.7 MB decoded) load before the list; 47 were new (934 KB transferred). `index` alone is 2.3 MB, `vendor-firebase` 855 KB, `AppShell` 681 KB. First file name at 7.3 s; earlier first visits measured 4.2 s and 10.4 s. With scripts cached the same page shows files in 1.8–2.4 s (ISSUE-1753, fixed). No service worker is registered, so every release re-downloads everything.
+- **Fix needed:** Measure what the Files route actually needs at start, move the rest out of `index`/`AppShell` into lazy chunks, and consider long-lived caching of unchanged vendor chunks across releases.
+- **Acceptance:** The first visit to /files after a release shows files within 3 s on the same account and connection.
+- **Change (2026-12-06):** scripts downloaded before the first screen (production build on local emulators, synthetic account, cold cache, 1400x900; decoded KB, brotli in brackets):
+  - Sign-in form: 4,480 KB (1,115) → 2,040 KB (498), −54%.
+  - Dashboard: 5,851 KB (1,488) → 2,846 KB (731), −51%.
+  - /files: 5,786 KB (1,477) → 2,632 KB (669), −55%. `index` 2,371 → 367 KB.
+  - How: the agent runtime (AgentService, the registry, agent configs, tools), the Jev judgment catalogue (253 KB) and the remote executor are no longer imported by the entry script, the shell, the dashboard or the store. Work that is not part of the first screen (remote executor start, memory engine start, push listener, signed-out cache cleanup on a cold load, orchestration services, the first-run tour, advisory judgments) waits for `core/startup/firstScreen.ts`, which the sign-in form and the active module report once painted (5 s fallback). Chat, Settings, Quick Notes and the chat overlay load when opened; distributor, audio-analysis, memory and push services load on first use. Icons are no longer one 144 KB `vendor-lucide` chunk. `@indii/shared` is marked side-effect free.
+  - Everything the app downloads by the time it settles is about the same (4.4–4.7 MB); it now arrives after the screen instead of before it. The number of scripts before the screen rose (/files 74 → 95) because many are small; merging small chunks was tried and added bytes, so it was not kept.
+  - Checked in the browser on the same build: Settings, Quick Notes, the command menu, the bug report dialog, the chat panel and sending a message all work; the remote executor and the memory engine still start.
+
+### ISSUE-1781: New email accounts load the sign-up stub as their profile and then lose the profile id
+
+- **Status:** 🟡 PARTIAL — change on branch `claude/p5-collaborator-gaps` (PR #1119), not merged or deployed (2026-12-04)
+- **Severity:** 🔴 HIGH
+- **Module:** renderer account hydration (`core/store/slices/profileSlice.ts`, `core/store/slices/financeSlice.ts`)
+- **Evidence:** Local test-user pass, 2026-12-04, Firebase emulators + the real UI, accounts created through Create Account and verified through the emulator's link.
+  - `signUpWithEmail` writes `users/{uid}` (address, terms acceptance, timestamps) before the profile exists. `loadUserProfile` read that stub as a stored profile, so a new email account never had its profile created: `isNewProfile` stayed false (no Onboarding) and a signing-link account got no `homeModule` (ISSUE-1768 gap 2 failed: reloading at `/` opened the dashboard).
+  - The live profile listener replaced the profile with `docSnap.data()`, which has no `id` field. From then on uploads said "Sign in again before uploading release files" (`useDDEXRelease.ts`), the Publishing catalog stayed empty, profile saves were skipped without a word (`saveProfileToStorage` needs `id`), and earnings never loaded.
+  - `fetchEarnings` subscribed as the placeholder id `'pending'` during load ("Unauthorized subscribe to earnings").
+- **Change:** `utils/accountStub.ts` recognises a document holding only what sign-in writes; `loadUserProfile` creates the profile for it (keeping address, name, photo and creation time; never rewriting the terms record) and marks it new. The listener keeps `id: docSnap.id`. `fetchEarnings` uses the signed-in account while the profile is the placeholder. Tests: `profileSlice.test.ts` (stub → created, new, signing-link home; fuller document still loads; listener keeps id), `accountStub.test.ts`, `financeSlice.test.ts`.
+- **Acceptance:** On the emulators, a new email account opens Onboarding, keeps its profile id after the live listener fires, can start a release upload without "Sign in again", and an account created on `/sign` opens on `/collaborations` after a reload at `/`. Then the same on production after deploy.
+- **Emulator evidence (2026-12-04, fix `fc336fb0`, new users artist2/collab2 through Create Account):** artist2 landed on Onboarding with `isNewProfile` true and the profile id set; after the live listener fired the id still matched the uid; the WAV upload no longer asked to sign in again (it stopped at `processAudioIngestion` 503, Arcjet without a local key); zero "Unauthorized subscribe to earnings". collab2, created on `/sign#t=…`, opened `/collaborations` on a fresh load of `/`; its `users/{uid}` has `id`, `homeModule: "collaborations"` and the original terms record. Signing back in as artist2 did not reopen Onboarding. Production check still to do.
+
+### ISSUE-1782: Sign-up sends no verification email, and a verified address still gets 401 until sign-out
+
+- **Status:** 🟡 PARTIAL — change on branch `claude/p5-collaborator-gaps` (PR #1119), not merged or deployed (2026-12-04)
+- **Severity:** 🔴 HIGH
+- **Module:** renderer auth (`core/store/slices/authSlice.ts`, `utils/verifiedEmailToken.ts`)
+- **Evidence:** Local test-user pass, 2026-12-04, emulators + real UI.
+  - Create Account sent no verification email; the person had to find Settings → Account & Security → "Resend Verification Email". The signing page still says "check your inbox for the link".
+  - After verifying, every callable returned 401 "A verified signed-in user is required." until sign-out and sign-in. Firebase reloads the account at start-up (`emailVerified` true) but keeps the cached ID token (`email_verified: false`) for up to an hour, and nothing forced a refresh.
+- **Change:** `signUpWithEmail` sends the verification email once the account exists (a failure is logged; sign-up still succeeds). When the auth listener confirms a sign-in whose account is verified but whose token is not, it refreshes the token before the app sees the user (5 s cap; failure keeps the old token). Tests: `authSlice.test.ts`, `verifiedEmailToken.test.ts`.
+- **Acceptance:** On the emulators, Create Account produces a verification link; after opening it and reloading, callables no longer answer 401. Then the same on production after deploy.
+- **Emulator evidence (2026-12-04, fix `fc336fb0`):** a `VERIFY_EMAIL` code for artist2 existed 3 s after Create Account, without Resend. After opening the link and reloading (no sign-out), `getCollaboratorView`, `getSubscription`, `getUsageStats` and `issueStudioExecutorLease` all passed the verified-user check and reached Arcjet (503 without a local key) instead of 401. Production check still to do.
+
+### ISSUE-1783: Approved payouts drew on indii's own Stripe balance, which nothing funded
+
+- **Status:** 🟡 PARTIAL — change on branch `claude/p1-batch-funding`, not merged or deployed (2026-12-05)
+- **Severity:** 🟠 HIGH (fails closed: with an empty platform balance every transfer is refused, so no collaborator could be paid; with a funded balance indii would pay collaborators out of its own money)
+- **Module:** `packages/firebase/src/functions/finance/payouts/` (`stagePayoutBatch.ts`, `approvePayoutBatch.ts`, `executePayoutBatch.ts`, new `payoutFunding.ts`), `functions/finance/fundPayoutBatch.ts`, `stripe/webhookHandler.ts`, renderer `PayoutBatchesPanel.tsx` / `PayoutBatchService.ts`
+- **Evidence:** Found by reading the code (BOS plan gap 5). `executePayoutBatch` called `stripe.transfers.create` with no `source_transaction`, so every transfer came from indii's platform balance. Royalties reach the artist through their distributor, not through indii, and nothing put money into that balance. The owner's own share was also sent as a transfer, which required the artist to have a Stripe Connect account to pay themselves.
+- **Change (owner decisions 2026-12-05: "Collaborators only", "Artist pays on top"):**
+  - The owner's own share is kept: staged as `kept_by_owner` with no Stripe account check, recorded as transfer state `kept`, and never transferred.
+  - Approval stores `funding`: what collaborators are owed in cents plus a "Card processing" line, the smallest fee that leaves the full amount after Stripe's standard 2.9% + 30¢.
+  - `createPayoutFundingCheckout` (App Check, verified email, Arcjet, indii-only return URLs) opens Stripe Checkout for that amount; an open session is reused, an expired one is replaced under a new idempotency key.
+  - The webhook routes `metadata.type = payout_batch_funding` to `recordPayoutBatchFunding`, which reads the session back from Stripe and marks the batch funded only when the session, owner, amount and currency match; anything else is recorded as `mismatch` and sends nothing. No sale conversion is emitted for it. The five purchase routes now share one `Map` (a metadata type such as `constructor` cannot reach `Object.prototype`).
+  - Execution refuses (`PayoutFundingRequired`) until funding is recorded, then each transfer names the funding charge as `source_transaction`. `onPayoutBatchFunded` sends the transfers when funding turns `funded`; "Send unpaid payments" still resumes.
+  - The Finance panel shows "Kept by you", a "Pay collaborators $X + $Y card processing" step that only ever opens `https://checkout.stripe.com`, the return notice, and a mismatch warning.
+- **Known limits:** a card whose real fee is above 2.9% + 30¢ (international, Amex) leaves the difference to indii; a refund or dispute of the funding charge after transfers is not reversed automatically; a second paid session for a funded batch is logged and listed on the batch for a refund by hand; USD only.
+- **Tests:** payouts 64/64, including `payoutFunding.test.ts` (fee math, quote, Checkout reuse/expiry/processing, refusals, funded/already funded/not paid/ignored/mismatch/wrong payer/duplicate), `fundPayoutBatch.test.ts`, `webhookHandler.payout-funding.test.ts`, renderer `PayoutBatchService.test.ts` and `PayoutBatchesPanel.test.tsx`.
+- **Acceptance:** In Stripe test mode, a genuine owner approves a batch, pays the Checkout, and each collaborator's connected account receives exactly their share from that charge while the owner's share moves nowhere; a cancelled Checkout charges and sends nothing.
+
+### ISSUE-1784: Production Studio never reports errors to Sentry, because the build gets no DSN
+
+- **Status:** 🟡 PARTIAL — env line added on `claude/launch-accounts-readiness` (2026-12-05); the `VITE_SENTRY_DSN` GitHub secret is not yet set, not deployed
+- **Severity:** 🟠 HIGH (production crashes and failed calls are invisible; source maps upload to Sentry with nothing to attach to)
+- **Module:** `.github/workflows/deploy.yml` (Build studio app), `packages/renderer/src/services/observability/SentryService.ts`
+- **Evidence:** Found by reading the code on 2026-12-05. `initSentry()` returns early when `import.meta.env.VITE_SENTRY_DSN` is empty. The "Build studio app" step passes about two dozen `VITE_*` values but not `VITE_SENTRY_DSN`; no workflow references it. The same workflow uploads source maps with `SENTRY_AUTH_TOKEN`. Not observed in the Sentry dashboard (no access from this session).
+- **Change:** `deploy.yml` passes `VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}` to the studio build. With the secret unset, behaviour is unchanged.
+- **Owner step:** add the `VITE_SENTRY_DSN` Actions secret (the DSN is a public identifier). Before that, choose a Sentry plan or sample rate: replay records 10% of sessions and 100% of error sessions, with `sendDefaultPii: true` and consent gating.
+- **Acceptance:** After deploy, a deliberate test error in production (signed-in test user who consented to error tracking) appears in Sentry with a symbolicated stack.
+
+### ISSUE-1785: Signing in downloads every memory, and opening a conversation downloads every file ever attached to it
+
+- **Status:** 🟡 PARTIAL — change in PR #1125 (2026-12-06). Measured on local emulators with a made-up account only; the production check under Acceptance is still to do.
+- **Severity:** 🟡 MEDIUM
+- **Module:** renderer memory status (`services/agent/memory/AlwaysOnMemoryEngine.ts`), conversation stream (`services/agent/SessionService.ts`, `core/store/slices/agent/agentSessionSlice.ts`), chat views (`core/components/chat/ChatMessage.tsx`, `modules/boardroom/components/BoardroomMessageRow.tsx`)
+- **Evidence:** Firebase emulators + the real UI, 2026-12-05, cold load (empty browser profile), dashboard landing. The account is synthetic: 500 memories with 768-number embeddings, 120 conversations, an active thread of 200 messages with 16 attached images of 120 KB, a second thread of 400 messages with 30. Bytes are what the browser received from the Firestore and Storage emulators.
+  - App load: 13,827 KB. 11,018 KB of it was `AlwaysOnMemoryEngine.getStatus()` reading up to 1,000 whole memory documents, embeddings included, to tally two fields nobody displays. 1,920 KB was the active thread's 16 attachments, downloaded although the chat panel was closed.
+  - Opening the 400-message thread: 4,469 KB, of which 3,600 KB was all 30 attachments, downloaded before the first message could be shown.
+- **Change:**
+  - `getStatus()` tallies tiers and categories with server-side counts (16 small requests) and downloads no memory documents. A memory whose tier is not `shortTerm`, `longTerm` or `archived` is now reported under `working`; before, it was tallied under whatever its `tier` field held.
+  - `subscribeToMessages` delivers messages at once and downloads no files. A stored attachment arrives as a `deferred` placeholder; `DeferredAttachment` asks for its message's files when it scrolls within 300 px of the view, through the new `loadMessageAttachments` (one download per file, shared between callers, kept across streaming snapshots, dropped on account change). Saving a message whose attachment has not been downloaded is refused, as it already is for one that failed to load.
+  - Messages still reach the agent in full: history attachments were never sent to the model, only their names.
+- **After the change, same account and method:** app load 891 KB (−94%), thread open 869 KB (−81%). Scrolling through the whole thread downloaded each image as it came into view. On an account with no memories the same change would cut app load by about 69%; on one with no attachments and no memories, almost nothing.
+- **Not done:** every message of the active thread is still streamed at sign-in and on open (437 KB and 869 KB of what remains). Sending only the latest messages needs older ones fetched before each agent turn, because `HistoryManager.getCompiledHistory` must see the whole thread (ISSUE-1661). Smaller repeats at start-up are also untouched: the workspace document is read twice (118 KB), projects twice, all notes at once (68 KB).
+- **Acceptance:** On production, with a real account that has memories and a thread with attachments: sign-in transfers no `alwaysOnMemories` documents and no chat-attachment files while the chat panel is closed; opening the thread shows its messages before any attachment is downloaded; each attachment appears when scrolled to; Boardroom shows the same.
+
+### ISSUE-1786: The live conversation button and every spoken reply throw "global is not defined" in the browser
+
+- **Status:** 🟡 PARTIAL — fixed on `claude/serene-archimedes-8nurzw` (2026-12-06), not deployed
+- **Severity:** 🟠 HIGH (Two-Way Conversation never starts on the web; `stopSpeaking`/`speak` throw)
+- **Module:** `packages/renderer/src/services/intelligence/VoiceService.ts`
+- **Evidence:** 2026-12-06, production build on local emulators, dashboard, clicking "Two-Way Conversation": `ReferenceError: global is not defined` at `get synthesis` ← `stopSpeaking` ← `LiveConversationService.startSession`. Same error on the build from `origin/main` (9ae052c), so it predates this branch. The getter read Node's `global`, which browsers do not define; unit tests run on Node, where it exists.
+- **Fix:** read `globalThis`. `VoiceService.test.ts` removes `global` and checks that `stopSpeaking` works (it fails without the fix).
+- **Acceptance:** On production, clicking Two-Way Conversation on the dashboard starts a session (microphone prompt) with no `global is not defined` in the console.
+
+### ISSUE-1787: `npm run typecheck` took about 95 s because tsc checked 11 projects one after another
+
+- **Status:** 🟡 PARTIAL — change on `claude/serene-archimedes-8nurzw` (2026-12-06), not merged
+- **Severity:** 🟢 LOW (developer and CI time)
+- **Module:** `scripts/typecheck.mjs`, `package.json` (`typecheck`, `typecheck:tsc`), package `tsconfig.json` files
+- **Change:** `npm run typecheck` checks all 12 projects in one parallel `--build` with the native TypeScript 7 compiler (`@effect/tsgo`, already a dependency), through generated configs under `node_modules/.tmp/typecheck` that extend the real ones and write nothing to `dist`. Options whose defaults changed in TypeScript 7 (`strict`, `types`, `noUncheckedSideEffectImports`) are pinned to the 5.9 defaults where a project leaves them unset; `scripts/typecheck.test.mjs` (run in lint) fails if the project list, references or pinned options drift from the real configs. `packages/firebase` is checked with `bundler` resolution (TypeScript 7 removed `node10`). Missing `@indii/shared`/`@indii/video-compiler` declarations are built first. The old run stays as `npm run typecheck:tsc`. Configs dropped `baseUrl`; ten stale `@ts-expect-error` lines were removed.
+- **Evidence (this container, 4 cores, cold):** tsc 5.9 chain 93.8 s and 98.4 s; stock TypeScript 7.0.2 run project by project 21.1–22.2 s; new run 14.2–15.4 s, 0.4–0.5 s when nothing changed. Seeded errors: 98 of 98 and 19 of 19 reported identically (file, line, column, code).
+- **Acceptance:** CI's typecheck job passes on the merged change and takes less time than before.
+
+### ISSUE-1788: Reopening the app while signed in waited 500 ms on purpose, then loaded its code one step after another
+
+- **Status:** 🟡 PARTIAL — change on `claude/serene-archimedes-8nurzw` (2026-12-06), not merged; measured on local emulators with a made-up account only
+- **Severity:** 🟡 MEDIUM (every reopen of the web app by a signed-in artist)
+- **Module:** `core/store/slices/authSlice.ts` (`initializeAuthListener`), `core/App.tsx`, `core/AppShell.tsx`, `core/moduleScreens.ts`, `core/startup/resumeWarmup.ts`, `services/auth/lastAccountKey.ts`, `hooks/useURLSync.ts` (`moduleForPath`), `packages/renderer/index.html`
+- **Evidence (before):** With every script already in the browser cache, a reload of /dashboard reached the module's content 778–849 ms after navigation (no added latency) while Firebase had reported the restored session at 113–201 ms. The gap: the auth listener held the first signed-in event for a fixed 500 ms debounce (meant for token-refresh flicker, but at start-up there is no earlier state to flicker from), then the account-boundary check, `ExecApprovalService`, `AppShell` and the module screen were each imported only after the previous step finished.
+- **Change:** The first auth event, which reports the session Firebase restored, is applied at once; later sign-ins keep the debounce, a null blip after a restored session still goes through the logout debounce, and a sign-out reported while a verified-email token refresh runs now wins over the sign-in that started it. When this browser profile was signed in last time (`indii:last-authenticated-account`, removed on sign-out), startup loads the account-boundary check, exec approvals, the Studio shell and the screen the URL lands on (`moduleForPath`, falling back to the persisted module) in parallel with the session restore. The module screens moved to `core/moduleScreens.ts` with a `preload`, reached through `AppShell.preloadModuleScreen` so the shell's chunking is unchanged. `index.html` now preconnects to `identitytoolkit.googleapis.com` (was dns-prefetch only) and `securetoken.googleapis.com`.
+- **Evidence (after, production build on local emulators, median of 7 reloads, warm cache, browser kept open):** /dashboard 778 → 260 ms (−67%) with no added latency and 923 → 459 ms (−50%) at 100 ms RTT; /files 658 → 179 ms (−73%) and 835 → 348 ms (−58%). With the ID token expired first (reopening after an hour away): /dashboard 755 → 293 ms (−61%) and 1,033 → 528 ms (−49%); /files 663 → 134 ms (−80%) and 943 → 453 ms (−52%). With the browser restarted before each reload (cache and sign-in kept, connections not) at 100 ms RTT: /dashboard 1,104 → 576 ms (−48%), expired token 1,224 → 791 ms (−35%); /files 986 → 494 ms (−50%), expired token 1,088 → 585 ms (−46%). Scripts before the first screen on a cold load are unchanged (dashboard 2,848 KB, /files 2,633 KB, sign-in 2,042 KB). The preconnect hints could not be measured: the emulator serves auth on localhost.
+- **Remaining:** After the session is restored, rendering the shell and dashboard takes 80–290 ms (about 100 ms of React render in 5 ms slices, then a commit with about 60 ms of layout); after a browser restart this is the larger part of what is left. Separately, `services/firebase.ts` passes `browserPopupRedirectResolver` to `initializeAuth`; Firebase Auth 1.13.2 then loads its popup iframe and Google's API script before reporting the session on mobile browsers, Safari and iOS (`_shouldInitProactively`), so those users wait for it on every reopen. Not changed here: without that early set-up Safari may block the Google sign-in popup (Firebase opens it only after setting the helper up), and neither Safari nor `apis.google.com` was reachable to verify an alternative.
+- **Acceptance:** On production, a signed-in reopen of /dashboard and /files (cached scripts, Chrome and Safari) shows the module 50–80% sooner than before the change, and sign-in, sign-out and Google popup sign-in still work.
+
+### ISSUE-1795: Making the repository private would break the public founder record and the Settings desktop download link
+
+- **Status:** 🟡 PARTIAL — code change on `claude/private-repo-readiness` (2026-12-06); not deployed; the republish script has not been run; the repository is still public
+- **Severity:** 🟠 HIGH (the Founders Agreement promises a publicly verifiable record; the owner decided on 2026-12-06 to make the GitHub repository private, with Entire as home)
+- **Module:** `packages/firebase/src/subscription/activateFounderPass.ts`, `packages/firebase/firestore.rules` (`founders/{uid}`), `packages/shared/src/founders/publicFounderRecord.ts`, `packages/landing/src/pages/FoundersRecord.tsx`, `packages/renderer/src/modules/founders/FoundersRecognition.tsx`, `packages/renderer/src/modules/settings/components/{FounderBadge,DownloadHub}.tsx`, `packages/renderer/src/config/founders.ts`
+- **Evidence:** Found by reading the code on 2026-12-06.
+  - `founders.ts` called itself the permanent record "committed to the git repository", and `FounderBadge` linked founders to that file on github.com. A private repository answers 404 to them.
+  - `activateFounderPass` committed each new founder to that file through the GitHub API with `GITHUB_TOKEN_FOUNDERS`, which is `MOCK_KEY_DO_NOT_USE` (ISSUE-1373, FOUNDERS_GAP_AUDIT G4). No entry was ever committed; `FOUNDERS` is empty on main.
+  - `founders/{uid}` was readable by anyone, including `uid` and `activatedBy`, although the file said the uid stays out of the public record.
+  - Settings → Desktop linked to `github.com/.../releases/latest`.
+- **Change:**
+  - `activateFounderPass` publishes `founders_meta/summary.founders` (seat, name, joinedAt, verificationHash, agreementVersion; no uid), rebuilt from every `founders/{uid}` document plus the new one. The GitHub commit, its retry queue and the `GITHUB_TOKEN_FOUNDERS` secret are gone.
+  - `founders/{uid}` is readable by its founder and admins only. `founders_meta` stays public read, server write.
+  - New public page `indii.music/founders` lists each seat and recomputes each hash in the browser (`crypto.subtle`).
+  - Founders Recognition reads the published record. The viewer's own seat comes from `founders/{uid}`. The badge links to the public page.
+  - The Settings download card opens the Founders portal, which serves signed, founder-gated installer links.
+  - `scripts/republish-founder-record.ts` (dry run by default, `--write` to publish) fills in entries written before hashes were published, such as seat 1's 2026-08-20 backfill.
+- **Not changed:** The desktop auto-updater still points at GitHub Releases. The `firebase` feed is a Hosting redirect to the same place. Once the repository is private, the update check fails quietly. Mac auto-update cannot work today anyway: the build is a DMG with ad-hoc signing and no zip target. The feed must move off GitHub before signed builds ship (plan §3). `reportBugFn` and the release workflow use tokens and keep working with a private repository.
+- **Owner steps, in order:**
+  1. Merge and deploy (functions, rules, both Hosting sites).
+  2. Run `npx tsx scripts/republish-founder-record.ts`, check the dry run, then run it with `--write`.
+  3. Confirm `indii.music/founders` shows seat 1 with "Hash matches".
+  4. Make sure Entire's GitHub access covers the repository once it is private.
+  5. Change the visibility to private.
+  6. Install the Blacksmith GitHub App and set `CI_RUNNER` (PR #1128).
+- **Acceptance:** On production, `indii.music/founders` lists every seat with "Hash matches". A signed-out visitor cannot read `founders/{uid}`. The Settings download card opens the Founders portal. After the switch to private, CI and deploys still run.

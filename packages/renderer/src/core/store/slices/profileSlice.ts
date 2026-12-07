@@ -5,6 +5,8 @@ import { Timestamp } from 'firebase/firestore';
 import { logger } from '@/utils/logger';
 import { auth } from '@/services/firebase';
 import { isAnonymousOrDemoUser, isDemoUserId } from '@/utils/authGuards';
+import { homeModuleForNewProfileFromLocation } from '@/utils/homeModule';
+import { isAccountStub } from '@/utils/accountStub';
 
 let globalProfileUnsubscribe: (() => void) | null = null;
 let profileBoundaryGeneration = 0;
@@ -195,8 +197,12 @@ export const createProfileSlice: StateCreator<ProfileSlice> = (set, get) => ({
 
         try {
             // Try to get from Firestore first (via Service/Repo) 
-            const profile = await getProfileFromStorage(uid);
+            const stored = await getProfileFromStorage(uid);
             if (!isCurrentLoad()) return;
+            // The document sign-in writes before any profile exists is not a
+            // profile: the account is new and its profile is created below.
+            const signInStub = stored && isAccountStub(stored) ? stored : null;
+            const profile = signInStub ? undefined : stored;
 
             // --- Fetch Organizations (Fix for Permission Errors) ---
             try {
@@ -280,6 +286,16 @@ export const createProfileSlice: StateCreator<ProfileSlice> = (set, get) => ({
                 logger.info('[Profile] No profile found, creating default for:', uid);
                 // Create a new profile for this user
                 const newProfile = { ...DEFAULT_USER_PROFILE, id: uid, uid: uid };
+                // An account first created on a signing link opens on its split sheets (BOS plan §6.1).
+                const homeModule = homeModuleForNewProfileFromLocation();
+                // Keep what sign-in already recorded; never write back a field it left empty.
+                const fromSignIn: Partial<UserProfile> = signInStub ? {
+                    ...(typeof signInStub.email === 'string' ? { email: signInStub.email } : {}),
+                    ...(typeof signInStub.displayName === 'string' ? { displayName: signInStub.displayName } : {}),
+                    ...(typeof signInStub.photoURL === 'string' ? { photoURL: signInStub.photoURL } : {}),
+                    ...(signInStub.createdAt ? { createdAt: signInStub.createdAt } : {}),
+                } : {};
+                const newProfile = { ...DEFAULT_USER_PROFILE, ...fromSignIn, id: uid, uid: uid, ...(homeModule ? { homeModule } : {}) };
                 set({ userProfile: newProfile, isNewProfile: true });
                 await saveProfileToStorage(newProfile);
                 if (!isCurrentLoad()) return;
@@ -301,7 +317,9 @@ export const createProfileSlice: StateCreator<ProfileSlice> = (set, get) => ({
                 const unsubscribe = onSnapshot(userRef, (docSnap) => {
                     if (!isCurrentLoad()) return;
                     if (docSnap.exists()) {
-                        const cloudProfile = docSnap.data() as UserProfile;
+                        // The stored document has no `id` field unless a profile save wrote one;
+                        // without it uploads, saves and earnings all treat the artist as signed out.
+                        const cloudProfile = { ...(docSnap.data() as UserProfile), id: docSnap.id };
                         
                         const currentProfile = get().userProfile;
                         const currentMs = profileUpdatedAtMs(currentProfile?.updatedAt);

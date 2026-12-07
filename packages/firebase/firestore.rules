@@ -3304,19 +3304,26 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Benchmark opt-in (BOS plan §6.2) and its history: server-only, read and
+    // written through the consent callables so the version is always stamped.
+    match /benchmarkConsents/{uid}/{document=**} {
+      allow read, write: if false;
+    }
+
     // =========================================================================
     // Founders program
     // =========================================================================
-    // Public recognition: seat, name, joinedAt and the agreement verification
-    // hash are public once a founder joins (Founders Agreement — "name in
-    // code" is a public receipt). All writes happen server-side only
-    // (activateFounderPass / admin tools), never from clients.
+    // A founder's own record (holds uid and the activating admin) is readable
+    // by that founder and admins only. The public receipt — seat, name,
+    // joinedAt, agreement version and verification hash, no uid — is
+    // founders_meta/summary.founders, shown at indii.music/founders. All writes
+    // happen server-side only (activateFounderPass / admin tools).
     match /founders/{uid} {
-      allow read: if true;
+      allow read: if isOwner(uid) || isAdmin();
       allow create, update, delete: if false;
     }
 
-    // Public live counter for the landing page (founders_meta/summary.count).
+    // Public founder record and live counter (founders_meta/summary).
     match /founders_meta/{docId} {
       allow read: if true;
       allow create, update, delete: if false;
@@ -3412,6 +3419,11 @@ service cloud.firestore {
     match /agreementSigningLinks/{tokenHash} {
       allow read, write: if false;
     }
+    // Agreements this account signed for another artist (BOS plan §6.1): the signer reads; only the server writes.
+    match /users/{userId}/collaborations/{collaborationId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
     match /organizations/{orgId}/musicCatalogEntities/{recordId} {
       allow read, write: if false;
     }
@@ -3478,6 +3490,14 @@ service cloud.firestore {
     // server (statement and monthly triggers, MCP); a client cannot create
     // one, because creating one runs staging with the Stripe key.
     match /users/{userId}/payout_stage_requests/{requestId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
+    // Pre-release budget plans (BOS P3). Saved only by the saveBudgetPlan
+    // callable, which validates the figures and records budget_plan.saved in
+    // the same transaction; a client write would skip both.
+    match /users/{userId}/budget_plans/{releaseId} {
       allow read: if isOwner(userId);
       allow write: if false;
     }

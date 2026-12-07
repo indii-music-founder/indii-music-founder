@@ -123,17 +123,23 @@ indii-music-founder/
 │   ├── shared/                 # Shared types and schemas
 │   ├── landing/                # Separate marketing site (React + Vite)
 │   ├── sdk/                    # SDKs
-│   └── mcp-server-local/       # Local MCP server
+│   ├── mcp-server-local/       # Local MCP server
+│   ├── mcp-server-harness/     # Harness MCP server (indii-harness-mcp)
+│   ├── video-compiler/         # Framework-neutral video project → HyperFrames composition compiler
+│   ├── render-worker/          # Cloud Run video render worker
+│   ├── rights-browser-worker/  # Hosted live-browser worker (Boardroom browser)
+│   ├── rights-session-broker/  # Session broker for the hosted browser
+│   ├── admin-dashboard/        # Standalone admin console (real usage, founders, waitlist)
+│   ├── engine-dsp/             # Python audio DSP service (alignment, BWF)
+│   └── raw-converter/          # Rust RAW → DNG conversion core
 ├── agents/                     # AI agent definitions (A2A Swarm Protocol)
 ├── execution/                  # Deterministic scripts for agent tools (Layer 3)
 ├── directives/                 # AI agent SOPs (Layer 1)
-├── e2e/                        # Playwright E2E tests (60+ spec files)
+├── e2e/                        # Playwright E2E tests (80+ spec files)
 ├── docs/                       # Documentation (specs, plans, design, testing)
 ├── .agent/                     # Agent system configuration and error memory
-├── docs/                       # Documentation (specs, plans, design, testing)
 ├── scripts/                    # Build and utility scripts
-├── .github/workflows/          # CI/CD (deploy.yml)
-└── .agent/                     # Agent system configuration and error memory
+└── .github/workflows/          # CI/CD (deploy.yml)
 ```
 
 ---
@@ -145,17 +151,17 @@ indii-music-founder/
 | Category | Technology | Notes |
 |----------|-----------|-------|
 | Framework | React 18.3.1 | With lazy-loaded modules |
-| Build | Vite ^6.4.3 | Port 4242 for dev |
-| Styling | TailwindCSS 4.1.17 | With tailwind-merge, clsx |
-| State | Zustand 5.0.8 | Slice-based store pattern |
+| Build | Vite ^6.4.5 | Port 4242 for dev |
+| Styling | TailwindCSS 4.3.5 | With tailwind-merge, clsx |
+| State | Zustand 5.1.0 | Slice-based store pattern |
 | Animation | Motion 12.23.26 | |
 | Canvas | Fabric.js ^7.2.0 | Image editing |
 | Graph Editor | React Flow 11.11 | Workflow automation |
 | Audio | Wavesurfer.js 7.11.1 + Essentia.js 0.1.3 + Python (YAMNet ONNX) | Local-first analysis & visualization |
 | Video | HyperFrames CLI 0.8.10 + player 0.8.11 | Shared compiler, desktop adapter, web preview, and Cloud Run worker; Remotion is retired |
 | 3D | Three.js 0.182.0 | Via @react-three/fiber |
-| Charts | Recharts 3.6 | Data visualization |
-| Router | React Router 7.18.2 | URL sync |
+| Charts | Recharts 3.10 | Data visualization |
+| Router | React Router 7.18.5 | URL sync |
 | UI Kit | Radix UI + Lucide icons | Accessible primitives |
 | Validation | Zod 3.25 | Schema validation |
 
@@ -163,19 +169,19 @@ indii-music-founder/
 
 | Category | Technology | Notes |
 |----------|-----------|-------|
-| Functions | Firebase Functions ^7.2.5 (Gen 2) | Node.js 22 runtime |
-| AI | @google/genai ^2.12.0 + TypeSafe System One | Gemini generation and Jev judgments |
+| Functions | Firebase Functions ^7.4.0 (Gen 2) | Node.js 22 runtime |
+| AI | @google/genai ^3.4.0 + TypeSafe System One | Gemini generation and Jev judgments |
 | Jobs | Inngest ^3.54.2 | Background job orchestration |
 | Payments | Stripe 20.1 | Subscription billing |
 | Database | Firestore | With security rules |
 | Storage | Firebase Storage | With security rules |
 | Analytics | BigQuery | Revenue analytics |
 
-### Desktop (Electron 41.1.1)
+### Desktop (Electron ^41.10.7)
 
 | Component | Purpose |
 |-----------|---------|
-| Electron Forge 7.8 / Builder 26.0 | Packaging (DMG, NSIS, AppImage) |
+| Electron Builder 26.18 (via electron-vite) | Packaging (DMG, NSIS, AppImage) |
 | Keytar 7.9 | OS credential storage |
 | SSH2/SFTP | Distributor file uploads |
 | FFmpeg / FFProbe | Audio/video processing |
@@ -184,10 +190,10 @@ indii-music-founder/
 
 | Tool | Purpose |
 |------|---------|
-| Vitest 4.0.18 | Unit tests (jsdom environment) |
-| Playwright 1.58.2 | E2E tests (60+ specs) |
+| Vitest ^4.1.12 | Unit tests (jsdom environment) |
+| Playwright ^1.65.1 | E2E tests (80+ specs) |
 | Testing Library 16.3 | Component testing |
-| axe-core 4.11 | Accessibility testing |
+| axe-core 4.14 | Accessibility testing |
 
 ---
 
@@ -198,16 +204,16 @@ indii-music-founder/
 ```bash
 electron-vite dev              # Start Electron dev server
 npm run dev:web                # Start Vite dev server for web-only on :4243
-npm run desktop:dev            # Run Electron dev (requires :4242 running)
+npm run dev                    # Dev preflight, then electron-vite dev
 ```
 
 ### Building
 
 ```bash
-npm run build                  # Typecheck + lint + Vite production build
-npm run build:studio           # Vite build only (no lint/typecheck)
-npm run build:landing          # Build landing page (cd landing-page)
-npm run build:all              # Build landing + studio
+npm run build                  # Production env gate + electron-vite build
+npm run build:ci               # Typecheck + lint + electron-vite build
+npm run build:studio           # electron-vite build only (no gate, lint or typecheck)
+npm run build:landing          # Build the packages/landing workspace
 npm run build:electron         # Bundle Electron main/preload with esbuild
 npm run build:desktop          # Full desktop app (all platforms)
 npm run build:desktop:mac      # macOS only (DMG/ZIP)
@@ -229,7 +235,8 @@ npm run test:e2e               # Run Playwright E2E tests
 ```bash
 npm run lint                   # ESLint check (.ts, .tsx)
 npm run lint:fix               # Auto-fix lint issues
-npm run typecheck              # TypeScript type checking (tsc --noEmit)
+npm run typecheck              # All 12 TS projects in one parallel native (TS 7) build; nothing written to dist (scripts/typecheck.mjs)
+npm run typecheck:tsc          # The same projects with tsc 5.9, one after another (slow reference run)
 npm run effect:diagnostics     # Effect Language Service diagnostics
 npm run effect:tsgo            # Effect-patched tsgo typecheck
 npm run effect:sync-repo       # Clone or update @repos/effect reference source
@@ -248,7 +255,7 @@ npm run deploy                 # Build studio + deploy to Firebase hosting (app 
 ### Path Aliases
 
 ```typescript
-import { Something } from '@/services/ai/AIService';    // src/*
+import { agentGraphService } from '@/services/agent/orchestration/AgentGraphService';  // packages/renderer/src/*
 import { AgentDef } from '@agents/creative';             // agents/*
 ```
 
@@ -258,8 +265,8 @@ import { AgentDef } from '@agents/creative';             // agents/*
 - Domain slices in `packages/renderer/src/core/store/slices/`:
   - `appSlice.ts` - UI state, current module, navigation
   - `authSlice.ts` - Firebase auth, user state
-  - `agentSlice.ts` - Agent orchestration state
-  - `creativeSlice.ts` - Creative studio state
+  - `agent/` - Agent orchestration, session, task, and UI slices
+  - `creative/` - Creative studio controls, canvas editor, handoff, and history slices
   - `distributionSlice.ts` - Distribution pipeline state
   - `fileSystemSlice.ts` - File management state
   - `financeSlice.ts` - Financial data
@@ -270,8 +277,8 @@ import { AgentDef } from '@agents/creative';             // agents/*
 
 ### Module System
 
-- All feature modules are **lazy-loaded** via `React.lazy()` in `packages/renderer/src/core/App.tsx`
-- Module components mapped in `MODULE_COMPONENTS` record by `ModuleId`
+- `packages/renderer/src/core/App.tsx` lazy-loads `AppShell`; feature modules are **lazy-loaded** in `packages/renderer/src/core/AppShell.tsx`
+- Module components mapped in the `MODULE_COMPONENTS` record by `ModuleId` (`AppShell.tsx`)
 - Standalone modules (no chrome/sidebar) defined in `STANDALONE_MODULES`
 - Each module lives in `src/modules/<name>/` with its own components, hooks, and types
 
@@ -369,7 +376,7 @@ that the real customer path works.
 
 - Note: Google Antigravity is used for live browser testing alongside Playwright during pre-demo QA.
 
-- Test files in `/e2e/` directory (60+ specs)
+- Test files in `/e2e/` directory (80+ specs)
 - Categories: agent flows, chat interaction, creative persistence, mobile responsiveness, maestro workflows, chaos testing
 - Run: `npm run test:e2e`
 
@@ -380,20 +387,17 @@ that the real customer path works.
 **GitHub Actions** (`.github/workflows/deploy.yml`):
 
 1. Triggered on push to `main` or manual dispatch
-2. Node.js 22.x with npm caching
-3. Steps: Lint -> Unit tests -> E2E tests -> Build landing -> Build studio -> Deploy to Firebase
+2. Node.js 24.x with npm caching
+3. Jobs: setup -> unit-tests (20 shards) + rules-tests + build -> deploy-staging -> e2e-staging -> deploy-production
 4. Two Firebase Hosting targets:
-   - `landing` -> `landing-page/dist`
-   - `app` -> `dist`
+   - `landing` -> `packages/landing/dist`
+   - `app` -> `dist/renderer`
 5. Required secrets: `GEMINI_API_KEY`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_PROJECT_ID`, `VERTEX_PROJECT_ID`, `VERTEX_LOCATION`, `FIREBASE_SERVICE_ACCOUNT`
 
 ### Build Pipeline (`npm run build`)
 
-The `build` script runs three steps sequentially:
-
-1. `npm run typecheck` - TypeScript compiler check
-2. `npm run lint` - ESLint
-3. `vite build` - Production bundle with terser minification (console/debugger stripped)
+- `npm run build` runs `preflight:prod` (canonical-repo check + `scripts/production-gate.ts --prod` env gate), then `electron-vite build`.
+- `npm run build:ci` runs `npm run typecheck`, then `npm run lint`, then `electron-vite build`.
 
 ---
 
@@ -609,7 +613,8 @@ Ignorance of a skill's purpose or absence from `WIIL-skill.md` is NOT grounds fo
 
 | File | Purpose |
 |------|---------|
-| `packages/renderer/src/core/App.tsx` | Main app entry, module routing, lazy loading |
+| `packages/renderer/src/core/App.tsx` | Main app entry; lazy-loads `AppShell` |
+| `packages/renderer/src/core/AppShell.tsx` | Module routing, `MODULE_COMPONENTS`, module lazy loading |
 | `packages/renderer/src/core/store/index.ts` | Zustand root store |
 | `packages/renderer/src/core/store/slices/` | Domain state slices (app, auth, agent, creative, distribution, etc.) |
 | `packages/renderer/src/core/constants.ts` | Module IDs, standalone module list |
@@ -639,8 +644,8 @@ Ignorance of a skill's purpose or absence from `WIIL-skill.md` is NOT grounds fo
 
 | Target | Platform | Hosting |
 |--------|----------|---------|
-| Studio App | Web (SPA) | Firebase Hosting (`app` target) -> `dist/` |
-| Landing Page | Web | Firebase Hosting (`landing` target) -> `landing-page/dist/` |
+| Studio App | Web (SPA) | Firebase Hosting (`app` target) -> `dist/renderer/` |
+| Landing Page | Web | Firebase Hosting (`landing` target) -> `packages/landing/dist/` |
 | Desktop (macOS) | Electron | DMG/ZIP distribution |
 | Desktop (Windows) | Electron | NSIS installer |
 | Desktop (Linux) | Electron | AppImage |
@@ -721,6 +726,7 @@ These commands form the backbone of the agent's development workflow. When a use
 - `/opp` — Operator persona activation / handoff check. (`.agent/workflows/opp.md`)
 - `/go` — Universal recursive execution loop for task continuation. (`.agent/workflows/go.md`)
 - `/pp` (or `/PP`) — Perfect Primitive: audit, test-first hardening, sibling sweep, and mainline delivery for foundational primitives across Antigravity, Codex, and Claude. (`.agent/workflows/pp.md`, `.claude/commands/pp.md`)
+- `/atb` — All the Bugs: real-user QA and repair loop from reproduced failure to deployed UI verification, portable across Claude, Codex, and Antigravity. (`.agent/workflows/atb.md`, `.claude/commands/atb.md`)
 - `/get-git` — Git sync, local validation, and background scheduling. (`.agent/workflows/get-git.md`)
 - `/c` — Continuous coordination engine (autonomous supervisor). (`.agent/workflows/c.md`)
 - `/away` — Autonomous CI monitor & merge loop. (`.agent/workflows/away.md`)

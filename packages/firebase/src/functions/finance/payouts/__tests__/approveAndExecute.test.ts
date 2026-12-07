@@ -7,6 +7,7 @@ vi.mock('../../../../stripe/config.js', () => ({ stripe: {} }));
 
 import { approvePayoutBatch, ApprovalRefusal, type PayeeTransfer } from '../approvePayoutBatch';
 import { CLAIM_LEASE_MS, executePayoutBatch, type TransferApi, type TransferRequest } from '../executePayoutBatch';
+import { PayoutFundingRequired } from '../payoutFunding';
 import { carryIdFor, OWNER_BUCKET_ID, releaseBucketId } from '../payoutPlan';
 import { payoutBatchIdFor, stagePayoutBatch } from '../stagePayoutBatch';
 import { createFakeFirestore } from './fakeFirestore';
@@ -42,8 +43,8 @@ function fakeStripe() {
     return { api, created, outcomes };
 }
 
-async function stageMarch() {
-    seedScheduledRelease(fake);
+async function stageMarch(terms: { withCy?: boolean } = {}) {
+    seedScheduledRelease(fake, terms);
     seedEarning(fake, 'e1', 100_000_001, { isrc: 'USABC2600001', recouped: 10_000_000 });
     seedEarning(fake, 'e2', 2_000_000, { recouped: 0 });
     const staged = await stagePayoutBatch({ artistId: OWNER, payoutPeriod: '2026-03', actorUid: OWNER, trigger: 'mcp' }, { firestore: fake.firestore, verifyAccount: verified, now });
@@ -72,9 +73,11 @@ describe('approvePayoutBatch', () => {
 
         expect(batch()).toMatchObject({ status: 'approved', approvedContentHash: hash, approvedBy: OWNER });
         expect(batch().transfers).toEqual({
-            [OWNER]: { payeeUid: OWNER, role: 'owner', stripeAccountId: 'acct_owner', amountMicros: 52_000_000, amountCents: 5200, state: 'pending', attempt: 1 },
+            [OWNER]: { payeeUid: OWNER, role: 'owner', stripeAccountId: null, amountMicros: 52_000_000, amountCents: 5200, state: 'kept', attempt: 1 },
             'u-ben': { payeeUid: 'u-ben', role: 'collaborator', stripeAccountId: 'acct_ben', amountMicros: 40_000_000, amountCents: 4000, state: 'pending', attempt: 1 },
         });
+        // Only Ben is paid by card: $40.00 plus $1.51 so Stripe's 2.9% + 30¢ leaves the full $40.00.
+        expect(batch().funding).toEqual({ state: 'unfunded', owedCents: 4000, feeCents: 151, totalCents: 4151, attempt: 1 });
         expect(fake.docs.get(`users/${OWNER}/payout_carry/${carryIdFor(releaseBucketId('rel-1'), OWNER)}`)).toMatchObject({ amountMicros: 1, lastBatchId: BATCH });
         expect(fake.docs.get(`users/${OWNER}/payout_carry/${carryIdFor(OWNER_BUCKET_ID, OWNER)}`)).toMatchObject({ amountMicros: 0 });
         expect(eventIds()).toContain(`payout.batch_approved:${BATCH}`);
@@ -104,14 +107,14 @@ describe('approvePayoutBatch', () => {
     it('refuses a blocked batch', async () => {
         seedScheduledRelease(fake);
         seedEarning(fake, 'e1', 10_000_000, { isrc: 'USABC2600001', recouped: 0 });
-        verified.mockResolvedValueOnce({ verified: true, reason: undefined }).mockResolvedValueOnce({ verified: false, reason: 'Stripe still needs details' });
+        verified.mockResolvedValueOnce({ verified: false, reason: 'Stripe still needs details' });
         const staged = await stagePayoutBatch({ artistId: OWNER, payoutPeriod: '2026-03', actorUid: OWNER, trigger: 'mcp' }, { firestore: fake.firestore, verifyAccount: verified, now });
         await expect(approve(staged.data.contentHash!)).rejects.toMatchObject({ code: 'NOT_APPROVABLE' });
     });
 
     it('asks Stripe again and refuses if a payee can no longer be paid or changed accounts', async () => {
         const hash = await stageMarch();
-        verified.mockResolvedValueOnce({ verified: true, reason: undefined }).mockResolvedValueOnce({ verified: false, reason: 'Stripe still needs details from this person (individual.ssn_last_4).' });
+        verified.mockResolvedValueOnce({ verified: false, reason: 'Stripe still needs details from this person (individual.ssn_last_4).' });
         await expect(approve(hash)).rejects.toMatchObject({ code: 'PAYEE_NOT_READY', message: expect.stringContaining('ssn_last_4') });
 
         fake.docs.set('users/u-ben', { stripeConnectAccountId: 'acct_other' });
@@ -142,66 +145,87 @@ describe('approvePayoutBatch', () => {
 
 describe('executePayoutBatch', () => {
     const execute = (api: TransferApi) => executePayoutBatch(BATCH, { firestore: fake.firestore, transfers: api, now });
+    /** Records the owner's funding payment, as the Stripe webhook would. */
+    const fund = () => {
+        const current = batch();
+        fake.docs.set(`payoutBatches/${BATCH}`, { ...current, funding: { ...(current.funding as object), state: 'funded', checkoutSessionId: 'cs_1', paymentIntentId: 'pi_1', chargeId: 'ch_1' } });
+    };
+    const approveFunded = async () => {
+        await approve(await stageMarch({ withCy: true }));
+        fund();
+    };
 
-    it('pays each payee once, owner first, and a second run pays nobody', async () => {
-        await approve(await stageMarch());
+    it('sends nothing until the collaborators are paid for', async () => {
+        await approve(await stageMarch({ withCy: true }));
         const stripe = fakeStripe();
+        await expect(execute(stripe.api)).rejects.toBeInstanceOf(PayoutFundingRequired);
+        expect(stripe.api.create).not.toHaveBeenCalled();
+        expect(batch().status).toBe('approved');
+    });
+
+    it('pays each collaborator once from the funding charge, keeps the owner share, and a second run pays nobody', async () => {
+        await approveFunded();
+        const stripe = fakeStripe();
+        const owed = transfers();
 
         const result = await execute(stripe.api);
 
         expect(result.status).toBe('settled');
-        expect(stripe.created.map(request => [request.destination, request.amountCents, request.idempotencyKey])).toEqual([
-            ['acct_owner', 5200, `${BATCH}:${OWNER}:1`],
-            ['acct_ben', 4000, `${BATCH}:u-ben:1`],
+        expect(result.payees.map(payee => [payee.payeeUid, payee.state])).toEqual([[OWNER, 'kept'], ['u-ben', 'settled'], ['u-cy', 'settled']]);
+        expect(stripe.created.map(request => [request.destination, request.amountCents, request.idempotencyKey, request.sourceTransaction])).toEqual([
+            ['acct_ben', owed['u-ben']!.amountCents, `${BATCH}:u-ben:1`, 'ch_1'],
+            ['acct_cy', owed['u-cy']!.amountCents, `${BATCH}:u-cy:1`, 'ch_1'],
         ]);
-        expect(stripe.created[0]).toMatchObject({ transferGroup: `payout_${BATCH}`, metadata: { payoutBatchId: BATCH, payeeUid: OWNER, attempt: '1', payoutPeriod: '2026-03' } });
-        expect(transfers()['u-ben']).toMatchObject({ state: 'settled', transferId: 'tr_2' });
-        expect(eventIds()).toEqual(expect.arrayContaining([`payout.transfer_settled:${BATCH}:${OWNER}:1`, `payout.transfer_settled:${BATCH}:u-ben:1`]));
+        expect(stripe.created[0]).toMatchObject({ transferGroup: `payout_${BATCH}`, metadata: { payoutBatchId: BATCH, payeeUid: 'u-ben', attempt: '1', payoutPeriod: '2026-03' } });
+        expect(transfers()[OWNER]).toMatchObject({ state: 'kept', stripeAccountId: null });
+        expect(transfers()['u-cy']).toMatchObject({ state: 'settled', transferId: 'tr_2' });
+        expect(eventIds()).toEqual(expect.arrayContaining([`payout.transfer_settled:${BATCH}:u-ben:1`, `payout.transfer_settled:${BATCH}:u-cy:1`]));
+        expect(eventIds().some(id => id?.includes(`:${OWNER}:`))).toBe(false);
 
         const again = await execute(stripe.api);
-        expect(again.payees.map(payee => payee.state)).toEqual(['settled', 'settled']);
+        expect(again.payees.map(payee => payee.state)).toEqual(['kept', 'settled', 'settled']);
         expect(stripe.api.create).toHaveBeenCalledTimes(2);
     });
 
     it('marks a refused transfer failed, settles the rest, and retries it under a new key', async () => {
-        await approve(await stageMarch());
+        await approveFunded();
         const stripe = fakeStripe();
         stripe.outcomes.push('ok', 'refuse');
 
         const first = await execute(stripe.api);
 
         expect(first.status).toBe('partially_settled');
-        expect(first.payees[1]).toMatchObject({ payeeUid: 'u-ben', state: 'failed', error: 'Insufficient funds in Stripe account.' });
-        expect(eventIds()).toContain(`payout.transfer_failed:${BATCH}:u-ben:1`);
+        expect(first.payees[2]).toMatchObject({ payeeUid: 'u-cy', state: 'failed', error: 'Insufficient funds in Stripe account.' });
+        expect(eventIds()).toContain(`payout.transfer_failed:${BATCH}:u-cy:1`);
 
         const second = await execute(stripe.api);
         expect(second.status).toBe('settled');
-        expect(stripe.created.map(request => request.idempotencyKey)).toEqual([`${BATCH}:${OWNER}:1`, `${BATCH}:u-ben:2`]);
+        expect(stripe.created.map(request => request.idempotencyKey)).toEqual([`${BATCH}:u-ben:1`, `${BATCH}:u-cy:2`]);
     });
 
     it('after an unknown outcome, waits out the claim, then finds the transfer instead of sending another', async () => {
-        await approve(await stageMarch());
+        await approveFunded();
         const stripe = fakeStripe();
         stripe.outcomes.push('ok', 'timeout-after-create');
 
         const first = await execute(stripe.api);
         expect(first.status).toBe('partially_settled');
-        expect(transfers()['u-ben']).toMatchObject({ state: 'in_flight', attempt: 1, lastError: 'socket hang up' });
+        expect(transfers()['u-cy']).toMatchObject({ state: 'in_flight', attempt: 1, lastError: 'socket hang up' });
         expect(eventIds().some(id => id?.startsWith('payout.transfer_failed'))).toBe(false);
 
         const busy = await execute(stripe.api);
-        expect(busy.payees[1]!.state).toBe('busy');
+        expect(busy.payees[2]!.state).toBe('busy');
         expect(stripe.api.findExisting).not.toHaveBeenCalled();
 
         clock += CLAIM_LEASE_MS + 1;
         const recovered = await execute(stripe.api);
         expect(recovered.status).toBe('settled');
-        expect(transfers()['u-ben']).toMatchObject({ state: 'settled', transferId: 'tr_2' });
+        expect(transfers()['u-cy']).toMatchObject({ state: 'settled', transferId: 'tr_2' });
         expect(stripe.api.create).toHaveBeenCalledTimes(2);
     });
 
     it('after an unknown outcome where nothing was created, sends again under the same key', async () => {
-        await approve(await stageMarch());
+        await approveFunded();
         const stripe = fakeStripe();
         stripe.outcomes.push('ok', 'timeout');
         await execute(stripe.api);
@@ -210,8 +234,22 @@ describe('executePayoutBatch', () => {
         await execute(stripe.api);
 
         expect(stripe.api.findExisting).toHaveBeenCalledTimes(1);
-        expect(stripe.created.map(request => request.idempotencyKey)).toEqual([`${BATCH}:${OWNER}:1`, `${BATCH}:u-ben:1`]);
+        expect(stripe.created.map(request => request.idempotencyKey)).toEqual([`${BATCH}:u-ben:1`, `${BATCH}:u-cy:1`]);
         expect(batch().status).toBe('settled');
+    });
+
+    it('settles a batch that is only the owner share without asking for a payment or calling Stripe', async () => {
+        seedEarning(fake, 'e2', 2_000_000, { recouped: 0 });
+        const staged = await stagePayoutBatch({ artistId: OWNER, payoutPeriod: '2026-03', actorUid: OWNER, trigger: 'mcp' }, { firestore: fake.firestore, verifyAccount: verified, now });
+        await approve(staged.data.contentHash!);
+        expect(batch().funding).toEqual({ state: 'not_needed', owedCents: 0, feeCents: 0, totalCents: 0, attempt: 1 });
+        const stripe = fakeStripe();
+
+        const result = await execute(stripe.api);
+
+        expect(result).toMatchObject({ status: 'settled', payees: [{ payeeUid: OWNER, state: 'kept' }] });
+        expect(stripe.api.create).not.toHaveBeenCalled();
+        expect(verified).not.toHaveBeenCalled();
     });
 
     it('sends nothing for a batch that is not approved', async () => {

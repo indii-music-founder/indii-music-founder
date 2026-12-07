@@ -398,97 +398,95 @@ describe('SessionService Persistence (Dual Write)', () => {
         expect(firestoreMocks.runTransaction).not.toHaveBeenCalled();
     });
 
-    it('keeps older snapshots from overwriting a newer restored conversation', async () => {
+    const storedImage = (extra: Record<string, unknown> = {}) => [{ id: 'first', data: () => ({ text: 'Look', attachments: [{ mimeType: 'image/png', storagePath: 'path', ...extra }] }) }];
+    const openConversation = () => {
         let snapshot!: (value: unknown) => void;
         firestoreMocks.subscribe.mockImplementation((_query, callback) => { snapshot = callback; return vi.fn(); });
-        let finish!: (value: unknown) => void;
-        firestoreMocks.loadAttachment.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
         const onUpdate = vi.fn();
         const onError = vi.fn();
         const unsubscribe = sessionService.subscribeToMessages('session-123', onUpdate, onError);
-        snapshot({ docs: [{ id: 'first', data: () => ({ attachments: [{ mimeType: 'image/png', storagePath: 'path' }] }) }] });
-        snapshot({ docs: [{ id: 'second', data: () => ({ role: 'user', text: 'Newer' }) }] });
-        await vi.waitFor(() => expect(onUpdate).toHaveBeenCalledWith([expect.objectContaining({ id: 'second' })]));
-        finish({ mimeType: 'image/png', base64: 'AAEC' });
-        await Promise.resolve();
-        await Promise.resolve();
-        expect(onUpdate).toHaveBeenCalledTimes(1);
+        return { snapshot: (value: unknown) => snapshot(value), onUpdate, onError, unsubscribe };
+    };
+
+    it('delivers messages without downloading their stored attachments', () => {
+        const { snapshot, onUpdate, onError, unsubscribe } = openConversation();
+        snapshot({ docs: storedImage({ filename: 'cover.png' }) });
+        expect(onUpdate).toHaveBeenCalledWith([expect.objectContaining({
+            id: 'first', text: 'Look',
+            attachments: [{ mimeType: 'image/png', base64: '', filename: 'cover.png', deferred: true }],
+        })]);
+        expect(firestoreMocks.loadAttachment).not.toHaveBeenCalled();
         expect(onError).not.toHaveBeenCalled();
         unsubscribe();
     });
 
-    it('reuses the same attachment load across streaming snapshots', async () => {
-        let snapshot!: (value: unknown) => void;
-        firestoreMocks.subscribe.mockImplementation((_query, callback) => { snapshot = callback; return vi.fn(); });
+    it('downloads a message attachment once, on request, and keeps it across streaming snapshots', async () => {
+        const { snapshot, onUpdate, unsubscribe } = openConversation();
         let finish!: (value: unknown) => void;
         firestoreMocks.loadAttachment.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-        const onUpdate = vi.fn();
-        const unsubscribe = sessionService.subscribeToMessages('session-123', onUpdate, vi.fn());
-        const docs = (text: string) => [{ id: 'first', data: () => ({ text, attachments: [{ mimeType: 'image/png', storagePath: 'path' }] }) }];
-        snapshot({ docs: docs('first') });
-        snapshot({ docs: docs('latest') });
+        snapshot({ docs: storedImage({ filename: 'cover.png' }) });
+        const first = sessionService.loadMessageAttachments('session-123', 'first');
+        const second = sessionService.loadMessageAttachments('session-123', 'first');
+        snapshot({ docs: storedImage({ filename: 'cover.png' }) }); // a streamed update while the download is in flight
+        finish({ mimeType: 'image/png', base64: 'AAEC', filename: 'cover.png' });
+        expect(await first).toEqual([{ mimeType: 'image/png', base64: 'AAEC', filename: 'cover.png' }]);
+        expect(await second).toEqual([{ mimeType: 'image/png', base64: 'AAEC', filename: 'cover.png' }]);
         expect(firestoreMocks.loadAttachment).toHaveBeenCalledTimes(1);
-        finish({ mimeType: 'image/png', base64: 'AAEC' });
-        await vi.waitFor(() => expect(onUpdate).toHaveBeenCalledWith([expect.objectContaining({ text: 'latest' })]));
-        snapshot({ docs: docs('finished') });
-        await vi.waitFor(() => expect(onUpdate).toHaveBeenCalledWith([expect.objectContaining({ text: 'finished' })]));
+        expect(firestoreMocks.loadAttachment).toHaveBeenCalledWith('test-user-id', 'session-123', 'first', 0,
+            { mimeType: 'image/png', storagePath: 'path', filename: 'cover.png' });
+        snapshot({ docs: storedImage({ filename: 'cover.png' }) });
+        expect(onUpdate).toHaveBeenLastCalledWith([expect.objectContaining({
+            attachments: [{ mimeType: 'image/png', base64: 'AAEC', filename: 'cover.png' }],
+        })]);
+        expect(await sessionService.loadMessageAttachments('session-123', 'first')).toEqual([{ mimeType: 'image/png', base64: 'AAEC', filename: 'cover.png' }]);
         expect(firestoreMocks.loadAttachment).toHaveBeenCalledTimes(1);
         unsubscribe();
     });
 
-    it('keeps messages visible with a failure marker if an attachment cannot load', async () => {
-        let snapshot!: (value: unknown) => void;
-        firestoreMocks.subscribe.mockImplementation((_query, callback) => { snapshot = callback; return vi.fn(); });
-        firestoreMocks.loadAttachment.mockRejectedValueOnce(new Error('Attachment unavailable'));
-        const onUpdate = vi.fn();
-        const onError = vi.fn();
-        sessionService.subscribeToMessages('session-123', onUpdate, onError);
-        snapshot({ docs: [{ id: 'first', data: () => ({ attachments: [{ mimeType: 'image/png', storagePath: 'path' }] }) }] });
-        await vi.waitFor(() => expect(onUpdate).toHaveBeenCalledWith([expect.objectContaining({ id: 'first', attachments: [{ mimeType: 'image/png', base64: '', loadFailed: true }] })]));
-        expect(onError).not.toHaveBeenCalled();
-    });
-
-    it('restores attachment filenames with saved messages', async () => {
-        let snapshot!: (value: unknown) => void;
-        firestoreMocks.subscribe.mockImplementation((_query, callback) => { snapshot = callback; return vi.fn(); });
-        firestoreMocks.loadAttachment.mockResolvedValueOnce({ mimeType: 'image/png', base64: 'AAEC', filename: 'cover.png' });
-        const onUpdate = vi.fn();
-        const unsubscribe = sessionService.subscribeToMessages('session-123', onUpdate, vi.fn());
-        snapshot({ docs: [{ id: 'first', data: () => ({ attachments: [{ mimeType: 'image/png', storagePath: 'path', filename: 'cover.png' }] }) }] });
-        await vi.waitFor(() => expect(onUpdate).toHaveBeenCalledWith([expect.objectContaining({ attachments: [expect.objectContaining({ filename: 'cover.png' })] })]));
-        expect(firestoreMocks.loadAttachment).toHaveBeenCalledWith('test-user-id', 'session-123', 'first', 0, expect.objectContaining({ filename: 'cover.png' }));
-        unsubscribe();
-    });
-
-    it('retries a failed attachment load on the next snapshot', async () => {
-        let snapshot!: (value: unknown) => void;
-        firestoreMocks.subscribe.mockImplementation((_query, callback) => { snapshot = callback; return vi.fn(); });
+    it('reports a failed download with a failure marker and offers it again on the next snapshot', async () => {
+        const { snapshot, onUpdate, onError, unsubscribe } = openConversation();
         firestoreMocks.loadAttachment.mockRejectedValueOnce(new Error('offline'))
             .mockResolvedValueOnce({ mimeType: 'image/png', base64: 'AAEC' });
-        const onUpdate = vi.fn();
-        const unsubscribe = sessionService.subscribeToMessages('session-123', onUpdate, vi.fn());
-        const docs = [{ id: 'first', data: () => ({ attachments: [{ mimeType: 'image/png', storagePath: 'path' }] }) }];
-        snapshot({ docs });
-        await vi.waitFor(() => expect(onUpdate).toHaveBeenCalledWith([expect.objectContaining({ attachments: [expect.objectContaining({ loadFailed: true })] })]));
-        snapshot({ docs });
-        await vi.waitFor(() => expect(onUpdate).toHaveBeenLastCalledWith([expect.objectContaining({ attachments: [{ mimeType: 'image/png', base64: 'AAEC' }] })]));
+        snapshot({ docs: storedImage() });
+        expect(await sessionService.loadMessageAttachments('session-123', 'first'))
+            .toEqual([{ mimeType: 'image/png', base64: '', loadFailed: true }]);
+        snapshot({ docs: storedImage() });
+        expect(onUpdate).toHaveBeenLastCalledWith([expect.objectContaining({
+            attachments: [{ mimeType: 'image/png', base64: '', deferred: true }],
+        })]);
+        expect(await sessionService.loadMessageAttachments('session-123', 'first')).toEqual([{ mimeType: 'image/png', base64: 'AAEC' }]);
         expect(firestoreMocks.loadAttachment).toHaveBeenCalledTimes(2);
+        expect(onError).not.toHaveBeenCalled();
         unsubscribe();
     });
 
-    it('does not publish an attachment after its conversation is closed', async () => {
-        let snapshot!: (value: unknown) => void;
+    it('does not hand over an attachment after its conversation is closed', async () => {
+        const { snapshot, unsubscribe } = openConversation();
         let finish!: (value: unknown) => void;
-        firestoreMocks.subscribe.mockImplementation((_query, callback) => { snapshot = callback; return vi.fn(); });
         firestoreMocks.loadAttachment.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-        const onUpdate = vi.fn();
-        const unsubscribe = sessionService.subscribeToMessages('session-123', onUpdate, vi.fn());
-        snapshot({ docs: [{ id: 'first', data: () => ({ attachments: [{ mimeType: 'image/png', storagePath: 'path' }] }) }] });
+        snapshot({ docs: storedImage() });
+        const pending = sessionService.loadMessageAttachments('session-123', 'first');
         unsubscribe();
         finish({ mimeType: 'image/png', base64: 'AAEC' });
-        await Promise.resolve();
-        await Promise.resolve();
-        expect(onUpdate).not.toHaveBeenCalled();
+        expect(await pending).toBeNull();
+        expect(await sessionService.loadMessageAttachments('session-123', 'first')).toBeNull();
+        expect(firestoreMocks.loadAttachment).toHaveBeenCalledTimes(1);
+    });
+
+    it('has nothing to download for a message it was never shown', async () => {
+        const { snapshot, unsubscribe } = openConversation();
+        snapshot({ docs: storedImage() });
+        expect(await sessionService.loadMessageAttachments('session-123', 'someone-elses-message')).toBeNull();
+        expect(await sessionService.loadMessageAttachments('other-session', 'first')).toBeNull();
+        expect(firestoreMocks.loadAttachment).not.toHaveBeenCalled();
+        unsubscribe();
+    });
+
+    it('refuses to save an attachment that has not been downloaded', async () => {
+        await expect(sessionService.updateMessage('session-123', 'first', {
+            attachments: [{ mimeType: 'image/png', base64: '', deferred: true }],
+        })).rejects.toThrow('has not been loaded');
+        expect(firestoreMocks.storeAttachments).not.toHaveBeenCalled();
     });
 
     it('keeps other messages and attachments visible when saved attachment data is malformed', async () => {

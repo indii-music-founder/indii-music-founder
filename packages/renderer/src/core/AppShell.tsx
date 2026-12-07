@@ -31,6 +31,7 @@ import { BiometricGate } from '@/core/components/auth/BiometricGate';
 import { ResponsiveLayoutProvider } from '@/providers/ResponsiveLayoutProvider';
 import { ShareTargetHandler } from '@/core/components/ShareTargetHandler';
 import { useModuleDeepLink, useOnboardingRedirect } from '@/core/hooks/useOnboardingRouting';
+import { useHomeModuleRedirect, useModuleDeepLink, useOnboardingRedirect } from '@/core/hooks/useOnboardingRouting';
 import { ApprovalManager } from '@/components/instruments/InstrumentApprovalModal';
 import { PWAInstallPrompt } from '@/components/PWAInstallPrompt';
 import { MODULE_DISPLAY_NAMES, type ModuleId } from '@/core/constants';
@@ -52,17 +53,17 @@ import { SubscriptionTier } from '@/services/subscription/SubscriptionTier';
 import { useSubscription } from '@/modules/finance/hooks/useSubscription';
 import { UpdaterMonitor } from '@/core/components/UpdaterMonitor';
 import { CookieConsentBanner } from '@/components/shared/CookieConsentBanner';
-import { FirstRunTour } from '@/components/shared/FirstRunTour';
 import { BusinessActivityTracker } from '@/services/business-harness/BusinessActivityTracker';
 import { AgentFeedbackWidget } from '@/components/ui/AgentFeedbackWidget';
 import { TaskPlanWidget } from '@/core/components/TaskPlanWidget';
 import { AgentCanvasPanel } from '@/core/components/AgentCanvasPanel';
-import ChatOverlay from '@/core/components/ChatOverlay';
 import { importWithRetry } from '@/utils/dynamicImport';
+import { MODULE_SCREENS, preloadModuleScreen } from '@/core/moduleScreens';
+import { useOpenedOnce } from '@/hooks/useOpenedOnce';
+import { FirstScreenMarker } from '@/core/startup/FirstScreenMarker';
+import { useAfterFirstScreen } from '@/core/startup/useAfterFirstScreen';
 import { setSentryUser, clearSentryUser } from '@/services/observability/SentryService';
 import { OrganizationAccessProvider, useOrganizationAccess } from '@/core/context/OrganizationAccessContext';
-import { SettingsModal } from '@/modules/settings/components/SettingsModal';
-import { QuickNotesDrawer } from '@/modules/notes/components/QuickNotesDrawer';
 import { SmartNextActionBanner } from '@/components/layout/SmartNextActionBanner';
 
 // ============================================================================
@@ -74,115 +75,22 @@ const lazyWithRetry = (componentImport: () => Promise<any>) => {
     return lazy(() => importWithRetry(componentImport));
 };
 
-const CreativeStudio = lazyWithRetry(() => import('@/modules/creative/CreativeStudio'));
-const LegalDashboard = lazyWithRetry(() => import('@/modules/legal/LegalDashboard'));
-const MarketingDashboard = lazyWithRetry(() => import('@/modules/marketing/MarketingDashboard'));
-const WorkflowLab = lazyWithRetry(() => import('@/modules/workflow/WorkflowLab'));
-const Dashboard = lazyWithRetry(() => import('@/modules/dashboard/Dashboard'));
-const KnowledgeBase = lazyWithRetry(() => import('@/modules/knowledge/KnowledgeBase'));
-const RoadManager = lazyWithRetry(() => import('@/modules/touring/RoadManager'));
-const SocialDashboard = lazyWithRetry(() => import('@/modules/social/SocialDashboard'));
-const BrandManager = lazyWithRetry(() => import('@/modules/marketing/components/BrandManager'));
-const CampaignDashboard = lazyWithRetry(() => import('@/modules/marketing/components/CampaignDashboard'));
-const PublicistDashboard = lazyWithRetry(() => import('@/modules/publicist/PublicistDashboard'));
-const PublishingDashboard = lazyWithRetry(() => import('@/modules/publishing/PublishingDashboard'));
-const FinanceDashboard = lazyWithRetry(() => import('@/modules/finance/FinanceDashboard'));
-const LicensingDashboard = lazyWithRetry(() => import('@/modules/licensing/LicensingDashboard'));
-const OnboardingPage = lazyWithRetry(() => import('@/modules/onboarding/pages/OnboardingPage'));
-const AgentDashboard = lazyWithRetry(() => import('@/modules/agent/components/AgentDashboard'));
-const DistributionDashboard = lazyWithRetry(() => import('@/modules/distribution/DistributionDashboard'));
-
-const FileDashboard = lazyWithRetry(() => import('@/modules/files/FileDashboard'));
-const MerchStudio = lazyWithRetry(() => import('@/modules/merchandise/MerchStudio'));
-const ObserverabilityDashboard = lazyWithRetry(() => import('@/modules/observability/ObservabilityDashboard'));
-const HistoryDashboard = lazyWithRetry(() => import('@/modules/history/HistoryDashboard'));
-const NotesModule = lazyWithRetry(() => import('@/modules/notes/NotesModule'));
-const MultimodalGauntlet = lazyWithRetry(() => import('@/modules/debug/MultimodalGauntlet'));
-const InvestorPortal = lazyWithRetry(() => import('@/modules/investor/InvestorPortal'));
-const GhostCapture = lazyWithRetry(() => import('@/modules/capture/GhostCapture'));
-const MemoryDashboard = lazyWithRetry(() => import('@/modules/memory/MemoryDashboard'));
-const MarketplaceModule = lazyWithRetry(() => import('@/modules/marketplace'));
-const SelectOrg = lazyWithRetry(() => import('@/modules/select-org/SelectOrg'));
-const SettingsPanel = lazyWithRetry(() => import('@/modules/settings/SettingsPanel'));
-const MobileRemote = lazyWithRetry(() => import('@/modules/mobile-remote/MobileRemote'));
-const GrowthIntelligenceDashboard = lazyWithRetry(() => import('@/modules/analytics/GrowthIntelligenceDashboard'));
-const DesktopDashboard = lazyWithRetry(() => import('@/modules/desktop/DesktopDashboard'));
-const FoundersCheckout = lazyWithRetry(() => import('@/modules/founders/FoundersCheckout'));
-const FoundersPortal = lazyWithRetry(() => import('@/modules/founders/FoundersPortal'));
-const AgreementSigningPage = lazyWithRetry(() => import('@/modules/legal/signing/AgreementSigningPage'));
-const FoundersRecognition = lazyWithRetry(() => import('@/modules/founders/FoundersRecognition'));
-const VideoPopout = lazyWithRetry(() => import('@/modules/creative/video/editor/VideoPopout'));
-const RegistrationCenter = lazyWithRetry(() => import('@/modules/registration/RegistrationCenter'));
-const SecurityDashboard = lazyWithRetry(() => import('@/modules/security/SecurityDashboard'));
-const DevopsDashboard = lazyWithRetry(() => import('@/modules/devops/DevopsDashboard'));
-const ScreenwriterDashboard = lazyWithRetry(() => import('@/modules/screenwriter/ScreenwriterDashboard'));
-const CRMDashboard = lazyWithRetry(() => import('@/modules/crm/CRMDashboard'));
-const RawConverterModule = lazyWithRetry(() => import('@/modules/raw-converter/RawConverterModule'));
-const ProjectCanvas = lazyWithRetry(() => import('@/modules/project-canvas/ProjectCanvas'));
-const MeetingRoomsModule = lazyWithRetry(() => import('@/modules/meeting-rooms/MeetingRoomsModule'));
-
 // Lazy-load AudioVisualizer to defer Three.js initialization until component is rendered
 const AudioVisualizer = lazyWithRetry(() => import('@/components/shared/AudioVisualizer').then(m => ({ default: m.AudioVisualizer })));
+
+// Opened on demand, or not needed for the first screen: fetched when first shown
+// instead of with the shell (ISSUE-1780).
+const ChatOverlay = lazyWithRetry(() => import('@/core/components/ChatOverlay'));
+const SettingsModal = lazyWithRetry(() => import('@/modules/settings/components/SettingsModal'));
+const QuickNotesDrawer = lazyWithRetry(() => import('@/modules/notes/components/QuickNotesDrawer'));
+const FirstRunTour = lazyWithRetry(() => import('@/components/shared/FirstRunTour').then(m => ({ default: m.FirstRunTour })));
 
 const BoardroomModule = lazyWithRetry(() => import('@/modules/boardroom/BoardroomModule').then(m => ({ default: m.BoardroomModule })));
 const TransmissionMonitor = lazyWithRetry(() => import('@/modules/distribution/components/TransmissionMonitor').then(m => ({ default: m.TransmissionMonitor })));
 
 // ============================================================================
-// Module Router - Maps module IDs to components
+// Module Router - module screens live in @/core/moduleScreens (MODULE_SCREENS)
 // ============================================================================
-
-interface ModuleProps {
-    initialMode?: 'image' | 'video';
-    [key: string]: unknown;
-}
-
-const MODULE_COMPONENTS: Record<ModuleId, React.LazyExoticComponent<React.ComponentType<ModuleProps>>> = {
-    'dashboard': Dashboard,
-    'creative': CreativeStudio,
-    'legal': LegalDashboard,
-    'marketing': MarketingDashboard,
-    'workflow': WorkflowLab,
-    'knowledge': KnowledgeBase,
-    'road': RoadManager,
-    'social': SocialDashboard,
-    'brand': BrandManager,
-    'campaign': CampaignDashboard,
-    'publicist': PublicistDashboard,
-    'publishing': PublishingDashboard,
-    'finance': FinanceDashboard,
-    'licensing': LicensingDashboard,
-    'onboarding': OnboardingPage,
-    'agent': AgentDashboard,
-    'files': FileDashboard,
-    'distribution': DistributionDashboard,
-    'merch': MerchStudio,
-    'marketplace': MarketplaceModule,
-    'observability': ObserverabilityDashboard,
-    'select-org': SelectOrg,
-    'history': HistoryDashboard,
-    'notes': NotesModule,
-    'debug': MultimodalGauntlet,
-    'investor': InvestorPortal,
-    'capture': GhostCapture,
-    'memory': MemoryDashboard,
-    'settings': SettingsPanel,
-    'mobile-remote': MobileRemote,
-    'analytics': GrowthIntelligenceDashboard,
-    'desktop': DesktopDashboard,
-    'founders-checkout': FoundersCheckout,
-    'founders-portal': FoundersPortal,
-    'sign': AgreementSigningPage,
-    'founders-recognition': FoundersRecognition,
-    'video-popout': VideoPopout,
-    'registration': RegistrationCenter,
-    'security': SecurityDashboard,
-    'devops': DevopsDashboard,
-    'screenwriter': ScreenwriterDashboard,
-    'crm': CRMDashboard,
-    'raw-converter': RawConverterModule,
-    'project-canvas': ProjectCanvas,
-    'meeting-rooms': MeetingRoomsModule,
-};
 
 // Modules that require a verified (non-anonymous) account
 const COMMERCIAL_MODULES = new Set<ModuleId>([
@@ -272,7 +180,7 @@ function ModuleRenderer({
     );
     const organizationAccess = useOrganizationAccess();
 
-    const ModuleComponent = MODULE_COMPONENTS[moduleId];
+    const ModuleComponent = MODULE_SCREENS[moduleId];
 
     if (!ModuleComponent) {
         return (
@@ -357,11 +265,23 @@ function ModuleRenderer({
         }
     }
 
+    // The marker sits beside the module itself, not beside the loading and gate
+    // screens above, so background work waits for the module's own content.
     if (moduleId === 'creative') {
-        return <ModuleComponent initialMode={isVideoCreativeRoute ? 'video' : 'image'} />;
+        return (
+            <>
+                <ModuleComponent initialMode={isVideoCreativeRoute ? 'video' : 'image'} />
+                <FirstScreenMarker />
+            </>
+        );
     }
 
-    return <ModuleComponent />;
+    return (
+        <>
+            <ModuleComponent />
+            <FirstScreenMarker />
+        </>
+    );
 }
 
 /** Brief "you're presenting" pill + quiet watermark + Electron snapshot action. */
@@ -413,6 +333,7 @@ function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcut
     useSentryUserContext();
     useOnboardingRedirect();
     useModuleDeepLink();
+    useHomeModuleRedirect();
 
     // Present mode: clean screenshots / screen recordings (Shift+P or ?present=1).
     const presenting = usePresentMode();
@@ -440,6 +361,9 @@ function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcut
         }))
     );
     const userId = useStore(s => s.user?.uid);
+    const settingsOpenedOnce = useOpenedOnce(isSettingsOpen);
+    const quickNotesOpenedOnce = useOpenedOnce(isQuickNotesOpen);
+    const firstScreenShown = useAfterFirstScreen();
 
     // Global settings shortcut (Cmd+, / Ctrl+,)
     useGlobalShortcut({
@@ -641,7 +565,11 @@ function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcut
                 {!presenting && (
                     <>
                         <CookieConsentBanner />
-                        <FirstRunTour />
+                        {firstScreenShown && (
+                            <Suspense fallback={null}>
+                                <FirstRunTour />
+                            </Suspense>
+                        )}
                         <AgentFeedbackWidget />
                         <TaskPlanWidget />
                     </>
@@ -653,7 +581,9 @@ function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcut
 
                 {isAgentOpen && conversationMode !== 'boardroom' && (
                     <ErrorBoundary>
-                        <ChatOverlay onClose={toggleAgentWindow} />
+                        <Suspense fallback={null}>
+                            <ChatOverlay onClose={toggleAgentWindow} />
+                        </Suspense>
                     </ErrorBoundary>
                 )}
 
@@ -665,8 +595,16 @@ function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcut
                 <ConnectDistributorModal />
                 <CreateCampaignDialog />
                 <NewProjectModal />
-                <SettingsModal isOpen={isSettingsOpen} onClose={() => setSettingsOpen(false)} />
-                <QuickNotesDrawer isOpen={isQuickNotesOpen} onClose={() => setQuickNotesOpen(false)} />
+                {settingsOpenedOnce && (
+                    <Suspense fallback={null}>
+                        <SettingsModal isOpen={isSettingsOpen} onClose={() => setSettingsOpen(false)} />
+                    </Suspense>
+                )}
+                {quickNotesOpenedOnce && (
+                    <Suspense fallback={null}>
+                        <QuickNotesDrawer isOpen={isQuickNotesOpen} onClose={() => setQuickNotesOpen(false)} />
+                    </Suspense>
+                )}
             </GlobalDropZone>
         </div>
     );
@@ -704,3 +642,10 @@ export default function AppShell({ activeModule, activeShowChrome, isDesktop, is
         </MotionConfig>
     );
 }
+
+/**
+ * Starts loading a module's screen. Reached through the shell so the screen
+ * map stays inside the shell's chunk: importing it directly from startup code
+ * split the shell's shared code into many more files (ISSUE-1788).
+ */
+AppShell.preloadModuleScreen = preloadModuleScreen;

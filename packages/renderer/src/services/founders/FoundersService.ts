@@ -1,6 +1,10 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/services/firebase';
+import { parsePublicFounders, type PublicFounderRecord } from '@shared/founders/publicFounderRecord';
+
+/** The public page that lists every founder and recomputes each hash in the browser. */
+export const PUBLIC_FOUNDERS_URL = 'https://indii.music/founders';
 
 export interface FounderData {
     seat: number;
@@ -27,6 +31,15 @@ export async function fetchFoundersSummary(): Promise<FoundersSummary | null> {
     const snap = await getDoc(doc(db, 'founders_meta', 'summary'));
     if (!snap.exists()) return null;
     return snap.data() as FoundersSummary;
+}
+
+/**
+ * Fetch the public founder record (`founders_meta/summary.founders`): seat,
+ * name, join time, agreement version and verification hash, in seat order.
+ */
+export async function fetchPublicFounders(): Promise<PublicFounderRecord[]> {
+    const snap = await getDoc(doc(db, 'founders_meta', 'summary'));
+    return snap.exists() ? parsePublicFounders(snap.data()) : [];
 }
 
 /**

@@ -1,8 +1,7 @@
 import { logger } from '@/utils/logger';
 import { StateCreator } from 'zustand';
 import { AudioIntelligenceProfile } from '@/services/audio/types';
-import { audioIntelligence } from '@/services/audio/AudioIntelligenceService';
-import { fingerprintService } from '@/services/audio/FingerprintService';
+import { importWithRetry } from '@/utils/dynamicImport';
 
 export interface AudioIntelligenceSlice {
     audioProfiles: Record<string, AudioIntelligenceProfile>;
@@ -25,6 +24,12 @@ export const createAudioIntelligenceSlice: StateCreator<AudioIntelligenceSlice> 
     analyzeAudio: async (file: File) => {
         set({ isAnalyzingAudio: true, analysisError: null });
         try {
+            // The analysis services are fetched with the first file, not with the store (ISSUE-1780).
+            const [{ fingerprintService }, { audioIntelligence }] = await Promise.all([
+                importWithRetry(() => import('@/services/audio/FingerprintService')),
+                importWithRetry(() => import('@/services/audio/AudioIntelligenceService')),
+            ]);
+
             // 1. Generate Fingerprint (ID)
             const id = await fingerprintService.generateFingerprint(file);
             if (!id) throw new Error('Could not generate fingerprint for file');

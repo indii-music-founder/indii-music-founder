@@ -36,13 +36,14 @@ describe('stagePayoutBatch', () => {
         expect(result.outcome).toBe('staged');
         expect(result.data.status).toBe('staged_pending_approval');
         expect(result.data.recipients).toEqual([
-            { uid: OWNER, role: 'owner', amountMicros: 52_000_000, stripeAccountId: 'acct_owner', accountStatus: 'verified' },
+            // The owner's own share stays with them: no transfer, so no Stripe account is checked.
+            { uid: OWNER, role: 'owner', amountMicros: 52_000_000, stripeAccountId: null, accountStatus: 'kept_by_owner' },
             { uid: 'u-ben', role: 'collaborator', amountMicros: 40_000_000, stripeAccountId: 'acct_ben', accountStatus: 'verified' },
         ]);
         // Owner: 60,000,001 − 10,000,000 recouped = 50,000,001 → pays 50.00 now, 1 micro carries; plus 2.00 sole.
         expect(result.data.carriedForwardMicros).toBe(1);
         expect(result.data.recoupmentAppliedMicros).toBe(10_000_000);
-        expect(verified.mock.calls.map(([id]) => id)).toEqual(['acct_owner', 'acct_ben']);
+        expect(verified.mock.calls.map(([id]) => id)).toEqual(['acct_ben']);
 
         const batch = fake.docs.get(`payoutBatches/${batchId}`)!;
         expect(batch).toMatchObject({ schemaVersion: 'payout-batch.v2', revision: 1, status: 'staged_pending_approval', recipientSource: 'ledger_payees', earningsDocIds: ['e1', 'e2'], contentHash: result.data.contentHash });
@@ -137,6 +138,19 @@ describe('stagePayoutBatch', () => {
         expect(fake.commits).toHaveLength(0);
     });
 
+    it('stages an owner who has no payout account, since their share is kept', async () => {
+        seedScheduledRelease();
+        fake.docs.set(`users/${OWNER}`, {});
+        seedEarning('e1', 10_000_000, { isrc: 'USABC2600001', recouped: 0 });
+
+        const result = await stage();
+
+        expect(result.data.status).toBe('staged_pending_approval');
+        expect(result.data.recipients[0]).toMatchObject({ uid: OWNER, accountStatus: 'kept_by_owner', stripeAccountId: null });
+        const event = fake.docs.get(`users/${OWNER}/musicCatalogEvents/payout.batch_staged:${result.data.payoutBatchId}:1`) as { details: Record<string, unknown> };
+        expect(event.details).toMatchObject({ waitingPayeeUids: [] });
+    });
+
     it('blocks the whole batch when one payee cannot be paid, and commits no carry', async () => {
         seedScheduledRelease();
         fake.docs.set('users/u-ben', {});
@@ -147,6 +161,16 @@ describe('stagePayoutBatch', () => {
         expect(result.data.status).toBe('blocked_unpayable_recipient');
         expect(result.data.recipients[1]).toMatchObject({ uid: 'u-ben', accountStatus: 'missing' });
         expect([...fake.docs.keys()].some(key => key.includes('/payout_carry/'))).toBe(false);
+        // The event names who is waiting on their own payout setup, for the collaborator's page (BOS plan §6.1).
+        const event = fake.docs.get(`users/${OWNER}/musicCatalogEvents/payout.batch_staged:${result.data.payoutBatchId}:1`) as { details: Record<string, unknown> };
+        const benAmount = result.data.recipients.find(recipient => recipient.uid === 'u-ben')!.amountMicros;
+        expect(event.details).toMatchObject({
+            recipientUids: result.data.recipients.map(recipient => recipient.uid),
+            recipientsTruncated: false,
+            waitingPayeeUids: ['u-ben'],
+            waitingAmountsMicros: [benAmount],
+            waitingAccountStatuses: ['missing'],
+        });
     });
 
     it('refuses to write if carried balances change while it was staging', async () => {

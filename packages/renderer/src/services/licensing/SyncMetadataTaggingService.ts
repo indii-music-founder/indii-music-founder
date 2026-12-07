@@ -3,7 +3,7 @@ import { doc, getDoc, updateDoc, collection, query, where, getDocs } from 'fireb
 import { logger } from '@/utils/logger';
 import { AudioIntelligenceProfile } from '@/services/audio/types';
 import { SyncMood } from '@/services/licensing/LicensingService';
-import { judgeSyncMoods } from '@/config/typesafeJudgments';
+import { loadTypesafeJudgments } from '@/config/typesafeJudgmentsLoader';
 import { IngestionMapper } from '@/services/distribution/proprietary-ingestion/IngestionMapper';
 
 export class SyncMetadataTaggingService {
@@ -75,6 +75,7 @@ export class SyncMetadataTaggingService {
      * judgments are unavailable, uses the deterministic mapToSyncMoods.
      */
     async resolveSyncMoods(aiMoods: string[]): Promise<SyncMood[]> {
+        const { judgeSyncMoods } = await loadTypesafeJudgments();
         const judged = await judgeSyncMoods(aiMoods);
         const resolved = new Set<SyncMood>();
         aiMoods.forEach((mood, i) => {

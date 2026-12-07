@@ -1,6 +1,6 @@
 import { logger } from '@/utils/logger';
 import { importWithRetry } from '@/utils/dynamicImport';
-import { AGENT_CONFIGS } from '@/services/agent/agentConfig';
+import { AGENT_CATALOG } from '@/services/agent/agentCatalog';
 import { SpecializedAgent, AgentRegistryProvider } from '@/services/agent/types';
 import { DEPARTMENTS } from '@/services/agent/departments';
 
@@ -86,28 +86,34 @@ export class AgentRegistry implements AgentRegistryProvider {
             logger.warn("[AgentRegistry] Failed to register MerchandiseAgent:", e);
         }
 
-        // Register config-based agents
-        if (AGENT_CONFIGS && Array.isArray(AGENT_CONFIGS)) {
-            AGENT_CONFIGS.forEach(config => {
-                try {
-                    const meta = {
-                        id: config.id,
-                        name: config.name,
-                        description: config.description,
-                        color: config.color,
-                        category: config.category,
-                        execute: async () => { throw new Error('Cannot execute metadata-only agent'); }
-                    } as SpecializedAgent;
+        // Register config-based agents. The catalog carries what is needed to list
+        // them; the configurations (system prompts and tools) load when one first runs.
+        AGENT_CATALOG.forEach(entry => {
+            try {
+                const meta = {
+                    id: entry.id,
+                    name: entry.name,
+                    description: entry.description,
+                    color: entry.color,
+                    category: entry.category,
+                    execute: async () => { throw new Error('Cannot execute metadata-only agent'); }
+                } as SpecializedAgent;
 
-                    this.registerLazy(meta, async () => {
-                        const { SpecialistAgentFactory } = await importWithRetry(() => import('@/services/agent/builders/SpecialistAgentFactory'));
-                        return SpecialistAgentFactory.createConfigAgent(config);
-                    });
-                } catch (e: unknown) {
-                    logger.warn(`[AgentRegistry] Failed to register agent '${config?.id || 'unknown'}':`, e);
-                }
-            });
-        }
+                this.registerLazy(meta, async () => {
+                    const [{ AGENT_CONFIGS }, { SpecialistAgentFactory }] = await Promise.all([
+                        importWithRetry(() => import('@/services/agent/agentConfig')),
+                        importWithRetry(() => import('@/services/agent/builders/SpecialistAgentFactory')),
+                    ]);
+                    const config = AGENT_CONFIGS.find(candidate => candidate.id === entry.id);
+                    if (!config) {
+                        throw new Error(`Agent '${entry.id}' is in the catalog but has no configuration`);
+                    }
+                    return SpecialistAgentFactory.createConfigAgent(config);
+                });
+            } catch (e: unknown) {
+                logger.warn(`[AgentRegistry] Failed to register agent '${entry.id}':`, e);
+            }
+        });
 
         // Register Keeper (Context Integrity Guardian)
         try {

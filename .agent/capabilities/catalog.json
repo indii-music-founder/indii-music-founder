@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "327650479ffc371ef849846148516662786332280f125085d746d7338d0297a7",
+  "sourceDigest": "0aca84f9b0315930ea990043a4924e46ffa32f553c596f9e3fd6ee5842c27289",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
   "dynamicOverlayRule": "At runtime, merge only tools actually exposed by the current host. Session tools inherit active authority and require the same contract checks.",
   "counts": {
     "certified": 38,
-    "conditional": 76,
-    "quarantined": 101,
+    "conditional": 77,
+    "quarantined": 103,
     "deprecated": 1
   },
   "capabilities": [
@@ -997,6 +997,36 @@
       "conflicts": []
     },
     {
+      "id": "script:npm:check:typecheck-projects",
+      "name": "npm run check:typecheck-projects",
+      "kind": "script",
+      "registry": "package.json",
+      "path": "package.json",
+      "mutable": true,
+      "available": true,
+      "description": "node --test scripts/typecheck.test.mjs",
+      "descriptionHash": "97bafb018818a733e511c7dbf30f0e8273b7acc5b631617172bf57015cd6cfea",
+      "contentHash": "a5b3dbabb66bc80e987607095baa132f8f30bc71e2d38955a337d11cf7aca58b",
+      "state": "quarantined",
+      "authority": "local-execution",
+      "prerequisites": [
+        "Dependencies are installed",
+        "The script exists in package.json"
+      ],
+      "outputs": [
+        "Process exit code and script output"
+      ],
+      "verification": [
+        "Require exit code zero and inspect the relevant result"
+      ],
+      "failure": "Report the first logged root cause; do not mutate unrelated files.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Re-run only when the script is documented as repeat-safe.",
+      "authenticity": "Local command success is local evidence only.",
+      "reason": "Package script has not been explicitly reviewed for automatic routing.",
+      "conflicts": []
+    },
+    {
       "id": "script:npm:check:user-copy",
       "name": "npm run check:user-copy",
       "kind": "script",
@@ -1685,9 +1715,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "npm run check:brace-resolution && npm run check:grpc-resolution && npm run check:test-quality && npm run validate:ci-node-runtime && npm run check:arcjet-inventory && npm run validate:mainline-workflows && npm run validate:capabilities && npm run check:functions && npm run check:deploy-guards && npm run security:frontend-api-boundary && npm run security:vertex-only && npm run security:vertex-routing && npm run check:workflow-exits && npm run check:user-copy && npm run check:file-size && eslint packages/main/src packages/renderer/src packages/shared/src packages/firebase/src packages/landing/src packages/sdk/src && eslint --config packages/admin-dashboard/eslint.config.js packages/admin-dashboard/src packages/admin-dashboard/server.ts",
-      "descriptionHash": "7ed4d246a44296903e65ea43d7c4d03768aa39b0a5de05388b2059f8b9d544df",
-      "contentHash": "03d316624d44747578ef278a1e1f9ea962165faee75fc4d15b10a6a0f4bf4f66",
+      "description": "npm run check:brace-resolution && npm run check:grpc-resolution && npm run check:test-quality && npm run validate:ci-node-runtime && npm run check:arcjet-inventory && npm run validate:mainline-workflows && npm run validate:capabilities && npm run check:functions && npm run check:deploy-guards && npm run security:frontend-api-boundary && npm run security:vertex-only && npm run security:vertex-routing && npm run check:workflow-exits && npm run check:user-copy && npm run check:file-size && npm run check:typecheck-projects && eslint packages/main/src packages/renderer/src packages/shared/src packages/firebase/src packages/landing/src packages/sdk/src && eslint --config packages/admin-dashboard/eslint.config.js packages/admin-dashboard/src packages/admin-dashboard/server.ts",
+      "descriptionHash": "774e57576ae899b29892d0973c04e3057d90c5a72a53c1d560804a60af40949f",
+      "contentHash": "8443db9824fdfaf9e1c0b7299d34eaa594875a1ade7f85d4d517442353f2440b",
       "state": "certified",
       "authority": "local-execution",
       "prerequisites": [
@@ -2818,9 +2848,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "tsc -b packages/shared && tsc -b packages/video-compiler && tsc -b packages/main && tsc -b packages/renderer && tsc -b packages/firebase && tsc -b packages/render-worker && tsc -b packages/sdk && tsc -b packages/admin-dashboard && npm run typecheck:firebase-tests && npm run typecheck -w packages/rights-session-broker && npm run typecheck -w packages/rights-browser-worker",
-      "descriptionHash": "66c9c3d271d434590823b0101d1f49b3f5b205ad50e288ffff8055eb8cfc1f12",
-      "contentHash": "1d1062ff748eb59d79918535586aaeef9367ea25f7136ddec0a4af480ae31884",
+      "description": "node scripts/typecheck.mjs",
+      "descriptionHash": "f59692bae8b1e2cf1e9cb0f6b9eaf1d4780684156d8e6a3031588567fa219d6d",
+      "contentHash": "ec3b29035277f1beb20599f9dce5d41307292cb02c751ca7f54716d0e6291689",
       "state": "certified",
       "authority": "local-execution",
       "prerequisites": [
@@ -2910,6 +2940,36 @@
       "description": "tsc -b packages/renderer",
       "descriptionHash": "30bce51bb4f5756b56af3a8a2539334fba03e54b6dac7394229c3660631f13d4",
       "contentHash": "0bd645bf0d234251066f1d539ff75275c8450c4733e611a9bc54a2dd672a6d22",
+      "state": "quarantined",
+      "authority": "local-execution",
+      "prerequisites": [
+        "Dependencies are installed",
+        "The script exists in package.json"
+      ],
+      "outputs": [
+        "Process exit code and script output"
+      ],
+      "verification": [
+        "Require exit code zero and inspect the relevant result"
+      ],
+      "failure": "Report the first logged root cause; do not mutate unrelated files.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Re-run only when the script is documented as repeat-safe.",
+      "authenticity": "Local command success is local evidence only.",
+      "reason": "Package script has not been explicitly reviewed for automatic routing.",
+      "conflicts": []
+    },
+    {
+      "id": "script:npm:typecheck:tsc",
+      "name": "npm run typecheck:tsc",
+      "kind": "script",
+      "registry": "package.json",
+      "path": "package.json",
+      "mutable": true,
+      "available": true,
+      "description": "tsc -b packages/shared && tsc -b packages/video-compiler && tsc -b packages/main && tsc -b packages/renderer && tsc -b packages/firebase && tsc -b packages/render-worker && tsc -b packages/sdk && tsc -b packages/admin-dashboard && npm run typecheck:firebase-tests && npm run typecheck -w packages/rights-session-broker && npm run typecheck -w packages/rights-browser-worker",
+      "descriptionHash": "66c9c3d271d434590823b0101d1f49b3f5b205ad50e288ffff8055eb8cfc1f12",
+      "contentHash": "f0e3f3a32907c7dc77d7ab93de8c68f6d7c78f5cd6ffebe09b528d44e9843a43",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [
@@ -5474,6 +5534,37 @@
       "conflicts": []
     },
     {
+      "id": "workflow:atb",
+      "name": "atb",
+      "kind": "workflow",
+      "registry": ".agent/workflows",
+      "path": ".agent/workflows/atb.md",
+      "mutable": true,
+      "available": true,
+      "description": "ATB (All the Bugs) — real-user QA and repair loop, from reproduced failures through issue tracking, coherent fixes, exact-commit CI, and deployed UI verification. Portable across Claude, Codex, and Gemini Antigravity.",
+      "descriptionHash": "7947288cba22ff61ee523fb3570edf9c376bd90137d24e50ea7588861ffe1cf1",
+      "contentHash": "9ff02eb669b7abbd3aa3a8d02b2b666e3895def6d586c5bb624bc8002f1dec3f",
+      "state": "conditional",
+      "authority": "inherits-active-request",
+      "prerequisites": [
+        "The QA scope or journey set is explicit",
+        "REAL_USER_AUTHENTICITY.md and branch-safety.md have been read",
+        "Live-account work has genuine credentials; otherwise the affected step stops at the official sign-in flow"
+      ],
+      "outputs": [
+        "The workflow-defined result and its decisive evidence"
+      ],
+      "verification": [
+        "Each reported bug is independently reproduced with recorded steps and evidence",
+        "Each repair cites the exact commit, CI run, and a repeated real-UI journey before an issue is closed"
+      ],
+      "failure": "Stop after bounded retries, report the exact blocker, and use a certified fallback.",
+      "fallback": "workflow:skill-skill",
+      "idempotency": "Reassess repository and external state before repeating.",
+      "authenticity": "Classify structural, simulated, local-real, and production-real evidence separately.",
+      "conflicts": []
+    },
+    {
       "id": "workflow:auto-fix",
       "name": "auto-fix",
       "kind": "workflow",
@@ -5630,7 +5721,7 @@
       "available": true,
       "description": "Coding agents publish locally validated work on task branches through Entire. The repository owner handles remote CI and merging to `main`.",
       "descriptionHash": "b8f304e1633fbe6c401d7af9a8a79f62c7f29b91ed14aa00a99807576075f1d5",
-      "contentHash": "b8d887e85f948b13c8ce79f37a3e467e0c8a20aef2a54bb24c423af0ca12cb7c",
+      "contentHash": "36757990e3a8eb0b1b6e7dc41b63e0945bff968441e29687db727b297d4019a4",
       "state": "certified",
       "authority": "policy-only",
       "prerequisites": [
@@ -6541,7 +6632,7 @@
       "available": true,
       "description": "Human-facing index of indii slash workflows. The generated capability catalog owns health, authority, availability, and automatic-selection state.",
       "descriptionHash": "d8b9d6ac930b9110ffb76b3e8ae4e2e9a897f762c8839c9fb08d2f6ad9294fe3",
-      "contentHash": "e14bef0f8d62ad2d62b766ed82ba4b13c58df1cafe166ab47fa1dd1cf2be1586",
+      "contentHash": "5ab43a39be233a0569f2c6a18ea262c88c524479cd2224d4dc9f0233b053a975",
       "state": "certified",
       "authority": "read-only-index",
       "prerequisites": [

@@ -1,8 +1,7 @@
 import { motion } from 'motion/react';
 import { Download, Monitor, Apple, Command, type LucideIcon } from 'lucide-react';
 import { getColorForModule } from '@/core/theme/moduleColors';
-
-const RELEASES_URL = 'https://github.com/indii-music-founder/indii-music-founder/releases/latest';
+import { useStore } from '@/core/store';
 
 /** Only list a build as available when the release pipeline publishes it (electron-builder `mac` is arm64 only). */
 const PLATFORMS: { name: string; detail: string; icon: LucideIcon; available: boolean }[] = [
@@ -13,6 +12,7 @@ const PLATFORMS: { name: string; detail: string; icon: LucideIcon; available: bo
 
 export default function DownloadHub() {
     const moduleColor = getColorForModule('settings');
+    const setModule = useStore((state) => state.setModule);
     const card = 'flex flex-col items-center justify-center gap-3 p-4 rounded-xl bg-white/[0.02] border border-white/10';
     return (
         <motion.div
@@ -48,11 +48,11 @@ export default function DownloadHub() {
                             </>
                         );
                         return available ? (
-                            <a
+                            // Installers are served by the Founders portal (signed, founder-gated links), not a public release page.
+                            <button
+                                type="button"
                                 key={name}
-                                href={RELEASES_URL}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                                onClick={() => setModule('founders-portal')}
                                 className={`group ${card} hover:bg-white/[0.04] hover:${moduleColor.border}/30 transition-all`}
                             >
                                 {label}
@@ -60,7 +60,7 @@ export default function DownloadHub() {
                                     <Download size={12} />
                                     <span>Download</span>
                                 </div>
-                            </a>
+                            </button>
                         ) : (
                             <div key={name} className={card}>
                                 {label}

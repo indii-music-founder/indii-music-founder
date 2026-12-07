@@ -57,7 +57,19 @@ function sameAttachments(saved: unknown, stored: StoredSessionAttachment[] | und
     });
 }
 
+type LoadedAttachment = { mimeType: string; base64: string; filename?: string; loadFailed?: boolean };
+
+/** Per-subscription record of where each stored attachment lives and what has been fetched. */
+interface DeferredAttachmentState {
+    userId: string | null;
+    /** `${messageId}/${index}` -> stored reference and its content identity. */
+    refs: Map<string, { key: string; ref: StoredSessionAttachment }>;
+    loads: Map<string, Promise<LoadedAttachment>>;
+    loaded: Map<string, LoadedAttachment>;
+}
+
 class SessionServiceImpl extends FirestoreService<SessionDocument> {
+    private readonly deferredAttachments = new Map<string, DeferredAttachmentState>();
     private readonly clearEpochs = new WeakMap<object, number>();
     private readonly appendEpochs = new WeakMap<AgentMessage, Map<string, number>>();
     private readonly localDeletionFences = new Set<string>();
@@ -231,6 +243,7 @@ class SessionServiceImpl extends FirestoreService<SessionDocument> {
             const userId = auth.currentUser?.uid;
             if (!userId) throw new Error('User must be authenticated to update message attachments.');
             if (updates.attachments.some(attachment => attachment.loadFailed)) throw new Error('Cannot save an attachment that could not be loaded.');
+            if (updates.attachments.some(attachment => attachment.deferred)) throw new Error('Cannot save an attachment that has not been loaded.');
             firestoreUpdates.attachments = await storeSessionAttachments(userId, sessionId, messageId, updates.attachments);
         }
         const messageRef = doc(db, 'sessions', sessionId, 'messages', messageId);
@@ -292,72 +305,120 @@ class SessionServiceImpl extends FirestoreService<SessionDocument> {
         }
     }
 
+    /**
+     * Streams a session's messages. Attachment bytes are not downloaded here:
+     * a stored attachment arrives as a `deferred` placeholder and is fetched
+     * by loadMessageAttachments() when something needs to show it. Opening a
+     * conversation used to download every file ever attached to it.
+     */
     subscribeToMessages(
         sessionId: string,
         onUpdate: (messages: AgentMessage[]) => void,
         onError: (error: Error) => void,
     ): Unsubscribe {
         const q = query(collection(db, 'sessions', sessionId, 'messages'), orderBy('timestamp', 'asc'));
-        let revision = 0;
         let active = true;
-        const attachmentCache = new Map<string, Promise<{ mimeType: string; base64: string; filename?: string }>>();
+        const stored: DeferredAttachmentState = { userId: null, refs: new Map(), loads: new Map(), loaded: new Map() };
+        this.deferredAttachments.set(sessionId, stored);
         const unsubscribe = onSnapshot(q, snapshot => {
-            const current = ++revision;
-            const userId = auth.currentUser?.uid;
-            const usedAttachments = new Set<string>();
-            void Promise.all(snapshot.docs.map(async message => {
-                const { userId: _userId, orgId: _orgId, createdAt: _createdAt, ...data } = message.data();
-                const attachments = data.attachments;
-                if (Array.isArray(attachments)) {
-                    if (!userId) throw new Error('Sign in to restore message attachments.');
-                    const restored = await Promise.all(attachments.map(async (attachment: unknown, index: number) => {
-                        if (!attachment || typeof attachment !== 'object') {
-                            return { mimeType: 'application/octet-stream', base64: '', loadFailed: true };
-                        }
-                        const value = attachment as Partial<StoredSessionAttachment & { base64: string }>;
-                        const mimeType = typeof value.mimeType === 'string' ? value.mimeType : 'application/octet-stream';
-                        const filename = typeof value.filename === 'string' ? value.filename : undefined;
-                        if (typeof value.storagePath !== 'string') {
-                            return typeof value.base64 === 'string' && value.base64
-                                ? { mimeType, base64: value.base64, ...(filename ? { filename } : {}) }
-                                : { mimeType, base64: '', loadFailed: true };
-                        }
-                        try {
-                            const key = JSON.stringify([userId, message.id, index, mimeType, value.storagePath, filename]);
-                            usedAttachments.add(key);
-                            let pending = attachmentCache.get(key);
-                            if (!pending) {
-                                pending = loadSessionAttachment(userId, sessionId, message.id, index, { mimeType, storagePath: value.storagePath, ...(filename ? { filename } : {}) });
-                                attachmentCache.set(key, pending);
+            if (!active) return;
+            const userId = auth.currentUser?.uid ?? null;
+            if (stored.userId !== userId) {
+                // Never hand one account's downloaded files to the next.
+                stored.loads.clear(); stored.loaded.clear();
+                stored.userId = userId;
+            }
+            const live = new Set<string>();
+            try {
+                const messages = snapshot.docs.map(message => {
+                    const { userId: _userId, orgId: _orgId, createdAt: _createdAt, ...data } = message.data();
+                    const attachments = data.attachments;
+                    if (Array.isArray(attachments)) {
+                        if (!userId) throw new Error('Sign in to restore message attachments.');
+                        const restored = attachments.map((attachment: unknown, index: number) => {
+                            if (!attachment || typeof attachment !== 'object') {
+                                return { mimeType: 'application/octet-stream', base64: '', loadFailed: true };
                             }
-                            try {
-                                return await pending;
-                            } catch (error) {
-                                if (attachmentCache.get(key) === pending) attachmentCache.delete(key);
-                                throw error;
+                            const value = attachment as Partial<StoredSessionAttachment & { base64: string }>;
+                            const mimeType = typeof value.mimeType === 'string' ? value.mimeType : 'application/octet-stream';
+                            const filename = typeof value.filename === 'string' ? value.filename : undefined;
+                            if (typeof value.storagePath !== 'string') {
+                                return typeof value.base64 === 'string' && value.base64
+                                    ? { mimeType, base64: value.base64, ...(filename ? { filename } : {}) }
+                                    : { mimeType, base64: '', loadFailed: true };
                             }
-                        } catch {
-                            return { mimeType, base64: '', loadFailed: true };
-                        }
-                    }));
-                    return { ...data, id: message.id, attachments: restored } as AgentMessage;
-                }
-                if (attachments != null) {
-                    return { ...data, id: message.id, attachments: [{
-                        mimeType: 'application/octet-stream', base64: '', loadFailed: true,
-                    }] } as AgentMessage;
-                }
-                return { ...data, id: message.id } as AgentMessage;
-            })).then(messages => {
-                if (active && current === revision && auth.currentUser?.uid === userId) {
-                    for (const key of attachmentCache.keys()) if (!usedAttachments.has(key)) attachmentCache.delete(key);
-                    onUpdate(messages);
-                }
-            }).catch(error => {
-                if (active && current === revision && auth.currentUser?.uid === userId) onError(error instanceof Error ? error : new Error('Could not restore message attachments.'));
-            });
+                            const key = JSON.stringify([message.id, index, mimeType, value.storagePath, filename]);
+                            live.add(key);
+                            stored.refs.set(`${message.id}/${index}`, { key, ref: { mimeType, storagePath: value.storagePath, ...(filename ? { filename } : {}) } });
+                            // A download that failed is offered again on the next snapshot.
+                            return stored.loaded.get(key)
+                                ?? { mimeType, base64: '', ...(filename ? { filename } : {}), deferred: true };
+                        });
+                        return { ...data, id: message.id, attachments: restored } as AgentMessage;
+                    }
+                    if (attachments != null) {
+                        return { ...data, id: message.id, attachments: [{
+                            mimeType: 'application/octet-stream', base64: '', loadFailed: true,
+                        }] } as AgentMessage;
+                    }
+                    return { ...data, id: message.id } as AgentMessage;
+                });
+                // Forget files whose message was removed or replaced.
+                for (const [slot, entry] of stored.refs) if (!live.has(entry.key)) stored.refs.delete(slot);
+                for (const key of stored.loaded.keys()) if (!live.has(key)) stored.loaded.delete(key);
+                for (const key of stored.loads.keys()) if (!live.has(key)) stored.loads.delete(key);
+                onUpdate(messages);
+            } catch (error) {
+                onError(error instanceof Error ? error : new Error('Could not restore message attachments.'));
+            }
         }, onError);
-        return () => { active = false; revision++; attachmentCache.clear(); unsubscribe(); };
+        return () => {
+            active = false;
+            if (this.deferredAttachments.get(sessionId) === stored) this.deferredAttachments.delete(sessionId);
+            stored.refs.clear(); stored.loads.clear(); stored.loaded.clear();
+            unsubscribe();
+        };
+    }
+
+    /**
+     * Downloads the stored attachments of one message in the conversation that
+     * is currently subscribed. Resolves to one entry per attachment slot:
+     * the loaded file, a `loadFailed` marker, or null for a slot that was
+     * never deferred. Resolves to null when the message is unknown here
+     * (conversation closed, message removed, or a different account).
+     */
+    async loadMessageAttachments(sessionId: string, messageId: string): Promise<Array<LoadedAttachment | null> | null> {
+        const stored = this.deferredAttachments.get(sessionId);
+        const userId = auth.currentUser?.uid;
+        if (!stored || !userId || stored.userId !== userId) return null;
+        const slots = [...stored.refs.entries()]
+            .filter(([slot]) => slot.startsWith(`${messageId}/`))
+            .map(([slot, entry]) => ({ index: Number(slot.slice(messageId.length + 1)), ...entry }));
+        if (slots.length === 0) return null;
+        const result: Array<LoadedAttachment | null> = Array.from({ length: Math.max(...slots.map(slot => slot.index)) + 1 }, () => null);
+        await Promise.all(slots.map(async ({ index, key, ref }) => {
+            const done = stored.loaded.get(key);
+            if (done) { result[index] = done; return; }
+            let pending = stored.loads.get(key);
+            if (!pending) {
+                pending = loadSessionAttachment(userId, sessionId, messageId, index, ref);
+                stored.loads.set(key, pending);
+            }
+            try {
+                const loaded = await pending;
+                // Only keep the result if this subscription and account are still current.
+                if (this.deferredAttachments.get(sessionId) === stored && stored.userId === userId && stored.loads.get(key) === pending) {
+                    stored.loaded.set(key, loaded);
+                }
+                result[index] = loaded;
+            } catch (error) {
+                logger.warn(`[SessionService] Attachment ${index} of message ${messageId} could not be loaded:`, error);
+                result[index] = { mimeType: ref.mimeType, base64: '', ...(ref.filename ? { filename: ref.filename } : {}), loadFailed: true };
+            } finally {
+                if (stored.loads.get(key) === pending) stored.loads.delete(key);
+            }
+        }));
+        return this.deferredAttachments.get(sessionId) === stored && auth.currentUser?.uid === userId ? result : null;
     }
 
     async deleteSession(id: string): Promise<void> {

@@ -107,3 +107,32 @@ export function useModuleDeepLink(): void {
         deepLinkRef.current = null;
     }, [user, authLoading, userProfile, currentModule, setModule]);
 }
+
+/**
+ * Opens an account born on a signing link on its split sheets
+ * (`homeModule: 'collaborations'`, BOS plan §6.1) instead of the studio.
+ * Decides once per signed-in account, after the profile loads, and only from
+ * the default landing page, so a link to any other page still wins.
+ */
+export function useHomeModuleRedirect(): void {
+    const { user, authLoading, currentModule, setModule, userProfile } = useStore(
+        useShallow(s => ({
+            user: s.user,
+            authLoading: s.authLoading,
+            currentModule: s.currentModule,
+            setModule: s.setModule,
+            userProfile: s.userProfile,
+        }))
+    );
+    const decidedForUid = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (authLoading || !user || user.isAnonymous) return;
+        if (!userProfile || userProfile.id === 'pending' || userProfile.uid !== user.uid) return;
+        if (decidedForUid.current === user.uid) return;
+        decidedForUid.current = user.uid;
+        if (userProfile.homeModule === 'collaborations' && currentModule === 'dashboard' && !readModuleDeepLinkFromLocation()) {
+            setModule('collaborations');
+        }
+    }, [user, authLoading, currentModule, setModule, userProfile]);
+}

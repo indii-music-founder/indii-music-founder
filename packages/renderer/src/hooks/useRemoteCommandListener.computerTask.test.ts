@@ -6,7 +6,7 @@
  * existing coverage convention (only extracted pure logic gets dedicated tests).
  */
 import { describe, it, expect } from 'vitest';
-import { validateComputerTaskDispatch, buildComputerTaskInstruction } from '@/hooks/useRemoteCommandListener';
+import { validateComputerTaskDispatch, buildComputerTaskInstruction } from '@/services/remote/rendererExecutionAdapter';
 
 describe('validateComputerTaskDispatch', () => {
     it('rejects when the desktop Computer API is unavailable', () => {

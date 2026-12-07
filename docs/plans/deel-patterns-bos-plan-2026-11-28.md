@@ -1030,6 +1030,364 @@ math as the payout path (Jev p=0.88).
 
   Next: the Stripe test-mode run, when the owner has the Stripe test keys. Then P3.
 
+- **2026-12-03 (P3 unit 1, shared budget model):** §5.1. Work card ISSUE-1767 (first logged as ISSUE-1764, renumbered after main used that ID).
+  - **`packages/shared/src/finance/releaseBudget.ts`.**
+    - `ReleaseBudgetInputSchema`:
+      - cost lines carry a category, an optional label, whole micros and a source
+        (`actual`, `quoted`, `user_estimate` or `adapter_minimum`);
+      - the per-stream rate carries a source (`artist_history` or `user_estimate`) and a
+        label, and there is no default rate;
+      - recipients use share basis units, with exactly one owner;
+      - recoupment is `owner_share`, the only rule the payout path implements.
+    - `computeWaterfall`:
+      - returns the total cost, costs by source, and the basis (`assumption_based` when
+        any input is an artist estimate, with a list of the estimates);
+      - break-even is the fewest streams at which the owner's exact share covers the costs
+        (BigInt ceiling division). The payout allocator agrees at that count;
+      - `recoupedAtStreams(n)` gives each recipient's share, recouped and paid amounts.
+        Collaborators are paid in full from the first stream.
+    - `recoupmentProgress` and `recoupmentTotals` replace the label-deal screen's float
+      math.
+  - **Label-deal screen** now computes on whole micros. One visible change: an
+    over-recouped total used to read "-50% remaining" and now reads "0% remaining".
+  - **Decisions against the plan text:**
+    - `HiddenCostHarnessPanel` is left as it is. Its math is time value and mileage, lives
+      in `hiddenCostHarnessService` rather than the component, and is not release-budget
+      math.
+    - Actual generation cost per release cannot be attributed, because credit
+      transactions carry no release ID. It stays an artist estimate.
+  - Evidence:
+    - model tests 30/30, including 1,000 seeded budgets and 2,000 seeded parity cases
+      against the old screen math;
+    - a source scan finds no float rounding or parsing in the module;
+    - 3/3 mutations caught;
+    - label-deal tests 7/7; the new over-recouped test fails on the old screen.
+
+  Next: unit 2, the `saveBudgetPlan` callable, `budget_plans` rules and the
+  `budget_plan.saved` event.
+
+- **2026-12-04 (P3 unit 2, saving plans):** §5.2, saved plans.
+  - **`saveBudgetPlan` callable**, with App Check, a verified non-anonymous account and
+    Arcjet `verified-free`.
+    - It validates the budget with the shared schema and stores
+      `users/{uid}/budget_plans/{releaseId}` (`budget-plan.v1`): the budget, a summary
+      (basis, total cost, break-even, number of estimates), a content hash and a revision.
+    - It records `budget_plan.saved:{releaseId}:{revision}` in the same transaction.
+  - **Saves are safe to repeat.**
+    - A save with identical content and title records nothing.
+    - `expectedRevision` refuses a save over a plan that changed since it was loaded
+      (`aborted`).
+  - **The release ID is a validated key under the caller's own path**, not checked
+    against the catalog. A budget comes before the release, and release records are
+    split across organization-keyed collections.
+  - **Rules:** `budget_plans` is owner read, no client write.
+  - Evidence:
+    - save tests 11/11; admission tests 26/26;
+    - rules emulator 407/407;
+    - local Firestore emulator run with the real Admin SDK:
+      - first save revision 1, break-even 416,667 streams;
+      - identical re-save unchanged;
+      - a stale save refused;
+      - of two concurrent saves from revision 1, exactly one won;
+      - two events recorded;
+    - firebase + shared 3,575 passed;
+    - typecheck, lint (0 errors, after raising memory to 512MiB: the runtime check caught
+      256MiB as below cold start), file-size, test-quality and ledger checks pass.
+  - Not verified: the deployed callable.
+
+  Next: unit 3, the planner screen in Finance.
+- **2026-12-04 (P3 unit 3, planner screen):** §5.2 screen, Finance → Spending → Release
+  Budget.
+  - **The artist picks a release** from their catalog. With no releases, the screen
+    points to Publishing.
+  - **It loads the saved plan.** A stored plan that fails validation is reported, not
+    shown.
+  - **Costs:**
+    - Each cost line has a category, a note, an amount and a source (paid, quoted, your
+      estimate, platform minimum).
+    - On ad lines, "Use $1.00 minimum" fills the platforms' $1.00 floor (moved from the ad
+      adapter to `@indii/shared`) as `adapter_minimum`.
+    - Typing over that amount turns the source back to an estimate.
+  - **Per-stream rate:** there is no default.
+    - Either the artist's own statements (exact net micros ÷ streams from `earnings`,
+      rounded down, with records, unreconciled count and truncation named), or the
+      artist's estimate with a required basis.
+  - **Splits:** the owner and named collaborators, shares to exactly 100%.
+  - **Result:**
+    - the basis badge, every assumption, total cost, costs by source, break-even streams,
+      and who gets what at break-even;
+    - collaborators are paid from the first stream, costs come from the owner's share;
+    - with inputs missing, it lists what is still needed instead of showing numbers.
+  - **Save** sends `expectedRevision`, and server refusals are shown in plain words.
+  - **Exact money text:** `parseUsdToMicros` / `parsePercentToBasisUnits` /
+    `formatUsdMicros` in `@indii/shared` (string → integer, no floats). The payout
+    screen now uses the same formatter.
+  - Evidence:
+    - shared money 87 + finance renderer 164 tests (planner screen 9, form 9, service 6);
+    - firebase + shared 3,621 passed; i18n keys pass;
+    - typecheck, lint (0 errors), file-size, test-quality, ledger and `build:studio` pass.
+  - Not verified: the screen against a real signed-in account.
+
+  Next: unit 4, plan vs actual after release.
+- **2026-12-04 (P3 unit 4, plan vs actual):** §5.2, after-release overlay.
+  - **`getReleaseBudgetActuals` callable** (App Check, verified non-anonymous account,
+    Arcjet `verified-free`; reads only). It requires a `proprietaryIngestionReleases`
+    record owned by the caller; otherwise it answers `not_found` and reads nothing else.
+  - **Ad spend:**
+    - read from the caller's `ad_spend.committed` events for that release ID
+      (server-only events, single-field query, release filter in code);
+    - split by platform from the `financeRecoupmentReservations` receipts when they belong
+      to the caller and add up to the committed amount; a one-platform event is
+      attributed directly; anything else is reported as unattributed.
+  - **Earnings:** matched on the release's ISRCs (`metadata.isrc`, `metadata.tracks[].isrc`,
+    `assets.isrc`).
+    - Earnings `releaseId` is the track's UPC or track ID, not the Publishing release ID,
+      so ISRCs are the join.
+    - It reports streams, exact net micros, records, unreconciled count and a truncation
+      flag.
+  - **Shared `comparePlanToActuals`** (integer-only) sets the plan beside the actuals:
+    - planned vs committed ad spend by platform;
+    - streams against break-even;
+    - the owner's share of actual net (split by the payout allocator) against the plan's
+      costs.
+  - **Screen:** an "After release: plan vs actual" panel, loaded on request.
+    - It names its caveats: committed budget is not platform-reported delivery;
+      unreconciled lines; no ISRC on record; truncated reads.
+    - It can replace the plan's ad lines with committed spend as paid lines.
+  - **Not built:** the optional Jev plausibility hint (advisory only).
+  - Evidence:
+    - shared actuals 7/7; server 6/6 + admission 29/29; panel 4/4, form 13/13,
+      service 7/7;
+    - local Firestore emulator with the real Admin SDK, creating ad spend through the
+      ledger's own reserve and commit:
+      - Meta $45.00 across 2 campaigns and TikTok $20.00;
+      - another release's $9.00 excluded;
+      - earnings $420.123456 over 120,000 streams on 2 ISRCs;
+      - someone else's release `not_found`;
+    - firebase + shared 3,637 passed; finance renderer 171 passed;
+    - typecheck, lint (0 errors), file-size, test-quality, ledger and `build:studio` pass.
+  - Not verified:
+    - the deployed callables;
+    - the screen with a real signed-in account.
+
+  P3 is code-complete on the branch. Next:
+  - deploy, then a real-account check of the planner;
+  - the Stripe test-mode run for P1 (owner's Stripe test keys);
+  - then P5.
+- **2026-12-04 (P3 merged):** PR #1106, squash `7d2e00ff` on `main`. Deploy and the
+  real-account check are still open.
+- **2026-12-04 (P5 started, work card ISSUE-1768):** §6. Two task branches from `main`:
+  `claude/p5-collaborator-funnel` (§6.1) and `claude/p5-benchmarks` (§6.2), each landing
+  on its own.
+  - **Benchmark publish guard** (`packages/shared/src/benchmarks/benchmarkGuard.ts`, on
+    `claude/p5-benchmarks`):
+    - a metric publishes only with at least 20 contributing artists (configurable
+      upward, never lower) and no artist above 30% of observations; otherwise it reads
+      "not enough data";
+    - quartiles are nearest-rank integers;
+    - `BENCHMARK_CONSENT_VERSION = '2026-12-04'`;
+    - 6 tests; no data source wired yet.
+  - **Unit 1, collaborator index at signing.** Signing another artist's sheet also writes,
+    in the same transaction:
+    - `users/{signerUid}/collaborations/{ownerUid}_{agreementId}` (pointers and song
+      title; the agreement's live status and share lines stay in the owner's record);
+    - once per account, `foundingArtistEvents/{signerUid}_collaborator_signoff` with
+      `source: 'collaborator_signoff'`, `invitedByUid` and the agreement id, no names.
+    - An owner signing their own line records neither.
+    - Rules: the signer reads the index; no client writes; the event stays server-only.
+  - Evidence:
+    - agreements 15/15 (4 new);
+    - rules emulator 409/409 (2 new);
+    - local Firestore emulator with the real Admin SDK: one collaborator signed two sheets
+      and got two index entries and one attribution event with a Firestore `Timestamp`;
+      the owner's own signature recorded nothing.
+  - Code found on the way, for the next units:
+    - signers cannot read what they signed;
+    - the signing page ends at "Signature recorded";
+    - a signed-out visitor to `/sign#t=` gets the login form with no sign-up path, and the
+      URL hash can be dropped;
+    - `createStripeConnectAccount` returns to `/finance/stripe/{refresh,success}`, which no
+      route handles;
+    - payout events name the payee only on `payout.transfer_*`;
+    - master lifecycle events carry no release link.
+
+  Next: unit 2, the collaborator view data.
+- **2026-12-04 (P5 unit 2, collaborator view data):** `getCollaboratorView` callable on
+  `claude/p5-collaborator-funnel` (App Check, verified non-anonymous account, Arcjet
+  `verified-free`; reads only; no input names another account).
+  - **Agreements:** each index entry is read live from the owner's agreement. One shows
+    only while the agreement still carries this account's signature; otherwise it reads
+    `cancelled` (also after a restart, which clears signatures) or `unavailable`.
+    - The caller's own share lines only, plus signed and total counts.
+    - The exact signed text only for the one agreement asked for.
+  - **Payouts:** the owners' `payout.transfer_*` events where `details.payeeUid` is the
+    caller (single-field query on the nested field).
+    - One line per batch; a settled retry wins.
+    - No error text, no other payees.
+    - Each line is labelled with the songs the caller signed for that artist.
+  - **Payout account:** linked or not, from the login's own profile; linked is not
+    verified.
+  - Response shape: shared `CollaboratorViewSchema` (`packages/shared/src/legal/collaboratorView.ts`).
+  - **Not built:** money held for a collaborator who has no payout account. Held amounts
+    sit on the batch record, not in any payee event.
+  - Evidence:
+    - view 7/7;
+    - admission 19/19 for all six agreement callables (none had admission tests before);
+    - local Firestore emulator with the real Admin SDK: two signed sheets in effect with
+      share lines; one settled payout after a failed attempt; another payee's transfer
+      excluded; the owner's own account shows no collaborations;
+    - firebase + shared 3,667 passed; typecheck, lint, file-size, test-quality pass;
+      Arcjet matrix regenerated (232 declarations, all guarded).
+
+  Next: unit 3, the collaborator screen.
+- **2026-12-04 (P5 unit 3, the collaborator's page):** on `claude/p5-collaborator-funnel`.
+  - **`/collaborations`** (standalone module `collaborations`, "Your Split Sheets"):
+    - payout account, then the split sheets signed (status, own shares, signed text on
+      request), then payouts (sent or failed), then "Set up my artist workspace" (opens
+      onboarding);
+    - built only from `getCollaboratorView`.
+  - **Payout setup:**
+    - `createStripeConnectAccount` takes `returnTo: 'collaborations'` from a fixed
+      allowlist (own-property check, so `constructor` and URLs are refused); default
+      return pages are unchanged;
+    - the client follows only `https://*.stripe.com` links;
+    - `?payouts=return|refresh` is explained on return.
+  - **After signing:**
+    - `signAgreement` returns `collaborationId` for collaborators only;
+    - the signing page then offers "See your split sheets and payouts";
+    - an owner signing their own line still just closes the page.
+  - **Signed out:** the sign-in form on `/sign#t=` or `/collaborations` says why it is
+    there (`authContextNotice`).
+  - Evidence:
+    - collaborations page 7/7, service 4/4, signing page 5/5, auth notice 2/2;
+    - Stripe return pages 2/2 in `stripeAdmission`; legal + Stripe 198 passed;
+    - renderer legal 101 passed; core + locales 544 passed;
+    - typecheck, lint (0 errors), file-size, test-quality pass; `build:studio` passes
+      (`CollaborationsPage` 9.77 kB chunk).
+  - Not verified:
+    - any of it with a real signed-in collaborator;
+    - whether email verification and Google sign-in keep the `#t=` code through sign-up;
+    - the Stripe leg (owner's test keys).
+  - Not built:
+    - money held for a collaborator with no payout account;
+    - sending a returning collaborator-only account to this page instead of the studio.
+
+  §6.1 is code-complete on the branch. Next: §6.2 on `claude/p5-benchmarks`.
+- **2026-12-04 (P5 units 4–5, benchmarks):** §6.1 merged as #1114 (squash `c9f71a84`). §6.2–6.3
+  on `claude/p5-benchmarks`, PR #1115:
+  - Consent: `benchmarkConsents/{uid}` plus history, server-only and versioned; the report
+    selects on `countingVersion`, so opted-out and old-version artists are never read.
+  - `getBenchmarkReport` (admin only; k from `BENCHMARK_MIN_ARTISTS`, floor 20) reads P4 events
+    only: release lead time, time to fully signed, committed ad spend per release.
+  - Settings → Privacy opt-in toggle; Founders Portal Benchmarks tab with the sample size beside
+    every metric.
+  - Evidence:
+    - §6.3 exit-gate tests: consent off makes no event reads and zero rows; k published at 20,
+      withheld at 19 and under a configured 25; a configured 3 is raised to 20; the 30% guard;
+      no uids in the output;
+    - Firestore emulator run with real transactions and queries: zero rows, publish at 20,
+      one opt-out drops below k;
+    - rules emulator 408/408; firebase + shared 324 files; admin-dashboard 113 tests;
+      renderer PrivacySection 6/6; typecheck, lint, file-size, test-quality, `build:studio`;
+      CI green on `5474733e`.
+  - Not built: ad spend against attributed outcome bands (no per-release outcome event); the
+    report lists it under `notYetMeasured`.
+  - Not verified: deploy, real accounts.
+
+  P5 is code-complete once #1115 merges. Remaining across the plan: deploys, real-account checks,
+  and the Stripe test-mode run with the owner's test keys.
+- **2026-12-04 (P5 gaps 1–3):** Owner direction: finish what was left as "not built".
+  - Gaps 1–2 are on `claude/p5-collaborator-gaps`, PR #1119:
+    - the collaborator page shows money waiting on their payout setup, from `payout.batch_staged`
+      payee readiness;
+    - an account created from a signing link opens on `/collaborations`.
+  - Gap 3, ad spend against outcome bands, is on `claude/p5-benchmarks` (#1115):
+    - `ad_spend.committed` now carries the promoted ISRC;
+    - each statement's ingest event now carries net micros per ISRC;
+    - metric `ad_outcome_band` bands earnings since the first commitment against committed spend,
+      in the same currency, for campaigns at least 90 days old;
+    - band names only, behind the same guard; the consent text names it.
+  - Evidence: firebase + shared 327 files, admin-dashboard 113 tests, renderer settings 63,
+    typecheck, lint, file-size, test-quality. A Firestore emulator run through the real
+    ad-commit and statement-ingest code: nothing before 90 days, published at 20 artists, no ids
+    or ISRCs in the report, one opt-out drops below k.
+  - Not covered: campaigns and statements recorded before their events carried ISRCs. The report
+    states this.
+  - Statement ingest matches tracks only by the hyphen-free ISRC as stored. That is existing
+    behavior, noted and unchanged.
+- **2026-12-04 (local test-user pass, sign-up fixes; PR #1119):**
+  - **Pass 1:** Firebase emulators + the real UI on a local-only merge of `main`, #1115,
+    #1119 and #1121. Test users were created through Create Account and verified through
+    the emulator's link.
+    - Passed: sign-up and verification; P3 planner empty state and the hint's silence
+      without statement history; P1 payout review empty state.
+    - Blocked: every Arcjet-protected callable returned 503 (no `ARCJET_KEY` locally),
+      so split-sheet creation, `/collaborations` data, saving a plan, plan vs actual,
+      benchmark consent and the audio upload could not complete.
+    - Failed: a signing-link account reloaded at `/` opened the dashboard (gap 2).
+  - **Root causes, fixed on `claude/p5-collaborator-gaps`:**
+    - ISSUE-1781: the sign-up stub was read as a stored profile, so no profile was created
+      for new email accounts (no Onboarding, no `homeModule`); the live listener dropped
+      the profile id (uploads asked to sign in again, saves skipped); earnings subscribed
+      as `'pending'`.
+    - ISSUE-1782: no verification email at sign-up; a verified address kept getting 401
+      until sign-out because the cached token still said unverified.
+  - **Pass 2 (fix `fc336fb0`, new users artist2 and collab2), all pass:**
+    - A: a new artist lands on Onboarding (`isNewProfile` true, profile id set).
+    - B: a `VERIFY_EMAIL` code exists 3 s after Create Account, without Resend.
+    - C: after opening the link and reloading (no sign-out), calls pass the verified-user
+      check and reach Arcjet (503), including `getCollaboratorView`.
+    - D: the profile id survives the listener; the WAV upload no longer asks to sign in
+      again and stops at `processAudioIngestion` 503; zero "Unauthorized subscribe to
+      earnings".
+    - E: an account created on `/sign#t=…` opens `/collaborations` on a fresh load of `/`;
+      its stored document has `id`, `homeModule: "collaborations"` and the original terms
+      record.
+    - F: a returning account is not sent to Onboarding again.
+  - Unit evidence: renderer `core`, `providers`, `legal`, `onboarding`, `publishing`,
+    `settings`, `services/storage`, `utils`: 151 files, 924 tests; typecheck, eslint,
+    file-size, test-quality and ledger check pass.
+  - Local setup notes: `firebase-tools` sends emulator traffic through `HTTPS_PROXY` and
+    ignores `NO_PROXY`, so start the emulators with the proxy variables unset; the
+    Publishing wizard needs the `VITE_INGESTION_*` variables (it fails closed by design).
+  - Still open: everything behind Arcjet needs either a real key locally or the production
+    pass after deploy; the Stripe leg waits for the Stripe test-mode run.
+- **2026-12-04 (P3 gap, Jev plausibility hint, §5.2):** on `claude/p3-plausibility-hint`.
+  - `judgeBudgetAssumptionPlausibility`, in `config/budgetAssumptionJudgments.ts`, uses one `noul`
+    question.
+  - It compares the artist's own per-stream estimate only with their own statement rate, and only
+    with at least 1,000 streams of history.
+  - Deterministic baseline: an estimate 3× or more away from that rate is flagged. Jev refines it:
+    at least 0.7 flags, at most 0.3 clears, failures keep the baseline. It is advisory: the
+    planner shows a hint beside the artist's own rate and saves their number as typed.
+  - Evidence: module tests 6/6; planner tests 10/10, including the hint and the unchanged saved
+    rate; typecheck, lint, file-size, test-quality.
+  - Live Jev, sent the module's exact question against a 250,000-stream history at $0.004:
+    - 5× higher, "My guess": noul 0.90 (flags);
+    - 4× lower, "My guess": 0.90 (flags);
+    - 2.25× higher with a sync-fee reason: 0.51 (baseline holds, no hint);
+    - 1.1× higher: 0.37 (no hint).
+    Answers arrive as `{type: 'noul', noul}`, which the parser reads.
+  - Not verified: the deployed `typesafeJudge` path from the app, and real accounts.
+- **2026-12-05 (P1 gap 5, funding collaborator payouts):** on `claude/p1-batch-funding`, ISSUE-1783.
+  - Owner decisions: the artist keeps their own share (their distributor already paid
+    them), and pays collaborators' shares by card with Stripe's fee added on top, so each
+    collaborator receives exactly their signed share.
+  - Staging marks the owner `kept_by_owner` (no Stripe account needed); approval records
+    the owner as `kept` and stores `funding` (owed cents, card processing, total).
+  - `createPayoutFundingCheckout` opens Stripe Checkout; the webhook's
+    `recordPayoutBatchFunding` re-reads the session from Stripe and marks the batch
+    funded only on an exact match (else `mismatch`, nothing sent);
+    `onPayoutBatchFunded` sends the transfers, each with the funding charge as
+    `source_transaction`. Execution refuses until funded.
+  - Finance panel: "Kept by you", "Pay collaborators $X + $Y card processing", the
+    return notice, a mismatch warning.
+  - Known limits: fees above 2.9% + 30¢ are absorbed by indii; no automatic reversal
+    if the funding charge is refunded or disputed after transfers; a duplicate paid
+    session is flagged for a refund by hand; USD only.
+  - Not verified: any real Stripe call (Checkout, `latest_charge`,
+    `source_transaction` transfers). This is the Stripe test-mode run, still last.
+
 ---
 
 ## 9. Critical files

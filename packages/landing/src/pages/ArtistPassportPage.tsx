@@ -456,8 +456,8 @@ export default function ArtistPassportPage() {
               )}
 
               <p className="text-[11px] text-[#8A8F9E] leading-relaxed italic border-t border-[#1F222A] pt-4">
-                Note: Human-made electronic, dance, and hip-hop music utilizing legitimately licensed samples, loops, and
-                sound libraries is fully recognized and celebrated as human-created music.
+                Note: Music you make with licensed samples, loops, sound libraries, or samples you generated and declare is
+                recognized and celebrated as your work. Only releases declared as fully generated are refused.
               </p>
             </motion.div>
           )}

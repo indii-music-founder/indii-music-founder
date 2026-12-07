@@ -904,7 +904,8 @@ describe('FirestoreFinanceRecoupmentLedger', () => {
         expect(events.get(`ad_spend.committed:${entry.reservationId}:1`)).toMatchObject({
             eventType: 'ad_spend.committed',
             subject: { entityId: 'campaign_directive:dir_fs_001', entityType: 'campaign' },
-            details: { reservedCents: 100_000, committedCents: 80_000, refundCents: 20_000, platforms: ['META'], currency: 'USD' },
+            // The promoted ISRC is recorded as statements store it, hyphen-free.
+            details: { reservedCents: 100_000, committedCents: 80_000, refundCents: 20_000, platforms: ['META'], currency: 'USD', isrc: 'USS1Z2600412' },
         });
 
         // Re-committing an already committed reservation records nothing new.

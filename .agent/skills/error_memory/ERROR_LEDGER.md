@@ -1,3 +1,10 @@
+## 2026-12-03 Test mock stale after a component moved behind a service method (SWARMGRAPH_TRACE_MOCK)
+
+- **Evidence:** Main run #2401 (`4cf4dd1b`) failed only `unit-tests (17)`: `QA_Visual.test.tsx` "should handle rendering 50+ nodes without crashing" threw `TypeError: TraceService.subscribeToSwarm is not a function`. Run #2400 (`efa7f8a0`, #1097) was cancelled, so the breaking change had no CI result of its own.
+- **Cause:** #1097 moved `SwarmGraph.tsx` from `onSnapshot(TraceService.getSwarmQuery(...))` to `TraceService.subscribeToSwarm(...)`. The test still mocked `TraceService` with only `getSwarmQuery` and drove traces through the `firebase/firestore` `onSnapshot` mock, which the component no longer calls.
+- **Fix:** `069a7ed0f` mocks `subscribeToSwarm` and emits the traces through its callback asynchronously. Deploy run #2402 on that SHA succeeded.
+- **Prevention:** When a refactor moves an SDK call behind a service method, grep tests that `vi.mock` that service and update them in the same change. Confirm CI on each SHA of a stacked series; a cancelled predecessor hides its own failure.
+
 ## 2026-12-03 JEV hint text overran its action button on phones (REMOTE_JEV_HINT_OVERFLOW)
 
 - **SEVERITY:** Low-medium (visible on every remote tab that shows a Jev hint with a long sentence).
@@ -2999,3 +3006,81 @@ committing.
 - BUG: The browser's public app ID (`VITE_META_APP_ID`, GitHub secret) and the server's `META_APP_ID` (Secret Manager) were set separately and named different Meta apps. Consent worked, the code exchange always failed, and "reconnect and try again" hid the cause. It stayed hidden behind ISSUE-1743 because no attempt ever reached the server.
 - FIX: The client sends the app ID it used; the server compares before exchanging and reports a configuration fault. The credential itself must be corrected by the owner.
 - PREVENTION: When an OAuth exchange fails, compare the client ID in the consent URL with the server's before anything else. Log the provider's error numbers, never the body.
+
+## 2026-12-03 — "Profile still loading" read as "new account" (PROFILE_PENDING_IS_NOT_NEW_ACCOUNT)
+
+**SEVERITY:** High (every link or reload outside Dashboard sent returning artists to Onboarding; ISSUE-1764, fixed in #1107)
+- BUG: `useOnboardingRedirect` redirected when `userProfile.id === 'pending'`. That value is the store's placeholder until Firestore answers; `loadUserProfile` gives a created profile the account's uid. So the redirect fired for every returning artist during cold load, and new accounts only reached Onboarding by the same race. The 2026-05 E2E entry above ("redirected to `/onboarding` … if Firestore delays loading") was this bug, patched in the test fixtures instead of the app.
+- FIX: `loadUserProfile` records `isNewProfile` (true only when it creates the profile). The redirect waits for the load and decides once per account (`core/hooks/useOnboardingRouting.ts`).
+- PREVENTION: Same family as AUTH_PENDING_IS_NOT_SIGNED_OUT: a default/placeholder value is not an answer. Store the fact you need (created, loaded, failed) explicitly. When an E2E test must set a flag to get past a redirect, check whether real users hit the same redirect first.
+
+
+## 2026-12-04 — Unassigned shared package rides a heavy vendor chunk (UNASSIGNED_DEP_RIDES_HEAVY_CHUNK)
+
+**SEVERITY:** Medium (Files downloaded 1.3 MB of three.js and recharts it never used; ISSUE-1753)
+- BUG: `prop-types` had no `manualChunks` rule. Rollup put it in `vendor-three` because 3D packages also use it, so `FileDashboard` (via `react-dropzone`) statically imported `vendor-three`, which side-imports `vendor-recharts`. `modulePreload` filtering hid it: the heavy chunks were not preloaded, but they were still static imports.
+- FIX: Assign the shared leaf package to the always-loaded chunk (`vendor-react`) in both `electron.vite.config.ts` and `packages/renderer/vite.config.ts`.
+- PREVENTION: After a build, `grep -lE 'from"\./vendor-three-|import"\./vendor-three-' dist/renderer/assets/*.js` must list only 3D modules (today: `CanvasRenderer`). In production, find the importer by fetching loaded chunks and searching for the heavy chunk's filename; then find which export is used.
+
+## 2026-12-04 — Each merge cancelled the running production deploy (DEPLOY_CANCEL_STARVATION)
+
+**SEVERITY:** High (production stuck on `e814079` while #1109, #1106, #1111 and two more commits merged; deploys cancelled after up to 23 minutes)
+- BUG: `deploy.yml` used `cancel-in-progress: ${{ github.run_attempt == '1' }}`, so every first-attempt push to `main` cancelled the deploy already running. A full deploy takes ~20-25 minutes; parallel agent sessions merged every few minutes, so no deploy finished between 01:37 and 02:25 UTC on 2026-12-03/04, and cancelled runs could stop between the functions, rules, worker and hosting steps.
+- FIX: `cancel-in-progress: false`. GitHub keeps one pending run per concurrency group and replaces it with each newer push, so the running deploy finishes and the newest commit deploys next.
+- PREVENTION: For workflows that change production state, never cancel a running job; let the single pending slot absorb bursts. A `cancelled` deploy right after a merge is expected for the *pending* run only — if the run had already started steps, look here.
+
+## 2026-12-04 — Sign-up stub read as a stored profile (SIGNUP_STUB_READ_AS_PROFILE)
+
+**SEVERITY:** High (new email accounts got no Onboarding, no signing-link home, and lost their profile id: uploads, saves and earnings failed; ISSUE-1781)
+- BUG: `signUpWithEmail` and the auth listener write `users/{uid}` (address, terms, timestamps) before any profile exists. `loadUserProfile` treated "document exists" as "profile exists", so it never created the profile or set `isNewProfile`. Separately, the live listener set `userProfile` to `docSnap.data()`, which has no `id`; `saveProfileToStorage` then skipped every save and upload/catalog code read the artist as signed out. Unit tests passed because they mocked `getProfileFromStorage` as either a full profile or nothing.
+- FIX: `utils/accountStub.ts` recognises a document with only sign-in keys; the load creates the profile for it. The listener adds `id: docSnap.id`, as `getProfileFromStorage` already did.
+- PREVENTION: Same family as PROFILE_PENDING_IS_NOT_NEW_ACCOUNT: "a document exists" is not "a profile exists". When more than one writer touches a document, test the load against what each writer leaves behind, not only the full shape. Any code that maps `docSnap.data()` into a record keyed by `id` must add `id: docSnap.id`.
+
+## 2026-12-04 — Verified address, stale token (VERIFIED_EMAIL_STALE_TOKEN)
+
+**SEVERITY:** High (every callable answered 401 after verification until sign-out; ISSUE-1782)
+- BUG: Firebase reloads the account at start-up, so `user.emailVerified` turns true after the link is opened, but the cached ID token keeps `email_verified: false` for up to an hour. Server checks read the token.
+- FIX: On a confirmed sign-in whose account is verified, compare `getIdTokenResult().claims.email_verified`; if false, `getIdToken(true)` before setting the user (`utils/verifiedEmailToken.ts`).
+- PREVENTION: Any client flag that a server check reads from the token (verification, custom claims) needs a token refresh where it changes. Test real flows against the auth emulator: mocks hand back whatever `emailVerified` the test sets.
+
+## 2026-12-05 — Local timeout read as a proxy outage (LOCAL_TIMEOUT_GLOBAL_COOLDOWN)
+
+**SEVERITY:** Medium (one slow advisory judgment turned off every Jev judgment in the renderer for five minutes; found by review on PR #1121)
+- BUG: `invokeTypesafeJudge` raced the callable against its own `timeoutMs` and rejected with a plain `Error`. `noteJudgmentFailure` scopes the cooldown only for `functions/deadline-exceeded` (and invalid-argument/internal), so a local timeout opened the shared cooldown. The Boardroom judgments (3 s timeout) and the budget plausibility hint (5 s) both hit it.
+- FIX: The local timeout rejects with `code: 'functions/deadline-exceeded'`, the same code as the callable's own timeout.
+- PREVENTION: An error a helper raises in place of the SDK must carry the code the SDK would have given; a classifier keyed on codes will put a code-less error in the worst bucket. Test the timeout path through the real helper, not a hand-built error.
+
+## 2026-12-05 — Callable checks App Check, client never sends it (CLIENT_WITHOUT_APP_CHECK)
+
+**SEVERITY:** High (every admin callable from the dashboard would be refused in production: the new Benchmarks tab and the existing founding-artist invite/update actions; found by review on PR #1115)
+- BUG: `validateAppCheckV2` rejects a callable request with no App Check token whenever enforcement is on (production). The admin dashboard's `src/firebase.ts` set up only App, Auth and Functions, so it never sent one. Unit tests could not see it: `ENFORCE_APP_CHECK` is off under Vitest and the client calls were mocked.
+- FIX: The dashboard starts App Check with the studio's reCAPTCHA Enterprise key (`VITE_FIREBASE_APP_CHECK_KEY`, read from the repo-root `.env`) and warns when it is missing. The dashboard's host must be on that key's allowed domains.
+- PREVENTION: When a new client (a second app, a dashboard, a worker) calls a callable, check that it initializes App Check if the callable calls `validateAppCheckV2`. Do not count a callable as working until a real deployed client has called it.
+
+## 2026-12-05 — Money summed across currencies (CROSS_CURRENCY_SUM)
+
+**SEVERITY:** Medium (the ad-spend benchmark would add USD and EUR commitments and show the total as USD; found by review on PR #1115)
+- BUG: `adSpendPerRelease` summed `committedCents` by release, ignoring the event's `currency`; the dashboard formats every `cents` value as USD.
+- FIX: The metric counts USD commitments only (`AD_SPEND_REPORT_CURRENCY`); others are left out, not converted, and the report says so under `notYetMeasured`.
+- PREVENTION: Any sum, percentile or comparison of money must key on currency or filter to one; a formatter that assumes a currency means the data must be in it.
+
+## 2026-12-05 — New per-user root collection missed by account deletion (ERASURE_MISSES_NEW_ROOT)
+
+**SEVERITY:** High (a deleted account's benchmark consent and history would survive, still naming the uid and keeping it counted as opted in; found by review on PR #1115)
+- BUG: `benchmarkConsents/{uid}` is a new root document keyed by uid. `requestAccountDeletion` recursively deletes only the root documents it lists, and the list was not updated.
+- FIX: The list now lives in `account/userKeyedRootDocuments.ts`, with `benchmarkConsents` in it and a test.
+- PREVENTION: Any new root collection keyed by or naming a uid must be added to account deletion in the same change; search `requestAccountDeletion` before adding one.
+
+## 2026-12-05 — Reader stricter than the writer it reads (READER_STRICTER_THAN_WRITER)
+
+**SEVERITY:** Medium (statements with a timestamp period end would be dropped, so campaigns with earnings read as "Nothing earned yet"; found by review on PR #1115)
+- BUG: Earnings ingest accepts any period end `Date.parse` reads and stores it as given; the benchmark reader kept only `YYYY-MM-DD` and skipped the rest without a trace.
+- FIX: The reader turns any parseable period end into its calendar date (the date as written for a timestamp, else its UTC date).
+- PREVENTION: A reader of stored events must accept everything the writer accepts, or the writer must normalize. Test the reader with each form the writer lets through.
+
+## 2026-12-05 — Transfers drawn on a balance nothing funds (UNFUNDED_PLATFORM_TRANSFER)
+
+**SEVERITY:** High (no collaborator could ever be paid, or indii would pay them from its own money; ISSUE-1783)
+- BUG: `executePayoutBatch` created Stripe transfers with no `source_transaction`, so they drew on indii's platform balance. Royalties reach artists through their distributors, not through indii, and nothing put money into that balance. Unit tests could not see it: the transfer API was faked and always succeeded.
+- FIX: Approval stores what collaborators are owed plus card processing; the owner pays it through Stripe Checkout; the webhook marks the batch funded only after re-reading the session and matching owner, amount and currency; execution refuses until then and names the funding charge as each transfer's `source_transaction`. The owner's own share is kept, not transferred.
+- PREVENTION: Before any code moves money out (transfers, payouts, refunds), name where that money came in and check the two are linked (`source_transaction`, a recorded charge). A fake payment API that always succeeds proves the bookkeeping, not that the money exists.

@@ -228,6 +228,11 @@ export const MODULE_THEMES: Record<ModuleId, ModuleTheme> = {
         accent: '#455A64', // Slate, as Legal
         backgroundGradient: 'none',
     },
+    'collaborations': {
+        officeName: 'Your Split Sheets',
+        accent: '#455A64', // Slate, as Legal
+        backgroundGradient: 'none',
+    },
     'video-popout': {
         officeName: 'Video Ext. Display',
         accent: '#0d1117',

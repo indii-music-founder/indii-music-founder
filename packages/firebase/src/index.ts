@@ -167,7 +167,10 @@ export { parseAndIngestRoyaltyReport } from './functions/finance/parseAndIngestR
 export { calculateRoyaltyAllocations } from './functions/finance/calculateRoyaltyAllocations';
 export { setRecoupmentBalance } from './functions/finance/setRecoupmentBalance';
 export { savePayoutSchedule } from './functions/finance/savePayoutSchedule';
+export { saveBudgetPlan } from './functions/finance/saveBudgetPlan';
+export { getReleaseBudgetActuals } from './functions/finance/getReleaseBudgetActuals';
 export { approvePayoutBatch } from './functions/finance/approvePayoutBatch';
+export { createPayoutFundingCheckout, onPayoutBatchFunded } from './functions/finance/fundPayoutBatch';
 export { onPayoutStageRequestCreated } from './functions/finance/payouts/stagingRequests';
 export { stageMonthlyPayouts } from './functions/finance/payouts/payoutTriggers';
 
@@ -205,6 +208,8 @@ export {
     getAgreementForSigningCallable as getAgreementForSigning,
     signAgreementCallable as signAgreement,
     voidAgreementCallable as voidAgreement,
+    // BOS plan §6.1: a collaborator's signed agreements and payouts
+    getCollaboratorViewCallable as getCollaboratorView,
 } from './legal/agreementCallables';
 export { verifyMechanicalLicense, searchSongfile, requestMechanicalLicense } from './legal/mechanicalLicense';
 
@@ -257,6 +262,14 @@ export {
     sendFoundingArtistInvitation,
     sendFoundingArtistMilestoneCampaign,
 } from './foundingArtist/communications';
+
+// Benchmarks across artists (BOS plan §6.2): opt-in consent and the guarded admin report.
+export {
+    getBenchmarkConsentCallable as getBenchmarkConsent,
+    setBenchmarkConsentCallable as setBenchmarkConsent,
+    getBenchmarkReportCallable as getBenchmarkReport,
+} from './benchmarks/benchmarkCallables';
+import { userKeyedRootDocuments } from './account/userKeyedRootDocuments';
 
 // Growth Intelligence Engine — Platform Analytics OAuth (Spotify, TikTok, Instagram)
 export { analyticsExchangeToken, analyticsFinalizeInstagramConnection, analyticsGetConnectionStatus, analyticsRefreshToken, analyticsRevokeToken, auditInstagramConnectionCallable, instagramAnalyticsProxy } from './analytics/platformTokenExchange';
@@ -2873,10 +2886,7 @@ export const requestAccountDeletion = onCall(
         let deletedDocs = 0;
 
         // Step 2 — Recursively delete user-keyed root documents & subcollections
-        for (const rootDocRef of [
-            db.collection('users').doc(userId),
-            db.collection('registrations').doc(userId),
-        ]) {
+        for (const rootDocRef of userKeyedRootDocuments(db, userId)) {
             try {
                 await db.recursiveDelete(rootDocRef);
                 deletedDocs++;

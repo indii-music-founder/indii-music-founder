@@ -4,7 +4,7 @@
  * Shown in the Profile section. Displays:
  * - Gold founders badge with seat number
  * - Agreement hash (their permanent receipt)
- * - Link to verify the hash in the git repository
+ * - Link to the public founder record, where the hash is recomputed
  * - Summary of founder benefits
  */
 
@@ -13,7 +13,7 @@ import { motion } from 'motion/react';
 import { useStore, type StoreState } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
 import { logger } from '@/utils/logger';
-import { fetchFounderRecord, type FounderData } from '@/services/founders/FoundersService';
+import { fetchFounderRecord, PUBLIC_FOUNDERS_URL, type FounderData } from '@/services/founders/FoundersService';
 
 export default function FounderBadge() {
     const { user } = useStore(useShallow((s: StoreState) => ({ user: s.user })));
@@ -49,8 +49,6 @@ export default function FounderBadge() {
     const joinedDate = new Date(founder.joinedAt).toLocaleDateString('en-US', {
         year: 'numeric', month: 'long', day: 'numeric'
     });
-
-    const verifyUrl = `https://github.com/indii-music-founder/indii-music-founder/blob/main/packages/renderer/src/config/founders.ts`;
 
     return (
         <motion.div
@@ -112,13 +110,13 @@ export default function FounderBadge() {
 
                 {/* Verify link */}
                 <a
-                    href={verifyUrl}
+                    href={PUBLIC_FOUNDERS_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-amber-400 transition-colors font-mono"
                 >
                     <span>↗</span>
-                    Verify your agreement in the repository
+                    Verify your agreement at indii.music/founders
                 </a>
             </div>
         </motion.div>
