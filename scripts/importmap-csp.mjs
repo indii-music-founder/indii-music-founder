@@ -123,7 +123,8 @@ function main(argv) {
             console.error(`ISSUE-1796: ${missing.length} Studio CSP header(s) do not allow this build's import map ${hash}. Run node scripts/importmap-csp.mjs ${htmlPath} before deploying.`);
             process.exit(1);
         }
-        console.log(`Studio CSP allows the import map (${hash}).`);
+        // Write to stderr: --check runs as a Firebase Hosting predeploy hook, so stdout would corrupt `firebase ... --json`.
+        console.error(`Studio CSP allows the import map (${hash}).`);
         return;
     }
     const next = patchConfigText(raw, hash);
