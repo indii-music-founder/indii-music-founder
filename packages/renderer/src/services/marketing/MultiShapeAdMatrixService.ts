@@ -15,6 +15,7 @@ import {
     type VideoAdAutoRedoResult,
 } from '@/services/agent/governance/VideoAdAutorater';
 import type { CreativeBrandKit } from '@/services/agent/governance/BrandVisionQC';
+import type { SemanticCallAdmission } from '@/services/agent/governance/SemanticCallBudget';
 
 export interface ScoredAdMatrixVariant {
     variant: CompiledAdMatrixVariant;
@@ -80,6 +81,8 @@ export class MultiShapeAdMatrixService {
             brandKit?: CreativeBrandKit;
             previewExtractor?: AdMatrixPreviewExtractor;
             renderVariant?: (variant: CompiledAdMatrixVariant) => Promise<{ keyframes: string[]; renderUrl: string }>;
+            /** Charges each Jev cut judgment to the calling agent execution's token budget. */
+            admission?: SemanticCallAdmission;
         } = {},
     ): Promise<AdMatrixRunReport> {
         const initialVariants = compileAdMatrixProjects(brief);
@@ -88,6 +91,7 @@ export class MultiShapeAdMatrixService {
             let activeVariant = initialVariant;
             let jevVerdict = await judgeAdMatrixCut(
                 toJevCutState(brief, activeVariant, options.brandKit?.vibe),
+                options.admission,
             );
             let jevImproved = false;
 
@@ -100,6 +104,7 @@ export class MultiShapeAdMatrixService {
                 );
                 const refinedVerdict = await judgeAdMatrixCut(
                     toJevCutState(brief, refinedVariant, options.brandKit?.vibe),
+                    options.admission,
                 );
                 if (refinedVerdict.compositeScore >= jevVerdict.compositeScore) {
                     activeVariant = refinedVariant;

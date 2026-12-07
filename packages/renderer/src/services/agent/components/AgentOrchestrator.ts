@@ -14,6 +14,7 @@ import { parseBoardroomIntentDecision } from '@/config/boardroomIntentPolicy';
 import { refineInjectionRisk, judgeOrchestrationComplexity, judgeBoardroomIntent, judgeSpecialistAgentRoute, BOARDROOM_INTENT_QUESTION, BOARDROOM_INTENT_MIN_CONFIDENCE, type BoardroomIntent } from '@/config/typesafeJudgments';
 
 import { executionTokenBudget } from '@/services/agent/governance/ExecutionTokenBudget';
+import type { SemanticCallAdmission } from '@/services/agent/governance/SemanticCallBudget';
 import { TokenEstimator } from '@/services/agent/governance/TokenEstimator';
 import { navigateToModule } from '@/services/agent/tools/navigationOutcome';
 import { extractConfirmedProposalContext } from '@/services/agent/orchestration/BoardroomActionPlan';
@@ -22,13 +23,25 @@ type SecurityGateVerdict = { shouldBlock: boolean; detectedPatterns: string[] };
 type CachedSecurityGate = { query: string; verdict: SecurityGateVerdict };
 const SECURITY_GATE_CACHE_SYMBOL = Symbol('evaluatedSecurityGate');
 
+const ROUTING_TOKEN_LIMIT = 1_500_000;
+
+/**
+ * Routing Jev judgments draw on the same execution allowance as the routing
+ * model call. Routing runs before any durable execution record exists, so the
+ * checkpoint has nothing to persist; the reservation still bounds and records
+ * the spend, and an exhausted allowance makes the judgment abstain.
+ */
+function routingAdmission(context: AgentContext): SemanticCallAdmission {
+    return { budget: executionTokenBudget(context, ROUTING_TOKEN_LIMIT), checkpoint: async () => {} };
+}
+
 async function generateRoutingResponse(
     context: AgentContext,
     contents: Parameters<typeof AI.generateContent>[0],
     model: Parameters<typeof AI.generateContent>[1],
     config: NonNullable<Parameters<typeof AI.generateContent>[2]>,
 ) {
-    const limit = 1_500_000;
+    const limit = ROUTING_TOKEN_LIMIT;
     const maxOutputTokens = 4096;
     const estimate = TokenEstimator.estimate(contents, undefined, [], limit, maxOutputTokens);
     const budget = executionTokenBudget(context, limit);
@@ -47,12 +60,12 @@ async function generateRoutingResponse(
 export class AgentOrchestrator {
     private securityGateCache = new WeakMap<AgentContext, CachedSecurityGate>();
 
-    private async evaluateSecurityGate(userQuery: string): Promise<SecurityGateVerdict> {
+    private async evaluateSecurityGate(context: AgentContext, userQuery: string): Promise<SecurityGateVerdict> {
         const security = InputSanitizer.securityCheck(userQuery);
         let shouldBlock = security.shouldBlock;
 
         if (!shouldBlock && security.shouldFlag) {
-            const refined = await refineInjectionRisk(userQuery);
+            const refined = await refineInjectionRisk(userQuery, routingAdmission(context));
             if (refined === 'allow') {
                 logger.info('[indii:Orchestrator] Injection flag downgraded to allow by judgment:', security.analysis.detectedPatterns);
             } else if (refined === 'block') {
@@ -74,7 +87,7 @@ export class AgentOrchestrator {
         if (propCached && propCached.query === userQuery) {
             return propCached.verdict;
         }
-        const verdict = await this.evaluateSecurityGate(userQuery);
+        const verdict = await this.evaluateSecurityGate(context, userQuery);
         const entry: CachedSecurityGate = { query: userQuery, verdict };
         this.securityGateCache.set(context, entry);
         if (!Object.isFrozen(context)) {
@@ -98,7 +111,7 @@ export class AgentOrchestrator {
         if (security.shouldBlock) throw new Error('Request blocked by input validation.');
         const query = InputSanitizer.sanitize(userQuery);
         const recentConversation = (context.chatHistoryString ?? '').slice(-6000);
-        const judgment = await judgeBoardroomIntent(query, recentConversation, attachedImageCount, context.signal);
+        const judgment = await judgeBoardroomIntent(query, recentConversation, attachedImageCount, context.signal, routingAdmission(context));
         if (judgment) return judgment;
         try {
             const response = await generateRoutingResponse(context, [{ role: 'user', parts: [{ text: JSON.stringify({
@@ -167,7 +180,7 @@ export class AgentOrchestrator {
                 context.assetReferences?.length ||
                 context.attachments?.length
             );
-            const jevRoute = await judgeSpecialistAgentRoute(routingQuery, context.activeModule, hasSourceAssets, context.signal);
+            const jevRoute = await judgeSpecialistAgentRoute(routingQuery, context.activeModule, hasSourceAssets, context.signal, routingAdmission(context));
             const validAgentIds = new Set(AGENTS.map(a => a.id));
             if (jevRoute && validAgentIds.has(jevRoute.targetAgentId)) {
                 if (jevRoute.ragCorpus && jevRoute.ragCorpus !== 'general') {
@@ -461,7 +474,7 @@ These are gallery/upload references, not desktop files. Match the requested labe
         let pathReasoning = 'Default single agent execution';
 
         try {
-            const judgment = await judgeOrchestrationComplexity(complexityQuery, context.signal);
+            const judgment = await judgeOrchestrationComplexity(complexityQuery, context.signal, routingAdmission(context));
             if (judgment) {
                 pathType = judgment.path.toUpperCase() as 'SIMPLE' | 'PARALLEL' | 'COMPLEX';
                 pathReasoning = `TypeSafe Jev System One judgment (${Math.round(judgment.confidence * 100)}% conf)`;

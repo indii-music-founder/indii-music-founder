@@ -396,6 +396,36 @@ describe('AgentOrchestrator', () => {
         });
     });
 
+    describe('routing judgments share the turn execution budget', () => {
+        it('passes the turn budget to every Jev routing judgment', async () => {
+            const { InputSanitizer } = await import('@/services/intelligence/utils/InputSanitizer');
+            const { executionTokenBudget } = await import('@/services/agent/governance/ExecutionTokenBudget');
+            const real = InputSanitizer.securityCheck('Generate cover art');
+            const flagSpy = vi.spyOn(InputSanitizer, 'securityCheck').mockReturnValue({ ...real, shouldBlock: false, shouldFlag: true });
+            const injection = vi.spyOn(typesafeJudgments, 'refineInjectionRisk').mockResolvedValue('allow');
+            const intent = vi.spyOn(typesafeJudgments, 'judgeBoardroomIntent').mockResolvedValue('action');
+            const complexity = vi.spyOn(typesafeJudgments, 'judgeOrchestrationComplexity').mockResolvedValue({ path: 'simple', confidence: 0.95 });
+            const route = vi.spyOn(typesafeJudgments, 'judgeSpecialistAgentRoute').mockResolvedValue({ targetAgentId: 'creative', ragCorpus: 'visual', confidence: 0.95 });
+
+            const turnContext = createMockContext({ chatHistoryString: 'User: Check art' });
+            await orchestrator.determineBoardroomIntent(turnContext, 'Generate cover art');
+            await orchestrator.determineOrchestrationPath(turnContext, 'Generate cover art');
+
+            const turnBudget = executionTokenBudget(turnContext, 1_500_000);
+            const admissions = [
+                injection.mock.calls[0]?.[1],
+                intent.mock.calls[0]?.[4],
+                complexity.mock.calls[0]?.[2],
+                route.mock.calls[0]?.[4],
+            ];
+            for (const admission of admissions) {
+                expect(admission?.budget).toBe(turnBudget);
+                expect(typeof admission?.checkpoint).toBe('function');
+            }
+            flagSpy.mockRestore();
+        });
+    });
+
     describe('Boardroom turn efficiency and confirmation context (ISSUE-1675, ISSUE-1670)', () => {
         it('evaluates security gate at most once across Boardroom intent, path, and routing for a single turn (ISSUE-1675)', async () => {
             const { InputSanitizer } = await import('@/services/intelligence/utils/InputSanitizer');

@@ -77,6 +77,39 @@ describe('MultiShapeAdMatrixService', () => {
         expect(report.heldBackVariants[0]?.jevVerdict.compositeScore).toBe(9.1);
     });
 
+    it('charges every Jev cut judgment, including the refinement pass, to the supplied execution budget', async () => {
+        mockJudgeAdMatrixCut.mockResolvedValueOnce({
+            hookPunchScore: 7.0,
+            mobileCopyClarityScore: 6.5,
+            ctaConversionScore: 7.5,
+            compositeScore: 7.0,
+            safeZoneOverflowRisk: 0.7,
+            brandVoiceFit: 0.85,
+            recommendedAction: 'increase_safe_margin',
+            suggestedPatch: { extraSafeMarginPct: 0.05 },
+            passesPreFlight: false,
+            source: 'jev',
+            rationale: 'Needs margin.',
+        });
+        const admission = { budget: { remaining: 1000 }, checkpoint: async () => {} } as never;
+
+        await MultiShapeAdMatrixService.generateAndScoreMatrix({
+            campaignId: 'camp_budget',
+            title: 'Neon Highway',
+            brandOrArtistName: 'Nova',
+            hookHeadline: 'Out midnight everywhere',
+            ctaText: 'Stream now',
+            verticalFootageUrl: 'https://storage.googleapis.com/b/v.mp4',
+            shapes: ['9:16', '1:1'],
+            durations: [15],
+        }, { admission });
+
+        expect(mockJudgeAdMatrixCut).toHaveBeenCalledTimes(3);
+        for (const call of mockJudgeAdMatrixCut.mock.calls) {
+            expect(call[1]).toBe(admission);
+        }
+    });
+
     it('fans out all 4 shapes in parallel and separates >= 9.0 approved cuts from held-back cuts', async () => {
         mockEvaluateWithAutoRedo.mockImplementation(async (input: { variantId: string; shape: string; durationSeconds: number }) => ({
             variantId: input.variantId,

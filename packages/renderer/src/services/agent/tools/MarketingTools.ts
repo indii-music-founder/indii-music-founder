@@ -9,7 +9,8 @@ import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 // duplicate removed
 import { wrapTool, toolSuccess, toolError } from '@/services/agent/utils/ToolUtils';
-import type { AnyToolFunction } from '@/services/agent/types';
+import type { AgentContext, AnyToolFunction } from '@/services/agent/types';
+import { executionTokenBudget } from '@/services/agent/governance/ExecutionTokenBudget';
 import { logger } from '@/utils/logger';
 import { importWithRetry } from '@/utils/dynamicImport';
 
@@ -735,11 +736,15 @@ export const MarketingTools = {
         audioHookUrl?: string;
         shapes?: Array<'9:16' | '1:1' | '4:5' | '16:9'>;
         durations?: Array<6 | 15 | 30>;
-    }) => {
+    }, context?: AgentContext) => {
         try {
             const { MultiShapeAdMatrixService } = await importWithRetry(
                 () => import('@/services/marketing/MultiShapeAdMatrixService'),
             );
+            // Jev cut judgments draw on this run's execution allowance, like every other semantic call in a turn.
+            const admission = context
+                ? { budget: executionTokenBudget(context, 1_500_000), checkpoint: async () => {} }
+                : undefined;
             const report = await MultiShapeAdMatrixService.generateAndScoreMatrix({
                 campaignId: args.campaignId || `admatrix_${Date.now()}`,
                 title: args.title,
@@ -752,7 +757,7 @@ export const MarketingTools = {
                 audioHookUrl: args.audioHookUrl,
                 shapes: args.shapes,
                 durations: args.durations,
-            });
+            }, { admission });
             return toolSuccess(
                 report,
                 `Compiled ${report.totalVariants} multi-shape ad variant(s) (${report.approvedVariants.length} approved >= 9.0/10, ${report.heldBackVariants.length} awaiting visual inspection or refinement).`,

@@ -768,6 +768,7 @@ export async function judgeSpecialistAgentRoute(
     activeModule?: string,
     hasSourceAssets = false,
     signal?: AbortSignal,
+    admission?: SemanticCallAdmission,
 ): Promise<{ targetAgentId: string; ragCorpus: string; confidence: number } | null> {
     if (!judgmentsAvailable('judgeSpecialistAgentRoute') || !query.trim()) return null;
     try {
@@ -783,7 +784,7 @@ export async function judgeSpecialistAgentRoute(
                     corpus: RAG_CORPUS_ROUTE_QUESTION,
                 },
             },
-            undefined,
+            admission,
             { timeoutMs: BOARDROOM_JUDGMENT_TIMEOUT_MS, signal },
         );
         const allowedAgents = Object.keys(SPECIALIST_ROUTE_QUESTION.criteria);

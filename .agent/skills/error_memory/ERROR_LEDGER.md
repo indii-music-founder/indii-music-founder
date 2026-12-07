@@ -1,3 +1,10 @@
+## 2026-12-04 Optional admission let in-turn judgments skip the run budget (UNBUDGETED_TURN_JUDGMENT)
+
+- **SEVERITY:** Medium (uncounted token spend inside agent runs; calls continue after the allowance is spent; ISSUE-1830).
+- **ERROR:** `invokeTypesafeJudge` charges the execution budget only when a `SemanticCallAdmission` is passed. Admission is optional so UI-triggered judgments can run without a budget, but agent-side callers silently omitted it: `AgentOrchestrator`'s four routing judgments, `generate_ad_matrix` and `consult_product_skill`, even though each had the agent context in hand.
+- **FIX:** Build an admission from the context the caller already has (`{ budget: executionTokenBudget(context, 1_500_000), checkpoint }`) and pass it through; give judgments used on agent paths a trailing optional `admission` parameter.
+- **PREVENTION:** Any judgment or model call reachable from an agent tool, router, or loop must take an admission when an `AgentContext` is in scope. Test it by asserting the admission's `budget` is `executionTokenBudget(context, …)` and that an exhausted budget makes the call abstain without contacting the callable.
+
 ## 2026-12-03 Test mock stale after a component moved behind a service method (SWARMGRAPH_TRACE_MOCK)
 
 - **Evidence:** Main run #2401 (`4cf4dd1b`) failed only `unit-tests (17)`: `QA_Visual.test.tsx` "should handle rendering 50+ nodes without crashing" threw `TypeError: TraceService.subscribeToSwarm is not a function`. Run #2400 (`efa7f8a0`, #1097) was cancelled, so the breaking change had no CI result of its own.
