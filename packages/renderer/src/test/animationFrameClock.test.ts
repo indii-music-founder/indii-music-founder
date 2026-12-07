@@ -61,4 +61,27 @@ describe('animationFrameClock', () => {
         expect((onError.mock.calls[0]?.[0] as ErrorEvent).error).toEqual(new Error('frame failed'));
         expect(after).toHaveBeenCalledOnce();
     });
+
+    it('falls back to console.error without throwing when ErrorEvent is absent', () => {
+        const fakeTarget = { dispatchEvent: vi.fn(() => true) };
+        const clock = createAnimationFrameClock(fakeTarget);
+        const after = vi.fn();
+        const originalErrorEvent = globalThis.ErrorEvent;
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            // Simulate jsdom teardown where globalThis.ErrorEvent is unavailable.
+            Object.defineProperty(globalThis, 'ErrorEvent', { value: undefined, configurable: true, writable: true });
+            clock.requestAnimationFrame(() => {
+                throw new Error('teardown frame failed');
+            });
+            clock.requestAnimationFrame(after);
+            expect(() => clock.drawQueuedFrames()).not.toThrow();
+            expect(fakeTarget.dispatchEvent).not.toHaveBeenCalled();
+            expect(consoleError).toHaveBeenCalledWith(new Error('teardown frame failed'));
+            expect(after).toHaveBeenCalledOnce();
+        } finally {
+            Object.defineProperty(globalThis, 'ErrorEvent', { value: originalErrorEvent, configurable: true, writable: true });
+            consoleError.mockRestore();
+        }
+    });
 });

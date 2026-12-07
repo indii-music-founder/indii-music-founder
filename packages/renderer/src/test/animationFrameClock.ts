@@ -42,8 +42,16 @@ export function createAnimationFrameClock(target: { dispatchEvent(event: Event):
                 callback(now);
             } catch (error) {
                 // As jsdom reports an exception thrown by a frame callback.
-                const event = new ErrorEvent('error', { error, message: String(error), cancelable: true });
-                if (target.dispatchEvent(event)) console.error(error);
+                // Guard ErrorEvent because a frame can fire while globals are being reset or torn down.
+                const ErrorEventCtor =
+                    (target as { ErrorEvent?: typeof ErrorEvent }).ErrorEvent ??
+                    (typeof ErrorEvent !== 'undefined' ? ErrorEvent : undefined);
+                if (typeof ErrorEventCtor === 'function') {
+                    const event = new ErrorEventCtor('error', { error, message: String(error), cancelable: true });
+                    if (target.dispatchEvent(event)) console.error(error);
+                } else {
+                    console.error(error);
+                }
             }
         }
         if (queued.size === 0 && ticker) {

@@ -299,6 +299,8 @@ export default class RecyclingRunner extends VitestTestRunner {
         state.frames?.drawQueuedFrames();
         await this.settlePreviousFile();
         await deleteFirebaseApps();
+        // Flush setImmediate ticks so fake-indexeddb transactions aborted by deleteApp settle before the next file.
+        await new Promise<void>(resolve => nextMacrotask(resolve));
         cancelLeftoverTimers();
         vi.unstubAllGlobals();
         vi.unstubAllEnvs();
