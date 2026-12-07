@@ -116,35 +116,25 @@ describe('WalletSection', () => {
         expect(screen.getByText('Power Pack')).toBeInTheDocument();
     });
 
-    it('purchases a credit pack and updates balance', async () => {
-        vi.mocked(MembershipService.addCredits).mockResolvedValueOnce({
-            success: true,
-            balanceAfter: 2950,
-            transactionId: 'tx-new',
-        });
-
+    it('adds no credits and says so when checkout cannot be started (ISSUE-1838)', async () => {
         render(<WalletSection />);
 
         await waitFor(() => {
             expect(screen.getByTestId('buy-pack-pack_starter_500')).toBeInTheDocument();
         });
 
-        const buyButton = screen.getByTestId('buy-pack-pack_starter_500');
-        fireEvent.click(buyButton);
+        fireEvent.click(screen.getByTestId('buy-pack-pack_starter_500'));
 
         await waitFor(() => {
-            expect(MembershipService.addCredits).toHaveBeenCalledWith(
-                500,
-                expect.stringContaining('Starter Pack Purchase'),
-                'PURCHASE',
-                expect.any(String),
-                mockUser.uid
-            );
             expect(mockShowToast).toHaveBeenCalledWith(
-                expect.stringContaining('Successfully added 500 credits'),
-                'success'
+                'Checkout could not be started. No credits were added and nothing was charged.',
+                'error'
             );
         });
+        // Credits come only from the Stripe webhook; the screen never grants them itself.
+        expect(MembershipService.addCredits).not.toHaveBeenCalled();
+        expect(mockShowToast).not.toHaveBeenCalledWith(expect.stringContaining('Successfully added'), 'success');
+        expect(window.sessionStorage.getItem('indii_pending_credit_session')).toBeNull();
     });
 
     it('redirects to Stripe Checkout session when checkoutUrl is returned', async () => {
@@ -172,6 +162,9 @@ describe('WalletSection', () => {
             );
             expect(window.location.href).toBe('https://checkout.stripe.com/c/pay/cs_test_checkout');
         });
+        // The return notice matches the purchase to its server record through this id.
+        expect(window.sessionStorage.getItem('indii_pending_credit_session')).toBe('cs_test_checkout');
+        window.sessionStorage.removeItem('indii_pending_credit_session');
 
         (window as any).location = originalLocation;
     });

@@ -131,7 +131,7 @@
       "currency": "Multi-Currency",
       "splits": "Split Escrow",
       "payouts": "Payouts",
-      "onboarding": "Stripe Connect",
+      "onboarding": "Payout account",
       "tax": "Tax Forms",
       "anomaly": "Anomaly",
       "audit": "Audit Logs",

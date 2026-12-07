@@ -4,6 +4,7 @@ import { CreditCard, Rocket, Shield, CheckCircle2, AlertCircle, ExternalLink, Za
 import { useSubscription } from '@/modules/finance/hooks/useSubscription';
 import { SubscriptionTier, getTierConfig, getTierOrder } from '@/services/subscription/SubscriptionTier';
 import { Progress } from '@/components/ui/progress';
+import { LatestInvoiceCard } from '@/modules/finance/components/LatestInvoiceCard';
 
 export const SubscriptionTab = () => {
     const { subscription, usage, loading, error, createCheckoutSession, getPortalUrl, refresh } = useSubscription();
@@ -73,6 +74,7 @@ export const SubscriptionTab = () => {
                                 <CreditCard size={14} />
                                 Manage Billing
                             </button>
+                            {currentTier !== SubscriptionTier.FREE && <LatestInvoiceCard />}
                         </div>
                     </div>
                 </motion.div>

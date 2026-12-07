@@ -41,6 +41,11 @@ describe('CollaboratorService', () => {
         expect(httpsCallable).toHaveBeenLastCalledWith({}, 'createStripeConnectAccount');
         expect(mocks.callable).toHaveBeenLastCalledWith({ returnTo: 'collaborations' });
 
+        // Finance asks to come back to Finance; the server holds the URL for the name.
+        mocks.callable.mockResolvedValueOnce({ data: { accountId: 'acct_1', onboardingUrl: 'https://connect.stripe.com/setup/e/acct_1/def' } });
+        await expect(startPayoutSetup('finance')).resolves.toBe('https://connect.stripe.com/setup/e/acct_1/def');
+        expect(mocks.callable).toHaveBeenLastCalledWith({ returnTo: 'finance' });
+
         mocks.callable.mockResolvedValueOnce({ data: { onboardingUrl: 'https://stripe.com.evil.example/x' } });
         await expect(startPayoutSetup()).rejects.toBeInstanceOf(CollaboratorClientError);
         for (const url of ['http://connect.stripe.com/x', 'javascript:alert(1)', 'https://evilstripe.com/x', 42]) {

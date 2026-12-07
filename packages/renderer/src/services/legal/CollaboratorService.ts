@@ -44,13 +44,16 @@ export function goToStripe(url: string): void {
     window.location.assign(url);
 }
 
+/** Pages Stripe can send a person back to; the server holds the URL for each name. */
+export type PayoutReturnPage = 'collaborations' | 'finance';
+
 /**
  * Creates (or reuses) this login's Stripe payout account and returns Stripe's
- * onboarding link. Stripe sends the person back to `/collaborations`.
+ * onboarding link. Stripe sends the person back to the named page.
  */
-export async function startPayoutSetup(): Promise<string> {
-    const call = httpsCallable<{ returnTo: 'collaborations' }, { accountId?: string; onboardingUrl?: unknown }>(functions, 'createStripeConnectAccount');
-    const { data } = await call({ returnTo: 'collaborations' });
+export async function startPayoutSetup(returnTo: PayoutReturnPage = 'collaborations'): Promise<string> {
+    const call = httpsCallable<{ returnTo: PayoutReturnPage }, { accountId?: string; onboardingUrl?: unknown }>(functions, 'createStripeConnectAccount');
+    const { data } = await call({ returnTo });
     if (!isStripeOnboardingUrl(data?.onboardingUrl)) throw new CollaboratorClientError('Stripe did not return a setup link. Try again in a minute.');
     return data.onboardingUrl;
 }

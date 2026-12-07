@@ -5322,6 +5322,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   - **Credit pack and marketplace:** the notice says it cannot confirm these yet and claims nothing.
 - **Evidence:** 29 unit tests (decision logic 10, status reader 8, notice 11), including "typing the parameter never shows received". Local dev server, signed out, real CSS: the cancelled and confirming notices render at 1024 px and 375 px, the address is cleaned, no console errors. Signed-in confirmation was not exercised: it needs a real webhook.
 - **Remaining:** confirm a credit pack from `users/{uid}/credit_transactions` (the return URL carries no session id today) and a marketplace order from its order record; Stripe Connect return pages (ISSUE-1778); deploy; one genuine test-mode purchase per checkout.
+- **Change (2026-12-07, branch `claude/wallet-no-client-credits`):** credit pack returns are now confirmed from the server record. The wallet remembers the Stripe session id of the checkout it starts (session storage, this tab only); on return the notice watches `users/{uid}/credit_transactions/{sessionId}`, the document the webhook writes, and says "Payment received" only when it exists. The remembered id is cleared once the return is confirmed, cancelled or dismissed. With no remembered id (another tab or device) the notice still says it cannot confirm.
+- **Remaining (updated):** marketplace order confirmation; Stripe Connect return pages; one genuine test-mode purchase per checkout.
 
 ## Connect-and-grow audit — 2026-12-03
 
@@ -5438,13 +5440,17 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1778: Links the product sends lead to pages that do not handle them
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/dead-ends-t13-t14`: both links now end on a page that states the result; not yet deployed or run with a real account)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `packages/firebase/src/stripe/connect.ts`, `packages/renderer/src/modules/legal/LegalDashboard.tsx`, `packages/landing/src/App.tsx`
 - **Evidence:** Stripe Connect returns payees to `app.indii.music/finance/stripe/success` and `/finance/stripe/refresh` (`connect.ts:98-99`); nothing in the renderer handles either path. "Find Counsel" links to `indii.music/legal/counsel-booking` (`LegalDashboard.tsx:652`); the landing routes have no such page.
 - **Impact:** A payee finishing Stripe onboarding, or an artist looking for counsel, lands on an unrelated screen.
 - **Fix:** Handle both Connect returns in the payee view (ISSUE-1818); build the counsel page or remove the link.
 - **Acceptance:** Each link opens a page that states the result.
+- **Change (2026-12-07):** Stripe Connect now returns an artist to `app.indii.music/finance?tab=onboarding&payouts=return` (or `payouts=refresh`), a tab the app opens. That tab was a stub: an always-empty collaborator list whose only button showed an error. It is now the artist's own payout account, the same card the collaborator page uses (`modules/legal/collaborations/PayoutAccountCard.tsx`), with "linked" read from the server's record of the caller. A return from Stripe is acknowledged without claiming setup is finished.
+- **Change (2026-12-07), counsel:** the Counsel tab and the sidebar card showed an unnamed "Platform Partner" attorney with five stars and an "indii Verified Partner" line, two buttons to the booking page that does not exist, three placeholder directory rows and a search box that searched nothing. Both now say that no attorneys are listed and point to a bar association referral service (`modules/legal/components/FindCounsel.tsx`). The earlier card was a pitch mock-up (`docs/LEGAL_REVIEW_CHECKLIST.md`); it is in git history at `67cd94e858:packages/renderer/src/modules/legal/LegalDashboard.tsx` for when a named attorney has agreed and the booking page exists.
+- **Evidence:** 13 renderer tests (`StripeConnectOnboarding.test.tsx`, `FindCounsel.test.tsx`, `CollaboratorService.test.ts`) and `stripeAdmission.test.ts` for the return URLs. Structural only.
+- **Remaining:** deploy functions and hosting; with a genuine account, start payout setup from Finance, leave Stripe, and confirm the return lands on the payout card.
 
 ### ISSUE-1779: Connected Intelligence has no caller, and 16 domain event types have no producer
 
@@ -5532,13 +5538,19 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1822: Statements lose their monthly detail on upload
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/monthly-statements-1822`: new uploads keep a monthly series and integer totals; older records are not upgraded; not run with a real statement)
 - **Severity:** 🟠 HIGH (prerequisite for ISSUE-1779, ISSUE-1820 and ISSUE-1821)
 - **Module:** `packages/firebase/src/functions/finance/normalizedStatementMapper.ts`, `ingestEarningsReport.ts`
 - **Evidence:** `normalizedStatementMapper.ts:82-83` takes the first and last sale month of a statement, so one earnings document covers one song across the whole span. Net revenue is stored as a float, and service and territory are dropped during aggregation.
 - **Impact:** No monthly series exists for any song.
 - **Fix:** Per-month streams and integer micros on the earnings document; re-uploading an old statement upgrades its documents without recording a second event.
 - **Acceptance:** A real DistroKid or TuneCore statement uploaded in Finance produces monthly figures that sum to its totals.
+- **Change (2026-12-07):**
+  - `normalizedStatementMapper.ts` passes each row's own sale month (`salePeriod`, `YYYY-MM`) through. It used only the first and last month of the whole statement.
+  - `ingestEarningsReport.ts` accepts an optional `salePeriod` per row (a value that is not a calendar month is dropped, never guessed) and writes on each earnings record: `breakdownVersion: 2`, integer `grossRevenueMicros` / `distributorFeeMicros` / `netRevenueMicros`, `months` (`{ 'YYYY-MM': { streams, downloads, grossMicros, feeMicros, netMicros } }`), and `netMicrosWithoutMonth` for rows that named no month. Existing fields are unchanged, so current readers keep working.
+- **Evidence:** 6 new unit tests (months add up to the record totals; integer totals; a row with no month is in the totals and in no month; the mapper carries months across a year boundary and the result still passes ledger validation). The 12 existing statement tests pass. Structural only.
+- **Not done:** service and territory are still dropped during aggregation. A statement uploaded before this change keeps its single record per song: re-uploading it returns "already processed" and does not add months.
+- **Remaining:** upgrade path for records written before this change; keep service and territory; upload a real DistroKid or TuneCore statement in Finance and confirm the monthly figures.
 
 ### ISSUE-1823: 224 renderer files are reachable from no entry point
 
@@ -5549,26 +5561,32 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Impact:** Built work never runs; some may be older versions that were replaced.
 - **Fix:** Connect-or-retire decision per group (CLAUDE.md §7: nothing removed without the owner). Add `npm run check:connected` as a ratchet so new unreachable files, uncalled exports, producer-less event types and uncalled judgments stop the build.
 - **Acceptance:** The allowlist shrinks to the groups the owner chose to keep.
+- **Tool (2026-12-07, branch `claude/connectedness-check`):** `npm run check:connected` (`scripts/check-connectedness.mjs`, 13 tests). It reports four things and compares them with `scripts/connectedness.allowlist.json`: renderer files no entry point reaches, Cloud Functions files the deployed index never imports, domain event types nothing records, and trained judgments nothing calls. A new unconnected item fails it; so does an allowlisted item that is now connected or deleted, so the list only shrinks. It follows static imports, re-exports, lazy imports, `new URL(...)` and literal `import.meta.glob` patterns.
+- **Wired into `npm run lint`** beside the file-size ratchet. Baseline on `main` at `5df40cee33` (2026-12-07): 91 renderer files, 15 Cloud Functions files, 16 event types, 7 judgments (`judgeDDEXPreFlight`, and six that were hidden because each names itself in a string inside its own body: `judgeAestheticMoodTagging`, `judgeFanToMerchSku`, `judgeSplitSheetRightsClearance`, `judgeStatementColumnLoss`, `judgeTransientError`, `judgeUploadCopyrightRisk`); the ISSUE-1794 deletions and the judgment cleanup are already in that count. Four of the 91 are files whose code never runs because every import of them is `import type`: `services/finance/RoyaltyService.ts`, `services/finance/RoyaltyPayoutService.ts`, `services/video/SceneExtensionService.ts`, `modules/merchandise/types/fabric-extensions.ts`. Review fixes on the same branch: judgments are found in the part files behind the barrel, event names with more than two segments are read, recursive globs match any depth, commented-out imports are not edges, an erased `import type` connects types and never running code, and an event counts as recorded only where it is produced (a subscription, filter, comparison, switch label or type union does not count). When a listed item is connected or deleted, remove it from the list in the same change; `node scripts/check-connectedness.mjs --write` rewrites the list.
 
 ### ISSUE-1824: Results that are fetched by nothing
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/latest-invoice-1824`: the invoice is shown; email, text and post results are not; not yet seen with a real paid account)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `packages/renderer/src/services/marketing/`, `packages/renderer/src/services/payment/PaymentService.ts`
 - **Evidence:** No caller for `EmailMarketingService.getCampaignStats`, `SMSMarketingService.getSMSStatus`, `SocialAutoPosterService.getPostInsights` or `PaymentService.getLatestInvoice`.
 - **Impact:** After sending an email, a text or a post, or paying, the artist sees no result.
 - **Fix:** Show each result where the action was taken, or retire the wrapper.
 - **Acceptance:** A genuine account sees delivery results and an invoice for an action it took.
+- **Change (2026-12-07), invoice:** Finance → Subscription shows the latest paid invoice under "Manage Billing" for a paid plan: number, date, total, status and a link to Stripe's PDF (`modules/finance/components/LatestInvoiceCard.tsx`, `services/payment/LatestInvoiceService.ts`, which calls `PaymentService.getLatestInvoice`). An account with no paid invoice is told so; a failed read shows as a failure; a PDF link that is not on Stripe is dropped. Evidence: 10 unit tests (structural).
+- **Remaining:** `EmailMarketingService.getCampaignStats`, `SMSMarketingService.getSMSStatus` and `SocialAutoPosterService.getPostInsights` still have no caller. With a genuine paid account, confirm the invoice card matches Stripe.
 
 ### ISSUE-1825: Landing calculator is unmounted and the team size is stated three ways
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/landing-calculator-1825`: mounted and corrected; not yet on the deployed site)
 - **Severity:** 🟢 LOW
 - **Module:** `packages/landing/src/components/FounderRoyaltyCalculator.tsx`, `LegacyComparison.tsx`, `.agent-os/product/mission.md`, `packages/renderer/src/services/agent/agentConfig.ts`
 - **Evidence:** `FounderRoyaltyCalculator.tsx` (402 lines, updated 2026-11-26) is imported by nothing. Mission says 21 specialists, the landing page says "23-piece team" (`LegacyComparison.tsx:200`), `agentConfig.ts` registers 25.
 - **Impact:** A finished sales tool is not on the site; the count differs by page.
 - **Fix:** Mount the calculator; use one true number.
 - **Acceptance:** The calculator is on the deployed site and the count matches the registry.
+- **Change (2026-12-07):** the calculator is on the landing page after the comparison section (`#distribution-fees`). Before mounting, every price was checked against the providers' own pages that day. DistroKid Musician $24.99/yr was right, but its link went to a sign-in page (now `distrokid.com/pricing/`). CD Baby's page had moved (404; now `cdbaby.com/pricing/`: $9.99 single, $14.99 album, 9%, no annual fee); the estimate prices every release as a single and says so. TuneCore has no "Rising Artist" plan; the $22.99/yr plan is CORE, and its 20% social-platform fee is named as left out. Team size: the landing page no longer states a number; mission.md now states the registry's 25. Evidence: landing tests 69 passed, including one that pins the checked prices; seen in the landing dev server with CD Baby selected (5 releases, 1.0M streams: $3,500.00 gross, $315.00 commission, $49.95 fees, $3,135.05 net), no console errors.
+- **Remaining:** confirm on the deployed site. Prices expire from the page 180 days after 2026-12-07 unless rechecked.
 
 ### ISSUE-1826: Server code that is never deployed
 
@@ -5857,3 +5875,25 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Fix (on branch):** the three Studio CSPs (`**`, `/creative`, `/creative/**`) allow `https://apis.google.com` in `script-src` and `https://indii-music-founder.firebaseapp.com` in `frame-src`; `initializeAuth` no longer gets `popupRedirectResolver`; each popup call passes `browserPopupRedirectResolver` itself, so the helper loads only when an artist opens a Google popup. Tests: `hostingPolicy.test.ts` (both CSP entries in every Studio CSP), `firebase.appcheck.test.ts` (Auth starts without the resolver; fails on the old code), and the popup tests in `authSlice.test.ts`, `ReauthenticationService.test.ts`, `YouTubeAnalyticsService.connection.test.ts` check the resolver is passed. Landing has its own entry (ISSUE-1804).
 - **Verified:** in WebKit against the branch's CSP, the auth iframe loads with no CSP error.
 - **Acceptance:** on production, signed in for real with a Google account: a re-sign-in prompt (e.g. before deleting the account) and Settings → YouTube Analytics → Connect each open Google's popup, with no CSP error in the console; reopen on Safari/iPhone is no slower than before the deploy.
+
+### ISSUE-1838: Wallet top-up granted credits from the browser when checkout could not start
+
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/wallet-no-client-credits`: the path is removed; not yet run with a real account)
+- **Severity:** 🟠 HIGH (a fake-success path held back only by security rules)
+- **Module:** `packages/renderer/src/modules/settings/settings-panel/WalletSection.tsx`, `packages/renderer/src/services/MembershipService.ts`
+- **Evidence:** When `createCreditCheckoutSession` threw, `handlePurchasePack` fell through to `MembershipService.addCredits` with a made-up `pi_…` reference, labelled "Fallback for offline/test environments", and on success showed "Successfully added N credits to your wallet!". `addCredits` writes `users/{uid}/wallet/current` and `users/{uid}/credit_transactions` from the client. Both are `allow write: if false` in `firestore.rules`, so in production the write is refused and the buyer saw "Failed to complete credit purchase". The unit test "purchases a credit pack and updates balance" asserted the grant with the service mocked.
+- **Impact:** No credits were given away, because the rules refuse the write. But a failed checkout produced a misleading message, one rules line was all that stood between a Stripe outage and free credits, and a test certified the fake path.
+- **Change:** the fallback is removed. Credits come only from the Stripe webhook. If checkout cannot start the buyer is told "Checkout could not be started. No credits were added and nothing was charged." The test now asserts that no grant is attempted.
+- **Left in place:** `MembershipService.addCredits` now has no caller. It still cannot write (rules). Whether to remove it is the owner's call (CLAUDE.md §7).
+- **Remaining:** with a genuine account, start a credit pack checkout and cancel it, and confirm the wallet balance is unchanged.
+- **Acceptance:** No client code path adds credits; a failed or cancelled checkout leaves the balance unchanged and says so.
+
+### ISSUE-1839: The agent's Stripe Connect tool says it onboards a collaborator, and it cannot
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW (the tool is in the registry and the risk catalog but is declared to no agent, so nothing can call it today)
+- **Module:** `packages/renderer/src/services/agent/tools/FinanceTools.ts` (`onboard_stripe_connect`), `packages/firebase/src/stripe/connect.ts`
+- **Evidence:** Found 2026-12-07 while fixing ISSUE-1778. The tool sends `{ email, role, splitPercentage }` for a collaborator to `createStripeConnectAccount`. That function only ever creates or reuses a payout account for the signed-in caller, ignores `role` and `splitPercentage`, and refuses an email that differs from the caller's own. So with the collaborator's email the call is refused; with the artist's own email it sets up the artist's account, and the tool reports "Stripe Connect custom account onboarding initiated for <email>" with a `status` field the server never returns.
+- **Impact:** None today. The moment the tool is declared to an agent, that agent can tell an artist a collaborator was onboarded when nothing of the kind happened. A collaborator is onboarded only by signing a split sheet and using the payout card on their own page.
+- **Fix:** Either make the tool start the caller's own payout setup and say so, or replace it with one that sends the collaborator a split sheet to sign. Update the tool's declaration to match.
+- **Acceptance:** The tool's description, arguments and result match what the server does, proven by a test on the arguments it sends.

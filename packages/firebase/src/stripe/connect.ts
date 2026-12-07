@@ -9,12 +9,14 @@ import { validateAppCheckV2 } from '../middleware/appCheck';
 /**
  * Where Stripe sends the person after onboarding (`return`) or when the link
  * expired (`refresh`). Callers pick a page by name; URLs are never taken from
- * the client. `collaborations` is the collaborator's page (BOS plan §6.1).
+ * the client. `collaborations` is the collaborator's page (BOS plan §6.1);
+ * `finance` is the artist's Finance tab that shows the same payout card. Each
+ * URL must be one the app reads: the card looks for `?payouts=` (ISSUE-1778).
  */
 export const STRIPE_CONNECT_RETURN_URLS = {
     finance: {
-        refresh: 'https://app.indii.music/finance/stripe/refresh',
-        return: 'https://app.indii.music/finance/stripe/success',
+        refresh: 'https://app.indii.music/finance?tab=onboarding&payouts=refresh',
+        return: 'https://app.indii.music/finance?tab=onboarding&payouts=return',
     },
     collaborations: {
         refresh: 'https://app.indii.music/collaborations?payouts=refresh',
