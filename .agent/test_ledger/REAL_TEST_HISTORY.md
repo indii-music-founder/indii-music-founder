@@ -1015,3 +1015,16 @@
 - 🟢 **LINT:** Monorepo `npm run lint` passed (0 errors, 217 warnings).
 - 🟢 **CI TEST SUITE:** `bash scripts/ci.sh` passed (339 test files, 2,464 tests passed, 2 skipped).
 - **Artifacts:** `.agent/test_ledger/MEGA_STRESS_TEST_V13_BLENDER_MCP_AND_ASSET_LIFECYCLE.md`
+---
+## 2026-12-06 — Full UI audit, partial: landing site (desktop and phone), public studio routes, first 11 signed-in modules (/real, whole-inventory scope)
+- **Modules Tested:** Landing home (general and founder mode), /passport, /login, /signup, /reset-password, /verify-email, /accept-invitation, /privacy, /terms, /record, 404, share redirects; studio sign-in, /mobile-remote, /tax-form-upload; signed in at desktop width: Home, Marketing, Workflow Lab, Knowledge Base, Meeting Rooms, Road, Booking Agent, Creative Director, Legal, Publishing, Finance (first screens).
+- **Duration:** about 3 hours, including inventory from code.
+- **Environment:** Real Production (`https://indii.music`, `https://app.indii.music`), built-in browser pane.
+- **Account:** the founder account already signed in to the pane; no new account created. Session ended on its own part way through (ISSUE-1807).
+- **Findings:**
+  - 🔴 30 new ledger entries, ISSUE-1798 to ISSUE-1827 (21 defects, 9 missing features or promises), plus evidence lines on ISSUE-1424, ISSUE-1407, ISSUE-1556 and ISSUE-1640.
+  - 🟢 PASS: Passport share error page, share redirects (/s, /n), 404 page, thesis overlay, founder onboarding section, phone layouts of auth pages (no horizontal scroll).
+- **Key Issues:** ISSUE-1807 (session ended), ISSUE-1802 (Knowledge 25 s load), ISSUE-1808 (hero unreadable 8 to 25 s), ISSUE-1810 and ISSUE-1811 (three auth looks, wrong company name), ISSUE-1813 (two Privacy Policies), ISSUE-1424 (Founding Owner checkout open in studio, closed on landing).
+- **Coverage Delta:** 430 rows in `docs/audits/full-ui-audit-2026-12-06.md`; 10 PASS, 19 FAIL, 29 PARTIAL, 1 BLOCKED, 1 UNAVAILABLE counted across desktop and phone columns; the rest PENDING. Stopped after Finance Overview; resume at Distribution after signing in again.
+- **UX Score:** not scored (partial run).
+- **Artifacts:** none saved (the pane cannot write screenshot files); repro steps are in each ledger entry.

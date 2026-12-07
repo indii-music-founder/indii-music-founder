@@ -585,6 +585,7 @@ Backlogged (need design/gateway work — flag for the firebase swarm):
 - **Resolved remainder (2026-08-28, founder decision: Stripe Checkout per order):** new `pod_createOrderCheckout` (`packages/firebase/src/pod/checkout.ts`) binds a Stripe Checkout session to a caller-owned Printful DRAFT order, priced server-side from Printful's own cost estimate plus a clamped platform markup (`config/podCheckout.markupPercent`, env fallback, default 25%, ceiling 500%) — never client input; redirects restricted to approved indii.music origins. Webhook `handlePodOrderPaid` (`webhookHandler.ts`, metadata `type: 'pod_order'`) re-verifies the doc binding AND the live Stripe amount before `confirmPrintfulOrder`; confirm failure parks the order in `payment_received_confirm_failed` and throws so Stripe retries. Orders remain drafts unless this exact paid path completes. Renderer callables are reached through the generic `pod_{name}` wrapper; UI checkout redirect wiring is a follow-up. Printful API helpers extracted to onCall-free `pod/printfulApi.ts`. Tests: `pod/checkout.test.ts` 6/6, `stripe/webhookHandler.pod.test.ts` 6/6.
 - **UI slice landed (2026-08-28, commit `6e6bcd347`) — follow-up complete, POD loop closed end-to-end:** `PrintfulProvider.createOrderCheckout` binds Stripe Checkout to the draft via `pod_createOrderCheckout`; `ManufacturingPanel` redirects with success/cancel return URLs and reads real order state on return (Printful order status is the confirmation authority — the URL param never is). The false "POD Order Created!"/delivery toasts are replaced with honest "Draft saved — payment required" copy; checkout failure leaves the draft saved-and-unpaid with no success claim. Tests: ManufacturingPanel 6/6 (honest-copy, failed-binding, cancelled-return), merchandise+pod suites 97/97.
 - **Admission hardening (2026-11-01; source branch):** Printful draft operations and the paid checkout callable now require the signed Firebase claim `email_verified === true`; a missing claim is denied like an explicitly false claim. Existing POD checkout and webhook suites pass as structural regressions only. Genuine paid checkout, webhook fulfillment, return/reload status, and deployed admission remain unverified; ISSUE-1407 stays PARTIAL.
+- **New evidence (2026-12-06):** Static scan of renderer, landing, admin-dashboard and main: no client code calls any of the 9 `pod_*` callables, so Merch has no screen that orders print-on-demand items. Merch not yet seen live. Audit row M-merch.
 
 ### ISSUE-1413: cleanupOrphanedVideos deletion safety — rails present, live-fire probe still required before enabling
 
@@ -620,6 +621,7 @@ Backlogged (need design/gateway work — flag for the firebase swarm):
 - **Fix:** Make waitlist eligibility server-authoritative; define first-year included usage; persist software access separately from provider capacity; preserve recognition and post-beta rights.
 - **Acceptance:** A genuine eligible purchaser pays the disclosed amount once, receives non-forgeable permanent access/recognition, sees accurate usage terms, and keeps rights after renaming.
 - **Source repair (2026-11-26, branch `fix/v4-batch1-arcjet-sdk-founder`):** Added server-authoritative waitlist eligibility (`verifyFoundingOwnerEligibility`) and one-time Stripe Checkout callable (`createFoundingOwnerCheckout`) in `packages/firebase/src/subscription/foundingOwnerCheckout.ts`, plus hardened `handleFounderSeatCheckoutCompleted` in `webhookHandler.ts` via `fulfillFoundingOwnerCheckout` (enforcing `payment_status === 'paid'`, USD `$2,500` floor, idempotency by Stripe session ID, atomic permanent entitlement with `softwareAccess: 'permanent'` separate from the 365-day `providerCapacityBoundary`, permanent `recognition`, `postBetaMigrationProtected: true`, and waitlist acceptance). Also repaired `tierRank()` and `entitlementTierToBudgetTier()` in `entitlements.ts` for `START`/`BUILD`/`SCALE`. Structural unit suites pass; live Stripe checkout and post-beta acceptance remain pending.
+- **New evidence (2026-12-06, code read; not exercised):** Surfaces disagree on whether Founding Owner checkout is open. Landing `FounderAccessSection` and `PricingSection` say access is invitation-based and checkout remains closed; README says paid checkout must stay closed. Landing `ThesisCrawl` shows a "Get Founding Owner access — $2,500" button that links to the studio. The studio sidebar "Back the Vision" opens `/founders-checkout`, whose `handleStartCheckout` calls `createOneTimePayment` for a $2,500 `founder_seat` and redirects to the returned Stripe URL. `createFoundingOwnerCheckout` has no client caller. Live behaviour not verified; payment is out of bounds for the audit. Audit row M-founders-checkout.
 
 ### ISSUE-1426: Homepage lifecycle timeline needs real capture and deployment proof
 
@@ -1553,6 +1555,7 @@ To prevent process crashes due to unmanaged GPU/WASM allocations:
   3. Add negation-aware clause analysis and an async TypeSafe Jev (`jev-1.14.0`) refinement helper in `CreatorProtectionHarnessService` (`reviewAIVoiceLikenessClauseWithJev` / `classifyIncidentWithJev`) so prohibitive/protective clauses (`"no AI training permitted"`, `"non-sublicensable"`) reduce risk rather than triggering false-positive high-severity warnings.
 - **Acceptance:** Unit tests verify `LegalDashboard` sends PDF uploads as base64 `inlineData`, `AnalysisTools.analyze_contract` and `PublishingAgent.analyze_contract` pass the actual contract content/bytes and return structured risk assessments, and `CreatorProtectionHarnessService` accurately distinguishes permissive vs. prohibitive AI voice/training clauses.
 - **2026-11-07 verification:** Implemented and exported `analyzeContract` in `packages/firebase/src/legal/analyzeContract.ts` and `packages/firebase/src/index.ts`; updated `LegalDashboard.tsx` to read PDFs via `FileReader.readAsDataURL` (`inlineData: { mimeType: 'application/pdf', data }`); wired `PublishingAgent.analyze_contract` and `AnalysisTools.analyze_contract` to pass actual `args.file_data` / `args.mime_type`; added Judgment 82 (`judgeContractAIClauseProtection` & `judgeCreatorIncidentClassification`) in `packages/renderer/src/config/typesafeJudgments.ts`; and upgraded `CreatorProtectionHarnessService` (`CreatorProtectionHarnessService.test.ts` 8/8 passed, live Jev `jev-1.14.0` verified: `protective_clause_grants_training: 0.04`, `protective_clause_is_safeguard: 0.92`, `exploitative_clause_risk: 3.99/4.00`).
+- **New evidence (2026-12-06):** `analyzeContract` is now exported at `packages/firebase/src/legal/analyzeContract.ts` and `index.ts`, so the "Cloud Function does not exist" part is stale; a scan of renderer, landing, admin-dashboard and main finds no client caller. Legal > My Contracts seen live shows no analyze control. Audit row M-legal.
 
 ### ISSUE-1557: 9 DevOps and Storage agent tools invoke unimplemented Firebase `httpsCallable` functions (`runChaosMeshTests`, `configureCircuitBreaker`, `configureWebSocketKeepalive`, `runContentionTest`, `configureSentryCrashReporting`, `triggerWatchdogRecovery`, `configureLogicalSharding`, `provisionQASandbox`, `scrubOrphanedMedia`)
 - **Status:** 🟡 PARTIAL (2026-11-07; source repair, all 9 Cloud Functions implemented with admin/Arcjet validation, and automated parity contract test verified locally, awaiting exact-SHA CI)
@@ -3328,6 +3331,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** Failing-first regression test, then fix; real signed-in acceptance stays PARTIAL per `.agent/REAL_USER_AUTHENTICITY.md`.
 
 ---
+- **New evidence (2026-12-06):** Home Add Widget panel (https://app.indii.music/dashboard, 1440x900): Escape does not close it and the close X has no accessible name; it closes only by clicking the X. Audit row M-dashboard.
 
 ### ISSUE-1641: Attachment data URIs are rebuilt on every render (BoardroomConversationPanel.tsx:416) [U19]
 
@@ -5256,3 +5260,303 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Module:** `firebase.json` (Studio `Cache-Control` headers), `packages/renderer/public/`
 - **Evidence:** 2026-12-07, `firebase.json` app target: `**/*.@(js|css)` sends `max-age=31536000, immutable`. That glob also matches the files copied unchanged from `packages/renderer/public/` to the site root, whose names carry no content hash: `bootstrap.js` (5.9 KB, loaded by every page), `firebase-messaging-sw.js`, `essentia.js-core.js`, `essentia-wasm.web.js`, `gsap.min.js`, `hyperframe.runtime.iife.js`. A browser that has one of them keeps using its copy for a year without asking the server, whatever a later deploy changes.
 - **Next step:** check on the Firebase Hosting emulator which rule wins when several header rules match, then either give the root scripts `no-cache` (revalidated with an ETag on each use) or serve them from `assets/` with hashed names. Ask the owner before changing how the large root libraries (Essentia, GSAP, HyperFrames runtime) are cached.
+
+### ISSUE-1798: Home "Add Widget" panel is cut off by the sidebar at 1440 px
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/renderer/src/modules/dashboard` (Add Widget catalog)
+- **Evidence:** Production, 2026-12-06, built-in browser pane, 1440x900, existing signed-in founder session. Repro: open https://app.indii.music/dashboard, click Add Widget. The "Available Intelligence" panel opens with its left tile column and the start of its heading hidden behind the sidebar (heading reads "…TELLIGENCE"). The X closes it; Escape does not (see ISSUE-1640). Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row M-dashboard.
+- **Impact:** Widgets in the hidden column cannot be read or picked at a common laptop width.
+- **Fix needed:** Place the panel inside the content area, or offset it by the sidebar width, at every width; check 1280, 1440 and 1920 px with the sidebar expanded and collapsed.
+- **Acceptance:** At 1440x900 the whole panel, its heading and every tile are visible and clickable, with the sidebar expanded and collapsed.
+
+### ISSUE-1799: Home "Plan Release Timeline" opens Marketing > Campaigns, not a timeline
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/renderer/src/modules/dashboard` (Project Timeline widget), `modules/marketing`
+- **Evidence:** Production, 2026-12-06, built-in browser pane, 1440x900. Repro: Home, Project Timeline widget, click "Plan Release Timeline". The studio goes to Marketing and shows the Campaign Dashboard ("Active Campaigns"); no timeline planner appears. Seen once; the button may be wired to a route that changed. Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row M-dashboard.
+- **Impact:** A primary-looking action on the first screen lands on a different tool than its label says.
+- **Fix needed:** Point the button at the screen that plans a release timeline, or rename it to match where it goes.
+- **Acceptance:** Clicking the button opens a screen whose title and content match the button label.
+
+### ISSUE-1800: Expanded sidebar cuts off the "Agent Canvas" label
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/renderer/src/core/components/AgentCanvasToggle.tsx`, `Sidebar.tsx`
+- **Evidence:** Production, 2026-12-06, built-in browser pane, 1440x900, sidebar expanded. The Agent Canvas button reads "Agent Can…". Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row S-01, S-07.
+- **Impact:** A navigation label is unreadable in full.
+- **Fix needed:** Shorten the label, let it wrap, or give the row the width the other rows have.
+- **Acceptance:** The full label is readable at 1440 px with the sidebar expanded.
+
+### ISSUE-1801: Sidebar group heading "TEAM & AUTOMATIONS" does not match the "Intelligence & Automations" group in the registry and command menu
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/renderer/src/core/components/Sidebar.tsx`, `core/moduleRegistry.ts`
+- **Evidence:** Production, 2026-12-06, built-in browser pane, 1440x900. The expanded sidebar heads the group containing Workflow Builder, Knowledge Base, Meeting Rooms and Agent Canvas "TEAM & AUTOMATIONS"; `moduleRegistry.ts` and the Cmd+K menu name that group "Intelligence & Automations". Cmd+K side to be confirmed live in a signed-in session. Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row S-01, S-21.
+- **Impact:** One group has two names, so users cannot match the menu to the sidebar.
+- **Fix needed:** Use one name in both places.
+- **Acceptance:** The sidebar heading and the command-menu group use the same name.
+
+### ISSUE-1802: Knowledge Base takes about 25 seconds to list documents and logs three 503 responses
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟠 HIGH
+- **Module:** `packages/renderer/src/modules/knowledge`, knowledge callables in `packages/firebase/src/functions/knowledge`
+- **Evidence:** Production, 2026-12-06, built-in browser pane, 1440x900, founder session, Documents tab. "Loading documents…" stayed up for about 25 s before 6 documents appeared; the console showed three "Failed to load resource: 503" lines during that load. Seen once; repeat to separate a cold start from the 503s. The production build at the time is unknown, and main has since changed what loads at sign-in (see ISSUE-1785 on main). Notes tab and Ask your documents were not followed. Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row M-knowledge.
+- **Impact:** The main Knowledge screen looks stuck for 25 s.
+- **Fix needed:** Find which requests returned 503, fix or retry them, and show progress or an error after a few seconds.
+- **Acceptance:** Documents list within 3 s on a warm session, with no 503 in the console; a failure shows an error with a retry.
+
+### ISSUE-1803: Workflow Lab shows the placeholder tagline "flow be makin me happy"
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/renderer/src/modules/workflow` (WorkflowLab)
+- **Evidence:** Production, 2026-12-06, built-in browser pane, 1440x900. Under the FLOW-BE ENGINE title the tagline reads "flow be makin me happy". Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row M-workflow.
+- **Impact:** Joke copy on a main screen.
+- **Fix needed:** Replace it with real product copy.
+- **Acceptance:** No placeholder or joke text on the Workflow Lab header.
+
+### ISSUE-1804: Legal templates save drafts with unreplaced placeholders such as "[COMPANY/INDIVIDUAL NAME]" in the title
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/renderer/src/modules/legal` (My Contracts, template list)
+- **Evidence:** Production, 2026-12-06, built-in browser pane, 1440x900. Legal > My Contracts lists 7 documents; two titles end "& [COMPANY/INDIVIDUAL NAME]" and three end "& [ASSIGNEE NAME]". Nothing on the screen prompts the user to fill them in. Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row M-legal.
+- **Impact:** Drafts look unfinished and could be shared with brackets still in the name.
+- **Fix needed:** Ask for the party names when a draft is created from a template, or mark the draft as incomplete until they are set.
+- **Acceptance:** A draft created from a template never shows bracketed placeholders in its title; incomplete drafts say what is missing.
+
+### ISSUE-1805: Publishing header shows "00%" for the share of the catalog live on DSPs
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/renderer/src/modules/publishing` (header stats)
+- **Evidence:** Production, 2026-12-06, built-in browser pane, 1440x900. Publishing > Catalog shows "LIVE ON DSPS … 00% of catalog" with one release. Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row M-publishing.
+- **Impact:** Zero is shown as "00%".
+- **Fix needed:** Format percentages without a leading zero.
+- **Acceptance:** A zero share reads "0%".
+
+### ISSUE-1806: Developer version tags are visible to users: "v2.4.0-alpha" on Booking Agent and "ALPHA_V5.0" on /record
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/renderer/src/modules/agent` (AgentDashboard), `packages/landing` field-capture page (`/record`)
+- **Evidence:** Production, 2026-12-06, built-in browser pane, 1440x900. Booking Agent (/agent) shows "v2.4.0-alpha" and its page title reads "Agent Diagnostics". https://indii.music/record?founder=true (Field Capture) shows "ALPHA_V5.0" in a corner. Two different numbers for what the product calls the same stage. Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row M-agent, L-R15.
+- **Impact:** Internal build labels on user-facing screens.
+- **Fix needed:** Remove the tags or replace them with the product's real version/stage in one shared place.
+- **Acceptance:** No screen shows a private version tag; any version shown comes from one source.
+
+### ISSUE-1807: Signed-in studio session ended without the user signing out
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/renderer/src/core/App.tsx` auth state, `services/firebase.ts`
+- **Evidence:** Production, 2026-12-06, built-in browser pane, existing founder session. After Finance loaded normally, loading /distribution, /licensing and /dashboard showed the studio Sign In screen. The audit did not sign out. One console line read "Error fetching releases: FirebaseError: Missing or insufficient permissions". The browser pane also reported the computer as locked around that time, so the cause is unknown. Not reproduced. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row M-distribution, M-licensing.
+- **Impact:** An artist could lose their place and unsaved work with no explanation.
+- **Fix needed:** Reproduce with a long-idle session; log why auth state changed; show a message when a session ends.
+- **Acceptance:** A session ends only by sign-out or a stated expiry, and the user sees a message saying so.
+
+### ISSUE-1808: Landing hero headline is unreadable for 8 to 25 seconds after load
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/landing/src/page.tsx` hero, `/passport` hero
+- **Evidence:** https://indii.music, general mode, 2026-12-06, built-in browser (timings may be slower than a normal browser). At 1440x900 the headline is still blurred 8 s after load and sharp by about 14 s. At 375x812 the first screen shows only two blurred words and the announcement bar until about 20 to 25 s. /passport shows its blurred title for about 10 s at 1440 and about 20 s at 375. Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row L-R01, L-H02, L-R07.
+- **Impact:** The first message of the site cannot be read for the first seconds, longest on phones.
+- **Fix needed:** Show the headline sharp at first paint; keep any reveal effect short and never gate the text on it.
+- **Acceptance:** Headline text is fully readable within 1 s of first paint at 1440 and 375 px.
+
+### ISSUE-1809: Landing hero headline has broken accessible text: "Runyourmusiccareerwithoutgiving $ ı t away."
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/landing/src/page.tsx` hero headline
+- **Evidence:** https://indii.music, 2026-12-06. The page text of the headline reads as joined words plus separate "$", "ı" (dotless i) and "t" tokens. A screen reader or text-only view gets the garbled line. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row L-R01, L-H02.
+- **Impact:** Assistive tech and copy-paste read a broken headline.
+- **Fix needed:** Give the heading a plain accessible name and mark the decorative per-letter spans as hidden.
+- **Acceptance:** The heading's text content reads "Run your music career without giving it away."
+
+### ISSUE-1810: Sign-in and sign-up screens use three different visual identities
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/landing/src/pages` (login, signup, reset-password, verify-email, accept-invitation), `packages/renderer/src/core/components/auth/LoginForm.tsx`, `/record`
+- **Evidence:** Production, 2026-12-06, built-in browser pane. Landing /login, /signup, /reset-password, /verify-email, /accept-invitation: violet accent, white primary button, wordmark "indii". Studio sign-in (app.indii.music): green accent, wordmark "indii.music". Landing marketing, /passport and the 404 page: gold on near-black. /record (founder mode): violet "FIELD CAPTURE". `docs/design/DESIGN_AESTHETICS.md` sets gold and ruby on piano-black. Landing nav "Log in" goes to the violet page in general mode and to the green studio page in founder mode. Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row L-R03, L-R04, L-R05, L-R06, L-R02, S-47, R-10, L-R15.
+- **Impact:** A visitor meets three brands in one sign-up journey.
+- **Fix needed:** Use one auth look from the design tokens on both hosts and one wordmark.
+- **Acceptance:** All auth screens on both hosts share the same accent, button style and wordmark.
+
+### ISSUE-1811: Landing sign-in pages say "© 2026 indii Inc." while the policies and studio name NEW DETROIT MUSIC LLC
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/landing/src/pages` auth pages
+- **Evidence:** Production, 2026-12-06, built-in browser pane. Footer reads "© 2026 indii Inc. All rights reserved." on landing /login, /signup, /reset-password, /verify-email and /accept-invitation. Studio sign-in and the landing home footer read "© 2026 NEW DETROIT MUSIC LLC"; the Privacy Policy and Terms name New Detroit Music LLC. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row L-R02 to L-R06, S-47.
+- **Impact:** The page where people agree to terms names a different company from the terms.
+- **Fix needed:** Use the legal entity name from the Terms in every footer.
+- **Acceptance:** Every footer on both hosts names the same legal entity as the Terms.
+
+### ISSUE-1812: Landing /privacy and /terms are plain text pages with no header, wordmark or way back
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/landing/src/pages/Terms.tsx`, privacy page
+- **Evidence:** https://indii.music/privacy and /terms, 1440x900 and 375x812. Black page, white text, no wordmark, nav or back link. The studio-host /privacy has a wordmark and a Sign in link. Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row L-R13, L-R14.
+- **Impact:** Dead end for anyone who opens them from a sign-up form or footer.
+- **Fix needed:** Add the shared header with a link home and a link to sign in.
+- **Acceptance:** Both pages show the shared header and a way back at both widths.
+
+### ISSUE-1813: The website and the app publish different Privacy Policies
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/landing` privacy page, `packages/renderer/src/modules/legal/pages/LegalPages.tsx`
+- **Evidence:** 2026-12-06. https://indii.music/privacy: "Last updated: April 2026". https://app.indii.music/privacy: "Last updated: March 2026 · Effective date: April 15, 2026", with different section text (for example "via Firebase Authentication"). Same class of problem as ISSUE-1765 for Terms; the Privacy Policy is not covered there. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row L-R13, R-1.
+- **Impact:** Two dates and two texts for one policy; users cannot tell which applies.
+- **Fix needed:** Publish one Privacy Policy text and date to both routes, together with the Terms fix in ISSUE-1765.
+- **Acceptance:** Both URLs render the same text with the same dates.
+
+### ISSUE-1814: /mobile-remote device chooser calls a phone-sized screen "an iPad"
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/renderer/src/modules/mobile-remote` (surface chooser)
+- **Evidence:** app.indii.music/mobile-remote under the pane's 375x812 Android-Chrome emulation shows "Open Web Studio or Remote?" saying "You are viewing indii on an iPad", over a "Studio Disconnected" screen. Emulation only; a real phone was not tested. Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row R-8.
+- **Impact:** Wrong device name in a decision dialog.
+- **Fix needed:** Check how the device class is detected; fall back to neutral wording.
+- **Acceptance:** The dialog names the actual device class, or none.
+
+### ISSUE-1815: Landing /verify-email says a link was sent on a direct visit and has no resend
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/landing/src/pages` (verify email)
+- **Evidence:** https://indii.music/verify-email, opened directly with no signup, 1440x900 and 375x812: "We've sent a verification link to your email." It does not show the address, offers no resend, and only links "Back to Sign in". Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row L-R06.
+- **Impact:** A user whose email never arrives has no next step.
+- **Fix needed:** Show the address, add Resend with a cooldown and a Change email link; do not claim a send that did not happen.
+- **Acceptance:** The page shows the address and a working resend; a direct visit without a pending signup redirects.
+
+### ISSUE-1816: Landing page at phone width shows desktop product screenshots cropped, with unreadable text
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/landing/src/components/sections` (department showcase, screenshot carousel)
+- **Evidence:** https://indii.music at 375x812, scrolled to the department showcase (Cinematic Screenwriter): the studio screenshot is a desktop capture cut at the right edge with text too small to read. No horizontal page scroll (scrollWidth 375). Seen in the built-in browser pane; the pane cannot save image files, so no screenshot file is filed. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row L-H02.
+- **Impact:** Phone visitors cannot see what the product looks like.
+- **Fix needed:** Serve a phone-width crop or a purpose-made phone image.
+- **Acceptance:** Screenshots on a 375 px screen show a readable, uncropped view.
+
+### ISSUE-1817: The landing site has no help, support or status page; contact is one personal mailto
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 FEATURE
+- **Module:** `packages/landing` footer, `core/moduleRegistry.ts` (no help module)
+- **Evidence:** https://indii.music footer (both modes): Privacy, Terms and "Contact wiil" (mailto:wiil@indii.music). No help center, docs, FAQ, status or support route on the landing site, and `MODULE_IDS` has no help module (46 ids). Studio panels that mention support were not checked live. Confirmed for the landing site and module list; inferred inside the studio. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row L-H16.
+- **Impact:** A stuck artist has no self-service path and one inbox to reach.
+- **Fix needed:** Add a help/support entry point on both hosts and a shared support address.
+- **Acceptance:** Both hosts link to a help page and a monitored support address.
+
+### ISSUE-1818: Root DESIGN.md describes an older palette than the shipped tokens
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 LOW
+- **Module:** `DESIGN.md`, `packages/renderer/src/index.css`, `docs/design/DESIGN_AESTHETICS.md`
+- **Evidence:** Read 2026-12-06. `DESIGN.md` is "The Resonant Interface (v2026.1)" with the "Drippy 2026" look and the "Frequency Theme" colors. Shipped tokens in `index.css`: warm dark ground (`--background: 30 12% 4%`), amber accent `hsl(38 75% 48%)`, fonts Inter, Geist, JetBrains Mono. `docs/design/DESIGN_AESTHETICS.md` is the current direction. Logged once; no screen was judged against `DESIGN.md`.
+- **Impact:** Two design sources disagree; an agent following DESIGN.md builds the wrong look.
+- **Fix needed:** Mark DESIGN.md superseded or rewrite it from the tokens.
+- **Acceptance:** One design source of truth; the other points to it.
+
+### ISSUE-1819: Four video-session edit-plan functions have no screen
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 FEATURE
+- **Module:** `packages/firebase/src/functions/video/` (`generateSessionEditPlan`, `approveSessionEditPlan`, `alignSessionMaster`, `retrySessionProxyJob`)
+- **Evidence:** Static scan 2026-12-06 of `packages/renderer`, `landing`, `admin-dashboard` and `main` (tests excluded) found no caller for the four callables. Creative Director was seen live only on its first screen; whether another screen reaches them is unverified. Confirmed in code; inferred for the UI. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row M-creative.
+- **Impact:** Paid backend work an artist cannot start or approve.
+- **Fix needed:** Add the edit-plan, align and retry steps to the video session screen, or remove the functions.
+- **Acceptance:** Each function is reachable from a screen, or removed.
+
+### ISSUE-1820: Seven modules are reachable only through the Cmd+K menu, including the Debug test bench
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/renderer/src/core/moduleRegistry.ts`, `core/components/Sidebar.tsx`
+- **Evidence:** Code read 2026-12-06: `files`, `history`, `marketplace`, `screenwriter`, `raw-converter`, `project-canvas` and `debug` have no sidebar entry. `debug` (Multimodal Gauntlet) is listed in Cmd+K for every user. Not yet seen live (signed-in session needed). Confirmed in code. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row M-files, M-history, M-marketplace, M-screenwriter, M-raw-converter, M-project-canvas, M-debug.
+- **Impact:** Useful modules are hard to find; a test bench sits beside them.
+- **Fix needed:** Decide per module: sidebar entry, or hidden; hide Debug outside founder/dev builds.
+- **Acceptance:** The sidebar and Cmd+K lists match the intended set; Debug is not shown to artists.
+
+### ISSUE-1821: Hidden modules /campaign and /brand open the same screen as /marketing
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 LOW
+- **Module:** `packages/renderer/src/core/AppShell.tsx` (MODULE_COMPONENTS), `moduleRegistry.ts`
+- **Evidence:** Code read 2026-12-06: `campaign` and `brand` map to MarketingDashboard, the same component as `marketing`; `social`, `publicist`, `crm`, `analytics`, `notes` and `memory` are hidden, folded modules still reachable by URL. Live check of each URL pending. Confirmed in code. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row M-campaign, M-brand, M-social, M-publicist, M-crm, M-analytics, M-notes, M-memory.
+- **Impact:** Duplicate routes confuse deep links and analytics.
+- **Fix needed:** Redirect each alias to the one canonical route (and tab).
+- **Acceptance:** Each alias redirects to Marketing or Knowledge with the right tab selected.
+
+### ISSUE-1822: Offline use is promised in the roadmap and not built
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 FEATURE
+- **Module:** `ADVANCED_IMPROVEMENTS_ROADMAP.md` Phase 1, `README.md`
+- **Evidence:** README says the application "is not generally offline-capable". Roadmap Phase 1 lists `useOfflineSync.ts`, `BackgroundSyncManager.ts`, `SyncQueueIndicator.tsx`, `NetworkQualityMonitor.ts`, `MobileAdaptiveLayout.tsx` and a sync store slice; none of those paths exist at `origin/main` 6a7f3542f. Path check only; equivalents may exist under other names. Confirmed (README); inferred (roadmap paths).
+- **Impact:** Artists on the road or on bad connections lose work or cannot open the studio.
+- **Fix needed:** Decide whether to build Phase 1; state the offline limits in the app.
+- **Acceptance:** Either offline sync exists with a visible queue, or the app says plainly what needs a connection.
+
+### ISSUE-1823: Roadmap memory browser and reflection panel are not in the app
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 FEATURE
+- **Module:** `ADVANCED_IMPROVEMENTS_ROADMAP.md` Phase 2
+- **Evidence:** Roadmap Phase 2 lists `MemoryBrowserPanel.tsx`, `ReflectionPanel.tsx`, `PersistentMemoryService.ts` and `EventBusService.ts`; none of those paths exist at `origin/main` 6a7f3542f. A hidden dev-only `memory` module exists. Path check only. Inferred.
+- **Impact:** Agents keep memory the artist cannot see or edit.
+- **Fix needed:** Decide whether artists get a memory screen; if so, build it with edit and delete.
+- **Acceptance:** An artist can view, edit and delete what the agents remember about them.
+
+### ISSUE-1824: The Expo phone app in `mobile/` is a scaffold; phones get only the web Controller
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 FEATURE
+- **Module:** `mobile/App.tsx`, `packages/renderer/src/modules/mobile-remote`
+- **Evidence:** `mobile/App.tsx` shows a sign-in state and a "Critical Paths to Scaffold" list. On app.indii.music every phone user agent is redirected to the `/mobile-remote` Controller instead of the studio (`shouldUseMobileRemoteSurface`). Confirmed in code; phone-width studio screens could not be inspected in production for that reason.
+- **Impact:** No phone version of the studio exists; the Controller only remotes a running desktop studio.
+- **Fix needed:** Decide whether the phone gets a real app; label the Controller clearly.
+- **Acceptance:** A phone user can either use the studio screens or is told why not and what the Controller does.
+
+### ISSUE-1825: Landing says Workflow Lab links "DSP triggers"; README says direct DSP delivery is not proven
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/landing` carousel copy, `README.md`, `modules/workflow`
+- **Evidence:** Landing carousel text for Workflow Lab: "…linking release milestones, asset generation, and DSP triggers without writing code." README: do not claim direct delivery to Spotify, Apple Music, TIDAL or other DSPs until credentials, conformance and real transmissions are documented. Workflow Lab was seen live; no DSP trigger node was checked. Inferred. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row L-H02, M-workflow.
+- **Impact:** A marketing claim may outrun what has been proven.
+- **Fix needed:** Check what the node does; reword the claim to what is proven.
+- **Acceptance:** Landing wording matches what a user can actually run.
+
+### ISSUE-1826: Landing says Finance offers "smart contract disbursements"; not checked in the product
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟡 MEDIUM
+- **Module:** `packages/landing` carousel copy, `modules/finance`
+- **Evidence:** Landing carousel text for Financial Command: "Automated split sheets, smart contract disbursements, and transparent ledger accounting with zero platform fee cuts." Finance was seen live only on its Overview tab (no revenue yet). Escrow release uses `releaseEscrow` (Stripe); no smart-contract feature was found in the Finance code path read. Inferred. Audit file: `docs/audits/full-ui-audit-2026-12-06.md`, row L-H02, M-finance.
+- **Impact:** The claim may promise a feature the product does not have.
+- **Fix needed:** Verify in Finance > Escrow/Payouts and reword if there is no on-chain step.
+- **Acceptance:** Landing wording matches the payout mechanism users actually get.
+
+### ISSUE-1827: Six callables have no caller in any app code: ingestEarningsReport, enqueuePrintJob, getSocialConnectionStatus, provisionVerifiedFreeEntitlement, createTransfer, activateFounderPass
+
+- **Status:** 🔴 OPEN (2026-12-06)
+- **Severity:** 🟢 FEATURE
+- **Module:** `packages/firebase/src` (`functions/finance/ingestEarningsReport.ts`, `functions/print/enqueuePrintJob.ts`, `functions/social-connections.ts`, `functions/auth/entitlements.ts`, `stripe/connect.ts`, `subscription/activateFounderPass.ts`)
+- **Evidence:** Static scan 2026-12-06 of renderer, landing, admin-dashboard and main (tests excluded): only comments mention `createTransfer` (escrow release uses `releaseEscrow`) and `activateFounderPass`; the other four have no reference. Some may be called by other servers or by hand. Inferred (dead or server-only).
+- **Impact:** Dead code and unreviewed paid or privileged endpoints stay deployed.
+- **Fix needed:** Confirm each caller; remove the unused ones or add the screen that uses them.
+- **Acceptance:** Every deployed callable has a named caller or is removed.
