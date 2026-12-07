@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "sourceDigest": "5c533b34abe8ce5a1a2aac94b97e37d09bfad31bff8e9d373915fefc8e5bc798",
+  "sourceDigest": "d612901c59652bbb216106aeecdb09a954c86b72070302d092cb767371520d95",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",

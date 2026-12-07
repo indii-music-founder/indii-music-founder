@@ -5586,13 +5586,15 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1825: Landing calculator is unmounted and the team size is stated three ways
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/landing-calculator-1825`: mounted and corrected; not yet on the deployed site)
 - **Severity:** 🟢 LOW
 - **Module:** `packages/landing/src/components/FounderRoyaltyCalculator.tsx`, `LegacyComparison.tsx`, `.agent-os/product/mission.md`, `packages/renderer/src/services/agent/agentConfig.ts`
 - **Evidence:** `FounderRoyaltyCalculator.tsx` (402 lines, updated 2026-11-26) is imported by nothing. Mission says 21 specialists, the landing page says "23-piece team" (`LegacyComparison.tsx:200`), `agentConfig.ts` registers 25.
 - **Impact:** A finished sales tool is not on the site; the count differs by page.
 - **Fix:** Mount the calculator; use one true number.
 - **Acceptance:** The calculator is on the deployed site and the count matches the registry.
+- **Change (2026-12-07):** the calculator is on the landing page after the comparison section (`#distribution-fees`). Before mounting, every price was checked against the providers' own pages that day. DistroKid Musician $24.99/yr was right, but its link went to a sign-in page (now `distrokid.com/pricing/`). CD Baby's page had moved (404; now `cdbaby.com/pricing/`: $9.99 single, $14.99 album, 9%, no annual fee); the estimate prices every release as a single and says so. TuneCore has no "Rising Artist" plan; the $22.99/yr plan is CORE, and its 20% social-platform fee is named as left out. Team size: the landing page no longer states a number; mission.md now states the registry's 25. Evidence: landing tests 69 passed, including one that pins the checked prices; seen in the landing dev server with CD Baby selected (5 releases, 1.0M streams: $3,500.00 gross, $315.00 commission, $49.95 fees, $3,135.05 net), no console errors.
+- **Remaining:** confirm on the deployed site. Prices expire from the page 180 days after 2026-12-07 unless rechecked.
 
 ### ISSUE-1826: Server code that is never deployed
 

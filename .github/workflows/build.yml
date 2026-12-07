@@ -169,6 +169,7 @@ jobs:
       # main's pipeline (deploy.yml, e2e-staging) saves this cache. Its key hashes only the root
       # lockfile, which pins Playwright: a `**` pattern walks the restored node_modules (8-12 s),
       # even with node_modules excluded.
+      # main's pipeline (deploy.yml, e2e-staging) saves this cache.
       - name: Restore Playwright browsers
         id: playwright-cache
         uses: actions/cache/restore@v4
@@ -256,6 +257,10 @@ jobs:
     # @indii/shared from its dist) and electron-builder. The package leaves out
     # dist/renderer, which that build is writing (electron-builder.verify.cjs).
     # macOS and Windows legs build only.
+    # uploaded) while the renderer builds, about 40 s off the slowest job: main
+    # and preload first, then the renderer build and electron-builder side by
+    # side. The package leaves out dist/renderer, which that build is writing
+    # (electron-builder.verify.cjs). macOS and Windows legs build only.
     - name: Build Electron App
       run: |
         if [[ "$RUNNER_OS" != "Linux" ]]; then
@@ -274,6 +279,14 @@ jobs:
         package_pid=$!
         INDII_BUILD_TARGETS=renderer npx electron-vite build
         echo "::group::Build shared packages, main and preload; package the desktop app (electron-builder --dir)"
+        INDII_BUILD_TARGETS=main,preload npx electron-vite build
+        until [[ -f "$RUNNER_TEMP/apt.status" ]]; do sleep 1; done
+        cat "$RUNNER_TEMP/apt.log"
+        if [[ "$(cat "$RUNNER_TEMP/apt.status")" != "0" ]]; then exit 1; fi
+        npx electron-builder --dir --linux --publish never --config electron-builder.verify.cjs > "$RUNNER_TEMP/package.log" 2>&1 &
+        package_pid=$!
+        INDII_BUILD_TARGETS=renderer npx electron-vite build
+        echo "::group::Package the desktop app (electron-builder --dir)"
         package_status=0
         wait "$package_pid" || package_status=$?
         cat "$RUNNER_TEMP/package.log"
