@@ -5280,7 +5280,8 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1830: Jev judgments inside agent executions bypass the run's token budget
 
-- **Status:** 🟡 PARTIAL (2026-12-07 — M1/M2 deployed; M3 and L1 repaired on branch `claude/budget-gaps-1830`; closure evidence pending a main CI run)
+- **Status:** ✅ FIXED (2026-12-07 — merged in 8a1017c72; production deploy passed)
+- **Closure evidence:** commit 8a1017c72 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47822247162 (main deploy of caf6fd196, which contains 8a1017c72, completed success)
 - **Severity:** 🟡 MEDIUM (token spend inside a run goes uncounted and continues after the allowance is exhausted)
 - **Module:** Agent governance: `AgentOrchestrator.ts`, `config/typesafeJudgments.ts`, `MarketingTools.ts` / `MultiShapeAdMatrixService.ts`, `SwarmTools.ts`, `VideoAdAutorater.ts`, `ContextPipeline.ts`
 - **Evidence:** `docs/audits/primitives-review-2026-12-04.md` (findings M1–M3, L1), read at `aca85511a`. The routing model call is charged to `executionTokenBudget(context)`, but the four routing Jev judgments, `generate_ad_matrix`'s `judgeAdMatrixCut` calls (4 variants by default, up to 12, up to 2 calls each) and `consult_product_skill`'s `judgeSkillIntent` passed no `SemanticCallAdmission`.
@@ -5289,6 +5290,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Acceptance:** Structural tests prove each in-execution judgment receives the turn's budget and abstains when it is exhausted (added on the branch); M3 and L1 have the same proof; then main CI passes.
 - **Fix progress (2026-12-07):** The routing and tool repairs (M1, M2) landed in 40a2ae8307; main deploy https://github.com/indii-music-founder/indii-music-founder/actions/runs/47736768389 passed on 3cf38e2f4c, which contains it. Still open: the ad-matrix autorater client fallback (M3) and ContextPipeline skill judgments (L1), so the issue stays PARTIAL.
 - **Fix progress (2026-12-07):** M3 — the ad-matrix autorater's client fallback and `BrandVisionQC`'s vision call now reserve their projected cost through `runBudgetedModelCall` (`governance/ModelCallBudget.ts`) and hold the cut back when the run's allowance cannot cover them. L1 — `AgentService` passes the turn's budget into `ContextPipeline.buildContext` for the skill judgment, then binds the context to that budget. See `docs/audits/primitives-review-2026-12-04.md`.
+- **Closure note (2026-12-07):** All four items (M1–M3, L1) are on main; M1/M2 were deployed earlier in 40a2ae8307. Evidence is structural (mocked tests, 25 trail checks, production deploy); no live agent run was measured.
 
 ### ISSUE-1828: No screen acknowledges a completed payment
 
@@ -5829,10 +5831,13 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1836: On Node 25 the test runner's storage reset threw and silently skipped about half the local unit tests
 
-- **Status:** 🟡 PARTIAL (2026-12-07 — repaired on branch `claude/node25-localstorage`; closure evidence pending a main CI run)
+- **Status:** ✅ FIXED (2026-12-07 — merged in caf6fd196; production deploy passed)
+- **Closure evidence:** commit caf6fd196 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47822247162 (main deploy of caf6fd196, which contains caf6fd196, completed success)
 - **Severity:** 🟡 MEDIUM (local `npm test` on Node 25 reported green while 495 of 915 test files never ran; CI on Node 24 unaffected)
 - **Module:** `vitest.recycling-runner.ts` (`resetDocument`)
 - **Evidence:** On Node 25.9, `npm test -- --run` ended with "Errors 497: TypeError: localStorage.clear is not a function" and only 420 test files / 4,906 tests. The runner's baseline snapshot is taken before `packages/renderer/src/test/setup.ts` replaces Node 25's native Web Storage with jsdom's; `restoreGlobals(baseline)` puts the native one back between files, and without `--localstorage-file` it has no `clear()`, so `resetDocument` threw before the next file collected.
 - **Impact:** Local runs on Node 25 under-tested by about half and looked green; the earlier Node 25 "localStorage assertion" failures noted in handoffs belong to the same class.
 - **Fix:** `resetDocument` clears jsdom's `localStorage`/`sessionStorage` (the storage the setup file installs for tests), falling back to the global, and only calls `clear()` when it exists.
 - **Acceptance:** On Node 25.9 locally, `npm test -- --run`: 912 test files passed, 3 skipped, 8,582 tests passed, 0 errors, exit 0 (after `npm run build:shared` in a fresh worktree). Main CI on Node 24 passes with the change.
+- **Closure note (2026-12-07):** Trail #557 checks (25) and the main deploy passed on Node 24; the Node 25.9 local result is recorded in Acceptance above.
+
