@@ -1,89 +1,75 @@
 import { test, expect } from './fixtures/auth';
+import { openFromCommandMenu, trackPageErrors } from './fixtures/navigation';
 
 /**
  * Files Module E2E Tests
- * Covers: module load, file browser render, filter tabs, upload button visibility
+ * Covers: reaching the module, the file browser, the filter list, Trash Vault and Guided Import.
+ *
+ * Files has no sidebar entry. An artist opens it from the ⌘K menu ("Files") or a
+ * direct /files link, so the tests do the same. A missing module fails the test.
  *
  * Run: npx playwright test e2e/files.spec.ts
  */
 
 test.describe('Files Module', () => {
     // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
-    test('navigates to files module without crash', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-files"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+    test('opens from the command menu', async ({ authedPage: page }) => {
+        await openFromCommandMenu(page, 'Files');
 
-        await nav.click();
-        await page.waitForTimeout(2_000);
-        await expect(page.locator('#root')).toBeVisible();
+        await expect(page).toHaveURL(/\/files$/);
+        await expect(page.getByRole('heading', { name: 'ASSETS', exact: true })).toBeVisible();
+        await expect(page.getByText('Project Vault', { exact: true })).toBeVisible();
     });
 
-    test('files module renders file browser shell', async ({ authedPage: page }) => {
-        const errors: string[] = [];
-        page.on('pageerror', (err) => errors.push(err.message));
+    test('a direct /files link renders the file browser without uncaught errors', async ({ authedPage: page }) => {
+        const errors = trackPageErrors(page);
 
-        const nav = page.locator('[data-testid="nav-item-files"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+        await page.goto('/files');
 
-        await nav.click();
-        await page.waitForTimeout(2_500);
-
-        const fatal = errors.filter(
-            (e) => !e.includes('permission-denied') && !e.includes('offline')
-        );
-        expect(fatal).toHaveLength(0);
+        await expect(page.getByRole('heading', { name: 'ASSETS', exact: true })).toBeVisible();
+        await expect(page.getByRole('searchbox', { name: 'Search project files' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Grid view' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'List view' })).toBeVisible();
+        expect(errors.fatal()).toEqual([]);
     });
 
-    test('files module shows upload action or file list area', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-files"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+    test('shows the file list area for the current project', async ({ authedPage: page }) => {
+        await openFromCommandMenu(page, 'Files');
 
-        await nav.click();
-        await page.waitForTimeout(2_500);
-
-        // FileDashboard renders an h1 gradient header and Upload button
-        const body = await page.locator('body').innerText();
-        const hasFilesContent = body.toLowerCase().includes('file')
-            || body.toLowerCase().includes('upload')
-            || body.toLowerCase().includes('asset');
-        expect(hasFilesContent).toBe(true);
+        // The mock project holds no files, so the browser shows its empty state and the way out of it.
+        await expect(page.getByRole('heading', { name: 'No project files yet' })).toBeVisible();
+        await expect(page.getByText('Media saved to this project appears here.')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Open Creative Studio' })).toBeVisible();
     });
 
-    test('files module sidebar filter tabs are interactive', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-files"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+    test('the filter list changes what the browser shows', async ({ authedPage: page }) => {
+        await openFromCommandMenu(page, 'Files');
+        await expect(page.getByRole('heading', { name: 'No project files yet' })).toBeVisible();
 
-        await nav.click();
-        await page.waitForTimeout(2_500);
+        // A media-type filter with nothing to show offers to clear itself.
+        await page.getByRole('button', { name: /^Images/ }).click();
+        await expect(page.getByRole('heading', { name: 'No matching files' })).toBeVisible();
+        await page.getByRole('button', { name: 'Clear search and filters' }).click();
+        await expect(page.getByRole('heading', { name: 'No project files yet' })).toBeVisible();
 
-        // Try clicking any filter nav items (All Files, Images, etc.)
-        const filterItems = page.locator('button:has-text("All Files"), button:has-text("Images"), button:has-text("Audio")');
-        const count = await filterItems.count();
-        if (count > 0) {
-            await filterItems.first().click(); // bypass-strict: selects first matching category filter button
-            await page.waitForTimeout(500);
-            await expect(page.locator('#root')).toBeVisible();
-        }
+        // Trash Vault swaps the search box and adds the provenance filter.
+        await page.getByRole('button', { name: /^Trash Vault/ }).click();
+        await expect(page.getByRole('heading', { name: 'Trash Vault is empty' })).toBeVisible();
+        await expect(page.getByRole('searchbox', { name: 'Search trash' })).toBeVisible();
+        await expect(page.getByRole('combobox', { name: 'Trash provenance' })).toBeVisible();
+
+        await page.getByRole('button', { name: 'All Files' }).click();
+        await expect(page.getByRole('heading', { name: 'No project files yet' })).toBeVisible();
+        await expect(page.getByRole('searchbox', { name: 'Search project files' })).toBeVisible();
     });
 
-    test('files module upload button is present', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-files"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+    test('Guided Import offers the upload drop zone', async ({ authedPage: page }) => {
+        await openFromCommandMenu(page, 'Files');
 
-        await nav.click();
-        await page.waitForTimeout(2_500);
+        // Uploads go through Guided Import; the old "Upload Asset" button no longer exists.
+        await page.getByRole('button', { name: 'Guided Import' }).click();
 
-        const uploadBtn = page.locator('button:has-text("Upload Asset"), button:has-text("Upload")');
-        const btnCount = await uploadBtn.count();
-        if (btnCount === 0) {
-            test.skip(true, 'Upload button is absent or hidden in current viewport');
-            return;
-        }
-        await expect(uploadBtn.first()).toBeVisible(); // bypass-strict: upload button rendered in header and main panel
+        await expect(page.getByText('Drag & drop files here, or click to choose')).toBeVisible();
+        await expect(page.getByText('Nothing imported yet.', { exact: false })).toBeVisible();
     });
 });

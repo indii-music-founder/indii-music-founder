@@ -857,8 +857,11 @@ export async function setupE2EPage(page: Page): Promise<void> {
       });
     });
 
-    // Intercept Gemini API get file requests
-    await page.route("**/files/*", async (route) => {
+    // Intercept Gemini API get file requests. Never the Studio's own origin:
+    // on the dev server "/src/modules/files/FileDashboard.tsx" is the Files
+    // module's source, and a JSON answer there stops the module loading.
+    const studioOrigin = new URL(origin).origin;
+    await page.route((url) => url.origin !== studioOrigin && /\/files\/[^/]+$/.test(url.pathname), async (route) => {
       console.log(`[E2E] Intercepted RAG getFile: ${route.request().url()}`);
       if (route.request().method() === "OPTIONS") {
         await route.fulfill({ status: 204, headers: corsHeaders });
