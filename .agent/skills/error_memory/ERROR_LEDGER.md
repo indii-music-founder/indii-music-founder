@@ -3099,3 +3099,10 @@ committing.
 - BUG: `mergeArtistContext` and its callers built `{ artistEntityId: base?.artistEntityId, … }`. With no id the key held `undefined`; Zod keeps such a key, and Firestore (no `ignoreUndefinedProperties` on the client) rejects the whole document: `Unsupported field value: undefined (found in field artistContext.artistEntityId)`. Unit tests compared objects with `toEqual`, which treats a missing key and an undefined one as equal.
 - FIX: spread the field only when it has a value (`...entityIdField(id)`), and test with `'key' in object` / a recursive undefined check.
 - PREVENTION: Any object that reaches `setDoc`/`updateDoc` must not carry undefined values: build optional fields with a conditional spread, never `key: maybeUndefined`. In tests of such objects use `'key' in obj` or `toStrictEqual`, not `toEqual`.
+
+## 2026-12-06 — Silent error recovery with no limit froze the page (UNBOUNDED_AUTO_RECOVERY)
+
+**SEVERITY:** High (any Firestore assertion that keeps recurring locked the page for good; ISSUE-1817)
+- BUG: `ErrorBoundary` reset itself in a microtask on every Firestore `INTERNAL ASSERTION FAILED` / `Unexpected state` error, with no count. When the cause did not go away (here, a feed listener on a path with an empty project id), the reset remounted the tree, the tree threw again, and the page spent all its time in that loop. On the phone Remote the remount also reset the active tab, so the loop could not be escaped.
+- FIX: At most three silent recoveries in 10 seconds; after that the boundary shows its error screen. `ErrorBoundary.test.tsx` covers one-off recovery, the repeat case, and recovery after the burst.
+- PREVENTION: Any automatic retry, reset or remount needs a limit and an end state the user can see. Test it with a cause that never clears.
