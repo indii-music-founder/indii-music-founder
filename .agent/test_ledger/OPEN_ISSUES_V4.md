@@ -624,7 +624,7 @@ Backlogged (need design/gateway work — flag for the firebase swarm):
   - **Before:** `FoundersCheckout.tsx` called the generic `createOneTimeCheckout` with product `founder_seat` and `metadata.type: 'founder_seat'`. That callable strips a client `type` and stamps `one_time` (`createOneTimeCheckout.ts`, reserved metadata keys), while the webhook runs founder fulfillment only for `type === 'founder_seat'`. It also needs a `founder_seat` catalog document; production has neither `products/founder_seat` nor `catalog_items/founder_seat` (read 2026-12-03 through the Firebase connector, project `indii-music-founder`). So card checkout was refused with not-found and the screen showed "Stripe checkout is temporarily unavailable". `createFoundingOwnerCheckout` had no caller in any package.
   - **Now:** the screen calls `createFoundingOwnerCheckout` through `packages/renderer/src/services/founders/FoundingOwnerCheckoutService.ts`. It sends the recognition line the screen already collected (it was dropped before; the field limit now matches the server's 120), shows the server's own eligibility reason (no invitation yet, already an owner, unverified email), and stops before redirecting if the disclosed price differs from the $2,500 on screen.
   - **Structural proof only:** 18 unit tests (service 11, component 7) and a mutation check on the callable name. Not operated through the signed-in UI.
-  - **Remaining:** deploy; one genuine invited account completes a Stripe test-mode purchase end to end (session → webhook → entitlement → recognition); the buyer sees a confirmation on return (ISSUE-1793).
+  - **Remaining:** deploy; one genuine invited account completes a Stripe test-mode purchase end to end (session → webhook → entitlement → recognition); the buyer sees a confirmation on return (ISSUE-1828).
 
 ### ISSUE-1426: Homepage lifecycle timeline needs real capture and deployment proof
 
@@ -4987,7 +4987,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   - Not built: money held for a collaborator who has no payout account (held amounts sit on the batch record, not in any payee event); routing a returning collaborator-only account to their page instead of the studio.
 - **Acceptance:** §6.3 exit gate: consent off contributes zero rows (test); k-threshold guard test; the admin view shows sample size beside every metric.
 
-### ISSUE-1793: No screen acknowledges a completed payment
+### ISSUE-1828: No screen acknowledges a completed payment
 
 - **Status:** 🟡 PARTIAL (2026-12-04, branch `claude/founders-checkout-wiring`: founder seat and subscription returns built; credit pack and marketplace cannot be confirmed yet; not deployed, not run with a real payment)
 - **Severity:** 🔴 HIGH (a buyer who has just paid is returned to a page that says nothing)
@@ -5014,7 +5014,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ## Connect-and-grow audit — 2026-12-03
 
-Static audit of what is built but not connected, plus four growth tracks. Plan, method and build order: `docs/plans/connect-and-grow-plan-2026-12-03.md`. Every entry below comes from source inspection at `5d585ec57` unless it says otherwise; none has been operated through the signed-in UI. Build order: ISSUE-1424 and ISSUE-1793 first (first sale), then ISSUE-1769..1778 (truth and safety), then ISSUE-1783 and ISSUE-1784, then ISSUE-1787 → ISSUE-1779, then ISSUE-1785 and ISSUE-1786.
+Static audit of what is built but not connected, plus four growth tracks. Plan, method and build order: `docs/plans/connect-and-grow-plan-2026-12-03.md`. Every entry below comes from source inspection at `5d585ec57` unless it says otherwise; none has been operated through the signed-in UI. Build order: ISSUE-1424 and ISSUE-1828 first (first sale), then ISSUE-1769..1778 (truth and safety), then ISSUE-1818 and ISSUE-1819, then ISSUE-1822 → ISSUE-1779, then ISSUE-1820 and ISSUE-1821.
 
 ### ISSUE-1769: Marketplace cart checkout calls the subscription checkout function
 
@@ -5047,14 +5047,14 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Module:** `packages/renderer/src/modules/finance/components/RoyaltiesPrediction.tsx`, `MultiCurrencyLedger.tsx`, `packages/renderer/src/modules/marketing/components/MomentumTracker.tsx`
 - **Evidence:** `RoyaltiesPrediction.tsx:21,46-54` builds its chart from 280 streams a day per release, a 1.1% daily decay, a preset platform split and $0.004 a stream. `MultiCurrencyLedger.tsx:19` hardcodes exchange rates while `services/finance/MultiCurrencyService.ts` (rates supplied, refuses when unset) is unreachable. `MomentumTracker.tsx:77` sets ad spend to 0 with the comment "Mocked for now" although committed spend is recorded in `financeRecoupmentReservations`.
 - **Impact:** An artist sees projections, conversions and ad spend that do not come from their data.
-- **Fix:** Real inputs or an honest empty state on each. ISSUE-1786 replaces the prediction view.
+- **Fix:** Real inputs or an honest empty state on each. ISSUE-1821 replaces the prediction view.
 - **Acceptance:** With no statements uploaded, each view shows an empty state; with statements, every figure traces to a stored record.
 - **Change (2026-12-04):**
   - **Royalties tab:** `RoyaltiesPrediction.tsx` is replaced by `RoyaltyStatementSummary.tsx`. It shows net revenue, streams and earned-per-stream from the artist's uploaded statements (the `earningsSummary` Finance already loads), by release and by service. With no statement it shows an empty state with a link to statement upload. No forecast is shown; the old "actual" history and forecast were computed from the release count.
   - **Currency tab:** `MultiCurrencyLedger.tsx` had no data source: an always-empty table, fixed exchange rates and a sync button that only changed a timestamp. It now states that no conversion is shown because no rate source is connected.
   - **Momentum chart:** the ad spend series, its axis, the "Total Ad Spend" tile and the "Organic %" tile (derived from the zero spend with a fixed multiplier) are removed. Streams, from real analytics, stay.
 - **Evidence:** 13 new unit tests across the three views; the Finance and Campaign suites pass. Structural only.
-- **Remaining:** deploy; view each tab with a genuine account, with and without an uploaded statement. Real ad spend returns to the momentum chart with ISSUE-1776 and ISSUE-1785; a forecast returns with ISSUE-1787 and ISSUE-1786. `services/finance/MultiCurrencyService.ts` is still unreachable.
+- **Remaining:** deploy; view each tab with a genuine account, with and without an uploaded statement. Real ad spend returns to the momentum chart with ISSUE-1776 and ISSUE-1820; a forecast returns with ISSUE-1822 and ISSUE-1821. `services/finance/MultiCurrencyService.ts` is still unreachable.
 
 ### ISSUE-1772: Seven distributor adapters are claimed; four are registered
 
@@ -5073,7 +5073,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Module:** `packages/renderer/src/services/agent/a2a/cards/`
 - **Evidence:** Of 25 capabilities on the `finance.royalty`, `finance.tax`, `finance.accounting`, `legal.contracts` and `legal.compliance` cards, 21 names appear nowhere else in the renderer (for example `generate_royalty_statement`, `prepare_1099`, `review_contract`); their schema references are `#/components/schemas/Empty`. All 211 tools granted to agents through `withAuthorizedTools` do have implementations.
 - **Impact:** The card registry describes work the sub-agents cannot do.
-- **Fix:** Back each capability with an existing service (statements → ISSUE-1783, recoupment → the ledger, contract review → ISSUE-1770) or remove it from the card until built.
+- **Fix:** Back each capability with an existing service (statements → ISSUE-1818, recoupment → the ledger, contract review → ISSUE-1770) or remove it from the card until built.
 - **Acceptance:** Every capability on a card resolves to an implementation, checked by a test.
 
 ### ISSUE-1774: A release's delivery status can be written from the client
@@ -5132,7 +5132,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Module:** `packages/firebase/src/stripe/connect.ts`, `packages/renderer/src/modules/legal/LegalDashboard.tsx`, `packages/landing/src/App.tsx`
 - **Evidence:** Stripe Connect returns payees to `app.indii.music/finance/stripe/success` and `/finance/stripe/refresh` (`connect.ts:98-99`); nothing in the renderer handles either path. "Find Counsel" links to `indii.music/legal/counsel-booking` (`LegalDashboard.tsx:652`); the landing routes have no such page.
 - **Impact:** A payee finishing Stripe onboarding, or an artist looking for counsel, lands on an unrelated screen.
-- **Fix:** Handle both Connect returns in the payee view (ISSUE-1783); build the counsel page or remove the link.
+- **Fix:** Handle both Connect returns in the payee view (ISSUE-1818); build the counsel page or remove the link.
 - **Acceptance:** Each link opens a page that states the result.
 
 ### ISSUE-1779: Connected Intelligence has no caller, and 16 domain event types have no producer
@@ -5140,13 +5140,13 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟠 HIGH (the product's headline promise)
 - **Module:** `packages/shared/src/schemas/connectedIntelligence.ts`, `crossDepartmentIntelligence.ts`, `musicEvent.ts`, `packages/firebase/src/functions/events/domainEventRelay.ts`
-- **Depends on:** ISSUE-1787 (usage events), ISSUE-1774 (delivery fields)
+- **Depends on:** ISSUE-1822 (usage events), ISSUE-1774 (delivery fields)
 - **Evidence:** `evaluateConnectedIntelligence` and `createCrossDepartmentReviewPlan` are imported by nothing outside `packages/shared`. Of 28 event types, 16 are never recorded, including `release.live`, `delivery.status_changed`, `registration.confirmed` and `usage.reported`. The evaluator also needs a stored canonical release per event, and no release entities are stored (`CANONICAL_MUSIC_ENTITIES` is off by default).
 - **Impact:** What happens in one department does not reach another.
 - **Fix:** Plan Track C: stable gap key, catalog projection, emit at the real transitions, one relay consumer (needs owner approval), a "Needs you" queue.
 - **Acceptance:** A real delivery or claim change produces one queue item that opens the module that resolves it.
 
-### ISSUE-1780: The release pre-flight and QC chain is unreachable
+### ISSUE-1815: The release pre-flight and QC chain is unreachable
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟠 HIGH
@@ -5156,7 +5156,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Fix:** Connect the chain at the release wizard's ready gate, or retire the parts that were replaced.
 - **Acceptance:** Marking a release ready runs the pre-flight and shows its result.
 
-### ISSUE-1781: Ten shared rights and provenance engines are used only by their own tests
+### ISSUE-1816: Ten shared rights and provenance engines are used only by their own tests
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟠 HIGH (several closed entries cite them as delivered)
@@ -5166,7 +5166,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Fix:** Connect each at its real path (release disclosures, DDEX generation, agent monitoring) and recheck the closed entries that cite them.
 - **Acceptance:** Each engine has a caller on a path a genuine account exercises.
 
-### ISSUE-1782: Video session edit-plan functions have no client
+### ISSUE-1817: Video session edit-plan functions have no client
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟡 MEDIUM
@@ -5176,7 +5176,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Fix:** Client service and review step after upload.
 - **Acceptance:** A genuine account uploads a session, reviews the proposed edit plan and approves it.
 
-### ISSUE-1783: Collaborators cannot be brought in through a split sheet
+### ISSUE-1818: Collaborators cannot be brought in through a split sheet
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟠 HIGH (growth: each release has two to five collaborators)
@@ -5187,7 +5187,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Acceptance:** A genuine second person receives the email, signs up, signs, and sees their owed line; the owner sees the sheet executed.
 - **Overlap (2026-12-04):** the P5 collaborator funnel landed on `main` as ISSUE-1768 (pull request 1114) while this entry was on a branch: a collaborator view (`packages/firebase/src/legal/collaboratorView.ts`, `modules/legal/collaborations/CollaborationsPage.tsx`) and changes to the signing page and Stripe Connect. The evidence above predates it. Recheck each point against that work before starting; some may already be closed.
 
-### ISSUE-1784: Feature card — scan an artist's real catalog for collection gaps
+### ISSUE-1819: Feature card — scan an artist's real catalog for collection gaps
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟢 FEATURE (acquisition)
@@ -5197,39 +5197,39 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Fix:** Plan Track A, slices A1 to A8. Cells read verified, unverified or missing data; never an amount.
 - **Acceptance:** An anonymous visitor scans a real artist link on the deployed site, a new genuine account claims it, and the tracks appear in Registration.
 
-### ISSUE-1785: Feature card — pause ads that stop paying
+### ISSUE-1820: Feature card — pause ads that stop paying
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟢 FEATURE (retention)
 - **Module:** `packages/firebase/src/marketing/`, `packages/shared/src/finance/`
-- **Depends on:** ISSUE-1776, ISSUE-1787; reuses the budget model from ISSUE-1767
+- **Depends on:** ISSUE-1776, ISSUE-1822; reuses the budget model from ISSUE-1767
 - **Evidence:** No break-even bound is stored on a campaign; `committedCents` is allocated budget, not spend.
 - **Impact:** Nothing tells an artist a campaign costs more per stream than it earns.
 - **Fix:** Plan Track D, slices D1 to D6.
 - **Acceptance:** Needs a live campaign and affects real spend: blocked until the owner authorizes it.
 
-### ISSUE-1786: Feature card — catalog value from the artist's own statements
+### ISSUE-1821: Feature card — catalog value from the artist's own statements
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟢 FEATURE (retention)
 - **Module:** `packages/shared/src/finance/`, `packages/renderer/src/modules/finance/`
-- **Depends on:** ISSUE-1787
+- **Depends on:** ISSUE-1822
 - **Evidence:** No valuation code exists. `services/finance/PredictiveRoyaltyService.ts` is unreachable.
 - **Impact:** An artist cannot see what keeping their catalog is worth.
 - **Fix:** Plan Track E, slices E2 to E5. Under twelve months of statements the screen shows months on file and no number.
 - **Acceptance:** A genuine account with uploaded statements sees a range it can trace to those statements.
 
-### ISSUE-1787: Statements lose their monthly detail on upload
+### ISSUE-1822: Statements lose their monthly detail on upload
 
 - **Status:** 🔴 OPEN
-- **Severity:** 🟠 HIGH (prerequisite for ISSUE-1779, ISSUE-1785 and ISSUE-1786)
+- **Severity:** 🟠 HIGH (prerequisite for ISSUE-1779, ISSUE-1820 and ISSUE-1821)
 - **Module:** `packages/firebase/src/functions/finance/normalizedStatementMapper.ts`, `ingestEarningsReport.ts`
 - **Evidence:** `normalizedStatementMapper.ts:82-83` takes the first and last sale month of a statement, so one earnings document covers one song across the whole span. Net revenue is stored as a float, and service and territory are dropped during aggregation.
 - **Impact:** No monthly series exists for any song.
 - **Fix:** Per-month streams and integer micros on the earnings document; re-uploading an old statement upgrades its documents without recording a second event.
 - **Acceptance:** A real DistroKid or TuneCore statement uploaded in Finance produces monthly figures that sum to its totals.
 
-### ISSUE-1788: 224 renderer files are reachable from no entry point
+### ISSUE-1823: 224 renderer files are reachable from no entry point
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟡 MEDIUM
@@ -5239,7 +5239,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Fix:** Connect-or-retire decision per group (CLAUDE.md §7: nothing removed without the owner). Add `npm run check:connected` as a ratchet so new unreachable files, uncalled exports, producer-less event types and uncalled judgments stop the build.
 - **Acceptance:** The allowlist shrinks to the groups the owner chose to keep.
 
-### ISSUE-1789: Results that are fetched by nothing
+### ISSUE-1824: Results that are fetched by nothing
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟡 MEDIUM
@@ -5249,7 +5249,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Fix:** Show each result where the action was taken, or retire the wrapper.
 - **Acceptance:** A genuine account sees delivery results and an invoice for an action it took.
 
-### ISSUE-1790: Landing calculator is unmounted and the team size is stated three ways
+### ISSUE-1825: Landing calculator is unmounted and the team size is stated three ways
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟢 LOW
@@ -5259,7 +5259,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Fix:** Mount the calculator; use one true number.
 - **Acceptance:** The calculator is on the deployed site and the count matches the registry.
 
-### ISSUE-1791: Server code that is never deployed
+### ISSUE-1826: Server code that is never deployed
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟢 LOW
@@ -5269,7 +5269,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Fix:** Export it or retire it; remove the stale second index with the owner's approval.
 - **Acceptance:** Every callable in source is either deployed or gone.
 
-### ISSUE-1792: Decisions the owner must make before these can be accepted
+### ISSUE-1827: Decisions the owner must make before these can be accepted
 
 - **Status:** 🔴 OPEN
 - **Severity:** 🟠 HIGH

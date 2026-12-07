@@ -1,5 +1,5 @@
 /**
- * Reads the server's record of a payment for the return notice (ISSUE-1793).
+ * Reads the server's record of a payment for the return notice (ISSUE-1828).
  *
  * - Founding Owner seat: the Stripe webhook writes `founderPaymentStatus` on the
  *   buyer's own user document (`fulfillFoundingOwnerCheckout`).

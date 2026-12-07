@@ -325,7 +325,7 @@ export default function App() {
         surface = <StudioApplication mobile={mobile} />;
     }
 
-    // ISSUE-1793: a buyer can return from Stripe on a phone, where the Controller
+    // ISSUE-1828: a buyer can return from Stripe on a phone, where the Controller
     // surface replaces the Studio. The notice sits above both so it survives the
     // switch. Public pages (legal, tax form, pre-save) never show it.
     const isAccountSurface = !publicLegalPage && !isTaxFormUploadPage && !preSaveCampaignId;
