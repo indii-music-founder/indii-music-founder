@@ -145,12 +145,15 @@ jobs:
       # playwright.config.ts adds a JSON reporter writing here; uploaded below so
       # e2e/shard-durations.json can be refreshed from CI's own timings.
       E2E_TIMINGS_JSON: e2e-timings/shard-${{ matrix.shard }}.json
-    # Sixteen shards, two Playwright workers each. Each shard spends about a minute
+      # A public repository's ubuntu runner has 4 CPUs: the dev server and three
+      # browsers (two left about a quarter of the machine idle).
+      E2E_WORKERS: 3
+    # Sixteen shards, E2E_WORKERS Playwright workers each. Each shard spends about a minute
     # restoring dependencies: free on GitHub-hosted runners while the repository is
     # public, billed per minute on a private repository or a paid CI_RUNNER.
     # scripts/e2e-shard.mjs gives each shard spec files by recorded run time
     # (e2e/shard-durations.json), simulating Playwright's in-order hand-out to the
-    # two workers so no long scenario starts late.
+    # workers so no long scenario starts late.
     strategy:
       fail-fast: false
       matrix:
@@ -188,13 +191,13 @@ jobs:
           key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
       - name: Run local Playwright structural tests
         run: |
-          mapfile -t files < <(node scripts/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }} 2)
+          mapfile -t files < <(node scripts/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }} "$E2E_WORKERS")
           if [[ ${#files[@]} -eq 0 ]]; then
             echo "No spec files assigned to this shard."
             exit 0
           fi
           printf 'Spec files in this shard:\n'; printf '  %s\n' "${files[@]}"
-          npm run test:e2e -- --workers=2 "${files[@]}"
+          npm run test:e2e -- --workers="$E2E_WORKERS" "${files[@]}"
       - name: Upload e2e timings
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
