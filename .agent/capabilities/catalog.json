@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "63b4573c872dbfdb9eae512910a4dc68881f0aea78c220648d548ace7fcb5d5d",
+  "sourceDigest": "1b328374c03f41920e441fd704f17bbea0ca3461070766c9f6249bfe36b4fcb7",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
   "routingEvals": ".agent/capabilities/routing-evals.json",
@@ -6304,7 +6304,7 @@
       "available": true,
       "description": "Lean — measured speed and dead-weight loop. Makes the app, its tests and its CI faster and lighter by measuring the real system, removing the biggest real cost one verifiable unit at a time, re-measuring, and recording numbers. Decides by what is best for users. Portable across Claude, Codex, and Gemini Antigravity.",
       "descriptionHash": "7f687a4c4a1c08ae969175f9212fec587eb367531f414ba6ee0fbf58711ffb8a",
-      "contentHash": "7196723ff74d7eded107da629f6325b86d873e585b9ad66cd3f511fdae23f214",
+      "contentHash": "15399eaeaafc633aecb782536906a6d6c85395132ead2054947270b83d8ae2ac",
       "state": "conditional",
       "authority": "inherits-active-request",
       "prerequisites": [

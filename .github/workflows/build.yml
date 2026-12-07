@@ -139,8 +139,9 @@ jobs:
       # playwright.config.ts adds a JSON reporter writing here; uploaded below so
       # e2e/shard-durations.json can be refreshed from CI's own timings.
       E2E_TIMINGS_JSON: e2e-timings/shard-${{ matrix.shard }}.json
-    # Sixteen shards, two Playwright workers each (runners are free on this public
-    # repository; each shard spends about a minute restoring dependencies).
+    # Sixteen shards, two Playwright workers each. Each shard spends about a minute
+    # restoring dependencies: free on GitHub-hosted runners while the repository is
+    # public, billed per minute on a private repository or a paid CI_RUNNER.
     # scripts/e2e-shard.mjs gives each shard spec files by recorded run time
     # (e2e/shard-durations.json), simulating Playwright's in-order hand-out to the
     # two workers so no long scenario starts late.

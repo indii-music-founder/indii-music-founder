@@ -39,7 +39,7 @@ Measure where the time or bytes go before choosing a fix. Never estimate in plac
 
 ## 3. Decide with the owner when it is theirs to decide
 
-Deleting a group of files, dropping or splitting tests, spending money, or changing what users see is the owner's call. Ask in one short list: each option with its user effect, the recommended one first. Without such a question, choose by user benefit and say what was chosen. Record each owner decision, dated, in the issue. Do not frame a free resource as a cost: on this public repository GitHub-hosted runners cost nothing.
+Deleting a group of files, dropping or splitting tests, spending money, or changing what users see is the owner's call. Ask in one short list: each option with its user effect, the recommended one first. Without such a question, choose by user benefit and say what was chosen. Record each owner decision, dated, in the issue. Check what a resource costs before weighing it: GitHub-hosted runners cost nothing while the repository is public, but a private repository or a paid runner (`vars.CI_RUNNER`, for example Blacksmith) bills per minute, so extra parallel jobs then trade money and the account's limit on jobs running at once for speed.
 
 ## 4. Change one verifiable unit
 
@@ -51,7 +51,7 @@ State the expected number and the failure signal, then make the complete change.
 - **Test-state leaks:** a file that fails only in the first pass of `npm test -- --run` leaks state from an earlier file. Find the leaking state and fix it at the root (state that must survive `vi.resetModules()` lives on `globalThis`; environment changes go through `vi.stubEnv`). Never add the file to an ignore list.
 - **Deletion:** remove the code, the tests that test only it, and its rows in catalogs, READMEs and docs, in the same unit. Keep what a plan marks as backlog unless the owner says otherwise.
 - **Oversized files:** split along real seams under the 1,000-line budget and shrink `scripts/file-size-budget.allowlist.json`; never grow it.
-- **CI:** drop work nothing consumes (an artifact no job or person downloads), keep every check `ci-gate` requires, and spread long work across parallel jobs only when its setup cost is less than the time saved.
+- **CI:** drop work nothing consumes (an artifact no job or person downloads), keep every check `ci-gate` requires, and spread long work across parallel jobs only when its setup cost is less than the time saved. Jobs beyond the account's concurrent-job limit wait for a runner: check `started_at` against `created_at` before crediting more shards.
 - **Local runs that write tracked files** (screenshots, reports): restore those files afterwards and delete what the run created; never commit them.
 
 Verify locally in proportion: the affected tests, `node scripts/typecheck.mjs --force`, `npm run lint`, `npm test -- --run`, and `npm run build:studio` when the build is affected. Run focused e2e specs locally with two workers when e2e files change.
