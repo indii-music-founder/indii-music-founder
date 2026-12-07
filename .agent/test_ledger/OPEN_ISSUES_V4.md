@@ -5769,3 +5769,56 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Impact:** Capabilities that exist on the server (print-on-demand ordering, contract analysis, earnings-report ingest, session video edit plans, benchmark reports) are not offered anywhere an artist can reach, or the code is dead weight.
 - **Fix:** For each function, confirm whether a screen should call it; wire it in or remove it. Coordinate with the wire-in pass in ISSUE-1727.
 - **Acceptance:** Every listed function is either called from a reachable screen, documented as server-only, or removed.
+
+## Session 2026-12-06 — Phone Remote cleanup & main merge recovery (ISSUE-1831..1835)
+
+### ISSUE-1831: Phone Remote: seven tabs, five accent colours and broken controls bury what the app does
+
+- **Status:** 🟡 PARTIAL (2026-12-06, fixed on `claude/remote-app-cleanup`; not deployed, not checked on a real phone or with a real paired Studio)
+- **Severity:** 🟠 HIGH (this is the whole app on every phone)
+- **Module:** `modules/mobile-remote/**`, `modules/touring/components/RoadMode.tsx`
+- **Found:** 2026-12-06, owner review of the audit ("elements of amazing … lost because of the overkill of the design")
+- **Evidence (before):** `main` at `50da9372b`, local mock build (structural only, not real-user evidence), iPhone user agent, 390×844. Seven bottom tabs (Capture, Studio, Vault, Feed, Road, More, plus Boardroom routes) with Capture and Road disabled while unpaired. When pairing timed out, a "Pairing Failed" panel replaced Studio, Capture, Feed and Vault even though those work without a Studio. The artist profile was never loaded on the Remote (it skips `AppShell`), so "Share My Card" was disabled for every user. The chat composer cut its own placeholder off; the Jev hint was cut off at one line; neon green, cyan, purple, teal and amber accents competed on one screen, with glow shadows and all-caps mono labels throughout.
+- **Fix (on branch):** Four tabs (Capture, Studio, Vault, Road). The feed sits under Capture, and Settings is a header button. One gold accent, from `docs/design/DESIGN_AESTHETICS.md`, with shared tokens in `modules/mobile-remote/remoteUi.ts`. Studio-offline is a banner with Reconnect and never blocks a tab; only a failed or missing pairing blocks. The Remote loads the artist profile on sign-in. The chat text box has its own row. The Jev hint wraps to two lines. Plain sentence-case labels. The status reads Connecting while pairing. Chat says "offline" rather than "standby" when the phone is not paired. The Studio sub-view icons no longer shrink. Build number is in Settings.
+- **Acceptance:** On a real iPhone and a real Android phone, signed in and paired to a running desktop Studio: every tab opens; voice memo, photo, note and contact capture save to the feed; Share my card opens for a profile with a name; chat sends and shows the reply; Road requests reach Studio; Settings wake and auto-sleep work. With the desktop app closed, the same tabs still open and capture still saves.
+- **Verification so far:** on `claude/remote-app-cleanup` rebased onto `main` `c25b199`: `node scripts/typecheck.mjs` clean with the ISSUE-1835 fix applied; `vitest` on mobile-remote, touring and config: 587 passed; Playwright `mobile-remote.spec.ts`, `mobile-remote-encounters.spec.ts` and the phone test in `cross-device-persistence.spec.ts`: 4 passed against a local mock build. Mock-backed, so structural only.
+
+### ISSUE-1832: `/remote` served a stale static page that shows nothing
+
+- **Status:** 🟡 PARTIAL (2026-12-06, fixed on `claude/remote-app-cleanup`; not deployed)
+- **Severity:** 🟡 MEDIUM (an old link or bookmark to the Remote opens a blank page)
+- **Module:** `packages/renderer/public/remote/index.html`, `public/remote/index.html`
+- **Found:** 2026-12-06, phone remote cleanup
+- **Evidence:** production 2026-12-06 and local build: `https://app.indii.music/remote` returned the leftover static `remote/index.html` (unchanged since before the Remote moved to `/mobile-remote`), which renders an empty page. `manifest-remote.json` already starts at `/mobile-remote`.
+- **Fix (on branch):** Both copies deleted, so `/remote` falls through to the app, which routes a phone to the Remote.
+- **Acceptance:** After deploy, `https://app.indii.music/remote` on a phone opens the Remote.
+
+### ISSUE-1833: The app froze for good when a Firestore assertion kept recurring
+
+- **Status:** 🟡 PARTIAL (2026-12-06, fixed on `claude/error-boundary-recovery-cap`; not deployed)
+- **Severity:** 🟠 HIGH (any repeating Firestore SDK assertion locks the page; on the Remote it would lock the phone on Capture)
+- **Module:** `core/components/ErrorBoundary.tsx`
+- **Found:** 2026-12-06, phone remote cleanup (screenshots of the new layout hung on the first tab switch)
+- **Evidence:** local mock build without a Firebase project id (the Firestore paths become `projects//databases/...`). Leaving Capture unmounts the feed's Firestore listener, which throws `INTERNAL ASSERTION FAILED: Unexpected state (b815)`. `ErrorBoundary` silently remounted on every such assertion with no limit. The remount reset the Remote to Capture, which mounted the feed again, so the page ran the loop until the tab was killed (428 assertions in 6 seconds). The new unit test fails on `main`'s boundary (renders keep climbing, 133 then 261).
+- **Fix (on branch):** The boundary still recovers silently, but at most three times in 10 seconds; after that it shows its error screen. Tests in `ErrorBoundary.test.tsx`; `ERROR_LEDGER.md` entry UNBOUNDED_AUTO_RECOVERY.
+- **Acceptance:** `ErrorBoundary.test.tsx` passes; a forced repeating assertion shows "Something went wrong" instead of freezing.
+
+### ISSUE-1834: The mock build starts Firestore with an empty project id
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW (local and CI mock builds only; it fills the console with path errors and can trigger ISSUE-1833)
+- **Module:** Firebase initialisation in `packages/renderer/src/services/firebase*`, Vite mock mode (`VITE_FIREBASE_E2E_MOCK=true`)
+- **Found:** 2026-12-06, phone remote cleanup
+- **Evidence:** `VITE_E2E=true VITE_FIREBASE_E2E_MOCK=true VITE_RENDERER_ONLY=true vite` with no `.env`: thousands of `Invalid segment (projects//databases/(default)/documents/users/…)` errors in the Playwright log; the app logs "Missing VITE_FIREBASE_API_KEY or VITE_FIREBASE_PROJECT_ID" but goes on to start Firestore. Setting a placeholder `VITE_FIREBASE_PROJECT_ID` removes them.
+- **Fix:** In mock mode, default the project id to a `demo-` id (the emulator convention), or do not start Firestore without one.
+- **Acceptance:** The mock build with no `.env` logs no `projects//` path errors.
+
+### ISSUE-1835: `main` fails the type check after the #1127 and #1130 merges
+
+- **Status:** ✅ FIXED (2026-12-06, `main` `66adde3`, the same two deletions; `claude/fix-main-merge-duplicates` carries an identical change and is no longer needed)
+- **Severity:** 🔴 CRITICAL (`npm run typecheck` fails on `main`, so every branch built from it fails CI)
+- **Module:** `packages/renderer/src/core/AppShell.tsx`, `packages/renderer/src/core/store/slices/profileSlice.ts`
+- **Found:** 2026-12-06, rebasing the phone remote cleanup onto `main` `c25b199`
+- **Evidence:** `node scripts/typecheck.mjs` on `c25b199`: `AppShell.tsx(34,52): TS2300 Duplicate identifier 'useOnboardingRedirect'`, `profileSlice.ts(288,23)` and `(298,23): TS2451 Cannot redeclare block-scoped variable 'newProfile'`. Both files carry an older and a newer copy of the same line, the merge-resurrection pattern in CLAUDE.md §7.
+- **Fix (on branch):** Remove the older import (the newer one also brings `useHomeModuleRedirect`, which `AppShell` calls) and the older `newProfile` (the newer one keeps the sign-in fields and the signing-link home module).
+- **Acceptance:** `npm run typecheck` passes on `main`.
