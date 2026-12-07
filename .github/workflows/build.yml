@@ -260,9 +260,8 @@ jobs:
         fi
         npm run preflight:prod
         INDII_BUILD_TARGETS=main,preload npx electron-vite build
-        until [[ -f "$RUNNER_TEMP/apt.status" ]]; do sleep 1; done
-        cat "$RUNNER_TEMP/apt.log"
-        if [[ "$(cat "$RUNNER_TEMP/apt.status")" != "0" ]]; then exit 1; fi
+        # Packaging runs no Electron binary (the bundled MCP check runs them with
+        # Node), so it does not wait for the system packages, still installing.
         npx electron-builder --dir --linux --publish never --config electron-builder.verify.cjs > "$RUNNER_TEMP/package.log" 2>&1 &
         package_pid=$!
         INDII_BUILD_TARGETS=renderer npx electron-vite build
@@ -271,7 +270,12 @@ jobs:
         wait "$package_pid" || package_status=$?
         cat "$RUNNER_TEMP/package.log"
         echo "::endgroup::"
-        exit "$package_status"
+        if [[ "$package_status" != "0" ]]; then exit "$package_status"; fi
+        echo "::group::System packages"
+        until [[ -f "$RUNNER_TEMP/apt.status" ]]; do sleep 1; done
+        cat "$RUNNER_TEMP/apt.log"
+        echo "::endgroup::"
+        exit "$(cat "$RUNNER_TEMP/apt.status")"
       env:
         NODE_OPTIONS: "--max-old-space-size=4096"
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

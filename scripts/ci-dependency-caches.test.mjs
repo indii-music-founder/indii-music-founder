@@ -35,6 +35,9 @@ test('the cache without native binaries has the same path and key wherever it is
     const kept = restored.path.split('\n').filter((line) => !line.startsWith('!'));
     assert.deepEqual(kept, full.path.split('\n'), 'same folders as the full cache, minus the excluded binaries');
     assert.ok(restored.path.includes('!node_modules/electron/dist'));
+    // save-lean-deps runs after node_modules is restored, when `**/package-lock.json` alone would
+    // also hash the lockfiles inside node_modules and give a key no restore ever asks for.
+    assert.ok(restored.key.includes("'!**/node_modules/**'"), 'the key must not hash lockfiles inside node_modules');
 });
 
 test('main saves the cache without native binaries', () => {

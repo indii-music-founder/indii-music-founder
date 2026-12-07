@@ -43,7 +43,7 @@ runs:
           !node_modules/ffprobe-static/bin
           !node_modules/ffmpeg-static/ffmpeg
           !node_modules/onnxruntime-node/bin
-        key: node-modules-lean-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', 'packages/renderer/vite.config.ts') }}
+        key: node-modules-lean-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', '!**/node_modules/**', 'packages/renderer/vite.config.ts') }}
 
     - name: Restore node_modules cache
       id: cache
