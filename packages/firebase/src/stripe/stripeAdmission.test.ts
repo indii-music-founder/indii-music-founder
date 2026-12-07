@@ -382,8 +382,8 @@ describe('Stripe Connect, Escrow, Payment Links & Webhook Admission (ISSUE-1543 
     it('keeps the finance pages by default and sends collaborators back to their own page', async () => {
       await call({});
       expect(mocks.stripeAccountLinksCreate).toHaveBeenLastCalledWith(expect.objectContaining({
-        refresh_url: 'https://app.indii.music/finance/stripe/refresh',
-        return_url: 'https://app.indii.music/finance/stripe/success',
+        refresh_url: 'https://app.indii.music/finance?tab=onboarding&payouts=refresh',
+        return_url: 'https://app.indii.music/finance?tab=onboarding&payouts=return',
       }));
       await call({ returnTo: 'collaborations' });
       expect(mocks.stripeAccountLinksCreate).toHaveBeenLastCalledWith(expect.objectContaining({
