@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M98ZDNRJ62PF4ZPVCX633ZM8",
+  "strategy": "manual-commit",
+  "branch": "claude/latest-invoice-1824",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/plans/connect-and-grow-plan-2026-12-03.md",
+    "packages/renderer/src/modules/finance/components/LatestInvoiceCard.test.tsx",
+    "packages/renderer/src/modules/finance/components/LatestInvoiceCard.tsx",
+    "packages/renderer/src/modules/finance/components/SubscriptionTab.tsx",
+    "packages/renderer/src/services/payment/LatestInvoiceService.test.ts",
+    "packages/renderer/src/services/payment/LatestInvoiceService.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 58,
+    "cache_creation_tokens": 39307,
+    "cache_read_tokens": 7855094,
+    "output_tokens": 21194,
+    "api_call_count": 29
+  },
+  "redaction": {
+    "replacements": 203,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 185,
+      "key_context": 18,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
