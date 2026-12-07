@@ -128,6 +128,12 @@
     "video.ready_for_youtube"
   ],
   "uncalledJudgments": [
-    "judgeDDEXPreFlight"
+    "judgeAestheticMoodTagging",
+    "judgeDDEXPreFlight",
+    "judgeFanToMerchSku",
+    "judgeSplitSheetRightsClearance",
+    "judgeStatementColumnLoss",
+    "judgeTransientError",
+    "judgeUploadCopyrightRisk"
   ]
 }

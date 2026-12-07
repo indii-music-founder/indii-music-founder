@@ -98,6 +98,43 @@ export function stripComments(source) {
     return out;
 }
 
+/**
+ * Source with comments removed and every string emptied, so a name that is only
+ * written inside quotes (an availability check, a log line) is not read as code.
+ * Code inside a template literal's `${…}` is kept.
+ */
+export function codeOnly(source) {
+    const text = stripComments(source);
+    let out = '';
+    let quote = null;
+    let depth = 0;
+    for (let index = 0; index < text.length; index += 1) {
+        const char = text[index];
+        if (quote === null) {
+            out += char;
+            if (char === '\'' || char === '"' || char === '`') quote = char;
+            continue;
+        }
+        if (depth > 0) {
+            if (char === '{') depth += 1;
+            if (char === '}') depth -= 1;
+            out += depth > 0 ? char : ' ';
+            continue;
+        }
+        if (char === '\\') {
+            index += 1;
+        } else if (quote === '`' && char === '$' && text[index + 1] === '{') {
+            depth = 1;
+            index += 1;
+            out += ' ';
+        } else if (char === quote || (char === '\n' && quote !== '`')) {
+            out += char;
+            quote = null;
+        }
+    }
+    return out;
+}
+
 const STATIC_FROM = /\b(?:import|export)\s+(type\s+)?([\w\s{},*$]*?)\bfrom\s*['"`]([^'"`\n]+)['"`]/g;
 
 /** True when every name in an import clause such as `{ type A, type B }` is marked `type`. */
@@ -312,8 +349,8 @@ export function parseJudgmentNames(source) {
 /**
  * Judgment functions that nothing calls. Declarations are found in every file,
  * so a barrel that only re-exports them hides nothing. A judgment counts as
- * called when another file names it outside a comment or a re-export, or when
- * its own file uses it again after declaring it.
+ * called when another file names it in code (not in a comment, a string or a
+ * re-export), or when its own file uses it again in code after declaring it.
  */
 export function findUncalledJudgments(sources) {
     const declaredIn = new Map();
@@ -321,7 +358,7 @@ export function findUncalledJudgments(sources) {
     for (const [file, text] of sources) {
         for (const name of parseJudgmentNames(text)) declaredIn.set(name, file);
         const counts = new Map();
-        for (const word of stripComments(text).replace(RE_EXPORT, '').match(/\bjudge[A-Za-z0-9]+/g) ?? []) {
+        for (const word of codeOnly(text.replace(RE_EXPORT, '')).match(/\bjudge[A-Za-z0-9]+/g) ?? []) {
             counts.set(word, (counts.get(word) ?? 0) + 1);
         }
         usage.set(file, counts);

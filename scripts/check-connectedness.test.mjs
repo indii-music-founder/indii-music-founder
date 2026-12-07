@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
     buildAllowlist,
     buildImportGraph,
+    codeOnly,
     declaresRuntimeCode,
     evaluateConnectedness,
     findEventTypesWithoutProducer,
@@ -202,6 +203,28 @@ test('judgments are found in the files that declare them, not in a barrel that r
     // judgeAlpha: called from another file. judgeGamma: used again in its own file.
     // judgeBeta: only re-exported and named in a comment. judgeDelta: declared, never used.
     assert.deepEqual(findUncalledJudgments(sources), ['judgeBeta', 'judgeDelta']);
+});
+
+test('a judgment named only inside a string is not called', () => {
+    const sources = new Map([
+        ['config/judgments/part03.ts', [
+            'export async function judgeTriage() {',
+            '    if (!judgmentsAvailable("judgeTriage")) throw new Error(`judgeTriage is unavailable`);',
+            '}',
+            'export async function judgeRisk() { return 1; }',
+            'export async function judgeTone() { return 2; }',
+        ].join('\n')],
+        ['services/caller.ts', "const label = 'judgeRisk';\nconst text = `score ${await judgeTone()}`;"],
+    ]);
+    // judgeTone is called inside a template expression. The other two are only quoted.
+    assert.deepEqual(findUncalledJudgments(sources), ['judgeRisk', 'judgeTriage']);
+});
+
+test('codeOnly empties strings and keeps code', () => {
+    assert.equal(codeOnly("call('name', other); // note"), "call('', other); ");
+    assert.equal(codeOnly('const a = "it\'s"; b();'), 'const a = ""; b();');
+    assert.equal(codeOnly('x(`a ${run(1)} b`)'), 'x(` run(1) `)');
+    assert.equal(codeOnly("const s = 'a\\'b'; c();"), "const s = ''; c();");
 });
 
 test('a commented-out import is not an edge', () => {
