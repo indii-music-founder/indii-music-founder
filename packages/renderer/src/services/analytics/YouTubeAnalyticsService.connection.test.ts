@@ -19,6 +19,7 @@ vi.mock('firebase/auth', () => ({
     reauthenticateWithPopup: vi.fn(),
     linkWithPopup: vi.fn(),
     signInWithPopup: vi.fn(),
+    browserPopupRedirectResolver: { resolver: 'popup' },
 }));
 
 import { YouTubeAnalyticsService } from '@/services/analytics/YouTubeAnalyticsService';
@@ -80,7 +81,7 @@ describe('YouTubeAnalyticsService connection state', () => {
         const service = new YouTubeAnalyticsService();
         await service.requestYouTubeAccess();
 
-        expect(mockLink).toHaveBeenCalled();
+        expect(mockLink).toHaveBeenCalledWith(expect.anything(), expect.anything(), { resolver: 'popup' });
         expect(sessionStorage.getItem('yt_google_access_token:password-user')).toBe('scoped-yt-token');
         await expect(service.isConnected()).resolves.toBe(true);
     });

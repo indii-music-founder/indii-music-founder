@@ -28,6 +28,7 @@ vi.mock('firebase/auth', () => ({
     }),
     reauthenticateWithCredential: mocks.reauthenticateWithCredential,
     reauthenticateWithPopup: mocks.reauthenticateWithPopup,
+    browserPopupRedirectResolver: { resolver: 'popup' },
 }));
 
 describe('ReauthenticationService', () => {
@@ -81,6 +82,7 @@ describe('ReauthenticationService', () => {
         await reauthenticateCurrentUser();
 
         expect(mocks.reauthenticateWithPopup).toHaveBeenCalledTimes(1);
+        expect(mocks.reauthenticateWithPopup).toHaveBeenCalledWith(expect.anything(), expect.anything(), { resolver: 'popup' });
         expect(getIdToken).toHaveBeenCalledWith(true);
 
         mocks.currentUser = {

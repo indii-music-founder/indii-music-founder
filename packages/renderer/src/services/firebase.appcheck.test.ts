@@ -211,6 +211,21 @@ describe('Firebase App Check Initialization', () => {
     expect(firestore.persistentMultipleTabManager).not.toHaveBeenCalled();
   });
 
+  it('starts Auth without the popup helper so Safari and phones do not wait for Google before restoring the session (ISSUE-1837)', async () => {
+    vi.doMock('@/config/env', () => ({
+      env: { appCheckKey: '', DEV: false },
+      firebaseConfig: { apiKey: 'test', projectId: 'test-proj', authDomain: 'test.firebaseapp.com' }
+    }));
+    const authModule = await import('firebase/auth');
+
+    await import('@/services/firebase');
+
+    expect(authModule.initializeAuth).toHaveBeenCalledTimes(1);
+    const options = vi.mocked(authModule.initializeAuth).mock.calls[0]?.[1];
+    expect(options).toBeDefined();
+    expect(options).not.toHaveProperty('popupRedirectResolver');
+  });
+
   it('rejects Electron CustomProvider.getToken immediately without calling authStateReady, getIdToken, httpsCallable, or fetch when user or fresh token is absent', async () => {
     Object.defineProperty(window, 'electronAPI', { value: {}, writable: true, configurable: true });
     const mockFetch = vi.fn();

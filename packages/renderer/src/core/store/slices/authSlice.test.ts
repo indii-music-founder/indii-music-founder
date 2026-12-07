@@ -20,6 +20,7 @@ vi.mock('firebase/auth', () => ({
     sendPasswordResetEmail: vi.fn(),
     sendEmailVerification: vi.fn(),
     signInWithCredential: vi.fn(),
+    browserPopupRedirectResolver: { resolver: 'popup' },
 }));
 
 vi.mock('@/services/firebase', () => ({
@@ -92,7 +93,8 @@ describe('AuthSlice', () => {
 
             await loginWithGoogle();
 
-            expect(signInWithPopup).toHaveBeenCalled();
+            // The popup helper is passed per call, not at auth start-up (ISSUE-1837).
+            expect(signInWithPopup).toHaveBeenCalledWith(expect.anything(), expect.anything(), { resolver: 'popup' });
             expect(useStore.getState().authLoading).toBe(true); // Still loading until listener fires
         });
 

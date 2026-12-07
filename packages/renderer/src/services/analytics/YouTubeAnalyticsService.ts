@@ -25,6 +25,7 @@
 
 import { auth } from '@/services/firebase';
 import {
+    browserPopupRedirectResolver,
     GoogleAuthProvider,
     reauthenticateWithPopup,
     linkWithPopup,
@@ -178,8 +179,8 @@ export class YouTubeAnalyticsService {
 
         const isGoogleLinked = Array.isArray(user.providerData) && user.providerData.some(p => p.providerId === 'google.com');
         const result = isGoogleLinked
-            ? await reauthenticateWithPopup(user, provider)
-            : await linkWithPopup(user, provider);
+            ? await reauthenticateWithPopup(user, provider, browserPopupRedirectResolver)
+            : await linkWithPopup(user, provider, browserPopupRedirectResolver);
         const credential = GoogleAuthProvider.credentialFromResult(result);
         const token = credential?.accessToken;
 

@@ -75,4 +75,34 @@ describe('Studio Firebase Hosting policy', () => {
             expect(csp).toContain(origin);
         }
     });
+
+    it('lets Firebase Auth load its Google sign-in helper in every Studio CSP', () => {
+        // Re-authentication and YouTube Analytics open Google popups; Firebase loads
+        // apis.google.com/js/api.js and an iframe from the auth domain first, and Safari
+        // loads them at start-up. Without these the popups cannot open.
+        for (const rule of target('app').headers) {
+            const csp = rule.headers.find(entry => entry.key === 'Content-Security-Policy')?.value;
+            if (!csp) continue;
+            const directive = (name: string) => csp.split(';').map(part => part.trim().split(/\s+/)).find(parts => parts[0] === name) ?? [];
+            expect(directive('script-src'), rule.source).toContain('https://apis.google.com');
+            expect(directive('frame-src'), rule.source).toContain('https://indii-music-founder.firebaseapp.com');
+        }
+    });
+
+    it('caches only content-hashed files as immutable (ISSUE-1797)', () => {
+        // Firebase Hosting applies every matching rule in order; for the same header the
+        // last match wins. Only /assets/** has content hashes in its file names.
+        const rules = target('app').headers;
+        const cacheOf = (source: string) => header(rules.find(entry => entry.source === source)!, 'Cache-Control');
+        const index = (source: string) => rules.findIndex(entry => entry.source === source);
+        expect(cacheOf('/assets/**')).toBe('max-age=31536000, immutable');
+        expect(cacheOf('**/*.@(js|mjs|css|wasm)')).toBe('no-cache');
+        expect(index('/assets/**')).toBeGreaterThan(index('**/*.@(js|mjs|css|wasm)'));
+        expect(index('/assets/**')).toBeGreaterThan(index('**/*.@(png|jpg|jpeg|gif|svg|webp|ico|woff|woff2|ttf|eot)'));
+        for (const rule of rules) {
+            if (rule.source === '/assets/**') continue;
+            const cache = rule.headers.find(entry => entry.key === 'Cache-Control')?.value ?? '';
+            expect(cache, rule.source).not.toContain('immutable');
+        }
+    });
 });

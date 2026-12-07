@@ -7,6 +7,7 @@ import {
     User,
     onAuthStateChanged as firebaseOnAuthStateChanged,
     signInWithPopup,
+    browserPopupRedirectResolver,
     GoogleAuthProvider,
     signOut,
     signInWithEmailAndPassword,
@@ -76,7 +77,7 @@ const wrappedSignInWithPopup = (authObj: Auth | E2EMockAuth, provider: any) => {
     if (typeof (authObj as E2EMockAuth).signInWithPopup === 'function') {
         return (authObj as E2EMockAuth).signInWithPopup(provider);
     }
-    return signInWithPopup(authObj as Auth, provider);
+    return signInWithPopup(authObj as Auth, provider, browserPopupRedirectResolver);
 };
 
 const wrappedSignOut = (authObj: Auth | E2EMockAuth) => {
