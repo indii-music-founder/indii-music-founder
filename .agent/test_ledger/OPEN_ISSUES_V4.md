@@ -5148,3 +5148,13 @@ User changed active objective to fix/finish ALL media tools, superseding discove
   5. Change the visibility to private.
   6. Install the Blacksmith GitHub App and set `CI_RUNNER` (PR #1128).
 - **Acceptance:** On production, `indii.music/founders` lists every seat with "Hash matches". A signed-out visitor cannot read `founders/{uid}`. The Settings download card opens the Founders portal. After the switch to private, CI and deploys still run.
+
+### ISSUE-1815: #1130's squash merge resurrected two pre-merge lines and turned main red
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — repaired on branch `claude/fix-main-1130-merge`; closure evidence pending a main CI run)
+- **Severity:** 🔴 CRITICAL (every deploy from `main` blocked; renderer typecheck and 8 unit-test shards fail)
+- **Module:** `packages/renderer/src/core/AppShell.tsx`, `packages/renderer/src/core/store/slices/profileSlice.ts`
+- **Evidence:** Deploy run 47730675314 on `5883ca746` (#1130): `AppShell.tsx:33-34` imports `useModuleDeepLink`/`useOnboardingRedirect` twice (TS2300); `profileSlice.ts:288/298` declares `const newProfile` twice (TS2451, also a runtime SyntaxError, so every test loading the store or AppShell failed: applyWorkspaceSnapshot, profileSlice, accountBoundary, AuthInitializationProvider, agentUISlice, useRemoteCommandListener, CreativeStudio). #1130 added exactly these two lines; both are older versions of lines already present.
+- **Impact:** No deploy can pass; every agent's pre-commit typecheck fails after merging `origin/main`.
+- **Fix:** Delete the two resurrected lines. Both files then match `50da9372b` (main before #1130) byte for byte. Same failure class as CLAUDE.md §7 (merge conflict hygiene).
+- **Acceptance:** `npm run typecheck` clean; the previously failing test files pass (21 files, 195 tests locally); the main deploy run on the merged commit passes.
