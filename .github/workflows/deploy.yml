@@ -78,6 +78,10 @@ jobs:
           npm config set fetch-retry-maxtimeout 120000
           npm ci --prefer-offline --no-audit --no-fund
 
+      # Lint, typecheck and the browser tests on pull requests restore this
+      # smaller cache (no Electron, ffmpeg, ffprobe or ONNX Runtime binaries).
+      - uses: ./.github/actions/save-lean-deps
+
       - name: Build shared packages
         run: npx tsc -b packages/shared packages/video-compiler
 

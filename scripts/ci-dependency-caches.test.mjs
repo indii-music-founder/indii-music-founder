@@ -1,0 +1,59 @@
+// A GitHub Actions cache is found only when both its `path` list and its `key` match the ones
+// it was saved with, so the copies of each in the workflows and composite actions must agree.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+import YAML from 'yaml';
+
+const read = (file) => YAML.parse(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
+const nodeDeps = read('.github/actions/node-deps/action.yml');
+const saveLean = read('.github/actions/save-lean-deps/action.yml');
+const deploy = read('.github/workflows/deploy.yml');
+const build = read('.github/workflows/build.yml');
+
+const cacheOf = (step) => ({ path: step.with.path.trim(), key: step.with.key });
+const stepNamed = (steps, name) => {
+    const step = steps.find((entry) => entry.name === name);
+    assert.ok(step, `step "${name}" not found`);
+    return step;
+};
+
+test('the full node_modules cache has the same path and key in deploy.yml and node-deps', () => {
+    const saved = cacheOf(stepNamed(deploy.jobs.setup.steps, 'Cache node_modules'));
+    const restored = cacheOf(stepNamed(nodeDeps.runs.steps, 'Restore node_modules cache'));
+    assert.deepEqual(restored, saved);
+});
+
+test('the cache without native binaries has the same path and key wherever it is saved or restored', () => {
+    const restored = cacheOf(stepNamed(nodeDeps.runs.steps, 'Restore node_modules cache without native binaries'));
+    const looked = cacheOf(stepNamed(saveLean.runs.steps, 'Look for the cache without native binaries'));
+    const saved = cacheOf(stepNamed(saveLean.runs.steps, 'Save the cache without native binaries'));
+    assert.deepEqual(looked, restored);
+    assert.deepEqual(saved, restored);
+    const full = cacheOf(stepNamed(deploy.jobs.setup.steps, 'Cache node_modules'));
+    const kept = restored.path.split('\n').filter((line) => !line.startsWith('!'));
+    assert.deepEqual(kept, full.path.split('\n'), 'same folders as the full cache, minus the excluded binaries');
+    assert.ok(restored.path.includes('!node_modules/electron/dist'));
+});
+
+test('main saves the cache without native binaries', () => {
+    assert.ok(deploy.jobs.setup.steps.some((step) => step.uses === './.github/actions/save-lean-deps'));
+});
+
+test('only jobs that never run the native binaries restore the cache without them', () => {
+    const lean = Object.entries(build.jobs)
+        .filter(([, job]) => (job.steps ?? []).some((step) => step.uses === './.github/actions/node-deps'
+            && step.with?.['native-binaries'] === 'false'))
+        .map(([name]) => name)
+        .sort();
+    assert.deepEqual(lean, ['e2e-and-integration', 'lint-and-format', 'typecheck']);
+});
+
+test('the pull-request packaging config is electron-builder.json without the renderer output', () => {
+    const require = createRequire(import.meta.url);
+    const base = require('../electron-builder.json');
+    const verify = require('../electron-builder.verify.cjs');
+    assert.deepEqual({ ...verify, files: base.files }, base);
+    assert.deepEqual(verify.files, [...base.files, '!dist/renderer/**']);
+});
