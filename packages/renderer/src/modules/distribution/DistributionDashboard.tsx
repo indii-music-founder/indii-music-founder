@@ -83,13 +83,13 @@ export default function DistributionDashboard() {
                 {/* ── CENTER — Tabbed Content ─────────────────────────── */}
                 <div className="flex-1 flex flex-col min-w-0 min-h-0">
                     {/* Header — Unified 48px Top Bar */}
-                    <div className="h-12 px-4 md:px-6 border-b border-white/[0.06] flex-shrink-0 bg-[#0c0c12]/80 backdrop-blur-xl">
+                    <div className="h-12 max-sm:h-[56px] px-4 md:px-6 border-b border-white/[0.06] flex-shrink-0 bg-[#0c0c12]/80 backdrop-blur-xl">
                         <div className="flex h-full items-center justify-between gap-4 pl-[var(--rail-trigger-left,0px)] pr-[var(--rail-trigger-right,0px)]">
                         <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-7 h-7 rounded-lg bg-linear-to-br from-dept-publishing to-green-600 flex items-center justify-center shadow-sm border border-white/10 shrink-0">
                                 <Radio size={14} className="text-white" />
                             </div>
-                            <h1 className="text-xs font-extrabold text-white tracking-wider uppercase truncate">{t('distribution.title')}</h1>
+                            <h1 className="text-xs font-extrabold text-white tracking-wider uppercase truncate max-sm:sr-only">{t('distribution.title')}</h1>
                             <div className="flex items-center gap-1.5 px-2 py-0.5 bg-dept-publishing/10 border border-dept-publishing/20 rounded-full shrink-0">
                                 <div className="w-1.5 h-1.5 rounded-full bg-dept-publishing animate-pulse" />
                                 <span data-testid="live-system-badge" className="text-[9.5px] font-bold text-dept-publishing tracking-widest uppercase">{t('distribution.liveSystem')}</span>

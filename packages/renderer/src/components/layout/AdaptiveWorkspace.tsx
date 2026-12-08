@@ -6,6 +6,11 @@ import { AdaptiveWorkspaceContext } from '@/components/layout/AdaptiveWorkspaceC
 import { getColorForModule } from '@/core/theme/moduleColors';
 import { type ModuleId } from '@/core/constants';
 
+// Room a header leaves for a floating rail button: the button is at least the 44px touch
+// target (in px, while phones shrink rem to 13px), at a 0.75rem inset; with the header's own
+// 1rem padding this keeps a 0.5rem gap (ISSUE-1801).
+const RAIL_TRIGGER_ROOM = 'calc(max(2.25rem, 44px) + 0.25rem)';
+
 interface AdaptiveWorkspaceProps {
     children: React.ReactNode;
     leftRail?: React.ReactNode;
@@ -172,8 +177,8 @@ export function AdaptiveWorkspace({
                 className={cn('absolute inset-0 flex min-w-0 overflow-hidden @container', className)}
                 // The rail buttons float over the top corners; headers pad by these (ISSUE-1735).
                 style={{
-                    '--rail-trigger-left': leftRail && !hasPersistentLeftRail ? '2rem' : '0px',
-                    '--rail-trigger-right': rightRail && !hasPersistentRightRail ? '2rem' : '0px',
+                    '--rail-trigger-left': leftRail && !hasPersistentLeftRail ? RAIL_TRIGGER_ROOM : '0px',
+                    '--rail-trigger-right': rightRail && !hasPersistentRightRail ? RAIL_TRIGGER_ROOM : '0px',
                 } as React.CSSProperties}
             >
                 {hasPersistentLeftRail && (

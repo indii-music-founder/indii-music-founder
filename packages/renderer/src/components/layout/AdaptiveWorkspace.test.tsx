@@ -42,7 +42,8 @@ describe('AdaptiveWorkspace', () => {
         expect(screen.getByLabelText('Workspace details')).toHaveTextContent('Right rail');
     });
 
-    it('reserves header room only on the side that shows a rail button (ISSUE-1735)', () => {
+    it('reserves header room only on the side that shows a rail button (ISSUE-1735, ISSUE-1801)', () => {
+        const ROOM = 'calc(max(2.25rem, 44px) + 0.25rem)';
         render(
             <AdaptiveWorkspace leftRail={<div>Left rail</div>} rightRail={<div>Right rail</div>}>
                 <div>Center content</div>
@@ -52,9 +53,9 @@ describe('AdaptiveWorkspace', () => {
             screen.getByTestId('adaptive-workspace').style.getPropertyValue(`--rail-trigger-${side}`);
 
         setWidth(1000);
-        expect([inset('left'), inset('right')]).toEqual(['0px', '2rem']);
+        expect([inset('left'), inset('right')]).toEqual(['0px', ROOM]);
         setWidth(700);
-        expect([inset('left'), inset('right')]).toEqual(['2rem', '2rem']);
+        expect([inset('left'), inset('right')]).toEqual([ROOM, ROOM]);
         setWidth(1500);
         expect([inset('left'), inset('right')]).toEqual(['0px', '0px']);
     });

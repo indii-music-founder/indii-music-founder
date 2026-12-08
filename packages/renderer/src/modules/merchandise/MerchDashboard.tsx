@@ -224,7 +224,9 @@ function MerchWorkspaceCenter({
             <div className="pointer-events-none absolute left-[-10%] top-[-20%] h-[500px] w-[500px] rounded-full bg-[#FFE135]/5 blur-[120px]" />
             <div className="pointer-events-none absolute bottom-[-20%] right-[-10%] h-[500px] w-[500px] rounded-full bg-lime-400/5 blur-[120px]" />
 
-            <div className="relative z-10 flex h-12 min-w-0 items-center gap-1 overflow-x-auto border-b border-white/[0.06] bg-[#0c0c12]/80 backdrop-blur-xl px-4 no-scrollbar">
+            {/* Scrolls only between the rail buttons over its corners, and on phones their 44px height (ISSUE-1801). */}
+            <div className="relative z-10 flex h-12 max-sm:h-[56px] min-w-0 border-b border-white/[0.06] bg-[#0c0c12]/80 backdrop-blur-xl px-4 pl-[calc(1rem+var(--rail-trigger-left,0px))] pr-[calc(1rem+var(--rail-trigger-right,0px))]">
+            <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar">
                 {([
                     { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
                     { id: 'inventory', label: 'Catalog', icon: Package },
@@ -255,6 +257,7 @@ function MerchWorkspaceCenter({
                         <Flame size={11} /> Create Drop
                     </button>
                 </div>
+            </div>
             </div>
 
             <div className="relative z-10 flex-1 overflow-y-auto" data-testid="merch-dashboard-content">

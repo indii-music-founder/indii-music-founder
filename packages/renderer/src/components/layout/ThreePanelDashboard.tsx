@@ -69,8 +69,8 @@ export function ThreePanelDashboard({
                 rightRailLabel={`${moduleName} details`}
             >
                 <div data-testid="three-panel-center" className="flex-1 flex flex-col min-w-0 min-h-0">
-                    {/* Header */}
-                    <div data-testid={`${moduleName.toLowerCase()}-header`} className="px-4 md:px-6 min-h-12 py-1.5 border-b border-white/5 flex items-center flex-shrink-0 relative bg-[#0c0c12]/80 backdrop-blur-xl z-20">
+                    {/* Header — on phones it is tall enough for the 44px rail buttons that float over its corners (ISSUE-1801) */}
+                    <div data-testid={`${moduleName.toLowerCase()}-header`} className="px-4 md:px-6 min-h-12 max-sm:min-h-[56px] py-1.5 border-b border-white/5 flex items-center flex-shrink-0 relative bg-[#0c0c12]/80 backdrop-blur-xl z-20">
                         <div className={`absolute top-[-80px] left-[-80px] w-[300px] h-[300px] blur-[100px] pointer-events-none rounded-full ${bgBlobClass}`} />
                         <div className="relative z-10 flex flex-wrap items-center gap-x-3 gap-y-1.5 w-full min-w-0 pl-[var(--rail-trigger-left,0px)] pr-[var(--rail-trigger-right,0px)]">
                             <div className={`w-6 h-6 rounded-md flex items-center justify-center shadow-md shrink-0 ${iconBgClass} ${iconShadowClass}`}>
@@ -79,7 +79,8 @@ export function ThreePanelDashboard({
                             {/* The title always keeps its room; the subtitle only fills what is
                                 left, and actions that no longer fit move to their own line. */}
                             <div className="flex grow items-baseline gap-2.5 min-w-fit max-w-full">
-                                <h1 className="text-sm font-black text-white tracking-tight uppercase whitespace-nowrap shrink-0">{title}</h1>
+                                {/* Phones already show the department name in the top bar (ISSUE-1801). */}
+                                <h1 className="text-sm font-black text-white tracking-tight uppercase whitespace-nowrap shrink-0 max-sm:sr-only">{title}</h1>
                                 <p className="text-muted-foreground font-medium tracking-wide text-[10px] truncate hidden sm:block w-0 grow">{subtitle}</p>
                             </div>
                             {actions && (
