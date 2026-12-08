@@ -37,6 +37,7 @@ import {
     clearAccountBoundOAuthSession,
     requireAccountBoundOAuthSession,
 } from '@/services/auth/AccountBoundOAuthSession';
+import { rememberMetaOAuthReturn, type MetaOAuthReturn } from '@/services/analytics/metaOAuthReturn';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 // ── Meta/Instagram API response types ─────────────────────────────────────────
@@ -125,13 +126,10 @@ export class InstagramAnalyticsService {
     /**
      * Initiate Instagram OAuth via Facebook Login.
      * Redirects user to Facebook's OAuth dialog.
+     * Optionally request ad scopes (e.g. ads_management, ads_read) for marketing automation,
+     * and say where the callback returns to (default: Analytics).
      */
-    /**
-     * Initiate Instagram OAuth via Facebook Login.
-     * Redirects user to Facebook's OAuth dialog.
-     * Optionally request ad scopes (e.g. ads_management, ads_read) for marketing automation.
-     */
-    async initiateOAuth(options?: { extraScopes?: string[]; businessPage?: boolean }): Promise<void> {
+    async initiateOAuth(options?: { extraScopes?: readonly string[]; businessPage?: boolean; returnTo?: MetaOAuthReturn }): Promise<void> {
         const appId = import.meta.env.VITE_META_APP_ID;
         if (!appId) {
             throw new Error('Instagram connection is temporarily unavailable. Please contact support.');
@@ -141,6 +139,7 @@ export class InstagramAnalyticsService {
         if (!ownerUid) throw new Error('Sign in before connecting Instagram.');
         const { state } = beginAccountBoundOAuthSession('instagram', ownerUid);
         sessionStorage.removeItem('instagram_oauth_state');
+        rememberMetaOAuthReturn(options?.returnTo ?? null);
 
         const scopes = [
             'instagram_basic',

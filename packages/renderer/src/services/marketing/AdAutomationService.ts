@@ -35,6 +35,28 @@ export type AdInsightsResult =
     | { available: true; impressions: number; clicks: number; spend: number; ctr: number; cpc: number }
     | { available: false; errorCode: 'INSIGHTS_UNAVAILABLE'; reason: string };
 
+/**
+ * Thrown when Meta refuses to start a campaign because no ad account is
+ * connected (ISSUE-1776). Nothing was created on Meta, so the caller may say
+ * so and let the artist retry after connecting in Marketing → Ad Buying.
+ */
+export class MetaAdAccountRequiredError extends Error {
+    constructor() {
+        super('Connect a Meta ad account in Marketing → Ad Buying first. No campaign was created.');
+        this.name = 'MetaAdAccountRequiredError';
+    }
+}
+
+/** Matches the detail code `createAdCampaign` sends when no ad account is on record. */
+const META_AD_ACCOUNT_NOT_CONNECTED = 'META_AD_ACCOUNT_NOT_CONNECTED';
+
+function isAdAccountMissing(error: unknown): boolean {
+    if (typeof error !== 'object' || error === null || !('details' in error)) return false;
+    const details = (error as { details?: unknown }).details;
+    return typeof details === 'object' && details !== null
+        && (details as { code?: unknown }).code === META_AD_ACCOUNT_NOT_CONNECTED;
+}
+
 export class AdAutomationService {
     /**
      * Deploys a micro-budget campaign for a specific creative.
@@ -79,6 +101,7 @@ export class AdAutomationService {
             // is unavailable, fail honestly so the caller does not claim a campaign
             // was deployed when nothing happened.
             logger.error('[AdAutomation] createAdCampaign failed:', error);
+            if (isAdAccountMissing(error)) throw new MetaAdAccountRequiredError();
             throw new Error('Marketing backend unavailable — could not create the ad campaign.');
         }
     }

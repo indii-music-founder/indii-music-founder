@@ -373,6 +373,45 @@ describe('CreativeStudio', () => {
         expect(screen.getByRole('button', { name: 'Campaign launched' })).toBeDisabled();
     });
 
+    it('says to connect a Meta ad account and allows a retry when Meta refused before creating anything (ISSUE-1776)', async () => {
+        const currentStore = (useStore as any).getState();
+        const updatedStore = {
+            ...currentStore,
+            pendingPrompt: 'release campaign',
+            generationMode: 'image',
+            studioControls: { ...currentStore.studioControls, isPLPMode: true }
+        };
+        (useStore as unknown as import('vitest').Mock).mockImplementation((selector: any) =>
+            selector ? selector(updatedStore) : updatedStore
+        );
+        (useStore as any).getState.mockReturnValue(updatedStore);
+        mockGenerateImages.mockImplementation(async ({ prompt }: { prompt: string }) => {
+            const iteration = prompt.match(/variant iteration (\d+)/)?.[1] ?? 'unknown';
+            return [{ id: `image-${iteration}`, url: `https://cdn.example/image-${iteration}.png`, prompt }];
+        });
+        mockGenerateVideo.mockImplementation(async ({ prompt }: { prompt: string }) => (
+            [{ id: `video-job-${mockGenerateVideo.mock.calls.length}`, url: '', prompt }]
+        ));
+        mockWaitForJob.mockImplementation(async () => ({ output: { url: `https://cdn.example/video-${mockWaitForJob.mock.calls.length}.mp4` } }));
+
+        render(<CreativeStudio />);
+        await waitFor(() => expect(screen.getByText('15 completed')).toBeInTheDocument());
+
+        mockCampaignCall.mockResolvedValue({
+            dailyBudget: 20, totalDays: 3, targetAgeMin: 18, targetAgeMax: 44,
+            targetInterests: ['independent music'], headline: 'Listen now', body: 'New release available',
+        });
+        const refusal = Object.assign(new Error('Connect a Meta ad account in Marketing → Ad Buying first. No campaign was created.'), {
+            name: 'MetaAdAccountRequiredError',
+        });
+        mockDeployPlpPipeline.mockRejectedValue(refusal);
+        fireEvent.click(screen.getByRole('button', { name: 'Review and launch 15 eligible variants' }));
+
+        await waitFor(() => expect(mockToastError).toHaveBeenCalledWith(refusal.message));
+        expect(mockToastError).not.toHaveBeenCalledWith(expect.stringContaining('could not be confirmed'));
+        expect(screen.getByRole('button', { name: 'Review and launch 15 eligible variants' })).toBeEnabled();
+    });
+
     describe('ISSUE-1007: cover-art distributor compliance', () => {
         class MockImage {
             onload: (() => void) | null = null;

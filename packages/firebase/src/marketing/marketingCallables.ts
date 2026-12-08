@@ -24,6 +24,9 @@ import {
     pauseAd as executePauseAd,
 } from './facebookAdsExecutor';
 
+/** Error detail code the app reads to say that no campaign was created (ISSUE-1776). */
+const META_AD_ACCOUNT_NOT_CONNECTED = 'META_AD_ACCOUNT_NOT_CONNECTED';
+
 const DEFAULT_CALLABLE_OPTS = {
     region: 'us-central1' as const,
     memory: '512MiB' as const,
@@ -96,9 +99,11 @@ export const createAdCampaign = onCall(
             const adAccountId = await getAdAccountId(userId);
             if (!adAccountId) {
                 logger.warn('[createAdCampaign] Meta ad account is not connected for user', { userId });
+                // The code lets the app say plainly that nothing was created (ISSUE-1776).
                 throw new HttpsError(
                     'failed-precondition',
                     'Meta ad account is not connected. Connect your Facebook Page and Ad Account before launching ad campaigns.',
+                    { code: META_AD_ACCOUNT_NOT_CONNECTED },
                 );
             }
 

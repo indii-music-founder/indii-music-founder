@@ -1,216 +1,157 @@
-import React, { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, Loader2, Megaphone, Palette, RefreshCw } from 'lucide-react';
+import { useStore } from '@/core/store';
 import {
-    Megaphone, DollarSign, Users, MapPin, Play, Pause,
-    TrendingUp, Target, Plus, Tag, AlertCircle
-} from 'lucide-react';
+    connectMetaAdAccount,
+    getMetaAdAccountStatus,
+    type MetaAdAccountStatus,
+} from '@/services/marketing/MetaAdConnectionService';
 
-interface Campaign {
-    id: string;
-    platform: 'Meta' | 'TikTok Ads';
-    budget: number;
-    genre: string;
-    ageRange: string;
-    location: string;
-    status: 'running' | 'paused';
-    reach: number;
-    spend: number;
-}
+type PanelStatus = { kind: 'loading' } | MetaAdAccountStatus;
 
-const BUDGET_PRESETS = [5, 10, 25, 50];
-
-// No hardcoded campaigns — data comes from user interaction or ad platform API.
-
-const GENRES = ['Hip-Hop', 'R&B', 'Pop', 'Electronic', 'Alternative', 'Afrobeats', 'Latin', 'Rock'];
-const AGE_RANGES = ['13-17', '18-24', '25-34', '35-44', '45-54', '55+'];
-const LOCATIONS = ['United States', 'United Kingdom', 'Canada', 'Australia', 'Global', 'Europe'];
-
+/**
+ * Marketing → Ad Buying (ISSUE-1776): connects the artist's Meta ad account
+ * and shows what the server has on record. Campaigns are launched from
+ * Creative Studio's PLP review, which uses this ad account.
+ */
 export default function AdBuyingPanel() {
-    const [platform, setPlatform] = useState<'Meta' | 'TikTok Ads'>('Meta');
-    const [budget, setBudget] = useState(10);
-    const [genre, setGenre] = useState('Hip-Hop');
-    const [ageRange, setAgeRange] = useState('18-24');
-    const [location, setLocation] = useState('United States');
-    const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+    const setModule = useStore(s => s.setModule);
+    const [status, setStatus] = useState<PanelStatus>({ kind: 'loading' });
+    const [connecting, setConnecting] = useState(false);
+    const [connectError, setConnectError] = useState<string | null>(null);
 
-    const toggleCampaign = (id: string) => {
-        setCampaigns(prev =>
-            prev.map(c =>
-                c.id === id
-                    ? { ...c, status: c.status === 'running' ? 'paused' : 'running' }
-                    : c
-            )
-        );
+    const refresh = useCallback(async () => {
+        setStatus({ kind: 'loading' });
+        setStatus(await getMetaAdAccountStatus());
+    }, []);
+
+    useEffect(() => {
+        let active = true;
+        void getMetaAdAccountStatus().then(next => {
+            if (active) setStatus(next);
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    const connect = async () => {
+        if (connecting) return;
+        setConnecting(true);
+        setConnectError(null);
+        try {
+            // Leaves the app for Meta; the callback brings the artist back here.
+            await connectMetaAdAccount();
+        } catch (error: unknown) {
+            setConnectError(error instanceof Error ? error.message : 'Could not open Meta. Try again.');
+            setConnecting(false);
+        }
     };
 
+    const connectButton = (label: string) => (
+        <button
+            type="button"
+            onClick={() => void connect()}
+            disabled={connecting}
+            className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-dept-marketing text-white font-semibold text-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+        >
+            {connecting ? <Loader2 size={14} className="animate-spin" /> : <Megaphone size={14} />}
+            {connecting ? 'Opening Meta…' : label}
+        </button>
+    );
+
     return (
-        <div className="flex flex-col gap-6 p-6 max-w-2xl">
-            {/* Header */}
+        <div className="flex flex-col gap-5 p-6 max-w-2xl">
             <div>
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                     <Megaphone size={18} className="text-dept-marketing" />
-                    Ad Buying Automation
+                    Ad Buying
                 </h2>
-                <p className="text-xs text-gray-500 mt-1">Deploy micro-budget campaigns on Meta & TikTok.</p>
+                <p className="text-xs text-gray-500 mt-1">Connect your Meta ad account to run Instagram and Facebook campaigns.</p>
             </div>
 
-            {/* Platform Toggle */}
-            <div className="flex gap-2">
-                {(['Meta', 'TikTok Ads'] as const).map(p => (
-                    <button
-                        key={p}
-                        onClick={() => setPlatform(p)}
-                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                            platform === p
-                                ? 'bg-dept-marketing text-white shadow-lg shadow-dept-marketing/20'
-                                : 'bg-white/5 text-gray-400 hover:bg-white/10'
-                        }`}
-                    >
-                        {p}
-                    </button>
-                ))}
-            </div>
-
-            {/* Budget Presets */}
-            <div>
-                <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
-                    <DollarSign size={12} />
-                    Daily Budget
-                </label>
-                <div className="flex gap-2 flex-wrap">
-                    {BUDGET_PRESETS.map(b => (
-                        <button
-                            key={b}
-                            onClick={() => setBudget(b)}
-                            className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${
-                                budget === b
-                                    ? 'bg-dept-marketing/20 border border-dept-marketing text-dept-marketing'
-                                    : 'bg-white/5 border border-white/10 text-gray-300 hover:border-white/20'
-                            }`}
-                        >
-                            ${b}/day
-                        </button>
-                    ))}
-                    <input
-                        type="number"
-                        value={budget}
-                        onChange={e => setBudget(Number(e.target.value))}
-                        className="w-24 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white focus:border-dept-marketing/50 outline-none"
-                        placeholder="Custom"
-                        min={1}
-                    />
-                </div>
-            </div>
-
-            {/* Targeting */}
-            <div className="grid grid-cols-3 gap-3">
-                <div>
-                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1 mb-1.5">
-                        <Tag size={10} /> Genre
-                    </label>
-                    <select
-                        value={genre}
-                        onChange={e => setGenre(e.target.value)}
-                        className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-dept-marketing/50 appearance-none cursor-pointer"
-                    >
-                        {GENRES.map(g => <option key={g} value={g} className="bg-[#111]">{g}</option>)}
-                    </select>
-                </div>
-                <div>
-                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1 mb-1.5">
-                        <Users size={10} /> Age Range
-                    </label>
-                    <select
-                        value={ageRange}
-                        onChange={e => setAgeRange(e.target.value)}
-                        className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-dept-marketing/50 appearance-none cursor-pointer"
-                    >
-                        {AGE_RANGES.map(a => <option key={a} value={a} className="bg-[#111]">{a}</option>)}
-                    </select>
-                </div>
-                <div>
-                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1 mb-1.5">
-                        <MapPin size={10} /> Location
-                    </label>
-                    <select
-                        value={location}
-                        onChange={e => setLocation(e.target.value)}
-                        className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-dept-marketing/50 appearance-none cursor-pointer"
-                    >
-                        {LOCATIONS.map(l => <option key={l} value={l} className="bg-[#111]">{l}</option>)}
-                    </select>
-                </div>
-            </div>
-
-            {/* Ad Platform Status */}
-            <div className="p-4 rounded-xl bg-dept-marketing/5 border border-dept-marketing/20 flex items-start gap-3">
-                <AlertCircle size={16} className="text-dept-marketing mt-0.5 flex-shrink-0" />
-                <div>
-                    <p className="text-sm font-semibold text-white">{platform} Integration In Development</p>
-                    <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">
-                        Direct campaign deployment requires connecting an authorized {platform === 'Meta' ? 'Meta Ads' : 'TikTok Ads'} manager account via OAuth. Real ad spend and audience targeting cannot be executed until account authorization is completed.
-                    </p>
-                </div>
-            </div>
-
-            {/* Connect / Deploy Button */}
-            <button
-                disabled
-                className="flex items-center justify-center gap-2 py-3 rounded-xl bg-white/5 border border-white/10 text-gray-500 font-semibold text-sm cursor-not-allowed select-none transition-all"
+            <section
+                aria-label="Meta ad account"
+                aria-busy={status.kind === 'loading'}
+                className="p-4 rounded-xl bg-white/[0.03] border border-white/10 flex flex-col gap-3"
             >
-                <Plus size={16} />
-                Connect {platform} Account (Coming Soon)
-            </button>
+                {status.kind === 'loading' && (
+                    <p className="text-sm text-gray-400 flex items-center gap-2">
+                        <Loader2 size={14} className="animate-spin" /> Checking your Meta connection…
+                    </p>
+                )}
 
-            {/* Running Campaigns */}
-            <div>
-                <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-                    <Target size={11} /> Running Campaigns
-                </h3>
-                <div className="space-y-2">
-                    {campaigns.map(c => (
-                        <div
-                            key={c.id}
-                            className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/5 hover:border-white/10 transition-all"
+                {status.kind === 'signed_out' && (
+                    <p className="text-sm text-gray-400">Sign in to connect a Meta ad account.</p>
+                )}
+
+                {status.kind === 'connected' && (
+                    <>
+                        <p className="text-sm font-semibold text-white flex items-center gap-2">
+                            <CheckCircle2 size={15} className="text-green-400" /> Meta ad account connected
+                        </p>
+                        <p className="text-xs text-gray-400">
+                            Ad account <span className="font-mono text-gray-200">{status.adAccountId}</span>
+                            {status.instagramUsername ? <> · Instagram @{status.instagramUsername}</> : null}
+                        </p>
+                        <p className="text-xs text-gray-500 leading-relaxed">
+                            Campaigns you launch from Creative Studio run on this ad account. Meta bills that account, not indii.
+                        </p>
+                    </>
+                )}
+
+                {(status.kind === 'not_connected' || status.kind === 'expired' || status.kind === 'no_ad_account') && (
+                    <>
+                        <p className="text-sm font-semibold text-white flex items-center gap-2">
+                            <AlertCircle size={15} className="text-dept-marketing" />
+                            {status.kind === 'expired'
+                                ? 'Your Meta connection expired'
+                                : status.kind === 'no_ad_account'
+                                    ? 'No ad account on your Meta connection'
+                                    : 'No Meta ad account connected'}
+                        </p>
+                        <p className="text-xs text-gray-400 leading-relaxed">
+                            {status.kind === 'no_ad_account'
+                                ? 'Your Instagram is connected, but Meta has not shared an ad account. Reconnect and allow ad access when Meta asks. If you have no ad account yet, create one in Meta Ads Manager first.'
+                                : 'Meta will ask you to choose your Facebook Page and allow ad access. indii uses the first ad account Meta shares. Nothing is spent until you launch a campaign.'}
+                        </p>
+                        {connectButton(status.kind === 'not_connected' ? 'Connect Meta ad account' : 'Reconnect Meta')}
+                    </>
+                )}
+
+                {status.kind === 'unavailable' && (
+                    <>
+                        <p className="text-sm text-gray-300 flex items-center gap-2">
+                            <AlertCircle size={15} className="text-red-400" /> Your Meta connection could not be checked just now.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => void refresh()}
+                            className="self-start flex items-center gap-2 py-2 px-3 rounded-lg border border-white/15 text-sm text-gray-200 hover:bg-white/10"
                         >
-                            <div className={`w-2 h-2 rounded-full flex-shrink-0 ${c.status === 'running' ? 'bg-green-400 animate-pulse' : 'bg-gray-600'}`} />
-                            <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-xs font-semibold text-white">{c.platform}</span>
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-gray-400">{c.genre}</span>
-                                    <span className="text-[10px] text-gray-500 font-mono">{c.id}</span>
-                                </div>
-                                <div className="flex items-center gap-3 mt-0.5">
-                                    <span className="text-[10px] text-gray-500 flex items-center gap-1">
-                                        <DollarSign size={9} />${c.budget}/day
-                                    </span>
-                                    <span className="text-[10px] text-gray-500 flex items-center gap-1">
-                                        <TrendingUp size={9} />{c.reach.toLocaleString('en-US')} est. reach
-                                    </span>
-                                    <span className="text-[10px] text-gray-500">Spent: ${c.spend.toFixed(2)}</span>
-                                </div>
-                            </div>
-                            <button
-                                onClick={() => toggleCampaign(c.id)}
-                                className={`p-1.5 rounded-lg transition-all ${
-                                    c.status === 'running'
-                                        ? 'bg-orange-500/10 text-orange-400 hover:bg-orange-500/20'
-                                        : 'bg-green-500/10 text-green-400 hover:bg-green-500/20'
-                                }`}
-                                title={c.status === 'running' ? 'Pause' : 'Resume'}
-                            >
-                                {c.status === 'running' ? <Pause size={13} /> : <Play size={13} />}
-                            </button>
-                        </div>
-                    ))}
-                    {campaigns.length === 0 && (
-                        <div className="py-8 text-center bg-white/[0.02] border border-white/5 rounded-xl">
-                            <Target size={28} className="mx-auto text-gray-700 mb-3" />
-                            <p className="text-sm text-gray-500">No campaigns running yet.</p>
-                            <p className="text-xs text-gray-600 mt-1">Configure your targeting above and deploy your first campaign.</p>
-                        </div>
-                    )}
-                </div>
-            </div>
+                            <RefreshCw size={13} /> Check again
+                        </button>
+                    </>
+                )}
+
+                {connectError && <p role="alert" className="text-xs text-red-400">{connectError}</p>}
+            </section>
+
+            <section aria-label="Launch a campaign" className="p-4 rounded-xl bg-white/[0.02] border border-white/5 flex flex-col gap-2">
+                <p className="text-sm font-semibold text-white">Launch a campaign</p>
+                <p className="text-xs text-gray-400 leading-relaxed">
+                    Make your ad variants in Creative Studio, then choose budget and audience in the campaign review there.
+                </p>
+                <button
+                    type="button"
+                    onClick={() => void setModule('creative')}
+                    className="self-start flex items-center gap-2 py-2 px-3 rounded-lg border border-white/15 text-sm text-gray-200 hover:bg-white/10"
+                >
+                    <Palette size={13} /> Open Creative Studio
+                </button>
+            </section>
+
+            <p className="text-xs text-gray-500">TikTok ad accounts cannot be connected yet.</p>
         </div>
     );
 }

@@ -5,6 +5,11 @@ import {
     instagramAnalyticsService,
     type InstagramPageChoice,
 } from '@/services/analytics/InstagramAnalyticsService';
+import {
+    META_AD_SCOPES,
+    metaOAuthReturnPath,
+    readMetaOAuthReturn,
+} from '@/services/analytics/metaOAuthReturn';
 
 type CallbackState =
     | { phase: 'connecting' }
@@ -21,6 +26,10 @@ export function InstagramOAuthCallback() {
     const [selectedPageId, setSelectedPageId] = useState('');
     const [retrying, setRetrying] = useState(false);
     const [finalizing, setFinalizing] = useState(false);
+    // A connection started from Marketing → Ad Buying returns there (ISSUE-1776).
+    const [returnTo] = useState(readMetaOAuthReturn);
+    const returnPath = metaOAuthReturnPath(returnTo);
+    const returnLabel = returnTo === 'ad-buying' ? 'Marketing' : 'Analytics';
 
     const code = params.get('code');
     const oauthState = params.get('state');
@@ -41,13 +50,13 @@ export function InstagramOAuthCallback() {
         let timedOut = false;
         const timeout = window.setTimeout(() => {
             timedOut = true;
-            setState({ phase: 'error', message: 'Instagram is taking too long to respond. Check Analytics to see whether the account connected; if it did not, start a new connection there.' });
+            setState({ phase: 'error', message: `Instagram is taking too long to respond. Check ${returnLabel} to see whether the account connected; if it did not, start a new connection there.` });
         }, CONNECTION_TIMEOUT_MS);
         void instagramAnalyticsService.beginCallback(code, oauthState)
             .then(result => {
                 if (!active || timedOut) return;
                 if (result.kind === 'connected') {
-                    navigate('/analytics', { replace: true });
+                    navigate(returnPath, { replace: true });
                     return;
                 }
                 setSelectedPageId(result.pages[0]?.facebookPageId ?? '');
@@ -68,13 +77,16 @@ export function InstagramOAuthCallback() {
             active = false;
             window.clearTimeout(timeout);
         };
-    }, [code, navigate, oauthState, providerError]);
+    }, [code, navigate, oauthState, providerError, returnLabel, returnPath]);
 
     async function retryWithBusinessAccess() {
         if (retrying) return;
         setRetrying(true);
         try {
-            await instagramAnalyticsService.initiateOAuth({ businessPage: true });
+            // Keep the ad permissions and the way back when the first try came from Ad Buying.
+            await instagramAnalyticsService.initiateOAuth(returnTo === 'ad-buying'
+                ? { businessPage: true, extraScopes: META_AD_SCOPES, returnTo }
+                : { businessPage: true });
         } catch (error) {
             setState({
                 phase: 'error',
@@ -90,7 +102,7 @@ export function InstagramOAuthCallback() {
         setFinalizing(true);
         try {
             await instagramAnalyticsService.finalizePageSelection(state.intentId, selectedPageId);
-            navigate('/analytics', { replace: true });
+            navigate(returnPath, { replace: true });
         } catch (error) {
             setState({ phase: 'error', message: error instanceof Error ? error.message : 'Instagram Page selection failed. Reconnect and try again.' });
         } finally {
@@ -114,7 +126,7 @@ export function InstagramOAuthCallback() {
                                 </button>
                             </div>
                         )}
-                        <button type="button" onClick={() => navigate('/analytics', { replace: true })} className="mt-5 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">Return to Analytics</button>
+                        <button type="button" onClick={() => navigate(returnPath, { replace: true })} className="mt-5 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">Return to {returnLabel}</button>
                     </>
                 )}
                 {state.phase === 'select_page' && (

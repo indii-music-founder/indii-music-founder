@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { httpsCallable } from 'firebase/functions';
-import { AdAutomationService } from '@/services/marketing/AdAutomationService';
+import { AdAutomationService, MetaAdAccountRequiredError } from '@/services/marketing/AdAutomationService';
 
 vi.mock('@/services/firebase', () => ({
     functionsWest1: {},
@@ -55,5 +55,36 @@ describe('AdAutomationService.getAdInsights (ISSUE-845)', () => {
         // The old behavior returned these as real-looking zeros — confirm they're gone.
         expect(result).not.toHaveProperty('impressions');
         expect(result).not.toHaveProperty('spend');
+    });
+});
+
+describe('AdAutomationService launch without a Meta ad account (ISSUE-1776)', () => {
+    const creative = { creativeId: 'c1', postId: 'p1', headline: 'h', body: 'b', callToAction: 'LEARN_MORE' as const };
+    const config = { platform: 'meta' as const, dailyBudget: 10, totalDays: 3 };
+
+    beforeEach(() => vi.clearAllMocks());
+
+    it('says to connect an ad account and that nothing was created, and stops before the ad set', async () => {
+        const call = vi.fn().mockRejectedValue(Object.assign(new Error('Meta ad account is not connected.'), {
+            code: 'functions/failed-precondition',
+            details: { code: 'META_AD_ACCOUNT_NOT_CONNECTED' },
+        }));
+        vi.mocked(httpsCallable).mockReturnValue(call as unknown as ReturnType<typeof httpsCallable>);
+
+        const launch = new AdAutomationService().deployPLPPipeline([creative], config);
+        await expect(launch).rejects.toBeInstanceOf(MetaAdAccountRequiredError);
+        await expect(launch).rejects.toThrow('No campaign was created');
+        expect(call).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the cautious message for any other refusal, which may follow partial work', async () => {
+        const call = vi.fn().mockRejectedValue(Object.assign(new Error('Meta rejected the campaign'), {
+            code: 'functions/failed-precondition',
+        }));
+        vi.mocked(httpsCallable).mockReturnValue(call as unknown as ReturnType<typeof httpsCallable>);
+
+        const launch = new AdAutomationService().deployPLPPipeline([creative], config);
+        await expect(launch).rejects.not.toBeInstanceOf(MetaAdAccountRequiredError);
+        await expect(launch).rejects.toThrow('could not create the ad campaign');
     });
 });

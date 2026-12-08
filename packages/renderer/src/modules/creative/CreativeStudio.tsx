@@ -273,6 +273,12 @@ export default function CreativeStudio({ initialMode, embedded = false }: { init
             toast.success('Campaign deployed to Marketing Protocol.');
         } catch (error: unknown) {
             logger.error('[PLP] Failed to deploy marketing pipeline', error);
+            if (error instanceof Error && error.name === 'MetaAdAccountRequiredError') {
+                // Meta refused before anything was created, so a retry after connecting is safe.
+                mutatePlpBatch(current => setPlpLaunchStatus(current, 'idle'));
+                toast.error(error.message);
+                return;
+            }
             // A sequential provider deployment can fail after creating a campaign,
             // ad set, or some ads. Fail closed instead of offering a blind retry
             // that could create a second paid campaign.
