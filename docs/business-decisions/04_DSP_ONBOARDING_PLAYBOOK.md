@@ -43,21 +43,12 @@ Phase C (12-24 months): Full distribution license
 | 1 | **Create a DistroKid account** at [distrokid.com](https://distrokid.com) | 5 min | `[ ]` |
 | 2 | **Upgrade to a Team/Label plan** — needed for API access and multi-artist distribution | 5 min | `[ ]` |
 | 3 | **Request API access** — email `api@distrokid.com` with: "I'm building a distribution platform (indii) and would like API access for automated uploads." Include your label plan account email. | 10 min | `[ ]` |
-| 4 | **If API access is denied:** Use SFTP upload as fallback. DistroKid provides SFTP credentials for bulk uploads on Label plans. | — | `[ ]` |
-| 5 | **Configure credentials:** Add to Cloud Functions environment: | 5 min | `[ ]` |
-
-```bash
-firebase functions:config:set \
-  distrokid.api_key="YOUR_API_KEY" \
-  distrokid.sftp_host="sftp.distrokid.com" \
-  distrokid.sftp_user="YOUR_USIngestionNotificationAME" \
-  distrokid.sftp_pass="YOUR_PASSWORD"
-```
+| 4 | **If API access is denied:** releases stay a manual upload. DistroKid publishes no SFTP or delivery API for artists or labels; its only API is a private partner integration (ISSUE-1772). | — | `[ ]` |
+| 5 | **If DistroKid grants partner access:** record what it issued (API or SFTP, host, credentials format) in the ledger before any code is written against it. | 5 min | `[ ]` |
 
 **Code locations already built:**
-- `src/services/distribution/adapters/DistroKidAdapter.ts` — API adapter
-- `execution/distribution/sftp_uploader.py` — SFTP upload script
-- `src/modules/distribution/components/TransferPanel.tsx` — UI for managing transfers
+- `packages/renderer/src/services/distribution/adapters/DistroKidAdapter.ts` — checks a release against DistroKid's requirements and builds the DDEX message; the artist uploads it in DistroKid
+- `packages/renderer/src/services/distribution/adapters/PartnerDdexAdapter.ts` — the shared delivery logic (SFTP only for distributor-issued access)
 
 ---
 
@@ -67,7 +58,7 @@ firebase functions:config:set \
 |------|--------|------|--------|
 | 1 | **Create a TuneCore account** at [tunecore.com](https://tunecore.com) | 5 min | `[ ]` |
 | 2 | **Apply for Partner/Label program** — email `partners@tunecore.com` or apply through their website | 10 min | `[ ]` |
-| 3 | **Request API documentation** — TuneCore provides API access to approved partners | 10 min | `[ ]` |
+| 3 | **Ask whether TuneCore offers partner delivery today** — its old partner API was retired and no delivery API is published (ISSUE-1772); until it says yes, releases stay a manual upload | 10 min | `[ ]` |
 | 4 | **Note:** TuneCore **rejects 100% AI-generated tracks**. Your AI disclosure flow must respect this. | — | N/A |
 
 ---

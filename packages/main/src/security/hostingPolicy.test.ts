@@ -67,12 +67,17 @@ describe('Studio Firebase Hosting policy', () => {
             'https://youtubeanalytics.googleapis.com',
             'https://gmail.googleapis.com',
             'https://graph.microsoft.com',
-            'https://api.believemusic.com',
-            'https://api.onerpm.com',
-            'https://api.tunecore.com',
-            'https://api.unitedmasters.com',
         ]) {
             expect(csp).toContain(origin);
+        }
+    });
+
+    it('allows no distributor API host that does not exist (ISSUE-1772)', () => {
+        for (const rule of target('app').headers) {
+            const csp = rule.headers.find(entry => entry.key === 'Content-Security-Policy')?.value ?? '';
+            for (const host of ['api.believemusic.com', 'api.onerpm.com', 'api.tunecore.com', 'api.unitedmasters.com']) {
+                expect(csp).not.toContain(host);
+            }
         }
     });
 
