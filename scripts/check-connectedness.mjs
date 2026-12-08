@@ -32,6 +32,7 @@ export const ALLOWLIST_REL_PATH = 'scripts/connectedness.allowlist.json';
 export const CATEGORIES = [
     'unreachableRenderer',
     'unreachableFunctions',
+    'undeployedTriggers',
     'eventTypesWithoutProducer',
     'uncalledJudgments',
 ];
@@ -286,6 +287,17 @@ export function findUnreachable(sources, entries, aliases = []) {
         .sort();
 }
 
+const TRIGGER_DECLARATION = /\b(?:onCall|onRequest|onSchedule|onTaskDispatched|onMessagePublished|onCustomEventPublished|onDocument(?:Created|Updated|Deleted|Written)(?:WithAuthContext)?|onObject(?:Finalized|Deleted|Archived|MetadataUpdated)|before(?:User(?:Created|SignedIn)|Create|SignIn))\s*\(/;
+
+/**
+ * Unreachable Cloud Functions files that declare a trigger (ISSUE-1826). Such
+ * a function is in source but never deployed, so a caller of it fails in
+ * production. Each one must be exported from the deployed index or deleted.
+ */
+export function findUndeployedTriggers(sources, unreachable) {
+    return unreachable.filter((file) => TRIGGER_DECLARATION.test(codeOnly(sources.get(file) ?? ''))).sort();
+}
+
 /** Entry scripts named by the renderer's HTML shell, as repo-relative paths. */
 export function parseHtmlEntries(html, htmlRelPath) {
     const dir = posix.dirname(htmlRelPath);
@@ -436,9 +448,12 @@ export function collectFindings(cwd = process.cwd().split('\\').join('/')) {
     const producers = new Map([...renderer, ...functions]);
     const callers = new Map([...producers, ...readSources('packages/landing/src', cwd)]);
 
+    const unreachableFunctions = findUnreachable(functions, [FUNCTIONS_ENTRY]);
+
     return {
         unreachableRenderer: findUnreachable(renderer, rendererEntries, [['@', RENDERER_ROOT]]),
-        unreachableFunctions: findUnreachable(functions, [FUNCTIONS_ENTRY]),
+        unreachableFunctions,
+        undeployedTriggers: findUndeployedTriggers(functions, unreachableFunctions),
         eventTypesWithoutProducer: findEventTypesWithoutProducer(parseEventTypes(read(EVENT_SCHEMA)), producers),
         uncalledJudgments: findUncalledJudgments(callers),
     };
@@ -447,6 +462,7 @@ export function collectFindings(cwd = process.cwd().split('\\').join('/')) {
 const CATEGORY_LABEL = {
     unreachableRenderer: 'renderer files no entry point reaches',
     unreachableFunctions: 'Cloud Functions files the deployed index never imports',
+    undeployedTriggers: 'Cloud Functions declared in source and never deployed',
     eventTypesWithoutProducer: 'domain event types nothing records',
     uncalledJudgments: 'trained judgments nothing calls',
 };

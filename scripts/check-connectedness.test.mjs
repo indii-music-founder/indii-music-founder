@@ -9,6 +9,7 @@ import {
     evaluateConnectedness,
     findEventTypesWithoutProducer,
     findUncalledJudgments,
+    findUndeployedTriggers,
     findUnreachable,
     globPatterns,
     globToRegExp,
@@ -294,4 +295,17 @@ test('a missing allowlist category is treated as empty', () => {
     assert.equal(result.ok, false);
     assert.deepEqual(result.added.unreachableRenderer, ['a.ts']);
     assert.deepEqual(result.added.unreachableFunctions, []);
+});
+
+test('a trigger in a Cloud Functions file the deployed index never imports is reported (ISSUE-1826)', () => {
+    const F = 'packages/firebase/src';
+    const sources = new Map([
+        [`${F}/index.ts`, "export { live } from './live';"],
+        [`${F}/live.ts`, "import { onCall } from 'firebase-functions/v2/https'; export const live = onCall({}, async () => 1);"],
+        [`${F}/orphanCallable.ts`, "export const orphan = onCall({ memory: '512MiB' }, async () => 1);"],
+        [`${F}/orphanTrigger.ts`, "export const t = onDocumentWritten('a/{b}', async () => undefined);"],
+        [`${F}/orphanHelper.ts`, "// mentions onCall( in a comment\nexport const helper = 'onRequest(';"],
+    ]);
+    const unreachable = findUnreachable(sources, [`${F}/index.ts`]);
+    assert.deepEqual(findUndeployedTriggers(sources, unreachable), [`${F}/orphanCallable.ts`, `${F}/orphanTrigger.ts`]);
 });
