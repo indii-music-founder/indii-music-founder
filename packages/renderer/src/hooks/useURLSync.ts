@@ -115,11 +115,14 @@ function buildUrl(pathname: string, search: string, tab: string | null, preserve
 }
 
 export function useURLSync(options: URLSyncOptions = {}) {
-    const { currentModule, setModule, authLoading } = useStore(
+    const { currentModule, setModule, authLoading, lastModuleSwitch } = useStore(
         useShallow(state => ({
             currentModule: state.currentModule,
             setModule: state.setModule,
             authLoading: state.authLoading,
+            // Stamped by every setModule call, including one for the module already
+            // open, so a sidebar click can leave the not-found screen (ISSUE-1806).
+            lastModuleSwitch: (state as { _lastModuleSwitch?: number })._lastModuleSwitch,
         }))
     );
     const navigate = useNavigate();
@@ -138,8 +141,9 @@ export function useURLSync(options: URLSyncOptions = {}) {
     const hasInitializedFromURL = useRef(false);
     const pendingPathModule = useRef<string | null>(null);
     const pendingPathTab = useRef<string | undefined>(undefined);
-    // The module the store held when an unknown address was opened (ISSUE-1806).
-    const unknownPathHeldModule = useRef<string | null>(null);
+    // What the store held when an unknown address was opened (ISSUE-1806): the
+    // address stays until the user navigates, i.e. either value changes.
+    const unknownPathHeld = useRef<{ module: string; switchAt: number | undefined } | null>(null);
 
     // 1. URL -> Store (Deep Link / Back Button)
     // GUARD: Do not sync URL -> store until auth has fully resolved.
@@ -157,7 +161,9 @@ export function useURLSync(options: URLSyncOptions = {}) {
         }
         const rawSegment = pathSegments[0] || 'dashboard';
         const targetModule = resolvePathModule(rawSegment);
-        unknownPathHeldModule.current = isUnknownStudioPath(location.pathname) ? currentModule : null;
+        unknownPathHeld.current = isUnknownStudioPath(location.pathname)
+            ? { module: currentModule, switchAt: lastModuleSwitch }
+            : null;
         const aliasTab = rawSegment === 'audio-analyzer' ? 'qc' : rawSegment === 'format-foundry' ? 'forensics' : undefined;
         // ISSUE-1439: an explicit `?tab=` always wins over the legacy alias tab.
         const urlTab = new URLSearchParams(location.search).get('tab') || undefined;
@@ -239,8 +245,12 @@ export function useURLSync(options: URLSyncOptions = {}) {
         // An unknown address stays in the bar (AppShell shows not-found) until the
         // user picks a different module than the one the store already held.
         if (isUnknownStudioPath(location.pathname)) {
-            if (unknownPathHeldModule.current === currentModule) return;
-            unknownPathHeldModule.current = null;
+            const held = unknownPathHeld.current;
+            if (held && held.module === currentModule && held.switchAt === lastModuleSwitch) return;
+            unknownPathHeld.current = null;
+            // The user picked a module (possibly the one already open): show it.
+            navigate(currentModule === 'dashboard' ? '/' : `/${currentModule}`);
+            return;
         }
 
         // URL -> Store owns valid deep links and Back/Forward navigation. Do
@@ -311,5 +321,5 @@ export function useURLSync(options: URLSyncOptions = {}) {
             navigate(buildUrl(location.pathname, location.search, null), { replace: true });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentModule, activeTab, navigate, authLoading, options.disabled]);
+    }, [currentModule, activeTab, lastModuleSwitch, navigate, authLoading, options.disabled]);
 }

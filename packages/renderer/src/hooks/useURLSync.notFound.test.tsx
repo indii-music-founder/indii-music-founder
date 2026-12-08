@@ -82,6 +82,16 @@ describe('ISSUE-1806: unknown and alias addresses', () => {
         expect(screen.getByTestId('address')).toHaveTextContent('/legal');
     });
 
+    it('leaves the unknown address when the user picks the module that is already open', () => {
+        setState({ _lastModuleSwitch: 1 } as Partial<State>);
+        renderAt('/zzz-not-a-module');
+
+        // Sidebar click on Finance while Finance is the held module: setModule stamps a new switch time.
+        act(() => setState({ _lastModuleSwitch: 2 } as Partial<State>));
+
+        expect(screen.getByTestId('address')).toHaveTextContent('/finance');
+    });
+
     it('replaces an old alias address with the current one, keeping its tab', () => {
         setState({ financeTab: 'forensics' });
 
