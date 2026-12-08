@@ -1,0 +1,66 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M99SN7VENW7SRFMBHRKVNDMJ",
+  "strategy": "manual-commit",
+  "branch": "claude/distributor-honesty-1772",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/business-decisions/04_DSP_ONBOARDING_PLAYBOOK.md",
+    "docs/plans/connect-and-grow-plan-2026-12-03.md",
+    "firebase.json",
+    "packages/firebase/src/distribution/pollDeliveryStatus.test.ts",
+    "packages/firebase/src/distribution/pollDeliveryStatus.ts",
+    "packages/main/src/security/csp.ts",
+    "packages/main/src/security/hostingPolicy.test.ts",
+    "packages/renderer/src/modules/distribution/components/DistributorCredentialsPanel.tsx",
+    "packages/renderer/src/modules/distribution/components/TransferPanel.tsx",
+    "packages/renderer/src/services/distribution/adapters/CDBabyAdapter.ts",
+    "packages/renderer/src/services/distribution/adapters/DistroKidAdapter.ts",
+    "packages/renderer/src/services/distribution/adapters/PartnerDdexAdapter.test.ts",
+    "packages/renderer/src/services/distribution/adapters/PartnerDdexAdapter.ts",
+    "packages/renderer/src/services/distribution/adapters/SymphonicAdapter.ts",
+    "packages/renderer/src/services/distribution/adapters/TuneCoreAdapter.test.ts",
+    "packages/renderer/src/services/distribution/adapters/TuneCoreAdapter.ts",
+    "packages/renderer/src/services/distribution/proprietary-ingestion/DSRService.test.ts",
+    "packages/renderer/src/services/distribution/proprietary-ingestion/DSRService_Fee.test.ts",
+    "packages/renderer/src/services/distribution/proprietary-ingestion/EarningsReportService.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 146,
+    "cache_creation_tokens": 105603,
+    "cache_read_tokens": 16923858,
+    "output_tokens": 42789,
+    "api_call_count": 73,
+    "subagent_tokens": {
+      "input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "output_tokens": 0,
+      "api_call_count": 0
+    }
+  },
+  "redaction": {
+    "replacements": 400,
+    "layers": {
+      "betterleaks": 7,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 0,
+      "entropy": 356,
+      "key_context": 31,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
