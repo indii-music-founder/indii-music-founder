@@ -5619,7 +5619,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1826: Server code that is never deployed
 
-- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/retire-undeployed-callable-1826`: the callable is retired and a check keeps any trigger from sitting undeployed; the stale second index still awaits the owner)
+- **Status:** 🟡 PARTIAL (2026-12-07: the callable is retired (pull request 1157, merged as `49f9bb3a54`) and the 14 unreachable server files are deleted on branch `claude/delete-unreachable-functions-1826`; closes when that merge's CI run is recorded here)
 - **Severity:** 🟢 LOW
 - **Module:** `packages/firebase/src/functions/social-connections.ts`, `packages/firebase/src/functions/index.ts`
 - **Evidence:** `getSocialConnectionStatus` is exported only from `functions/index.ts`, which the deployed entry `src/index.ts` does not import. 14 server files are unreachable from the deployed entry.
@@ -5628,7 +5628,9 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Acceptance:** Every callable in source is either deployed or gone.
 - **Change (2026-12-07):** retired, not deployed. Nothing in the app calls it, and it would have misled: it reported a platform "connected" whenever a `platformStats` cache document existed, even after the token was revoked. The real check, `analyticsGetConnectionStatus`, reads the token record and is deployed and used. `functions/social-connections.ts` is deleted, with its export and its case in `socialStreamingAdmission.test.ts`. `scripts/check-connectedness.mjs` gains the category `undeployedTriggers`: any file the deployed entry never imports that declares a Cloud Functions trigger (`onCall`, `onRequest`, `onSchedule`, Firestore, Storage, Pub/Sub, task, event and auth triggers) fails `npm run check:connected`, with an empty allowlist.
 - **Evidence (2026-12-07):** the new check reported `functions/social-connections.ts` before the deletion and is clean after; `check-connectedness.test.mjs` 26/26 (one new case: a callable and a Firestore trigger in orphan files are reported, a helper that only names `onCall(` in a comment or string is not); `socialStreamingAdmission.test.ts` 24/24; typecheck clean. None of the other 13 unreachable server files declares a trigger.
-- **Remaining:** the owner's call on deleting the stale `functions/index.ts` and the other 13 unreachable files listed under `unreachableFunctions` in `scripts/connectedness.allowlist.json`.
+- **Change, part 2 (2026-12-07, owner: "Yes, delete them"):** the 14 server files the deployed entry never imported are deleted: the stale `functions/index.ts`, the `encounters` and `ingestion` barrels (their modules are exported from `src/index.ts` directly), `functions/openapi.ts`, `functions/knowledge/evaluation/TypeSafeEvidenceProvider.ts`, `lib/PersonaCacheManager.ts`, `lib/aiProviderTelemetry.ts`, `middleware/gdf.ts`, `observability/GcpErrorReporter.ts`, `observability/logger.ts`, `orchestration/circuit-breaker.ts`, `orchestration/fsm/machine.ts`, `shared/sonic_profile.ts` and `test-express.ts`. Also removed: `observability/__tests__/GcpErrorReporter.test.backup.ts` (a stale backup test of a deleted file) and a mock of the deleted `observability/logger` in `aggregateUserDashboardStats.test.ts` that the module under test never imported. `unreachableFunctions` in `scripts/connectedness.allowlist.json` is now empty, so any new unreachable server file fails `check:connected`.
+- **Evidence, part 2:** `check:connected` clean with no newly orphaned file; all server tests pass (193 files, 2,422 tests); typecheck and the full lint chain pass.
+- **Remaining:** record the merge's CI run.
 
 ### ISSUE-1827: Decisions the owner must make before these can be accepted
 

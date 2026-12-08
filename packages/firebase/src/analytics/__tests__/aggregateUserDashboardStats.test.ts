@@ -121,14 +121,6 @@ vi.mock('../../functions/security/arcjet', () => ({
     protectAuthenticatedApiRequest: vi.fn().mockResolvedValue({ allowed: true }),
 }));
 
-vi.mock('../../observability/logger', () => ({
-    logger: {
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-    },
-}));
-
 import { aggregateUserDashboardStats } from '../aggregateUserDashboardStats';
 
 describe('aggregateUserDashboardStats callable (ISSUE-1595)', () => {
