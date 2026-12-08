@@ -27,8 +27,7 @@ import {
 } from '@/services/agent/RemoteRelayService';
 import { AgentModePicker } from '@/components/AgentModePicker';
 import { ConversationMode } from '@/core/store/slices/agent/agentUISlice';
-import { auth } from '@/services/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+import { subscribeRemoteAuthState } from '@/services/remote/RemoteAuthService';
 import { logger } from '@/utils/logger';
 import { toMillisSafe } from '@/utils/timestamps';
 import { cn } from '@/lib/utils';
@@ -327,11 +326,9 @@ export default function AgentChat({
 
     // Watch auth state
     useEffect(() => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const unsubscribe = onAuthStateChanged(auth, (user: any) => {
+        return subscribeRemoteAuthState((user) => {
             setIsAuthenticated(!!user);
         });
-        return unsubscribe;
     }, []);
 
     // Subscribe to ALL commands and responses for full sync

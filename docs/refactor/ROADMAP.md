@@ -20,10 +20,14 @@ Behavior-preserving, phased structural refactor anchored to `docs/PLATINUM_QUALI
 | **1C** `@/` Alias Codemod | `antigravity/refactor-p1-alias-codemod` | `04be5c7849` | Added `scripts/codemods/relative-to-alias.mjs` (+ unit tests); rewrote 4,692 relative specifiers across 1,998 renderer files to `@/` and `@shared/`; enabled ESLint `no-restricted-imports` (`error`) banning `./*` and `../*` in `packages/renderer/src/**/*.{ts,tsx}`. |
 | **1D** Docs | `antigravity/refactor-p1-docs` | this branch | Recorded roadmap in `docs/refactor/ROADMAP.md` and documented Phase 1 guardrails in `docs/PLATINUM_QUALITY_STANDARDS.md` and `CLAUDE.md` mirrors. |
 
-## Phase 2 — Service vs. UI Layer Enforcement
+## Phase 2 — Service vs. UI Layer Enforcement (Complete)
 
-- Migrate direct `firebase/firestore`, `firebase/storage`, `firebase/functions`, `firebase/auth`, and `firebase/database` imports out of the 37 renderer `.tsx` components into `*Service.ts` modules or hooks.
-- Promote the Firebase-in-UI `no-restricted-imports` rule in `eslint.config.js` from `warn` to `error`.
+| Batch | Branch | SHA | Summary |
+|---|---|---|---|
+| **2-0** Rule unshadow | `antigravity/fix-eslint-restricted-imports-shadow` | `65e330a393` (#1096) | Switched P1-B rule ID in `eslint.config.js` to `@typescript-eslint/no-restricted-imports` so P1-C's core `no-restricted-imports` pattern block no longer shadowed Firebase-in-UI checks. |
+| **2-1** Core & observability | `antigravity/refactor-p2-core-settings-observability` | `efa7f8a0b7` (#1097) | Extracted Firebase SDK calls from 13 Core, Settings, Security, Founders, and Observability `.tsx` components into `*Service.ts` modules. |
+| **2-2** Domain modules | `antigravity/refactor-p2-domain-modules` | `4cf4dd1b79` (#1098) | Extracted Firebase SDK calls from 13 Distribution, Files, Finance, Marketing, Marketplace, Merch, Registration, and Touring `.tsx` components into domain `*Service.ts` modules. |
+| **2-3** Creative & remote + hard error | `antigravity/refactor-p2-creative-mobile-remote` | this branch | Extracted Firebase SDK calls from the final 10 Creative/Video and Mobile-Remote `.tsx` components (`36 -> 0` remaining) and promoted `@typescript-eslint/no-restricted-imports` in `eslint.config.js` from `warn` to `error`. |
 
 ## Phase 3 — Split Oversized Files (> 1,000 Lines)
 

@@ -12,8 +12,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useVideoEditorStore } from '@/modules/creative/video/store/videoEditorStore';
 import { VideoGeneration } from "@/services/video/VideoGenerationService";
 import { WhiskService } from "@/services/WhiskService";
-import { httpsCallable } from 'firebase/functions';
-import { auth, functions } from '@/services/firebase';
+import { auth } from '@/services/firebase';
+import { cancelVideoGenerationJob } from '@/services/video/VideoWorkflowFirebaseService';
 import { materializeVideoFrameForHandoff } from '@/services/creative/CreativeMediaHandoffService';
 import { creativeAssetPayloadToHistoryItem, readCreativeAssetDrag, writeCreativeAssetDrag } from '@/services/creative/CreativeAssetDragService';
 import { Scissors, ChevronDown, ChevronUp, Music, Trash2, Send } from 'lucide-react';
@@ -718,8 +718,7 @@ export default function VideoWorkflow() {
     const handleCancelJob = useCallback(async () => {
         if (!jobId) return;
         try {
-            const cancelVideoJob = httpsCallable(functions, 'cancelVideoJob');
-            await cancelVideoJob({ jobId });
+            await cancelVideoGenerationJob(jobId);
             setJobStatus('cancelled');
             setJobProgress(0);
             setJobId(null);

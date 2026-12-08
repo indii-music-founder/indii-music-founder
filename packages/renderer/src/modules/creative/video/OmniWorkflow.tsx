@@ -9,8 +9,8 @@ import { useStore, type StoreState } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '@/core/context/ToastContext';
 import { CostControlService } from '@/services/billing/CostControlService';
-import { httpsCallable } from 'firebase/functions';
-import { auth, functions } from '@/services/firebase';
+import { auth } from '@/services/firebase';
+import { invokeOmniRemixV3 } from '@/services/video/VideoWorkflowFirebaseService';
 import { CreativeStorageService } from '@/services/creative/CreativeStorageService';
 import { materializeVideoFrameForHandoff } from '@/services/creative/CreativeMediaHandoffService';
 import { creativeAssetPayloadToHistoryItem, readCreativeAssetDrag } from '@/services/creative/CreativeAssetDragService';
@@ -445,14 +445,13 @@ export default function OmniWorkflow() {
                 throw new Error(`Omni remix blocked: ${costCheck.reason || 'Cost reservation failed.'}`);
             }
 
-            const generateOmniRemixV3 = httpsCallable(functions, 'generateOmniRemixV3');
             const payload = {
                 ...basePayloadValidation.data,
                 costEstimate: estimatedCost,
                 costReservationId: costCheck.operationId,
             };
-            const response = await generateOmniRemixV3(payload);
-            const parsedResponse = OmniGatewayResponseSchema.safeParse(response.data);
+            const responseData = await invokeOmniRemixV3(payload);
+            const parsedResponse = OmniGatewayResponseSchema.safeParse(responseData);
             if (!parsedResponse.success) {
                 throw new Error('The Omni gateway returned an invalid response. The generated job was not added to local history.');
             }

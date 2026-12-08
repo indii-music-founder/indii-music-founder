@@ -21,8 +21,10 @@ import {
   studioStateFreshnessRemainingMs,
   type DesktopState,
 } from '@/services/agent/RemoteRelayService';
-import { auth } from '@/services/firebase';
-import { onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';
+import {
+  redeemRemoteHandoffCode,
+  subscribeRemoteAuthState,
+} from '@/services/remote/RemoteAuthService';
 import { logger } from '@/utils/logger';
 import { WifiOff, AlertCircle, RefreshCw, Pause, Play, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -96,12 +98,22 @@ export default function MobileRemote() {
   const [pendingChatCommandId, setPendingChatCommandId] = useState<string | null>(null);
   const [pendingChatAttachment, setPendingChatAttachment] = useState<{ url: string; mimeType: string; name: string } | null>(null);
   const [desktopState, setDesktopState] = useState<DesktopState | null>(null);
+  const [expiredApprovalId, setExpiredApprovalId] = useState<string | null>(null);
+  const pendingApproval = desktopState?.pendingApproval ?? null;
+  useEffect(() => {
+    if (!pendingApproval) return;
+    const remainingMs = Math.max(0, pendingApproval.expiresAt - Date.now());
+    const timer = setTimeout(() => {
+      setExpiredApprovalId(pendingApproval.id);
+    }, remainingMs);
+    return () => clearTimeout(timer);
+  }, [pendingApproval]);
   const visibleApproval = isPaired && isFreshStudioState(desktopState) &&
-    desktopState?.pendingApproval && Date.now() < desktopState.pendingApproval.expiresAt
-    ? desktopState.pendingApproval : null;
+    pendingApproval && expiredApprovalId !== pendingApproval.id
+    ? pendingApproval : null;
   const lastAlertedApprovalRef = useRef<string | null>(null);
   useEffect(() => {
-    if (visibleApproval && lastAlertedApprovalRef.current !== visibleApproval.id) {
+    if (visibleApproval && Date.now() < visibleApproval.expiresAt && lastAlertedApprovalRef.current !== visibleApproval.id) {
       triggerHaptic(80);
       lastAlertedApprovalRef.current = visibleApproval.id;
     }
@@ -167,7 +179,7 @@ export default function MobileRemote() {
 
   // Listen to Auth State changes reactively
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
+    return subscribeRemoteAuthState((user) => {
       const authenticated = !!user;
       setIsAuth(authenticated);
       setAuthResolved(true);
@@ -185,7 +197,6 @@ export default function MobileRemote() {
         setIsPaired(false);
       }
     });
-    return unsub;
   }, []);
 
   // Redeem handoff code on mount if present in URL query string
@@ -199,41 +210,24 @@ export default function MobileRemote() {
     urlParams.delete('code');
     const rest = urlParams.toString();
     window.history.replaceState(window.history.state, document.title, `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
-    // Validate 64-hex format for security (ISSUE-376)
-    if (!/^[a-fA-F0-9]{64}$/.test(code)) {
-      logger.warn('[MobileRemote] Invalid handoff code format');
-      setHandoffError('This pairing link is invalid. Generate a new link from Desktop Studio → Settings → Mobile Remote.');
-      setConnectionStatus('error');
-      return;
-    }
-
-    logger.info('[MobileRemote] Found handoff code in URL, redeeming...');
-    setConnectionStatus('pairing');
-    setHandoffError(null);
-
     const redeem = async () => {
+      await Promise.resolve();
+      // Validate 64-hex format for security (ISSUE-376)
+      if (!/^[a-fA-F0-9]{64}$/.test(code)) {
+        logger.warn('[MobileRemote] Invalid handoff code format');
+        setHandoffError('This pairing link is invalid. Generate a new link from Desktop Studio → Settings → Mobile Remote.');
+        setConnectionStatus('error');
+        return;
+      }
+
+      logger.info('[MobileRemote] Found handoff code in URL, redeeming...');
+      setConnectionStatus('pairing');
+      setHandoffError(null);
+
       try {
-        const { endpointService } = await import('@/core/config/EndpointService');
-        const redeemUrl = endpointService.getFunctionUrl('redeemHandoffCode');
-        const response = await fetch(redeemUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code }),
-        });
-
-        if (!response.ok) {
-          throw new Error(await response.text());
-        }
-
-        const data = await response.json();
-        if (data.customToken) {
-          logger.info('[MobileRemote] Redeem success, signing in with custom token...');
-          await signInWithCustomToken(auth, data.customToken);
-          logger.info('[MobileRemote] Signed in successfully!');
-          setHandoffError(null);
-        } else {
-          throw new Error('No customToken returned');
-        }
+        await redeemRemoteHandoffCode(code);
+        logger.info('[MobileRemote] Signed in successfully!');
+        setHandoffError(null);
       } catch (err) {
         logger.error('[MobileRemote] Failed to redeem handoff code:', err);
         setHandoffError('This pairing link expired or could not be redeemed. Generate a new link from Desktop Studio → Settings → Mobile Remote.');
@@ -241,7 +235,7 @@ export default function MobileRemote() {
       }
     };
 
-    redeem();
+    void redeem();
   }, []);
 
   // Keep refs of connection status to avoid tearing down subscription in useEffect
