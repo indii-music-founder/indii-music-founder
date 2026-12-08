@@ -1,0 +1,66 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M99M1DBCYADY0F0CPK0MJE29",
+  "strategy": "manual-commit",
+  "branch": "claude/meta-ad-connect-1776",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/ARCJET_PROTECTION_MATRIX.md",
+    "docs/plans/connect-and-grow-plan-2026-12-03.md",
+    "packages/firebase/src/marketing/marketingCallables.test.ts",
+    "packages/firebase/src/marketing/marketingCallables.ts",
+    "packages/renderer/src/modules/analytics/components/InstagramOAuthCallback.test.tsx",
+    "packages/renderer/src/modules/analytics/components/InstagramOAuthCallback.tsx",
+    "packages/renderer/src/modules/creative/CreativeStudio.test.tsx",
+    "packages/renderer/src/modules/creative/CreativeStudio.tsx",
+    "packages/renderer/src/modules/marketing/components/AdBuyingPanel.test.tsx",
+    "packages/renderer/src/modules/marketing/components/AdBuyingPanel.tsx",
+    "packages/renderer/src/modules/marketing/components/CampaignDashboard.test.tsx",
+    "packages/renderer/src/modules/marketing/components/CampaignDashboard.tsx",
+    "packages/renderer/src/services/analytics/InstagramAnalyticsService.ts",
+    "packages/renderer/src/services/analytics/metaOAuthReturn.test.ts",
+    "packages/renderer/src/services/analytics/metaOAuthReturn.ts",
+    "packages/renderer/src/services/marketing/AdAutomationService.test.ts",
+    "packages/renderer/src/services/marketing/AdAutomationService.ts",
+    "packages/renderer/src/services/marketing/MetaAdConnectionService.test.ts",
+    "packages/renderer/src/services/marketing/MetaAdConnectionService.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 194,
+    "cache_creation_tokens": 221500,
+    "cache_read_tokens": 23216649,
+    "output_tokens": 55316,
+    "api_call_count": 97,
+    "subagent_tokens": {
+      "input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "output_tokens": 0,
+      "api_call_count": 0
+    }
+  },
+  "redaction": {
+    "replacements": 337,
+    "layers": {
+      "betterleaks": 7,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 0,
+      "entropy": 297,
+      "key_context": 27,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
