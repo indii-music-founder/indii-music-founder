@@ -85,6 +85,39 @@ describe('describePaymentReturn', () => {
     });
 });
 
+describe('marketplace purchase returns', () => {
+    it('reads the Stripe session id Stripe writes into the return address', () => {
+        expect(parsePaymentReturn('?purchase=success&purchase_session=cs_test_buy1')).toEqual({
+            kind: 'purchase',
+            outcome: 'success',
+            purchaseSessionId: 'cs_test_buy1',
+        });
+        // The placeholder left unreplaced, or anything else, is not a session id.
+        expect(parsePaymentReturn('?purchase=success&purchase_session={CHECKOUT_SESSION_ID}')).toEqual({
+            kind: 'purchase',
+            outcome: 'success',
+        });
+        expect(parsePaymentReturn('?purchase=cancelled&purchase_session=cs_test_buy1')).toEqual({
+            kind: 'purchase',
+            outcome: 'cancelled',
+        });
+    });
+
+    it('can be confirmed only with a session id, and only from the server record', () => {
+        const known = parsePaymentReturn('?purchase=success&purchase_session=cs_test_buy1')!;
+        expect(isVerifiablePaymentReturn(known)).toBe(true);
+        expect(isVerifiablePaymentReturn({ kind: 'purchase', outcome: 'success' })).toBe(false);
+        expect(describePaymentReturn(known, 'unknown', 0).phase).toBe('confirming');
+        const confirmed = describePaymentReturn(known, 'confirmed', 0);
+        expect(confirmed.phase).toBe('confirmed');
+        expect(confirmed.body).toContain('purchase');
+    });
+
+    it('removes the session id from the address with the result', () => {
+        expect(stripPaymentReturnParams('?purchase=success&purchase_session=cs_test_buy1&tab=shop')).toBe('?tab=shop');
+    });
+});
+
 describe('credit pack returns', () => {
     const PACK: PaymentReturn = { kind: 'credit_pack', outcome: 'success' };
 

@@ -15,6 +15,7 @@ import {
 import {
     watchCreditPackPayment,
     watchFounderPayment,
+    watchMarketplacePurchase,
     watchSubscriptionPayment,
 } from '@/services/payment/PaymentReturnStatusService';
 
@@ -65,6 +66,7 @@ export function PaymentReturnNotice() {
     const verifiable = paymentReturn !== null && isVerifiablePaymentReturn(paymentReturn);
     const kind = paymentReturn?.kind ?? null;
     const creditSessionId = paymentReturn?.creditSessionId ?? null;
+    const purchaseSessionId = paymentReturn?.purchaseSessionId ?? null;
 
     useEffect(() => {
         if (!verifiable || !uid || dismissed) return;
@@ -72,8 +74,12 @@ export function PaymentReturnNotice() {
         if (kind === 'credit_pack' && creditSessionId) {
             return watchCreditPackPayment(uid, creditSessionId, setServerState);
         }
-        return watchSubscriptionPayment(uid, setServerState);
-    }, [verifiable, kind, creditSessionId, uid, dismissed]);
+        if (kind === 'purchase' && purchaseSessionId) {
+            return watchMarketplacePurchase(uid, purchaseSessionId, setServerState);
+        }
+        if (kind === 'subscription') return watchSubscriptionPayment(uid, setServerState);
+        return undefined;
+    }, [verifiable, kind, creditSessionId, purchaseSessionId, uid, dismissed]);
 
     // The remembered checkout is single-use: forget it once the return is settled.
     const creditReturnSettled = kind === 'credit_pack'

@@ -18,6 +18,7 @@ import { ref, uploadBytes } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
 import { Product, StemFileManifestEntry, StemLabel } from '@/services/marketplace/types';
 import { logger } from '@/utils/logger';
+import { PURCHASE_SESSION_PARAM } from '@/services/payment/paymentReturn';
 
 export class MarketplaceService {
     private static PRODUCTS_COLLECTION = 'products';
@@ -236,7 +237,9 @@ export class MarketplaceService {
             productId,
             source,
             sourceId,
-            successUrl: `${window.location.origin}${window.location.pathname}?purchase=success`,
+            // Stripe replaces {CHECKOUT_SESSION_ID}; the return notice confirms the
+            // purchase from the record the webhook writes for that session (ISSUE-1828).
+            successUrl: `${window.location.origin}${window.location.pathname}?purchase=success&${PURCHASE_SESSION_PARAM}={CHECKOUT_SESSION_ID}`,
             cancelUrl: `${window.location.origin}${window.location.pathname}?purchase=cancelled`,
         });
 
