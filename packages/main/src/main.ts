@@ -98,6 +98,7 @@ import { registerPublicistHandlers } from './handlers/publicist';
 import { registerMarketingHandlers } from './handlers/marketing';
 import { registerSecurityHandlers } from './handlers/security';
 import { registerVideoHandlers } from './handlers/video';
+import { registerRecorderHandlers } from './handlers/recorder';
 import { registerSonicBridgeHandlers } from './handlers/sonic_bridge';
 import { registerDawHandlers } from './handlers/daw';
 
@@ -529,6 +530,7 @@ if (!gotTheLock) {
         registerMarketingHandlers();
         registerSecurityHandlers();
         registerVideoHandlers();
+        registerRecorderHandlers();
         registerSonicBridgeHandlers();
         registerDawHandlers();
         registerWeb3Handlers();
@@ -571,6 +573,7 @@ if (!gotTheLock) {
             'daw:start', 'daw:stop', 'daw:get-state', 'daw:get-connection-info',
             'video:render', 'video:open-folder', 'video:save-asset', 'video:get-default-path', 'video:compile-preview', 'video:read-artifact',
             'video:probe-media', 'probe-media',
+            'recorder:list-sources', 'recorder:select-source', 'recorder:cursor-start', 'recorder:cursor-stop', 'media:enhance-audio', 'media:finalize-recording',
             'power:get-state', 'window:show', 'window:hide',
             'updater:check', 'updater:install', 'updater:download', 'updater:set-channel', 'updater:set-source', 'updater:get-config',
             'scheduler:register', 'scheduler:cancel', 'scheduler:set-enabled', 'scheduler:status', 'scheduler:get',

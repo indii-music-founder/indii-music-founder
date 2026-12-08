@@ -69,6 +69,7 @@ export { cleanupExpiredVideoSessions } from "./functions/video/cleanupVideoSessi
 export { alignSessionMaster } from "./functions/video/alignSessionMaster";
 export { generateSessionEditPlan } from "./functions/video/generateSessionEditPlan";
 export { approveSessionEditPlan } from "./functions/video/approveSessionEditPlan";
+export { transcribeEditorAudio } from "./functions/video/transcribeEditorAudio";
 import { analyzeAudioFn } from "./lib/audio";
 import { assertVideoSessionProjectAccess } from "./functions/video/createVideoSession";
 import { isApprovedFineTunedTextEndpoint, isApprovedTextStreamModel } from './config/textStreamModels';

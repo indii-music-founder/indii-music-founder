@@ -6,11 +6,12 @@ import {
     clearPreflightRequestHeaders,
 } from './cors';
 import { logSafeUrl } from './logSafeUrl';
+import { configureDisplayCapture } from '../handlers/recorder';
 
 const FIREBASE_DESKTOP_REFERRER = 'https://indii.music/';
 const FIREBASE_DESKTOP_ORIGIN = 'https://indii.music';
 
-const STUDIO_DEVICE_PERMISSIONS = new Set(['camera', 'microphone', 'media', 'geolocation']);
+const STUDIO_DEVICE_PERMISSIONS = new Set(['camera', 'microphone', 'media', 'geolocation', 'display-capture']);
 
 function isTrustedStudioRenderer(webContents: Electron.WebContents | null): boolean {
     if (!webContents) return false;
@@ -80,6 +81,9 @@ export function configureSecurity(session: Session) {
             callback(false);
         }
     });
+
+    // 2b. Screen recording captures only the source the user picked in the Studio (ISSUE-1837).
+    configureDisplayCapture(session, isTrustedStudioRenderer);
 
     // 3. Apply the same trust decision to synchronous permission checks.
     session.setPermissionCheckHandler((webContents, permission) => {

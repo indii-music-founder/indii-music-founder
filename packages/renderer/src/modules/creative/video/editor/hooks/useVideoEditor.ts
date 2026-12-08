@@ -1,4 +1,5 @@
 import { ProxyManifestSchema } from '@indii/shared';
+import type { EditorSidebarTab } from '@/modules/creative/video/editor/sidebarTabs';
 import { useStore } from '@/core/store';
 import { downloadAsset } from '@/utils/download';
 import { useRef, useState, useMemo, useCallback, useEffect } from 'react';
@@ -42,7 +43,7 @@ export function useVideoEditor(initialVideo?: HistoryItem, beforeExport?: () => 
     const toast = useToast();
 
     // Local State
-    const [activeTab, setActiveTab] = useState<'project' | 'tracks' | 'assets' | 'chunks'>('assets');
+    const [activeTab, setActiveTab] = useState<EditorSidebarTab>('assets');
     const [isExporting, setIsExporting] = useState(false);
 
     // Memoize selected clip lookup

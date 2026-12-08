@@ -5,6 +5,7 @@ import { AutonomousIntelligence } from '@/services/intelligence/AutonomousIntell
 import systemPrompt from '@agents/video/prompt.md?raw';
 import { buildDomainRetrievalTools, buildDomainRetrievalDeclarations } from '@/services/agent/tools/DomainTools';
 import { StorageTools } from '@/services/agent/tools/StorageTools';
+import { VIDEO_EDITING_TOOL_DECLARATIONS, VIDEO_EDITING_TOOL_NAMES, VideoEditingTools } from '@/services/agent/tools/VideoEditingTools';
 import { VideoProjectTools } from '@/services/agent/tools/VideoProjectTools';
 import { EditorTools } from '@/services/agent/tools/EditorTools';
 import { BlenderTools } from '@/services/agent/tools/BlenderTools';
@@ -44,6 +45,7 @@ export const VideoAgent: AgentConfig = {
             add_video_clip: VideoProjectTools.add_video_clip,
             update_video_clip: VideoProjectTools.update_video_clip,
             queue_video_render: VideoProjectTools.queue_video_render,
+            ...VideoEditingTools,
             video_list_renderable_assets: EditorTools.video_list_renderable_assets,
             video_plan_sequence: EditorTools.video_plan_sequence,
             video_plan_chain: EditorTools.video_plan_chain,
@@ -89,6 +91,7 @@ export const VideoAgent: AgentConfig = {
         'add_video_clip',
         'update_video_clip',
         'queue_video_render',
+        ...VIDEO_EDITING_TOOL_NAMES,
         'generate_storyboard',
         'draft_video_budget',
         'video_list_renderable_assets',
@@ -106,6 +109,7 @@ export const VideoAgent: AgentConfig = {
     ],
     tools: [{
         functionDeclarations: [
+            ...VIDEO_EDITING_TOOL_DECLARATIONS,
             ...videoRetrievalDeclarations,
             {
                 name: "list_stored_assets",

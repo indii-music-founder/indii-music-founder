@@ -8,6 +8,8 @@
 
 import type {
     IndiiBackground,
+    IndiiColorAdjust,
+    IndiiEffect,
     IndiiSeam,
     IndiiVideoClip,
     IndiiVideoProject,
@@ -170,6 +172,7 @@ const filterToCss = (filter: NonNullable<IndiiVideoClip['filter']>): string => {
 interface CompiledTrack {
     index: number;
     audioIndex: number;
+    cursorIndex: number;
     isMuted: boolean;
     isSolo: boolean;
     /** True when this track's audio should actually be heard: not muted, and not excluded by another track's solo. */
@@ -202,8 +205,33 @@ export const clipDurationSeconds = (clip: IndiiVideoClip, fps: number): number =
     return clip.durationInFrames / fps;
 };
 
+const clampUnit = (value: number | undefined): number =>
+    value === undefined || !Number.isFinite(value) ? 0 : Math.max(-1, Math.min(1, value));
+
+/** Brightness/contrast/saturation (-1..1 each) as CSS filter functions. */
+export const colorAdjustToCss = (adjust: IndiiColorAdjust): string => {
+    const parts: string[] = [];
+    const b = clampUnit(adjust.brightness);
+    const c = clampUnit(adjust.contrast);
+    const sat = clampUnit(adjust.saturation);
+    if (b !== 0) parts.push(`brightness(${(1 + b * 0.6).toFixed(3)})`);
+    if (c !== 0) parts.push(`contrast(${(1 + c * 0.6).toFixed(3)})`);
+    if (sat !== 0) parts.push(`saturate(${(1 + sat).toFixed(3)})`);
+    return parts.join(' ');
+};
+
+const clipFilterCss = (clip: IndiiVideoClip): string => {
+    const parts: string[] = [];
+    if (clip.filter) parts.push(filterToCss(clip.filter));
+    if (clip.colorAdjust) {
+        const adjust = colorAdjustToCss(clip.colorAdjust);
+        if (adjust) parts.push(adjust);
+    }
+    return parts.join(' ');
+};
+
 /** Percentage-based positioning against the composition canvas. */
-const boxStyleFor = (clip: IndiiVideoClip): string => {
+const boxStyleFor = (clip: IndiiVideoClip, clipContent = false): string => {
     const styles = [
         'position:absolute',
         `left:${((clip.x ?? 0) * 100).toFixed(2)}%`,
@@ -212,7 +240,9 @@ const boxStyleFor = (clip: IndiiVideoClip): string => {
         `height:${((clip.height ?? 1) * 100).toFixed(2)}%`,
     ];
     if (clip.borderRadius !== undefined) styles.push(`border-radius:${clip.borderRadius}px`, 'overflow:hidden');
-    if (clip.filter) styles.push(`filter:${filterToCss(clip.filter)}`);
+    else if (clipContent) styles.push('overflow:hidden');
+    const filter = clipFilterCss(clip);
+    if (filter) styles.push(`filter:${filter}`);
     return `${styles.join(';')};`;
 };
 
@@ -232,36 +262,115 @@ const timingAttributes = (clip: IndiiVideoClip, fps: number, trackIndex: number)
     return `data-start="${framesToSeconds(clip.startFrame, fps)}" data-duration="${secondsString(clipDurationSeconds(clip, fps))}" data-track-index="${trackIndex}"${sourceStart}${playbackRate}`;
 };
 
+const CSS_COLOR = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9.,\s%]+\)|[a-zA-Z]{3,20})$/;
+const safeColor = (raw: string | undefined, fallback: string): string =>
+    raw && CSS_COLOR.test(raw.trim()) ? raw.trim() : fallback;
+
+/** Region effects and annotations (ISSUE-1840). Zoom has no element of its own. */
+const effectElementFor = (
+    clip: IndiiVideoClip,
+    effect: IndiiEffect,
+    fps: number,
+    track: CompiledTrack,
+    canvas: { width: number; height: number },
+): string | null => {
+    const id = safeId(clip.id);
+    const timing = timingAttributes(clip, fps, track.index);
+    const hidden = hiddenAttribute(track);
+    const name = escapeHtml(clip.name);
+    const color = safeColor(effect.color, '#F5B13D');
+    const stroke = Math.max(1, Math.min(40, effect.strokeWidth ?? 6));
+    switch (effect.kind) {
+        case 'blur': {
+            const px = Math.max(1, Math.min(60, effect.blurPx ?? 18));
+            return `<section id="${id}-clip" data-hf-id="hf-${id}-clip" data-name="${name}" class="clip" ${timing}${hidden} style="${boxStyleFor(clip)}"><div id="${id}" data-hf-id="hf-${id}" style="width:100%;height:100%;backdrop-filter:blur(${px}px);-webkit-backdrop-filter:blur(${px}px);border-radius:12px;"></div></section>`;
+        }
+        case 'highlight': {
+            const dim = Math.max(0.1, Math.min(0.9, effect.dimOpacity ?? 0.55));
+            return `<section id="${id}-clip" data-hf-id="hf-${id}-clip" data-name="${name}" class="clip" ${timing}${hidden} style="${boxStyleFor(clip)}"><div id="${id}" data-hf-id="hf-${id}" style="width:100%;height:100%;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,${dim.toFixed(2)});outline:${Math.max(2, stroke / 2)}px solid ${escapeHtml(color)};"></div></section>`;
+        }
+        case 'box':
+            return `<section id="${id}-clip" data-hf-id="hf-${id}-clip" data-name="${name}" class="clip" ${timing}${hidden} style="${boxStyleFor(clip)}"><div id="${id}" data-hf-id="hf-${id}" style="width:100%;height:100%;box-sizing:border-box;border:${stroke}px solid ${escapeHtml(color)};border-radius:14px;"></div></section>`;
+        case 'arrow': {
+            const a = effect.arrow ?? { fromX: 0.3, fromY: 0.3, toX: 0.5, toY: 0.5 };
+            const x1 = (a.fromX * canvas.width).toFixed(1);
+            const y1 = (a.fromY * canvas.height).toFixed(1);
+            const x2 = (a.toX * canvas.width).toFixed(1);
+            const y2 = (a.toY * canvas.height).toFixed(1);
+            const head = stroke * 3.2;
+            const angle = Math.atan2(a.toY * canvas.height - a.fromY * canvas.height, a.toX * canvas.width - a.fromX * canvas.width);
+            const hx1 = (Number(x2) - head * Math.cos(angle - Math.PI / 7)).toFixed(1);
+            const hy1 = (Number(y2) - head * Math.sin(angle - Math.PI / 7)).toFixed(1);
+            const hx2 = (Number(x2) - head * Math.cos(angle + Math.PI / 7)).toFixed(1);
+            const hy2 = (Number(y2) - head * Math.sin(angle + Math.PI / 7)).toFixed(1);
+            const c = escapeHtml(color);
+            return `<section id="${id}-clip" data-hf-id="hf-${id}-clip" data-name="${name}" class="clip" ${timing}${hidden} style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;"><svg id="${id}" data-hf-id="hf-${id}" viewBox="0 0 ${canvas.width} ${canvas.height}" width="100%" height="100%" style="display:block;overflow:visible;"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${stroke}" stroke-linecap="round" /><polygon points="${x2},${y2} ${hx1},${hy1} ${hx2},${hy2}" fill="${c}" /></svg></section>`;
+        }
+        case 'zoom':
+            return null;
+        default:
+            throw new Error(`compiler: effect clip ${clip.id} has unknown kind`);
+    }
+};
+
+/** Cursor ring that follows a recorded pointer track (ISSUE-1841). */
+const cursorElementFor = (clip: IndiiVideoClip, fps: number, track: CompiledTrack, canvasHeight: number): string | null => {
+    if (clip.type !== 'video' || !clip.cursorStyle?.enabled || !clip.cursorTrack || clip.cursorTrack.length === 0) return null;
+    const id = safeId(clip.id);
+    const size = Math.max(12, Math.min(200, (clip.cursorStyle.size ?? 56) * (canvasHeight / 1080)));
+    const color = escapeHtml(safeColor(clip.cursorStyle.color, '#F5B13D'));
+    return `<section id="${id}-cursor-clip" data-hf-id="hf-${id}-cursor-clip" data-name="${escapeHtml(clip.name)} cursor" class="clip" ${timingAttributes(clip, fps, track.cursorIndex)}${hiddenAttribute(track)} style="${boxStyleFor(clip)}pointer-events:none;"><div id="${id}-cursor" data-hf-id="hf-${id}-cursor" style="position:absolute;left:0;top:0;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;margin-left:${(-size / 2).toFixed(1)}px;margin-top:${(-size / 2).toFixed(1)}px;border-radius:50%;background:${color}33;border:3px solid ${color};box-sizing:border-box;"></div></section>`;
+};
+
+/** Audio actually heard for a clip: an up-to-date enhanced bake wins over the original. */
+export const effectiveAudioSrc = (clip: IndiiVideoClip): string | undefined => {
+    const enhance = clip.audioEnhance;
+    if (enhance && enhance.mode !== 'off' && enhance.processedAudioSrc && enhance.processedFromSrc === clip.src) {
+        return enhance.processedAudioSrc;
+    }
+    return clip.src;
+};
+
 const mediaElementsFor = (
     clip: IndiiVideoClip,
     fps: number,
     track: CompiledTrack,
     suppressVideoAudio: boolean,
+    context: { canvas: { width: number; height: number }; zoomTargets: Set<string> },
 ): string[] => {
     const id = safeId(clip.id);
     const src = escapeHtml(clip.src ?? '');
     const timing = timingAttributes(clip, fps, track.index);
     const hidden = hiddenAttribute(track);
     const volume = Math.max(0, Math.min(3.98, track.audible ? (clip.volume ?? 1) : 0));
+    const audioSrc = escapeHtml(effectiveAudioSrc(clip) ?? '');
+    const enhancedAudio = audioSrc !== src;
 
     switch (clip.type) {
+        case 'effect': {
+            if (!clip.effect) throw new Error(`compiler: effect clip ${clip.id} has no effect settings`);
+            const element = effectElementFor(clip, clip.effect, fps, track, context.canvas);
+            return element ? [element] : [];
+        }
         case 'video': {
             const audioTiming = timingAttributes(clip, fps, track.audioIndex);
             const elements = [
-                `<div id="${id}-box" data-hf-id="hf-${id}-box" data-name="${escapeHtml(clip.name)}" style="${boxStyleFor(clip)}"><div id="${id}" data-hf-id="hf-${id}" style="width:100%;height:100%;${motionStyleFor(clip)}"><video id="${id}-media" data-hf-id="hf-${id}-media" src="${src}" muted playsinline preload="auto" ${timing}${hidden} style="display:block;width:100%;height:100%;object-fit:cover;"></video></div></div>`,
+                `<div id="${id}-box" data-hf-id="hf-${id}-box" data-name="${escapeHtml(clip.name)}" style="${boxStyleFor(clip, context.zoomTargets.has(clip.id))}"><div id="${id}" data-hf-id="hf-${id}" style="width:100%;height:100%;${motionStyleFor(clip)}"><video id="${id}-media" data-hf-id="hf-${id}-media" src="${src}" muted playsinline preload="auto" ${timing}${hidden} style="display:block;width:100%;height:100%;object-fit:cover;"></video></div></div>`,
             ];
-            if (clip.hasAudio === true && !suppressVideoAudio) {
-                elements.push(`<audio id="${id}-audio" data-hf-id="hf-${id}-audio" data-name="${escapeHtml(clip.name)} audio" src="${src}" preload="auto" ${audioTiming} data-volume="${track.audible ? (clip.audioFade ? '1' : volume) : '0'}"${hidden}></audio>`);
+            const cursor = cursorElementFor(clip, fps, track, context.canvas.height);
+            if (cursor) elements.push(cursor);
+            if ((clip.hasAudio === true || enhancedAudio) && !suppressVideoAudio) {
+                elements.push(`<audio id="${id}-audio" data-hf-id="hf-${id}-audio" data-name="${escapeHtml(clip.name)} audio" src="${audioSrc}" preload="auto" ${audioTiming} data-volume="${track.audible ? (clip.audioFade ? '1' : volume) : '0'}"${hidden}></audio>`);
             }
             return elements;
         }
         case 'image':
             return [
-                `<section id="${id}-clip" data-hf-id="hf-${id}-clip" data-name="${escapeHtml(clip.name)}" class="clip" ${timing}${hidden} style="${boxStyleFor(clip)}"><img id="${id}" data-hf-id="hf-${id}" src="${src}" alt="" style="display:block;width:100%;height:100%;object-fit:contain;${motionStyleFor(clip)}" /></section>`,
+                `<section id="${id}-clip" data-hf-id="hf-${id}-clip" data-name="${escapeHtml(clip.name)}" class="clip" ${timing}${hidden} style="${boxStyleFor(clip, context.zoomTargets.has(clip.id))}"><img id="${id}" data-hf-id="hf-${id}" src="${src}" alt="" style="display:block;width:100%;height:100%;object-fit:contain;${motionStyleFor(clip)}" /></section>`,
             ];
         case 'audio':
             return [
-                `<audio id="${id}" data-hf-id="hf-${id}" data-name="${escapeHtml(clip.name)}" src="${src}" preload="auto" ${timing} data-volume="${track.audible ? (clip.audioFade ? '1' : volume) : '0'}"${hidden}></audio>`,
+                `<audio id="${id}" data-hf-id="hf-${id}" data-name="${escapeHtml(clip.name)}" src="${audioSrc}" preload="auto" ${timing} data-volume="${track.audible ? (clip.audioFade ? '1' : volume) : '0'}"${hidden}></audio>`,
             ];
         case 'text': {
             const align = clip.textAlign ?? 'center';
@@ -275,7 +384,13 @@ const mediaElementsFor = (
             const shadow = clip.textShadow
                 ? `text-shadow:${clip.textShadow.offsetX ?? 0}px ${clip.textShadow.offsetY ?? 3}px ${clip.textShadow.blur ?? 8}px ${escapeHtml(clip.textShadow.color ?? 'rgba(0,0,0,0.65)')};`
                 : '';
-            const content = clip.entrance?.type === 'waterfall'
+            const highlightBox = clip.captionStyle?.highlightColor ? 'padding:0 0.12em;border-radius:0.18em;' : '';
+            const content = clip.captionWords && clip.captionWords.length > 0
+                ? clip.captionWords
+                    .map((word, index) =>
+                        `<span id="${id}-cw${index}" data-hf-id="hf-${id}-cw${index}" style="display:inline-block;margin:0 0.28em 0 0;${highlightBox}">${escapeHtml(word.text)}</span>`)
+                    .join('')
+                : clip.entrance?.type === 'waterfall'
                 ? (clip.text ?? '').trim().split(/\s+/).filter(Boolean)
                     .map((word, index) =>
                         `<span id="${id}-w${index}" data-hf-id="hf-${id}-w${index}" style="display:inline-block;margin:0 0.35em 0 0;">${escapeHtml(word)}</span>`)
@@ -358,6 +473,9 @@ const tweenPlanFor = (clip: IndiiVideoClip, fps: number, suppressVideoAudio = fa
 
     if (clip.type === 'audio' && (clip.transitionIn || clip.transitionOut)) {
         throw new Error(`compiler: audio clip ${clip.id} cannot use visual transitions`);
+    }
+    if (clip.type === 'effect' && clip.effect?.kind === 'zoom' && (clip.transitionIn || clip.transitionOut || clip.entrance)) {
+        throw new Error(`compiler: zoom effect ${clip.id} cannot use transitions or entrances`);
     }
     if (clip.type === 'audio' && clip.entrance) {
         throw new Error(`compiler: audio clip ${clip.id} cannot use a visual entrance`);
@@ -467,11 +585,58 @@ const tweenPlanFor = (clip: IndiiVideoClip, fps: number, suppressVideoAudio = fa
         });
     }
 
+    // ── Spoken-word caption highlight (ISSUE-1838): deterministic sets only.
+    if (clip.type === 'text' && clip.captionWords && clip.captionWords.length > 0) {
+        const spoken = safeColor(clip.textColor, '#ffffff');
+        const accent = safeColor(clip.captionStyle?.accentColor, '#F5B13D');
+        const future = safeColor(clip.captionStyle?.futureColor, spoken);
+        const box = clip.captionStyle?.highlightColor ? safeColor(clip.captionStyle.highlightColor, 'transparent') : undefined;
+        clip.captionWords.forEach((word, index) => {
+            const sel = `#${id}-cw${index}`;
+            const wordStart = startS + Math.max(0, word.startFrame) / fps;
+            const wordEnd = startS + Math.max(word.startFrame + 1, word.endFrame) / fps;
+            plan.push({ atSeconds: startS, statement: `tl.set("${sel}", ${jsonScriptSafe({ color: future, backgroundColor: 'transparent' })}, ${secondsString(startS)});` });
+            plan.push({ atSeconds: wordStart, statement: `tl.set("${sel}", ${jsonScriptSafe(box ? { color: accent, backgroundColor: box } : { color: accent })}, ${secondsString(wordStart)});` });
+            plan.push({ atSeconds: wordEnd, statement: `tl.set("${sel}", ${jsonScriptSafe({ color: spoken, backgroundColor: 'transparent' })}, ${secondsString(wordEnd)});` });
+        });
+    }
+
+    // ── Cursor ring follows the recorded pointer (source time → timeline).
+    if (clip.type === 'video' && clip.cursorStyle?.enabled && clip.cursorTrack && clip.cursorTrack.length > 0) {
+        const rate = Math.min(4, Math.max(0.25, clip.playbackRate ?? 1));
+        const sourceIn = clip.sourceInUs ?? 0;
+        const sourceOut = clip.sourceOutUs ?? sourceIn + Math.round((clip.durationInFrames / fps) * rate * US_PER_SECOND);
+        const minStepUs = 100_000; // ≤10 samples/s keeps the timeline small and smooth.
+        const samples: typeof clip.cursorTrack = [];
+        for (const sample of [...clip.cursorTrack].sort((a, b) => a.tUs - b.tUs)) {
+            if (sample.tUs < sourceIn || sample.tUs > sourceOut) continue;
+            const last = samples[samples.length - 1];
+            if (last && sample.tUs - last.tUs < minStepUs) continue;
+            samples.push(sample);
+        }
+        const toTimeline = (tUs: number): number => startS + (tUs - sourceIn) / US_PER_SECOND / rate;
+        const pos = (sample: { x: number; y: number }) => ({
+            left: `${(Math.max(0, Math.min(1, sample.x)) * 100).toFixed(2)}%`,
+            top: `${(Math.max(0, Math.min(1, sample.y)) * 100).toFixed(2)}%`,
+        });
+        samples.forEach((sample, index) => {
+            const at = toTimeline(sample.tUs);
+            if (index === 0) {
+                plan.push({ atSeconds: startS, statement: `tl.set("#${id}-cursor", ${jsonScriptSafe(pos(sample))}, ${secondsString(startS)});` });
+                return;
+            }
+            const prev = samples[index - 1]!;
+            const prevAt = toTimeline(prev.tUs);
+            plan.push({ atSeconds: prevAt, statement: `tl.to("#${id}-cursor", ${jsonScriptSafe({ ...pos(sample), duration: Number(secondsString(at - prevAt)), ease: 'none' })}, ${secondsString(prevAt)});` });
+        });
+    }
+
     // ── Audio fade automation (absolute-gain volume tweens)
     // A muted or solo-excluded track stays silent: data-volume="0" holds the
     // static floor, and the fade tween (which ramps to an absolute gain and
     // would otherwise override it) is skipped entirely.
-    if (audible && clip.audioFade && (clip.type === 'audio' || (clip.hasAudio === true && !suppressVideoAudio))) {
+    const hasHeardAudio = clip.hasAudio === true || effectiveAudioSrc(clip) !== clip.src;
+    if (audible && clip.audioFade && (clip.type === 'audio' || (hasHeardAudio && !suppressVideoAudio))) {
         const audioId = clip.type === 'video' ? `${id}-audio` : id;
         const gain = clip.volume ?? 1;
         const fades = clip.audioFade;
@@ -488,6 +653,46 @@ const tweenPlanFor = (clip: IndiiVideoClip, fps: number, suppressVideoAudio = fa
                 atSeconds: outStart,
                 statement: `tl.to("#${audioId}", { volume: 0, duration: ${secondsString(endS - outStart)}, ease: "none" }, ${secondsString(outStart)});`,
             });
+        }
+    }
+    return plan;
+};
+
+/** Visual clips a zoom effect acts on: its named target, else every video/image clip under it. */
+const zoomTargetsFor = (effectClip: IndiiVideoClip, clips: IndiiVideoClip[]): IndiiVideoClip[] => {
+    const zoom = effectClip.effect?.zoom;
+    if (!zoom) return [];
+    const effStart = effectClip.startFrame;
+    const effEnd = effectClip.startFrame + effectClip.durationInFrames;
+    return clips.filter(candidate =>
+        (candidate.type === 'video' || candidate.type === 'image')
+        && (zoom.targetClipId ? candidate.id === zoom.targetClipId : true)
+        && candidate.startFrame < effEnd
+        && candidate.startFrame + candidate.durationInFrames > effStart);
+};
+
+/** Zoom effects scale the target media toward a focus point, then return (ISSUE-1845). */
+const zoomPlansFor = (clips: IndiiVideoClip[], fps: number): TweenPlan[] => {
+    const plan: TweenPlan[] = [];
+    for (const clip of clips) {
+        if (clip.type !== 'effect' || clip.effect?.kind !== 'zoom') continue;
+        const zoom = clip.effect.zoom;
+        if (!zoom) throw new Error(`compiler: zoom effect ${clip.id} has no zoom settings`);
+        const level = Math.max(1.05, Math.min(4, zoom.level));
+        const startS = clip.startFrame / fps;
+        const endS = startS + clip.durationInFrames / fps;
+        const ease = Math.max(0.1, Math.min((endS - startS) / 2, zoom.easeSeconds ?? 0.45));
+        for (const target of zoomTargetsFor(clip, clips)) {
+            const tid = safeId(target.id);
+            const selector = target.type === 'video' ? `#${tid}-media` : `#${tid}`;
+            const width = target.width ?? 1;
+            const height = target.height ?? 1;
+            const localX = Math.max(0, Math.min(1, (zoom.focusX - (target.x ?? 0)) / width));
+            const localY = Math.max(0, Math.min(1, (zoom.focusY - (target.y ?? 0)) / height));
+            const origin = `${(localX * 100).toFixed(1)}% ${(localY * 100).toFixed(1)}%`;
+            plan.push({ atSeconds: startS, statement: `tl.set("${selector}", ${jsonScriptSafe({ transformOrigin: origin })}, ${secondsString(startS)});` });
+            plan.push({ atSeconds: startS, statement: `tl.fromTo("${selector}", { scale: 1 }, ${jsonScriptSafe({ scale: level, duration: Number(secondsString(ease)), ease: 'power2.inOut', immediateRender: false })}, ${secondsString(startS)});` });
+            plan.push({ atSeconds: endS - ease, statement: `tl.to("${selector}", ${jsonScriptSafe({ scale: 1, duration: Number(secondsString(ease)), ease: 'power2.inOut' })}, ${secondsString(endS - ease)});` });
         }
     }
     return plan;
@@ -512,7 +717,7 @@ const seamPlansFor = (
     if (seam.type !== 'cut-the-curve') return [];
     const dir = seam.direction === 'RIGHT' ? 1 : seam.direction === 'UP' || seam.direction === 'DOWN' ? (seam.direction === 'UP' ? -1 : 1) : -1;
     const prop = seam.direction === 'UP' || seam.direction === 'DOWN' ? 'yPercent' : 'xPercent';
-    const visual = (clip: IndiiVideoClip): boolean => clip.type !== 'audio';
+    const visual = (clip: IndiiVideoClip): boolean => clip.type !== 'audio' && clip.type !== 'effect';
     const ordered = [...clips].filter(visual).sort((a, b) => a.startFrame - b.startFrame);
     const plan: TweenPlan[] = [];
     for (let i = 0; i < ordered.length - 1; i += 1) {
@@ -567,7 +772,7 @@ export const compileProjectToHyperFrames = (
     // Solo semantics: when any track is soloed, only soloed tracks are audible.
     // Mute always wins over solo. Legacy projects without isSolo are unaffected.
     const anySolo = project.tracks.some(track => track.isSolo === true);
-    const trackIndex = new Map<string, Omit<CompiledTrack, 'index' | 'audioIndex'>>();
+    const trackIndex = new Map<string, Omit<CompiledTrack, 'index' | 'audioIndex' | 'cursorIndex'>>();
     project.tracks.forEach((track: IndiiVideoTrack) => trackIndex.set(track.id, {
         isMuted: track.isMuted === true,
         isSolo: track.isSolo === true,
@@ -583,7 +788,18 @@ export const compileProjectToHyperFrames = (
     // An explicit audio lane is authoritative. Generated video commonly carries
     // a model-created soundtrack; never mix it underneath the user's audio layer.
     const suppressVideoAudio = project.clips.some(clip => clip.type === 'audio');
-    for (const [clipIndex, clip] of project.clips.entries()) {
+    const zoomTargets = new Set<string>();
+    for (const clip of project.clips) {
+        if (clip.type === 'effect' && clip.effect?.kind === 'zoom') {
+            zoomTargetsFor(clip, project.clips).forEach(target => zoomTargets.add(target.id));
+        }
+    }
+    const elementContext = { canvas: { width: project.width, height: project.height }, zoomTargets };
+    // Effects draw above (and blur) everything else, so they are emitted last;
+    // lane numbers stay tied to each clip's original position.
+    const ordered = [...project.clips.entries()].sort(([ai, a], [bi, b]) =>
+        Number(a.type === 'effect') - Number(b.type === 'effect') || ai - bi);
+    for (const [clipIndex, clip] of ordered) {
         if (clip.type === 'text') {
             const family = resolveTextFontFamily(clip.fontFamily);
             const weightSet = usedFonts.get(family) ?? new Set<number>();
@@ -607,8 +823,9 @@ export const compileProjectToHyperFrames = (
             ...trackSettings,
             index: clipIndex + 1,
             audioIndex: project.clips.length + clipIndex + 1,
+            cursorIndex: project.clips.length * 2 + clipIndex + 1,
         };
-        bodyClips.push(...mediaElementsFor(clip, fps, track, suppressVideoAudio).map(element => `      ${element}`));
+        bodyClips.push(...mediaElementsFor(clip, fps, track, suppressVideoAudio, elementContext).map(element => `      ${element}`));
         tweenPlans.push(...tweenPlanFor(clip, fps, suppressVideoAudio, track.audible));
     }
 
@@ -621,6 +838,8 @@ export const compileProjectToHyperFrames = (
         canvas = layer.canvas;
         if (layer.tween) tweenPlans.push({ atSeconds: 0, statement: layer.tween });
     }
+
+    tweenPlans.push(...zoomPlansFor(project.clips, fps));
 
     // Velocity-matched seams at every adjacent visual-clip boundary.
     if (project.seam) {

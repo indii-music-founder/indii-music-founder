@@ -6,6 +6,7 @@ import { useVideoEditorStore } from '@/modules/creative/video/store/videoEditorS
 import { loadVideoProject, saveVideoProject } from '@/modules/creative/video/services/VideoProjectPersistenceService';
 import { createSocialClipProject, type SocialFormat } from '@/modules/creative/video/services/socialClipProject';
 import { CREATIVE_JOURNEY_LIMITS } from '@/modules/creative/creativeJourney';
+import { applyCaptions, timelineWords } from '@/modules/creative/video/editing/captions';
 
 export function SocialClipPanel({ flushSave }: { flushSave: () => Promise<void> }) {
     const project = useVideoEditorStore(state => state.project);
@@ -20,6 +21,8 @@ export function SocialClipPanel({ flushSave }: { flushSave: () => Promise<void> 
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
     const [created, setCreated] = useState<string>();
+    const [withCaptions, setWithCaptions] = useState(true);
+    const hasSpeech = timelineWords(project).length > 0;
 
     useEffect(() => {
         scopeRef.current = scope;
@@ -67,13 +70,18 @@ export function SocialClipPanel({ flushSave }: { flushSave: () => Promise<void> 
                 throw new Error('Enter start and end times in seconds.');
             }
             setMessage('Creating timeline slice...');
-            const copy = createSocialClipProject(
+            let copy = createSocialClipProject(
                 project,
                 Math.round(Number(start) * project.fps),
                 Math.round(Number(end) * project.fps),
                 crypto.randomUUID(),
                 format
             );
+            // ISSUE-1847: captions rebuilt for the new frame so they sit where a phone screen reads them.
+            if ((withCaptions && hasSpeech) || copy.clips.some(clip => clip.captionOfClipId)) {
+                const copyId = copy.id;
+                copy = { ...applyCaptions(copy, () => crypto.randomUUID()).project, id: copyId };
+            }
             if (controller.signal.aborted) throw new Error('Cancelled.');
             await flushSave();
             if (controller.signal.aborted) throw new Error('Stop requested.');
@@ -177,6 +185,12 @@ export function SocialClipPanel({ flushSave }: { flushSave: () => Promise<void> 
                             <option value="original">Original framing</option>
                         </select>
                     </label>
+                    {hasSpeech && (
+                        <label className="flex items-center gap-2 text-xs text-gray-300">
+                            <input type="checkbox" checked={withCaptions} onChange={e => setWithCaptions(e.target.checked)} disabled={busy} />
+                            Add captions
+                        </label>
+                    )}
                     <button
                         type="button"
                         disabled={busy}

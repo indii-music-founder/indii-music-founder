@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
-import { Settings, Layers, Image as ImageIcon, Trash2, Plus, Scissors } from 'lucide-react';
+import { Settings, Layers, Image as ImageIcon, Trash2, Plus, Scissors, Circle, FileText, Wand2, Sparkles, History } from 'lucide-react';
+import { RecorderPanel } from '@/modules/creative/video/recorder/RecorderPanel';
+import { TranscriptPanel } from '@/modules/creative/video/editor/components/TranscriptPanel';
+import { SilenceRemovalPanel } from '@/modules/creative/video/editor/components/SilenceRemovalPanel';
+import { EffectsPanel } from '@/modules/creative/video/editor/components/EffectsPanel';
+import { VersionHistoryPanel } from '@/modules/creative/video/editor/components/VersionHistoryPanel';
+import { WIDE_SIDEBAR_TABS, type EditorSidebarTab } from '@/modules/creative/video/editor/sidebarTabs';
 import { EditorAssetLibrary } from '@/modules/creative/video/editor/components/EditorAssetLibrary'; // Adjust import path as needed
 import { VideoChunkSlicerCard } from '@/modules/creative/video/editor/components/VideoChunkSlicerCard';
 import { VideoProject, useVideoEditorStore } from '@/modules/creative/video/store/videoEditorStore';
 import { HistoryItem } from '@/core/store/slices/creative';
 
 interface VideoEditorSidebarProps {
-    activeTab: 'project' | 'tracks' | 'assets' | 'chunks';
-    setActiveTab: (tab: 'project' | 'tracks' | 'assets' | 'chunks') => void;
+    activeTab: EditorSidebarTab;
+    setActiveTab: (tab: EditorSidebarTab) => void;
     project: VideoProject;
     updateProject: (updates: Partial<VideoProject>) => void;
     removeTrack: (id: string) => void;
@@ -81,10 +87,30 @@ export const VideoEditorSidebar: React.FC<VideoEditorSidebarProps> = ({
                 >
                     <Scissors size={16} />
                 </button>
+                {([
+                    ['record', 'Record camera, screen and sound', <Circle key="i" size={16} />],
+                    ['transcript', 'Transcript, captions and subtitles', <FileText key="i" size={16} />],
+                    ['automate', 'Remove silences', <Wand2 key="i" size={16} />],
+                    ['effects', 'Zoom, blur, highlight, arrows', <Sparkles key="i" size={16} />],
+                    ['versions', 'Version history', <History key="i" size={16} />],
+                ] as const).map(([tab, title, icon]) => (
+                    <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setActiveTab(tab)}
+                        className={`p-1 rounded-lg transition-colors ${activeTab === tab ? 'bg-green-600/20 text-green-400' : 'text-gray-500 hover:text-gray-300 hover:bg-gray-900'}`}
+                        title={title}
+                        aria-label={title}
+                        aria-pressed={activeTab === tab}
+                        data-testid={`sidebar-tab-${tab}`}
+                    >
+                        {icon}
+                    </button>
+                ))}
             </div>
 
             {/* Sidebar Content */}
-            <div className={`shrink-0 bg-[--card] overflow-y-auto custom-scrollbar transition-all duration-200 ${activeTab === 'chunks' ? 'w-80' : 'w-56'}`}>
+            <div className={`shrink-0 bg-[--card] overflow-y-auto custom-scrollbar transition-all duration-200 ${WIDE_SIDEBAR_TABS.has(activeTab) ? 'w-80' : 'w-56'}`}>
                 {activeTab === 'chunks' && (() => {
                     const selectedClipId = useVideoEditorStore.getState().selectedClipId;
                     const activeVideoClip = project.clips.find((c) => c.id === selectedClipId && c.type === 'video')
@@ -98,6 +124,12 @@ export const VideoEditorSidebar: React.FC<VideoEditorSidebarProps> = ({
                         </div>
                     );
                 })()}
+
+                {activeTab === 'record' && <RecorderPanel />}
+                {activeTab === 'transcript' && <TranscriptPanel />}
+                {activeTab === 'automate' && <SilenceRemovalPanel />}
+                {activeTab === 'effects' && <EffectsPanel />}
+                {activeTab === 'versions' && <VersionHistoryPanel />}
 
                 {activeTab === 'assets' && (
                     <EditorAssetLibrary onDragStart={onLibraryDragStart} />

@@ -74,6 +74,7 @@ describe('security/index.ts', () => {
                 },
                 setPermissionRequestHandler: vi.fn(),
                 setPermissionCheckHandler: vi.fn(),
+                setDisplayMediaRequestHandler: vi.fn(),
                 setCertificateVerifyProc: vi.fn(),
             };
         });
@@ -392,6 +393,7 @@ describe('coverage test for allowed permission', () => {
             webRequest: { onHeadersReceived: vi.fn(), onBeforeSendHeaders: vi.fn() },
             setPermissionRequestHandler: vi.fn(),
             setPermissionCheckHandler: vi.fn(),
+            setDisplayMediaRequestHandler: vi.fn(),
             setCertificateVerifyProc: vi.fn()
         };
         Object.defineProperty(app, 'isPackaged', { value: false, configurable: true });

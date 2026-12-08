@@ -251,6 +251,18 @@ export interface ElectronAPI {
         readArtifact?: (filePath: string) => Promise<string>;
     };
 
+    recorder?: {
+        listSources: () => Promise<Array<{ id: string; name: string; kind: 'screen' | 'window'; displayId?: string; thumbnail: string | null }>>;
+        selectSource: (input: { id: string; captureAudio: boolean }) => Promise<{ ok: true }>;
+        startCursor: () => Promise<{ tracking: boolean }>;
+        stopCursor: () => Promise<{ samples: Array<{ tMs: number; x: number; y: number }> }>;
+    };
+
+    media?: {
+        enhanceAudio: (input: { wav: ArrayBuffer; mode: 'minimal' | 'extended'; noiseReduction: number }) => Promise<{ data: ArrayBuffer; contentType: string }>;
+        finalizeRecording: (input: { data: ArrayBuffer }) => Promise<{ data: ArrayBuffer; contentType: string }>;
+    };
+
     // Credentials
     credentials: {
         save: (id: string, creds: unknown) => Promise<void>;

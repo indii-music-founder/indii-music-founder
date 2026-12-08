@@ -9,6 +9,7 @@ import {
     type WriteToken,
 } from '@/modules/creative/video/services/VideoProjectPersistenceService';
 import { logger } from '@/utils/logger';
+import { VideoVersionService } from '@/modules/creative/video/services/VideoVersionService';
 
 const AUTOSAVE_DEBOUNCE_MS = 5000;
 const AUTOSAVE_INTERVAL_MS = 30000;
@@ -83,6 +84,10 @@ export function useVideoProjectPersistence() {
                 tokenRef.current = result.token;
                 lastSyncedProjectRef.current = project;
                 useVideoEditorStore.getState().setProjectSaveError(null);
+                // ISSUE-1844: keep a restorable "You" version every few minutes of editing.
+                void VideoVersionService.recordAutosave(project, user.uid).catch((error: unknown) => {
+                    logger.warn('[VideoProjectPersistence] Version history write failed:', error);
+                });
             } else {
                 // Surfaced, not just logged — a silent warn is how work disappears.
                 logger.warn(`[VideoProjectPersistence] Save failed: ${result.reason}`);

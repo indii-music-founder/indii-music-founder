@@ -10,6 +10,7 @@ import {
 import { db } from '@/services/firebase';
 import { useToast } from '@/core/context/ToastContext';
 import { useStore } from '@/core/store';
+import { SessionEditPlanReview } from '@/modules/creative/video/components/SessionEditPlanReview';
 
 interface SessionIngestionPanelProps {
     organizationId?: string;
@@ -273,6 +274,8 @@ const ScopedSessionIngestionPanel: React.FC<SessionIngestionPanelProps> = ({
                             {opening ? 'Opening…' : 'Open edit proxy'}
                         </button>
                     )}
+
+                    {completed && session && <SessionEditPlanReview session={session} />}
 
                     {completed && <button type="button" className="mt-2 w-full text-cyan-200 underline" onClick={() => {
                         if (ownerUid && projectId) { try { localStorage.removeItem(storageKey(ownerUid, projectId)); } catch { /* Original remains on server. */ } }

@@ -5473,13 +5473,14 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1817: Video session edit-plan functions have no client
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07 — client built on local branch `claude/video-parity`; genuine-account acceptance pending)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `packages/firebase/src/functions/video/`, `packages/renderer/src/modules/creative/video/components/SessionIngestionPanel.tsx`
 - **Evidence:** `generateSessionEditPlan`, `approveSessionEditPlan`, `alignSessionMaster` and `retrySessionProxyJob` are exported and referenced by no client. The `probe-media` desktop handler has no preload bridge.
 - **Impact:** A session upload goes no further than the upload.
 - **Fix:** Client service and review step after upload.
 - **Acceptance:** A genuine account uploads a session, reviews the proposed edit plan and approves it.
+- **Fix (2026-12-07):** `packages/renderer/src/modules/creative/video/components/SessionEditPlanReview.tsx` + `services/SessionEditPlanService.ts`: after a session completes, Find the best takes calls `generateSessionEditPlan`, shows each segment (time, kind, transcript, quality flags) with Keep / Blooper / Leave out and a required low-confidence acknowledgement, then `approveSessionEditPlan` and `compileApprovalToTimeline` place it, recorded as an AI version. `alignSessionMaster`, `retrySessionProxyJob` and the `probe-media` preload bridge are still unwired.
 
 ### ISSUE-1818: Collaborators cannot be brought in through a split sheet
 
@@ -5841,3 +5842,112 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Acceptance:** On Node 25.9 locally, `npm test -- --run`: 912 test files passed, 3 skipped, 8,582 tests passed, 0 errors, exit 0 (after `npm run build:shared` in a fresh worktree). Main CI on Node 24 passes with the change.
 - **Closure note (2026-12-07):** Trail #557 checks (25) and the main deploy passed on Node 24; the Node 25.9 local result is recorded in Acceptance above.
 
+
+## Session 2026-12-07 — Video Studio parity with Borumi's editing tool list (ISSUE-1837..1847)
+
+Reference: Borumi help center (borumi.com/help), read 2026-12-07 as a feature reference only. Nothing of theirs is copied or integrated. Each entry is a gap in our Video Studio (`packages/renderer/src/modules/creative/video/`) against that list. Branch: `claude/video-parity` (local).
+
+### ISSUE-1837: Video editor cannot record camera, screen, or computer sound
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — built on local branch `claude/video-parity`; genuine-user acceptance pending)
+- **Severity:** 🟠 HIGH
+- **Evidence:** No `getDisplayMedia`, `desktopCapturer` stream or `MediaRecorder` use in the video editor; recording exists only in the phone capture views (`modules/mobile-remote`). No `setDisplayMediaRequestHandler` in `packages/main`.
+- **Expected (acceptance):** In the desktop app, choose camera, microphone, screen and computer sound; record several takes; keep every take; confirm one; the confirmed take lands on the timeline as uploaded, playable media. A teleprompter scrolls a script while recording.
+- **Honest fallback:** A source the OS denies shows the denial; no placeholder media.
+- **Fix:** Recorder sidebar tab (`packages/renderer/src/modules/creative/video/recorder/RecorderPanel.tsx`, `Teleprompter.tsx`, `script.ts`): camera, mic, screen or window, computer sound (Electron `setDisplayMediaRequestHandler` with loopback, `packages/main/src/handlers/recorder.ts`), countdown, every take uploaded and kept in `project.takes`, "Use this take" places linked screen + picture-in-picture camera (`editing/takes.ts`). Desktop takes are stream-copy remuxed so WebM seeks are exact. Teleprompter scrolls the scene's script at a set words-per-minute.
+- **Evidence:** `packages/main/src/handlers/recorder.test.ts` (5), `packages/renderer/src/modules/creative/video/services/parityServices.test.ts` (take placement, scenes)
+- **Remaining acceptance:** Real recording on a Mac with camera, mic, screen and computer sound; computer sound on macOS depends on the OS version and is reported, not faked, when unavailable.
+
+### ISSUE-1838: No transcript, captions, or subtitle export in the video editor
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — built on local branch `claude/video-parity`; genuine-user acceptance pending)
+- **Severity:** 🟠 HIGH
+- **Evidence:** No transcription path for timeline clips; no `.srt`/`.vtt` writer under `modules/creative/video`.
+- **Expected (acceptance):** Transcribe a clip; the transcript shows word by word; deleting words cuts the matching video and closes the gap; captions with spoken-word highlight render in preview and export; SRT and VTT download.
+- **Fix:** Transcript tab (`editor/components/TranscriptPanel.tsx`): `transcribeEditorAudio` callable (`packages/firebase/src/functions/video/transcribeEditorAudio.ts`, owner-path checked) returns word times; edges are tightened against the real audio (`services/TranscriptionService.ts`). Words are stored in source time on the clip, so cuts and trims keep them aligned. Select words + Delete cuts the video and closes gaps (`editing/timelineCuts.ts`, linked clips cut together); C corrects a word. Captions are caption clips with spoken-word highlight rendered by the compiler; SRT and VTT download (`editing/captions.ts`).
+- **Evidence:** `packages/renderer/src/modules/creative/video/editing/editing.test.ts` (11), `packages/video-compiler/src/compiler.parity.test.ts` (captions), `transcribeEditorAudio.test.ts` (4)
+- **Remaining acceptance:** Deploy the callable; transcribe a genuine recording; confirm word timing quality and a rendered caption export.
+
+### ISSUE-1839: No silence removal in the video editor
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — built on local branch `claude/video-parity`; genuine-user acceptance pending)
+- **Severity:** 🟡 MEDIUM
+- **Expected (acceptance):** Detect pauses longer than a minimum with padding, preview them, let the user keep any, confirm to cut and close gaps. Undo restores.
+- **Fix:** Remove silences tab (`editor/components/SilenceRemovalPanel.tsx`, `editing/silenceDetection.ts`, `editing/speech.ts`): decodes each speech clip's real audio, adaptive threshold, minimum pause 0.05–10 s, padding 0–1 s, list with per-pause keep toggles, Confirm cuts and closes gaps; captions rebuild; undo restores.
+- **Evidence:** `packages/renderer/src/modules/creative/video/editing/editing.test.ts` (silence detection and mapping)
+- **Remaining acceptance:** Run on a genuine recording in the app.
+
+### ISSUE-1840: Screen effects missing — blur region, highlight, arrows and boxes, zoom
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — built on local branch `claude/video-parity`; genuine-user acceptance pending)
+- **Severity:** 🟡 MEDIUM
+- **Expected (acceptance):** Each effect is a timeline clip with start and end, renders identically in the composed preview and the desktop render.
+- **Fix:** Effect clip type (`packages/shared/src/types/videoProject.ts` `IndiiEffect`) on an Effects track; Effects tab adds zoom, blur, highlight, box, arrow at the playhead; compiler renders them (backdrop blur, dim-outside, SVG arrow) in preview and render (`packages/video-compiler/src/compiler.ts`); route forced to composition (`videoRoute.ts`).
+- **Evidence:** `compiler.parity.test.ts` (effects, zoom, unsafe color rejected)
+- **Remaining acceptance:** Desktop render of a project with each effect; confirm backdrop blur in the headless render.
+
+### ISSUE-1841: No cursor styling for screen recordings
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — built on local branch `claude/video-parity`; genuine-user acceptance pending)
+- **Severity:** 🟢 LOW
+- **Expected (acceptance):** Screen recordings made in the app carry a cursor track; the editor can show an enlarged/highlighted cursor that follows it in preview and render.
+- **Fix:** Desktop recorder samples the pointer at 30 Hz for full-screen sources (`recorder:cursor-*`), stored on the screen clip; Cursor section turns on a ring that follows it in preview and render (compiler tweens, source-time mapped).
+- **Evidence:** `recorder.test.ts` (pointer fractions), `compiler.parity.test.ts` (cursor ring)
+- **Remaining acceptance:** Record a screen with the app and render with the ring on. Click effects are not captured.
+
+### ISSUE-1842: No camera background remove, blur, or replace
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — built on local branch `claude/video-parity`; genuine-user acceptance pending)
+- **Severity:** 🟡 MEDIUM
+- **Expected (acceptance):** A camera clip can have its background removed, blurred, or replaced by an image or color, processed on device with a vendored model (no CDN); the original stays restorable.
+- **Fix:** Camera background section (`editor/components/ParitySections.tsx`, `services/BackgroundEffectService.ts`): MediaPipe Selfie segmentation vendored at `packages/renderer/public/models/human/selfie.{json,bin}` (MIT via @vladmandic/human-models 3.0.4; no CDN), remove/blur/replace by color or image, processed on device into a new uploaded WebM; original kept and restorable.
+- **Evidence:** Type-checked; no automated test (needs WebGL and media playback)
+- **Remaining acceptance:** Process a genuine camera clip; confirm VP8 alpha survives MediaRecorder for Remove on the target Chromium.
+
+### ISSUE-1843: No voice enhancement or noise removal
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — built on local branch `claude/video-parity`; genuine-user acceptance pending)
+- **Severity:** 🟡 MEDIUM
+- **Expected (acceptance):** Per-clip Enhance voice (off/minimal/extended) and Remove noise strength produce a processed audio track used by preview and render; turning it off restores the original.
+- **Fix:** Voice section: Enhance (minimal/extended) and Remove noise strength. Desktop runs FFmpeg highpass + afftdn + EQ/compressor + loudnorm (`media:enhance-audio`); web runs a Web Audio chain. The baked audio is used only while it matches the clip's media; Use original turns it off (`services/AudioEnhanceService.ts`, compiler `effectiveAudioSrc`).
+- **Evidence:** `recorder.test.ts` and `parityServices.test.ts` (same FFmpeg chain), `compiler.parity.test.ts` (enhanced audio used only when fresh)
+- **Remaining acceptance:** Listen to a processed genuine recording on desktop.
+
+### ISSUE-1844: No timeline version history or restore
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — built on local branch `claude/video-parity`; genuine-user acceptance pending)
+- **Severity:** 🟠 HIGH
+- **Evidence:** `VideoProjectPersistenceService` keeps one document per project; undo is in-memory and lost on reload.
+- **Expected (acceptance):** Versions are kept as the user works and before AI changes, labeled You or AI; the user can preview and restore one; a restore is itself a new version.
+- **Fix:** Versions tab (`editor/components/VersionHistoryPanel.tsx`, `services/VideoVersionService.ts`): versions at `users/{uid}/videoProjects/{id}/versions` (owner create/read/delete, no update; `packages/firebase/firestore.rules`), autosave records a You version every 3 minutes of change, AI tools record before/after versions labeled AI, preview in the real compiled player, Restore records the restore as a new version.
+- **Evidence:** Rules cases added to `packages/firebase/src/test/security/firestore.rules.test.ts` (ISSUE-1844 block: owner create/read/delete, no edits, wrong id/project/author/client time/missing timeline refused, other user and signed-out denied). The same 5 cases passed 5/5 against this branch's `firestore.rules` on Cloud Firestore emulator v1.22.0 (standalone run, 2026-12-07); the repo's `npm run test:rules` itself was not run here.
+- **Remaining acceptance:** `npm run test:rules` in CI; genuine account restore across reload.
+
+### ISSUE-1845: No one-click zoom or color adjustment
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — built on local branch `claude/video-parity`; genuine-user acceptance pending)
+- **Severity:** 🟢 LOW
+- **Expected (acceptance):** Add a zoom at the playhead to a chosen point; adjust brightness, contrast and saturation per clip.
+- **Fix:** Zoom effect (one click at the playhead, focus point, level, ease) and Color section (brightness, contrast, saturation as CSS filters in preview and render).
+- **Evidence:** `compiler.parity.test.ts` (zoom tweens, color filters)
+- **Remaining acceptance:** Desktop render check.
+
+### ISSUE-1846: Agents cannot cut mistakes, add captions, or build title and callout graphics
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — built on local branch `claude/video-parity`; genuine-user acceptance pending)
+- **Severity:** 🟡 MEDIUM
+- **Evidence:** `VideoProjectTools.ts` has inspect/add/update/render/treatment only.
+- **Expected (acceptance):** Agent tools remove silences, cut transcript ranges, add captions, export subtitles, and add titles, callouts and screen effects, each recorded as an AI version.
+- **Fix:** `packages/renderer/src/services/agent/tools/VideoEditingTools.ts` on the Video agent: transcribe_video_project, get_video_transcript, cut_video_words, cut_video_ranges, remove_video_silences, add_video_captions, export_video_subtitles, add_video_effect, add_video_title (title, lower third, callout). Each change is recorded as an AI version. Risk entries in `ToolRiskRegistry.ts`.
+- **Evidence:** Agent wiring and safety suites pass (301 tests)
+- **Remaining acceptance:** A genuine agent session that removes mistakes and adds captions on a real recording.
+
+### ISSUE-1847: Vertical social copy loses readable captions
+
+- **Status:** 🟡 PARTIAL (2026-12-07 — built on local branch `claude/video-parity`; genuine-user acceptance pending)
+- **Severity:** 🟢 LOW
+- **Evidence:** `SocialClipPanel` slices the timeline but has no caption option.
+- **Expected (acceptance):** Making a 9:16 copy can add captions positioned for vertical.
+- **Fix:** Social copy panel has Add captions; captions are rebuilt for the new frame (vertical placement) whenever the source had captions or the box is ticked.
+- **Evidence:** `SocialClipPanel.test.tsx`, `socialClipProject.test.ts` pass
+- **Remaining acceptance:** Make a 9:16 copy of a captioned genuine project and render it.

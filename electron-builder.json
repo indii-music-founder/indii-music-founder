@@ -59,7 +59,12 @@
         ]
       }
     ],
-    "notarize": false
+    "notarize": false,
+    "extendInfo": {
+      "NSCameraUsageDescription": "indii records your camera when you start a recording in the Video Studio.",
+      "NSMicrophoneUsageDescription": "indii records your microphone when you start a recording in the Video Studio.",
+      "NSAudioCaptureUsageDescription": "indii records your computer’s sound when you choose it in the Video Studio recorder."
+    }
   },
   "productName": "indii.music",
   "protocols": [

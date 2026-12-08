@@ -1022,6 +1022,65 @@ describe('Firestore Security Rules', () => {
         });
     });
 
+    // ISSUE-1844: timeline version history. Owner-written, never edited.
+    describe('users/{userId}/videoProjects/{projectId}/versions/{versionId} (ISSUE-1844)', () => {
+        const versionDoc = (uid: string, id = 'v1', extra: Record<string, unknown> = {}) => ({
+            id,
+            userId: uid,
+            projectId: 'proj-1',
+            author: 'user',
+            label: 'Your edits',
+            clipCount: 0,
+            durationSeconds: 10,
+            project: { id: 'proj-1', name: 'Timeline', fps: 30, durationInFrames: 300, width: 1920, height: 1080, tracks: [], clips: [] },
+            createdAt: serverTimestamp(),
+            ...extra,
+        });
+        const versionRef = (db: any, id = 'v1') => doc(db, 'users', ALICE_UID, 'videoProjects', 'proj-1', 'versions', id);
+
+        it('owner: create, read and delete allowed', async () => {
+            if (requireEmulator()) return;
+            const db = verifiedCtx(ALICE_UID).firestore();
+            await assertSucceeds(setDoc(versionRef(db), versionDoc(ALICE_UID)));
+            await assertSucceeds(setDoc(versionRef(db, 'v2'), versionDoc(ALICE_UID, 'v2', { author: 'ai', label: 'AI removed silences' })));
+            await assertSucceeds(getDoc(versionRef(db)));
+            await assertSucceeds(deleteDoc(versionRef(db, 'v2')));
+        });
+
+        it('owner: a saved version cannot be edited', async () => {
+            if (requireEmulator()) return;
+            const db = verifiedCtx(ALICE_UID).firestore();
+            await assertSucceeds(setDoc(versionRef(db), versionDoc(ALICE_UID)));
+            await assertFails(updateDoc(versionRef(db), { label: 'rewritten' }));
+        });
+
+        it('owner: create refused with a wrong id, project, author, client time or missing timeline', async () => {
+            if (requireEmulator()) return;
+            const db = verifiedCtx(ALICE_UID).firestore();
+            await assertFails(setDoc(versionRef(db, 'v3'), versionDoc(ALICE_UID, 'other-id')));
+            await assertFails(setDoc(versionRef(db), versionDoc(ALICE_UID, 'v1', { projectId: 'proj-2' })));
+            await assertFails(setDoc(versionRef(db), versionDoc(ALICE_UID, 'v1', { author: 'admin' })));
+            await assertFails(setDoc(versionRef(db), versionDoc(ALICE_UID, 'v1', { createdAt: Timestamp.fromMillis(0) })));
+            await assertFails(setDoc(versionRef(db), versionDoc(ALICE_UID, 'v1', { project: 'not a timeline' })));
+        });
+
+        it('other user: cannot read or write another user’s versions', async () => {
+            if (requireEmulator()) return;
+            await testEnv.withSecurityRulesDisabled(async (ctx: any) => {
+                await setDoc(versionRef(ctx.firestore()), { ...versionDoc(ALICE_UID), createdAt: Timestamp.now() });
+            });
+            const db = verifiedCtx(BOB_UID).firestore();
+            await assertFails(getDoc(versionRef(db)));
+            await assertFails(setDoc(versionRef(db, 'v9'), versionDoc(BOB_UID, 'v9')));
+            await assertFails(deleteDoc(versionRef(db)));
+        });
+
+        it('unauthenticated: read denied', async () => {
+            if (requireEmulator()) return;
+            await assertFails(getDoc(versionRef(unauthCtx().firestore())));
+        });
+    });
+
     // MIG-010: cloud render jobs are callable-created and executor-advanced.
     // Owners observe progress; no client can forge, claim, or complete a job.
     describe('users/{userId}/videoRenderJobs/{jobId} (MIG-010)', () => {

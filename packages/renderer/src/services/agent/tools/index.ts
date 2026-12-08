@@ -57,6 +57,7 @@ import { FoundationalTools } from '@/services/agent/tools/FoundationalTools';
 import { BillingTools } from '@/services/agent/tools/BillingTools';
 import { EmailTools } from '@/services/agent/tools/EmailTools';
 import { McpTools } from '@/services/agent/tools/McpTools';
+import { VideoEditingTools } from '@/services/agent/tools/VideoEditingTools';
 import { VideoProjectTools } from '@/services/agent/tools/VideoProjectTools';
 import { EditorTools } from '@/services/agent/tools/EditorTools';
 import { RemoteSupportTools } from '@/services/agent/tools/RemoteSupportTools';
@@ -140,6 +141,7 @@ export const TOOL_REGISTRY: Record<string, AnyToolFunction> = {
     // Must follow McpTools: queue_video_render is the canonical local editor
     // renderer; the remote release-canvas MCP tool has its own explicit name.
     ...VideoProjectTools,
+    ...VideoEditingTools,
     ...EditorTools,
     ...RemoteSupportTools,
     ...TrashTools,

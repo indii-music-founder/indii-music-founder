@@ -445,6 +445,18 @@ export interface ElectronAPI {
     agent: ElectronAgentAPI;
     computer: ElectronComputerAPI;
     video: ElectronVideoAPI;
+    /** Video Studio recorder (ISSUE-1837/1841). Desktop only. */
+    recorder?: {
+        listSources: () => Promise<Array<{ id: string; name: string; kind: 'screen' | 'window'; displayId?: string; thumbnail: string | null }>>;
+        selectSource: (input: { id: string; captureAudio: boolean }) => Promise<{ ok: true }>;
+        startCursor: () => Promise<{ tracking: boolean }>;
+        stopCursor: () => Promise<{ samples: Array<{ tMs: number; x: number; y: number }> }>;
+    };
+    /** Media processing (ISSUE-1843). Desktop only. */
+    media?: {
+        enhanceAudio: (input: { wav: ArrayBuffer; mode: 'minimal' | 'extended'; noiseReduction: number }) => Promise<{ data: ArrayBuffer; contentType: string }>;
+        finalizeRecording: (input: { data: ArrayBuffer }) => Promise<{ data: ArrayBuffer; contentType: string }>;
+    };
     daw: ElectronDawAPI;
     distribution: ElectronDistributionAPI;
     remote?: ElectronRemoteAPI;

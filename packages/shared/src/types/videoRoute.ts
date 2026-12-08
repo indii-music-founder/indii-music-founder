@@ -58,6 +58,11 @@ const hasCompositionEffects = (clip: IndiiVideoClip): boolean =>
         || clip.anchorX !== undefined
         || clip.anchorY !== undefined
         || clip.borderRadius !== undefined
+        || clip.type === 'effect'
+        || clip.colorAdjust !== undefined
+        || (clip.captionWords && clip.captionWords.length > 0)
+        || clip.cursorStyle?.enabled === true
+        || Boolean(clip.audioEnhance?.processedAudioSrc)
     );
 
 /**

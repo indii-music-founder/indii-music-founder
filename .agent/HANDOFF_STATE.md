@@ -1,3 +1,13 @@
+# Handoff: Video Studio parity tools on local branch `claude/video-parity` (2026-12-07)
+
+Not pushed: this session's shell has no Entire CLI and no GitHub SSH. The branch is a worktree at `.claude/worktrees/video-parity` in the Desktop checkout, one commit on `main` `5689fd4a`.
+
+- **What it adds (ISSUE-1837..1847, ISSUE-1817 client):** recorder with takes and teleprompter; transcript editing, spoken-word captions, SRT/VTT; silence removal; effect clips (zoom, blur, highlight, box, arrow); cursor ring; color; on-device camera background (vendored selfie model); voice enhance and noise removal; version history with restore; long-recording edit plan review; nine Video-agent editing tools; captions on vertical social copies.
+- **Local proof (Linux VM, Mac `node_modules` with Linux rollup/esbuild via NODE_PATH):** type check clean for shared, video-compiler, main, renderer, firebase, firebase tests, render-worker; ESLint 0 errors on changed files; 605/606 tests in the touched areas pass. The one failure is `compiler.test.ts` running the Mac `ffmpeg-static` binary on Linux; it fails the same way on untouched `main` here. The husky hook did not run in the worktree (`.husky/_` absent); its other checks were run by hand and pass. The new `versions` rule cases passed 5/5 on the Firestore emulator (standalone run with the branch's rules file); `npm run test:rules` itself still needs CI.
+- **Owner steps:** publish the branch through Entire (`git push origin HEAD:refs/heads/claude/video-parity`), let CI run, deploy the `transcribeEditorAudio` function and rules, then accept each ledger entry on a genuine account (each lists its remaining acceptance).
+
+---
+
 # Handoff: `main` is green at `e9c8637f`; ISSUE-1829, ISSUE-1830 and ISSUE-1836 closed (2026-12-07)
 
 The earlier request to open a PR for `claude/fix-main-merge-1796608865` is withdrawn: `main` was fixed in `66adde3db` (ISSUE-1835), and that branch is no longer on `origin`.

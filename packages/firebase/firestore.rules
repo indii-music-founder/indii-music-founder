@@ -2319,6 +2319,22 @@ service cloud.firestore {
       allow update: if isOwner(userId)
         && request.resource.data.userId == resource.data.userId
         && authorityFieldsUnchanged();
+
+      // ISSUE-1844: timeline version history. Owner-written snapshots that are
+      // never edited, so a restore point cannot be rewritten after the fact.
+      match /versions/{versionId} {
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && request.resource.data.userId == userId
+          && request.resource.data.projectId == projectId
+          && request.resource.data.id == versionId
+          && request.resource.data.author in ['user', 'ai']
+          && request.resource.data.label is string
+          && request.resource.data.label.size() <= 200
+          && request.resource.data.project is map
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+      }
     }
 
     // Cloud render jobs (MIG-010): created only by the queueCloudVideoRender

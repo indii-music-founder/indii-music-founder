@@ -16,7 +16,7 @@ import type { MusicRelationshipType } from '../schemas/musicRelationship.js';
  *   persisted documents remain stable across the engine migration.)
  */
 
-export type IndiiClipType = 'video' | 'image' | 'text' | 'audio';
+export type IndiiClipType = 'video' | 'image' | 'text' | 'audio' | 'effect';
 
 /** Stable, persisted identity for a named cinematic treatment in the editor. */
 export type IndiiVideoTreatmentPresetId =
@@ -86,6 +86,109 @@ export interface IndiiCountUp {
 export interface IndiiAudioFade {
     inSeconds?: number;
     outSeconds?: number;
+}
+
+
+/**
+ * Timeline effect clips (ISSUE-1840/1845). The clip's own x/y/width/height
+ * (canvas fractions) is the effect region for blur, highlight and box; arrows
+ * use `arrow`; zoom scales the clip named by `zoom.targetClipId` (or every
+ * visual clip under it) toward a focus point for the effect's duration.
+ */
+export type IndiiEffectKind = 'blur' | 'highlight' | 'box' | 'arrow' | 'zoom';
+
+export interface IndiiEffect {
+    kind: IndiiEffectKind;
+    /** blur: radius in px (1–60). */
+    blurPx?: number;
+    /** highlight: darkness of everything outside the region, 0.1–0.9. */
+    dimOpacity?: number;
+    /** box/arrow stroke and highlight ring color. */
+    color?: string;
+    /** box/arrow stroke width in px. */
+    strokeWidth?: number;
+    /** arrow endpoints as canvas fractions. */
+    arrow?: { fromX: number; fromY: number; toX: number; toY: number };
+    /** zoom: level 1.1–4 toward focus (canvas fractions). */
+    zoom?: { level: number; focusX: number; focusY: number; targetClipId?: string; easeSeconds?: number };
+}
+
+/** Per-clip color adjustment, each -1..1 (0 = unchanged). */
+export interface IndiiColorAdjust {
+    brightness?: number;
+    contrast?: number;
+    saturation?: number;
+}
+
+/** One transcribed word in SOURCE time (survives trims and splits). */
+export interface IndiiTranscriptWord {
+    text: string;
+    startUs: number;
+    endUs: number;
+}
+
+export interface IndiiClipTranscript {
+    words: IndiiTranscriptWord[];
+    /** Model that produced it, e.g. a Gemini model id. */
+    model: string;
+    /** ISO time it was made. */
+    createdAt: string;
+    /** Source the words were measured against (must equal the clip's media). */
+    sourceUri: string;
+    language?: string;
+}
+
+/** A spoken word inside a caption clip, frames relative to the caption clip start. */
+export interface IndiiCaptionWord {
+    text: string;
+    startFrame: number;
+    endFrame: number;
+}
+
+export interface IndiiCaptionStyle {
+    /** Color of the word being spoken. */
+    accentColor?: string;
+    /** Color of words not yet spoken. */
+    futureColor?: string;
+    /** Box behind the spoken word. */
+    highlightColor?: string;
+}
+
+/** Voice enhancement (ISSUE-1843). `processedAudioSrc` is the baked result. */
+export interface IndiiAudioEnhance {
+    mode: 'off' | 'minimal' | 'extended';
+    /** 0..1 noise reduction strength. */
+    noiseReduction?: number;
+    /** Processed audio file used instead of the clip's own audio. */
+    processedAudioSrc?: string;
+    /** The src the processed audio was made from; stale when it differs from clip.src. */
+    processedFromSrc?: string;
+}
+
+/** Camera background treatment (ISSUE-1842). `processedSrc` is the baked result. */
+export interface IndiiBackgroundEffect {
+    mode: 'remove' | 'blur' | 'replace';
+    blurPx?: number;
+    replaceColor?: string;
+    replaceImageSrc?: string;
+    processedSrc?: string;
+    /** The original media, restored when the effect is turned off. */
+    originalSrc: string;
+    originalCanonicalSourceUri?: string;
+}
+
+/** Recorded pointer samples, source time µs, positions as fractions of the recorded frame. */
+export interface IndiiCursorSample {
+    tUs: number;
+    x: number;
+    y: number;
+}
+
+export interface IndiiCursorStyle {
+    enabled: boolean;
+    /** Ring diameter in px at 1080p (scaled to canvas). */
+    size?: number;
+    color?: string;
 }
 
 /** Immutable audio identity sent to render backends; preview URLs are not authority. */
@@ -178,6 +281,25 @@ export interface IndiiVideoClip {
     keyframes?: {
         [key: string]: IndiiVideoKeyframe[];
     };
+    // ── Borumi-parity editing fields (ISSUE-1837..1847)
+    /** Effect clips only. */
+    effect?: IndiiEffect;
+    colorAdjust?: IndiiColorAdjust;
+    /** Word-level transcript of this clip's media, source time. */
+    transcript?: IndiiClipTranscript;
+    /** Caption clips: words to highlight as they are spoken. */
+    captionWords?: IndiiCaptionWord[];
+    captionStyle?: IndiiCaptionStyle;
+    /** Id of the clip whose speech this caption shows. */
+    captionOfClipId?: string;
+    audioEnhance?: IndiiAudioEnhance;
+    backgroundEffect?: IndiiBackgroundEffect;
+    cursorTrack?: IndiiCursorSample[];
+    cursorStyle?: IndiiCursorStyle;
+    /** Clips recorded together (camera, screen, mic) share this id and are cut together. */
+    linkGroupId?: string;
+    /** Recorder provenance: which take of which scene. */
+    recording?: { sceneId?: string; takeIndex?: number; source: 'camera' | 'screen' | 'microphone' | 'screen-audio' };
     // Session Breakdown & Master Sync fields (ISSUE-1180) — µs is canonical
     sourceInUs?: number;
     sourceOutUs?: number;
@@ -200,7 +322,7 @@ export interface IndiiVideoKeyframe {
 
 export type IndiiAnimatableProperty = 'scale' | 'opacity' | 'rotation' | 'x' | 'y' | 'volume';
 
-export type IndiiTrackType = 'video' | 'audio' | 'text' | 'image';
+export type IndiiTrackType = 'video' | 'audio' | 'text' | 'image' | 'effect';
 
 export interface IndiiVideoTrack {
     id: string;
@@ -227,6 +349,34 @@ export interface IndiiVideoProject {
     seam?: IndiiSeam;
     /** The named preset most recently applied; persisted so the picker reflects project state. */
     treatmentPresetId?: IndiiVideoTreatmentPresetId;
+    /** Every recorded take, kept even when not on the timeline (ISSUE-1837). */
+    takes?: IndiiRecordedTake[];
+    /** Teleprompter script for the recorder, one scene per paragraph. */
+    script?: string;
+}
+
+/** One uploaded stream of a take. */
+export interface IndiiTakeStream {
+    url: string;
+    storageUri: string;
+    width?: number;
+    height?: number;
+    hasAudio: boolean;
+    cursorTrack?: IndiiCursorSample[];
+}
+
+export interface IndiiRecordedTake {
+    id: string;
+    scene: string;
+    takeIndex: number;
+    createdAt: string;
+    durationSeconds: number;
+    screen?: IndiiTakeStream;
+    camera?: IndiiTakeStream;
+    /** Microphone-only take (no camera, no screen). */
+    audio?: IndiiTakeStream;
+    /** Clips this take placed on the timeline share this link group. */
+    linkGroupId?: string;
 }
 
 const US_PER_SECOND = 1_000_000;

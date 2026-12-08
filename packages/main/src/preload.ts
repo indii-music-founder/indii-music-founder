@@ -151,6 +151,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
         probeMedia: (filePath: string) => ipcRenderer.invoke('video:probe-media', filePath),
     },
 
+    // Video Studio recorder (ISSUE-1837/1841)
+    recorder: {
+        listSources: () => ipcRenderer.invoke('recorder:list-sources'),
+        selectSource: (input: { id: string; captureAudio: boolean }) => ipcRenderer.invoke('recorder:select-source', input),
+        startCursor: () => ipcRenderer.invoke('recorder:cursor-start'),
+        stopCursor: () => ipcRenderer.invoke('recorder:cursor-stop'),
+    },
+
+    // Media processing (ISSUE-1843)
+    media: {
+        enhanceAudio: (input: { wav: ArrayBuffer; mode: 'minimal' | 'extended'; noiseReduction: number }) => ipcRenderer.invoke('media:enhance-audio', input),
+        finalizeRecording: (input: { data: ArrayBuffer }) => ipcRenderer.invoke('media:finalize-recording', input),
+    },
+
 
 
     // Distribution

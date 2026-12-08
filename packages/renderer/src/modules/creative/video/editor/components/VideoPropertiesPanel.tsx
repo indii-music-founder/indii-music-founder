@@ -15,6 +15,7 @@ import {
     SourceSection,
     AudioSection
 } from '@/modules/creative/video/editor/components/VideoPropertySections';
+import { CameraBackgroundSection, ColorSection, CursorSection, EffectSection, VoiceSection } from '@/modules/creative/video/editor/components/ParitySections';
 
 interface VideoPropertiesPanelProps {
     project: VideoProject;
@@ -73,6 +74,31 @@ export const VideoPropertiesPanel: React.FC<VideoPropertiesPanelProps> = ({ proj
                         <div className={isPopoutActive ? "bg-[#0a0a0a] rounded-lg border border-[#1a1a1a] shadow-sm overflow-hidden" : ""}>
                             <TreatmentSection selectedClip={selectedClip} updateClip={updateClip} />
                         </div>
+
+                        {selectedClip.type === 'effect' && (
+                            <div className={isPopoutActive ? "bg-[#0a0a0a] rounded-lg border border-[#1a1a1a] shadow-sm overflow-hidden" : ""}>
+                                <EffectSection selectedClip={selectedClip} updateClip={updateClip} />
+                            </div>
+                        )}
+
+                        {(selectedClip.type === 'video' || selectedClip.type === 'image') && (
+                            <div className={isPopoutActive ? "bg-[#0a0a0a] rounded-lg border border-[#1a1a1a] shadow-sm overflow-hidden" : ""}>
+                                <ColorSection selectedClip={selectedClip} updateClip={updateClip} />
+                            </div>
+                        )}
+
+                        {(selectedClip.type === 'video' || selectedClip.type === 'audio') && (
+                            <div className={isPopoutActive ? "bg-[#0a0a0a] rounded-lg border border-[#1a1a1a] shadow-sm overflow-hidden" : ""}>
+                                <VoiceSection key={selectedClip.id} selectedClip={selectedClip} updateClip={updateClip} />
+                            </div>
+                        )}
+
+                        {selectedClip.type === 'video' && (
+                            <div className={isPopoutActive ? "bg-[#0a0a0a] rounded-lg border border-[#1a1a1a] shadow-sm overflow-hidden" : ""}>
+                                <CameraBackgroundSection key={selectedClip.id} selectedClip={selectedClip} updateClip={updateClip} />
+                                <CursorSection selectedClip={selectedClip} updateClip={updateClip} />
+                            </div>
+                        )}
 
                         {/* Content Specific */}
                         {selectedClip.type === 'text' && (

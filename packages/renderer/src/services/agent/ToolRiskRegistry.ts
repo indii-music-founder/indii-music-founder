@@ -160,6 +160,15 @@ export const TOOL_RISK_REGISTRY: Record<string, ToolRiskMetadata> = {
     add_video_clip: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Add a clip to the active video timeline' },
     update_video_clip: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Update a clip on the active video timeline' },
     queue_video_render: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Render the active editor project to the managed local video folder' },
+    transcribe_video_project: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Transcribe speech on the active video timeline' },
+    get_video_transcript: { riskTier: 'read', permissionTier: 'core', requiresApproval: false, description: 'Read the active video timeline transcript' },
+    cut_video_words: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Cut transcript words from the active video timeline (versioned, undoable)' },
+    cut_video_ranges: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Cut time ranges from the active video timeline (versioned, undoable)' },
+    remove_video_silences: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Remove pauses from the active video timeline (versioned, undoable)' },
+    add_video_captions: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Add or remove captions on the active video timeline' },
+    export_video_subtitles: { riskTier: 'read', permissionTier: 'core', requiresApproval: false, description: 'Generate SRT or VTT subtitles from the timeline transcript' },
+    add_video_effect: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Add a zoom, blur, highlight, box, or arrow to the active video timeline' },
+    add_video_title: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Add a title, lower third, or callout to the active video timeline' },
     queue_release_canvas_render: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Queue a specialized release canvas render' },
 
     // Project
