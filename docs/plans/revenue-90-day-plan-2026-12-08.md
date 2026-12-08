@@ -264,4 +264,5 @@ The week-by-week schedule runs from deposit day ("D").
 
 ## 11. Current State
 
+- **2026-12-08 (slice 1, ISSUE-1848):** both card checkouts now collect and save the buyer's address (`customer_update.address = auto`), which Stripe Tax requires. Commit `fdab088`. Evidence: 115 subscription tests pass; a mutation check (fix removed) fails 3 of them; typecheck clean across 12 projects; lint clean. Not run against Stripe yet: that needs live keys and the Stripe Tax origin address. Next: slice 2 (a card-paid founder gets the full record) and slice 4 (invitation gate, waiting on the owner's yes).
 - **2026-12-08:** plan written. Nothing in the product has changed yet. Waiting on the owner decisions in §9; after that, §3c slice 1 (the tax fix) can start without waiting for anything else.
