@@ -94,6 +94,27 @@ describe('remote surface device and executor boundaries', () => {
         })).toBe(false);
     });
 
+    it.each([
+        ['Android phone', 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36'],
+        ['iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'],
+    ])('treats %s emulation on a Mac (platform MacIntel, touch) as a phone, not an iPad', (_name, userAgent) => {
+        vi.stubGlobal('navigator', { userAgent, platform: 'MacIntel', maxTouchPoints: 5 });
+
+        const phone = { isAnyPhone: true, isTablet: false, isTouchDevice: true };
+        expect(isIpadOrTabletDevice(phone)).toBe(false);
+        expect(isRemoteSurfaceDevice(phone)).toBe(true);
+    });
+
+    it('still treats an Android tablet in the tablet range as a tablet', () => {
+        vi.stubGlobal('navigator', {
+            userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36',
+            platform: 'Linux armv8l',
+            maxTouchPoints: 10,
+        });
+
+        expect(isIpadOrTabletDevice({ isTablet: true, isTouchDevice: true })).toBe(true);
+    });
+
     it('routes mobile phone devices to Controller and tablets/computer browsers to regular Studio app on app.indii.music', () => {
         expect(shouldUseMobileRemoteSurface({
             hostname: 'app.indii.music',

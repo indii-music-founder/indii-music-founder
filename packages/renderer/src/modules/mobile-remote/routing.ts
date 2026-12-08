@@ -10,6 +10,8 @@ export function parseMobileShortcutAction(search: string): MobileShortcutAction 
     return action === 'photo' || action === 'voice' || action === 'vault' ? action : null;
 }
 
+const PHONE_UA = /iPhone|iPod|Android.*Mobile/i;
+
 /**
  * Detects whether the device is an iPad or a tablet.
  * iPadOS 13+ Safari presents as `MacIntel` with multi-touch support (`navigator.maxTouchPoints > 1`).
@@ -17,7 +19,11 @@ export function parseMobileShortcutAction(search: string): MobileShortcutAction 
 export function isIpadOrTabletDevice(
     mobile: Pick<MobileState, 'isTablet' | 'isTouchDevice'>
 ): boolean {
-    const isIpadUA = typeof navigator !== 'undefined' &&
+    // A phone user agent wins: phone emulation on a Mac (Chrome DevTools device
+    // mode, the Claude browser pane) reports a phone UA with platform MacIntel and
+    // touch points, which the iPadOS check below would otherwise call an iPad.
+    const isPhoneUA = typeof navigator !== 'undefined' && PHONE_UA.test(navigator.userAgent);
+    const isIpadUA = typeof navigator !== 'undefined' && !isPhoneUA &&
                      ((/iPad/i.test(navigator.userAgent)) ||
                       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
