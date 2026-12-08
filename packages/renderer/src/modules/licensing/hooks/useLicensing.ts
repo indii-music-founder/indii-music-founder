@@ -2,7 +2,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { licensingService } from '@/services/licensing/LicensingService';
 import { useStore } from '@/core/store';
-import { useShallow } from 'zustand/react/shallow';
 import { License, LicenseRequest } from '@/services/licensing/types';
 import { useToast } from '@/core/context/ToastContext';
 import { logger } from '@/utils/logger';
@@ -21,81 +20,65 @@ export function useLicensing() {
   const [licensesLoaded, setLicensesLoaded] = useState(false);
   const [requestsLoaded, setRequestsLoaded] = useState(false);
   const [isActionLoading, setIsActionLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [licensesError, setLicensesError] = useState<string | null>(null);
+  const [requestsError, setRequestsError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const error = requestsError ?? licensesError;
 
-  const { userProfile } = useStore(useShallow(state => ({
-    userProfile: state.userProfile
-  })));
+  // The rules allow reading only documents whose userId is the signed-in uid.
+  // The profile is the wrong source: until it loads it is the default profile
+  // with id 'pending', and a query for 'pending' is denied (ISSUE-1799).
+  const userId = useStore(state => state.user?.uid);
   const toast = useToast();
 
-  const isLoading = (!licensesLoaded || !requestsLoaded) || isActionLoading;
+  const isLoading = (!!userId && (!licensesLoaded || !requestsLoaded)) || isActionLoading;
 
-  // Subscribe to data
+  // Subscribe to data. The live subscriptions are the only reads: the old
+  // one-off "seeding" fetch wrote nothing, needed an index the project did not
+  // have, and logged a failure on every open.
   useEffect(() => {
-    if (!userProfile?.id) return;
+    if (!userId) return;
 
     let isMounted = true;
-    let unsubscribeLicenses: (() => void) | undefined;
-    let unsubscribeRequests: (() => void) | undefined;
+    const unsubscribeLicenses = licensingService.subscribeToActiveLicenses((data) => {
+      if (!isMounted) return;
+      setLicenses(data);
+      setLicensesLoaded(true);
+      setLicensesError(null);
+    }, userId, (err) => {
+      logger.error('[useLicensing] License Subscription Error:', err);
+      if (!isMounted) return;
+      setLicensesError("Your licenses couldn't be loaded.");
+      // Don't hang the screen if one stream fails.
+      setLicensesLoaded(true);
+    });
 
-    const setupSubscriptions = async () => {
-      try {
-        // Trigger seeding if needed by fetching once
-        await licensingService.getActiveLicenses(userProfile.id).catch(err =>
-          logger.error('[useLicensing] Seeding Error:', err)
-        );
-
-        if (!isMounted) return;
-
-        unsubscribeLicenses = licensingService.subscribeToActiveLicenses((data) => {
-          if (isMounted) {
-            setLicenses(data);
-            setLicensesLoaded(true);
-          }
-        }, userProfile.id, (err) => {
-          logger.error('[useLicensing] License Subscription Error:', err);
-          if (isMounted) {
-            setError(err.message);
-            // Ensure we don't hang if one stream fails
-            setLicensesLoaded(true);
-          }
-        });
-
-        unsubscribeRequests = licensingService.subscribeToPendingRequests((data) => {
-          if (isMounted) {
-            setRequests(data);
-            setRequestsLoaded(true);
-          }
-        }, userProfile.id, (err) => {
-          logger.error('[useLicensing] Request Subscription Error:', err);
-          if (isMounted) {
-            setError(err.message);
-            // Ensure we don't hang if one stream fails
-            setRequestsLoaded(true);
-          }
-        });
-
-      } catch (err: unknown) {
-        logger.error('[useLicensing] Setup Error:', err);
-        if (isMounted) {
-          const message = (err as Error).message;
-          setError(message);
-          // Force load completion on error to prevent infinite spinner
-          setLicensesLoaded(true);
-          setRequestsLoaded(true);
-          toast.error(`Licensing Data Error: ${message}`);
-        }
-      }
-    };
-
-    setupSubscriptions();
+    const unsubscribeRequests = licensingService.subscribeToPendingRequests((data) => {
+      if (!isMounted) return;
+      setRequests(data);
+      setRequestsLoaded(true);
+      setRequestsError(null);
+    }, userId, (err) => {
+      logger.error('[useLicensing] Request Subscription Error:', err);
+      if (!isMounted) return;
+      setRequestsError("Your pending clearances couldn't be loaded.");
+      setRequestsLoaded(true);
+    });
 
     return () => {
       isMounted = false;
-      if (unsubscribeLicenses) unsubscribeLicenses();
-      if (unsubscribeRequests) unsubscribeRequests();
+      unsubscribeLicenses();
+      unsubscribeRequests();
     };
-  }, [userProfile?.id, toast]);
+  }, [userId, reloadKey]);
+
+  const retry = useCallback(() => {
+    setLicensesError(null);
+    setRequestsError(null);
+    setLicensesLoaded(false);
+    setRequestsLoaded(false);
+    setReloadKey((key) => key + 1);
+  }, []);
 
   const initiateDrafting = useCallback(async (request: LicenseRequest) => {
     // Validate state before proceeding (Beta Reliability)
@@ -134,6 +117,9 @@ export function useLicensing() {
     projectedValue,
     loading: isLoading,
     error,
+    licensesError,
+    requestsError,
+    retry,
     initiateDrafting,
   };
 }
