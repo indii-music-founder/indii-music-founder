@@ -254,12 +254,12 @@ export default function LicensingDashboard() {
                                 ) : licenses.length === 0 ? (
                                     <EmptyActionState
                                         icon={ShieldCheck}
-                                        title="Portfolio Empty"
-                                        description="You haven't registered any active licenses yet. Import existing agreements or scan your catalog for potential sync opportunities."
-                                        actionLabel="Import Agreement"
-                                        onAction={() => logger.info('Import modal')}
-                                        secondaryLabel="Scan Catalog"
-                                        onSecondary={() => toast.info("Beta: Semantic Deal Scanner initiated.")}
+                                        title="No active licenses yet"
+                                        description="A license appears here once a deal is paid and its terms are signed. In the meantime, find sync-ready tracks in your catalog or match them to a brief."
+                                        actionLabel="Search your catalog"
+                                        onAction={() => setActiveTab('catalog')}
+                                        secondaryLabel="Match a sync brief"
+                                        onSecondary={() => setActiveTab('briefs')}
                                         gradient="from-emerald-500/20 to-teal-500/20"
                                     />
                                 ) : (
