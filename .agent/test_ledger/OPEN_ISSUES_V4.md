@@ -5847,9 +5847,11 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ## Session 2026-12-06 — Phone Remote cleanup & main merge recovery (ISSUE-1831..1835)
 
+**Correction to ISSUE-1813 and ISSUE-1814 (restored 2026-12-07; the merge of the two audit branches dropped it):** both were observed in a desktop browser narrowed to 375px. A real phone (iPhone or Android user agent) is routed to the Remote by `shouldUseMobileRemoteSurface` in `modules/mobile-remote/routing.ts`, whatever its sign-in state, so neither bug reaches phone users. They still affect narrow desktop windows and any tablet that is not routed to the Remote. Severity stays as filed until someone checks which devices still reach `MobileTabBar`.
+
 ### ISSUE-1831: Phone Remote: seven tabs, five accent colours and broken controls bury what the app does
 
-- **Status:** 🟡 PARTIAL (2026-12-06, fixed on `claude/remote-app-cleanup`; not deployed, not checked on a real phone or with a real paired Studio)
+- **Status:** 🟡 PARTIAL (merged in `78da495b7`; live on production build `4d46bd5c6`, checked 2026-12-07 in the Claude browser pane with Android phone emulation, signed out: four tabs, "Pair this phone", "Remote build 4d46bd5c6". Not yet checked signed in, on a real phone, or with a real paired Studio; the acceptance list below is still the test)
 - **Severity:** 🟠 HIGH (this is the whole app on every phone)
 - **Module:** `modules/mobile-remote/**`, `modules/touring/components/RoadMode.tsx`
 - **Found:** 2026-12-06, owner review of the audit ("elements of amazing … lost because of the overkill of the design")
@@ -5860,7 +5862,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1832: `/remote` served a stale static page that shows nothing
 
-- **Status:** 🟡 PARTIAL (2026-12-06, fixed on `claude/remote-app-cleanup`; not deployed)
+- **Status:** ✅ FIXED (merged in `78da495b7`; production 2026-12-07, build `4d46bd5c6`: `https://app.indii.music/remote` now loads the app instead of the blank static page)
 - **Severity:** 🟡 MEDIUM (an old link or bookmark to the Remote opens a blank page)
 - **Module:** `packages/renderer/public/remote/index.html`, `public/remote/index.html`
 - **Found:** 2026-12-06, phone remote cleanup
@@ -5870,7 +5872,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1833: The app froze for good when a Firestore assertion kept recurring
 
-- **Status:** 🟡 PARTIAL (2026-12-06, fixed on `claude/error-boundary-recovery-cap`; not deployed)
+- **Status:** ✅ FIXED (merged in `6135a456b`; deployed with every production deploy since, whose CI runs `ErrorBoundary.test.tsx`. The repeating-assertion case cannot be forced on production, so the unit test is the evidence)
 - **Severity:** 🟠 HIGH (any repeating Firestore SDK assertion locks the page; on the Remote it would lock the phone on Capture)
 - **Module:** `core/components/ErrorBoundary.tsx`
 - **Found:** 2026-12-06, phone remote cleanup (screenshots of the new layout hung on the first tab switch)
@@ -6006,3 +6008,13 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Evidence:** carried over from ISSUE-1843's Remaining list when it closed (2026-12-08). (a) Not examined: checks of the form `if (visible) { … }` that pass without asserting when the element is missing, in the six specs above. (b) The owner's view of Observability needs the real `god_mode` claim and has no test. (c) The two flowchart docs still describe the removed 3D Stage Builder.
 - **Fix:** (a) make each such check assert the element, or skip with a stated environment reason; (b) add an owner-side Observability test once a genuine `god_mode` account is available (see `.agent/REAL_USER_AUTHENTICITY.md`); (c) the owner decides whether to update or remove the two docs.
 - **Acceptance:** no `if (visible)` guard in the six specs lets a test pass without an assertion, proven by a Build and Test run; (b) and (c) recorded as done or declined by the owner.
+
+### ISSUE-1845: Phone emulation on a Mac is treated as an iPad, so the Remote shows the iPad prompt and the Studio sign-in
+
+- **Status:** 🔴 OPEN
+- **Severity:** 🟢 LOW (real phones are not affected; it blocks testing the Remote in Chrome DevTools device mode and the Claude browser pane on a Mac)
+- **Module:** `modules/mobile-remote/routing.ts` (`isIpadOrTabletDevice`)
+- **Found:** 2026-12-07, real-test pass on production build `4d46bd5c6`
+- **Evidence:** Claude browser pane, mobile preset (375×812, Android Pixel 8 user agent, 5 touch points), on the owner's Mac. `navigator.platform` is `MacIntel`, so `isIpadUA` is true (`MacIntel` with `maxTouchPoints > 1` is the iPadOS check). `/mobile-remote` opens with "You are viewing indii on an iPad"; `/remote` signed out shows the Studio sign-in because `isRemoteSurfaceDevice` returns false for a tablet. A real Android phone reports a Linux platform and a real iPhone reports `iPhone`, so neither matches.
+- **Fix:** In `isIpadOrTabletDevice`, treat a phone user agent (`iPhone|iPod|Android.*Mobile`) as a phone before the `MacIntel` check, with a unit test for the emulated case.
+- **Acceptance:** In DevTools device mode on a Mac with an iPhone or Android phone preset, `/mobile-remote` shows no iPad prompt and `/` opens the Remote.
