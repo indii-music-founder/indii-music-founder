@@ -1,0 +1,5 @@
+@.agent/workflows/middle.md
+
+---
+
+make them so

@@ -1,0 +1,148 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M99M2P5T0NQEV9XXY0ZXY4ME",
+  "session_id": "cdb5b789-63b0-47c2-827b-ffc87c3e288e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-08T01:25:24.56933Z",
+  "branch": "claude/agent-cards-real-capabilities-1773",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "agents/capability_registry.json",
+    "agents/road/agent_card.json",
+    "agents/video/agent_card.json",
+    "packages/renderer/src/services/agent/ToolRiskRegistry.ts",
+    "packages/renderer/src/services/agent/definitions/VideoAgent.ts",
+    "packages/renderer/src/services/agent/tools/VideoTools.chain.test.ts",
+    "packages/renderer/src/services/agent/tools/VideoTools.ts",
+    "packages/renderer/src/services/agent/tools/index.ts"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "cfb70f9c72de",
+  "checkpoint_transcript_start": 10743,
+  "transcript_lines_at_start": 10743,
+  "compact_transcript_start": 1132,
+  "token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 25795,
+    "cache_read_tokens": 13153757,
+    "output_tokens": 12772,
+    "api_call_count": 19,
+    "subagent_tokens": {
+      "input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "output_tokens": 0,
+      "api_call_count": 0
+    }
+  },
+  "redaction": {
+    "replacements": 375,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 0,
+      "entropy": 313,
+      "key_context": 50,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-middle.mnd-2026-12-04T01:04:44.084142Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "middle.mnd"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "25ba454c9080",
+      "timestamp": "2026-12-04T01:04:44.084142Z",
+      "native": {
+        "command": "/middle.mnd"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/middle.mnd",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-middle.md-2026-12-04T01:51:53.860399Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "middle.md"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "d677f08d6c77",
+      "timestamp": "2026-12-04T01:51:53.860399Z",
+      "native": {
+        "command": "/middle.md"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/middle.md",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-end-2026-12-04T02:14:10.11319Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "end"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "7db95614320f",
+      "timestamp": "2026-12-04T02:14:10.11319Z",
+      "native": {
+        "command": "/end"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/end",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-middle.md-2026-12-04T17:16:28.635495Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "middle.md"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "65287a45b7bc",
+      "timestamp": "2026-12-04T17:16:28.635495Z",
+      "native": {
+        "command": "/middle.md"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/middle.md",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 56
+  }
+}
