@@ -1,10 +1,12 @@
 import { test, expect } from './fixtures/auth';
+import { trackPageErrors } from './fixtures/navigation';
 
 /**
  * Navigation E2E Tests
  *
  * Covers: sidebar rendering, module routing, lazy-load states,
- * sidebar toggle collapse/expand, and CommandBar keyboard shortcut.
+ * sidebar toggle collapse/expand, the way back to the dashboard, and the
+ * CommandBar. Who may open Observability is checked in observability.spec.ts.
  *
  * Run: npx playwright test e2e/navigation.spec.ts
  */
@@ -16,10 +18,7 @@ test.describe('Sidebar Navigation', () => {
     });
 
     test('app shell renders with sidebar and main content area', async ({ authedPage: page, isMobile }) => {
-        if (isMobile) {
-            test.skip();
-            return;
-        }
+        test.skip(isMobile, 'Desktop layout only: a phone-sized project has no sidebar or command bar button.');
 
         // App container is present (wait for it to handle loading state)
         const appContainer = page.locator('[data-testid="app-container"]').first(); // bypass-strict: candidate element present across multiple viewport containers
@@ -34,87 +33,74 @@ test.describe('Sidebar Navigation', () => {
     });
 
     test('sidebar toggle collapses and expands the sidebar', async ({ authedPage: page }) => {
-        const toggle = page.locator('[data-testid="sidebar-toggle"]');
+        const toggle = page.getByTestId('sidebar-toggle');
+        const finance = page.getByTestId('nav-item-finance');
 
-        // Skip if on mobile viewport (no sidebar toggle)
-        const isVisible = await toggle.isVisible().catch(() => false);
-        if (!isVisible) {
-            test.skip();
-            return;
-        }
+        // Open: the toggle offers to collapse, and links carry their written label.
+        await expect(toggle).toHaveAttribute('aria-label', 'Collapse Sidebar');
+        await expect(finance).toContainText('Finance Department');
+        await expect(page.getByTestId('return-hq-btn')).toBeVisible();
 
-        // Navigation groups intentionally start collapsed. Open one so an item
-        // can verify that collapsing and expanding the whole sidebar preserves it.
-        await page.getByRole('button', { name: "Manager's Office" }).click();
-
-        // Record initial sidebar width or presence
-        const sidebar = page.locator('[data-testid^="nav-item-"]').first(); // bypass-strict: navigation element rendered across desktop and mobile layouts
-        await expect(sidebar).toBeVisible();
-
-        // Click toggle to collapse
+        // Collapsed: an icon rail. The link stays, named for screen readers, and the header link is gone.
         await toggle.click();
-        await page.waitForTimeout(400); // allow animation
+        await expect(toggle).toHaveAttribute('aria-label', 'Expand Sidebar');
+        await expect(finance).toBeVisible();
+        await expect(finance).toHaveAttribute('aria-label', 'Finance Department');
+        await expect(finance).not.toContainText('Finance Department');
+        await expect(page.getByTestId('return-hq-btn')).toHaveCount(0);
 
-        // Click again to expand
+        // Expanded again: back to the first state.
         await toggle.click();
-        await page.waitForTimeout(400);
-
-        // Sidebar items should be visible again
-        await expect(page.locator('[data-testid^="nav-item-"]').first()).toBeVisible(); // bypass-strict: navigation element rendered across desktop and mobile layouts
+        await expect(toggle).toHaveAttribute('aria-label', 'Collapse Sidebar');
+        await expect(finance).toContainText('Finance Department');
+        await expect(page.getByTestId('return-hq-btn')).toBeVisible();
     });
 
-    test('dashboard nav item is present and clickable', async ({ authedPage: page }) => {
-        const dashboardLink = page.locator('[data-testid="nav-item-dashboard"]');
+    test('Return to HQ brings the artist back to the dashboard', async ({ authedPage: page }) => {
+        // The sidebar has no dashboard item; "Return to HQ" in its header is the way home.
+        await page.getByTestId('nav-item-finance').click();
+        await expect(page).toHaveURL(/\/finance$/);
+        await expect(page.getByRole('heading', { name: 'My Dashboard', exact: true })).toHaveCount(0);
 
-        // May not be present on mobile — skip gracefully
-        const isVisible = await dashboardLink.isVisible().catch(() => false);
-        if (!isVisible) {
-            test.skip();
-            return;
+        await page.getByTestId('return-hq-btn').click();
+
+        await expect(page).toHaveURL(/localhost:\d+\/$|^https?:\/\/[^/]+\/$/);
+        await expect(page.getByRole('heading', { name: 'My Dashboard', exact: true })).toBeVisible();
+        await expect(page.getByTestId('nav-item-finance')).not.toHaveAttribute('aria-current', 'page');
+    });
+
+    test('navigating between modules draws each module, never a blank screen', async ({ authedPage: page }) => {
+        const errors = trackPageErrors(page);
+        // `heading` is the module's own page title inside the content area, not the shell's hidden one.
+        const modules = [
+            { id: 'finance', heading: 'Finance' },
+            { id: 'distribution', heading: 'Distribution' },
+            { id: 'creative', heading: 'Studio' },
+            { id: 'publishing', heading: 'Publishing' },
+        ];
+
+        for (const { id, heading } of modules) {
+            const navItem = page.getByTestId(`nav-item-${id}`);
+            await navItem.click();
+
+            await expect(page).toHaveURL(new RegExp(`/${id}$`));
+            await expect(navItem).toHaveAttribute('aria-current', 'page');
+            await expect(
+                page.locator('[data-module-scroller]').getByRole('heading', { level: 1, name: heading, exact: true }),
+            ).toBeVisible({ timeout: 15_000 });
         }
 
-        await dashboardLink.click();
-        await page.waitForTimeout(1_500);
-
-        // App should still be alive after navigation
-        await expect(page.locator('#root')).toBeVisible();
+        expect(errors.fatal()).toEqual([]);
     });
 
-    test('navigating between modules does not cause white-screen', async ({ authedPage: page }) => {
-        const moduleIds = ['finance', 'distribution', 'creative', 'publishing'];
+    test('a direct module link lazy-loads that module', async ({ authedPage: page }) => {
+        await page.goto('/finance', { waitUntil: 'domcontentloaded' });
 
-        for (const moduleId of moduleIds) {
-            const navItem = page.locator(`[data-testid="nav-item-${moduleId}"]`);
-            const exists = await navItem.isVisible().catch(() => false);
-
-            if (exists) {
-                await navItem.click();
-                await page.waitForTimeout(1_200);
-
-                // Root must still exist — no white screen
-                await expect(page.locator('#root')).toBeVisible();
-            }
-        }
-    });
-
-    test('module lazy-loading shows loading state then content', async ({ authedPage: page }) => {
-        // Navigate via URL to trigger lazy load
-        await page.goto('/#finance', { waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(3_000);
-
-        // App container should be present after load
-        await expect(page.locator('#root')).toBeVisible();
-    });
-
-    test('observability button is accessible in sidebar footer', async ({ authedPage: page }) => {
-        const obsBtn = page.locator('[data-testid="observability-footer-btn"]');
-        const isVisible = await obsBtn.isVisible().catch(() => false);
-
-        if (isVisible) {
-            await obsBtn.click();
-            await page.waitForTimeout(1_000);
-            await expect(page.locator('#root')).toBeVisible();
-        }
+        await expect(page).toHaveURL(/\/finance$/);
+        await expect(page.getByTestId('nav-item-finance')).toHaveAttribute('aria-current', 'page');
+        await expect(
+            page.locator('[data-module-scroller]').getByRole('heading', { level: 1, name: 'Finance', exact: true }),
+        ).toBeVisible({ timeout: 15_000 });
     });
 });
 
@@ -125,10 +111,7 @@ test.describe('CommandBar', () => {
     });
 
     test('prompt input is visible and accepts text', async ({ authedPage: page, isMobile }) => {
-        if (isMobile) {
-            test.skip();
-            return;
-        }
+        test.skip(isMobile, 'Desktop layout only: a phone-sized project has no sidebar or command bar button.');
 
         // Open the UnifiedCommandMenu via the sidebar button (aria-label="Open Command Menu")
         // Note: Ctrl+K / Meta+K opens the keyboard SHORTCUTS modal, not the command bar.
