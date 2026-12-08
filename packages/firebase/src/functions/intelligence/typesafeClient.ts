@@ -5,9 +5,9 @@ import { typesafeApiKey } from '../../config/secrets';
  * API (Post-Mastering Administrative Engine P2; plan §2.1).
  *
  * Extracted from the proven fetch patterns of `typesafeJudge.ts` (callable
- * proxy) and `TypeSafeEvidenceProvider.ts` (evaluation adapter). The Node SDK
- * stays OFF the functions runtime (known Node 20/22 cancellation defect — see
- * the evidence provider header), so every server consumer goes through this
+ * proxy) and the former evaluation adapter. The Node SDK stays OFF the
+ * functions runtime (known Node 20/22 cancellation defect), so every server
+ * consumer goes through this
  * module. The TYPESAFE_API_KEY is a true secret: it is resolved from the
  * `typesafeApiKey` defineSecret and must only be declared on server functions
  * (API Credentials Policy).

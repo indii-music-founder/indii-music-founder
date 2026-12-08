@@ -89,22 +89,7 @@
     "packages/renderer/src/utils/classNameUtils.ts",
     "packages/renderer/src/utils/geocode.ts"
   ],
-  "unreachableFunctions": [
-    "packages/firebase/src/functions/encounters/index.ts",
-    "packages/firebase/src/functions/index.ts",
-    "packages/firebase/src/functions/ingestion/index.ts",
-    "packages/firebase/src/functions/knowledge/evaluation/TypeSafeEvidenceProvider.ts",
-    "packages/firebase/src/functions/openapi.ts",
-    "packages/firebase/src/lib/PersonaCacheManager.ts",
-    "packages/firebase/src/lib/aiProviderTelemetry.ts",
-    "packages/firebase/src/middleware/gdf.ts",
-    "packages/firebase/src/observability/GcpErrorReporter.ts",
-    "packages/firebase/src/observability/logger.ts",
-    "packages/firebase/src/orchestration/circuit-breaker.ts",
-    "packages/firebase/src/orchestration/fsm/machine.ts",
-    "packages/firebase/src/shared/sonic_profile.ts",
-    "packages/firebase/src/test-express.ts"
-  ],
+  "unreachableFunctions": [],
   "undeployedTriggers": [],
   "eventTypesWithoutProducer": [
     "catalog.migration.completed",
