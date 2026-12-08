@@ -148,6 +148,7 @@ Cards mimic polished piano lacquer:
 
 ## 6. Typography Standard
 
+- **Families (shipped):** Inter for body and UI (`--font-main`), Geist for display headlines (`--font-display`), JetBrains Mono for metadata (`--font-mono`); defined in `packages/renderer/src/index.css`.
 - **Display & Headlines:** Heavyweight Sans (`font-black`), extreme negative letter-spacing (`tracking-[-0.055em]` to `tracking-[-0.065em]`), ultra-tight line height (`leading-[0.80]` to `leading-[0.90]`).
 - **Metadata & System Markers:** Monospace (`font-mono`), uppercase, wide letter-spacing (`tracking-[0.16em]` to `tracking-[0.25em]`), tiny optical sizing (`text-[8px]` to `text-[10px]`).
 - **Body & Declarations:** High-legibility sans (`font-medium` to `font-normal`), relaxed leading (`leading-relaxed`), muted contrast (`text-white/70`).

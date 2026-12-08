@@ -23,27 +23,14 @@ The signature visual style of indii is the **Drippy 2026 Aesthetic**—a fusion 
 
 ---
 
-## 3. Design Tokens (The Frequency Theme)
+## 3. Design Tokens
 
-### A. Color Palette
-| Token | Hex | Usage |
-| :--- | :--- | :--- |
-| **Void** | `#030303` | Primary background; deepest OLED black. |
-| **Resonance Blue** | `#2E2EFE` | Primary action; electric, digital energy. |
-| **Frequency Pink** | `#FE2E9A` | Accent; creative life-force and highlights. |
-| **Dopamine Pink** | `#FF0099` | Secondary accent; high-saturation optimism. |
-| **Electric Blue** | `#00F0FF` | Technical highlights and data flow. |
-| **Signal White** | `#F0F0F0` | Primary typography; high contrast, low harshness. |
+Palette, gradients and type are defined in [`docs/design/DESIGN_AESTHETICS.md`](docs/design/DESIGN_AESTHETICS.md), which matches what ships; follow it. In short:
 
-### B. Gradients
-*   **Tech Bro**: `Resonance Blue` to `Electric Blue` (The SaaS/AI standard).
-*   **Dopamine**: `Dopamine Pink` to `Frequency Pink` (Creative energy).
-*   **Liquid Chrome**: Multistop silver/white gradients for high-impact headlines.
+*   **Color**: Gloss Piano Black (`#000000`) surfaces, Champagne Gold (`#FFD700` / `#FFB800`) for primary accents and active states, Molten Ruby and Kiln Crimson (`#E53935` / `#C62828` / `#E65100`) for heat and urgency. Each department keeps its own accent (`dept-*` tokens in `packages/renderer/src/index.css`).
+*   **Type**: Inter for body and UI, Geist for display headlines, JetBrains Mono for metadata (`--font-main`, `--font-display`, `--font-mono` in `packages/renderer/src/index.css`).
 
-### C. Typography
-*   **Primary (Sans)**: `Geist Sans` (Technical but human, highly legible).
-*   **Technical (Mono)**: `Geist Mono` (For metadata, IDs, and code-like elements).
-*   **Hierarchy**: Oversized headlines (tracking-tighter) paired with tiny, wide-tracked uppercase secondary text (`tracking-[0.4em]`).
+The earlier "Frequency" palette (Resonance Blue `#2E2EFE`, Frequency and Dopamine Pink) and Geist Sans as the body face are retired; don't restyle screens toward them (ISSUE-1807).
 
 ---
 
