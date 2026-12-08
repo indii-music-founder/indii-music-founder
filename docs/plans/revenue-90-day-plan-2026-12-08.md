@@ -211,15 +211,32 @@ The week-by-week schedule runs from deposit day ("D").
 
 ---
 
-## 9. Owner decisions
+## 9. Owner decisions (each with the agent's recommendation)
 
-1. **On camera weekly?** A live group session, no one-on-one calls. Of everything in this plan, it raises the odds the most.
-2. **Deposit day:** when §3 is complete (suggested early-to-mid January), or a fixed date?
-3. **Seat terms:** the 10-seat cap stays? Remove the investment and "tax-deductible" wording (strongly recommended)? A 14-day refund window? Web-first, with desktop installers only once signed?
-4. **Invitation gate:** remove it so creators' audiences can buy without you acting on each one?
-5. **Which LLC sells:** the new one or the existing one? This changes Terms, Stripe and contracts.
-6. **Onboarding:** OK to include your time running each seat buyer's first release after they pay? At 3–6 hours per buyer, 8 buyers is 24–48 hours.
-7. **Creators:** approve the hybrid deal ($300–$400 flat, 30% of first-year subscription revenue, $500 per seat).
+1. **Weekly live session.**
+   - **What:** one fixed slot a week (for example Thursday, 7 pm Eastern), 45 minutes, on YouTube Live or Zoom, sharing your screen. Artists sign up with an email, get a reminder, and get the replay.
+   - **Running order:**
+     - 5 min: who you are, why indii
+     - 25 min: one real song, yours or a volunteer's, taken from finished master to ready to release in indii (split sheet signed, metadata, registrations prepared, release package checked, artwork, campaign plan)
+     - 10 min: chat questions
+     - 5 min: the link to the seat and the annual plans
+   - **Not part of it:** one-on-one calls or follow-ups.
+   - **Lighter version:** record the 25-minute demo once and put it on the seat page. Lower odds.
+   - **Recommended:** record it now, then go live weekly from launch.
+2. **When the 90 days start.**
+   - **A:** count from launch day, the first email to the list, once a real test purchase has passed, the terms are fixed and about 1,000 emails are on the list.
+   - **B:** a fixed date (for example 2027-01-12).
+   - **Recommended:** A, aiming for mid-January. Deposit whenever the bank opens.
+3. **Seat terms.**
+   - a. Keep the 10-seat cap? **Recommended: yes.** It is real scarcity and limits onboarding hours.
+   - b. Remove the investment wording (`founders.ts:52-54`) and "Tax-deductible"? **Recommended: yes.** A lawyer checks the final text.
+   - c. Refunds? **Recommended:** 14-day full refund, no questions, shown and accepted at checkout.
+   - d. AI costs? **Recommended:** first year included up to the Scale plan's limits, then at cost.
+   - e. Desktop app? **Recommended:** "web app now; desktop app when the signed version ships."
+4. **Invitation gate.** Today a buyer needs an invitation sent by you from the admin dashboard, first in line only. **Recommended:** remove it so any verified account can buy; the 10-seat cap still applies.
+5. **Which company sells.** The live Terms name New Detroit Music LLC. The planned new company is The Walking Agency LLC (chosen 2026-12-03, not yet formed; see `.agent/FOUNDER_BLOCKERS.md` C1). Stripe, the bank, the Terms and Apple signing must all use the same name. **Recommended:** sell under the new LLC from day one, unless New Detroit Music LLC is in good standing with an EIN and can open a bank account sooner.
+6. **Onboarding time.** OK to give each seat buyer their first release and rights clean-up with you, scheduled after payment? Estimated 3–6 hours each, so 24–48 hours for 8 buyers. **Recommended:** yes, capped at 4 hours per buyer.
+7. **Creator deal.** $300–$400 flat, 30% of first-year subscription revenue, and $500 per seat sold through their link. **Recommended:** yes.
 
 ---
 
