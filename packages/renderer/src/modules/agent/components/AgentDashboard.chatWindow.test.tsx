@@ -12,6 +12,8 @@ vi.mock('@/core/components/command-bar/PromptArea', () => ({ PromptArea: () => n
 vi.mock('@/modules/agent/components/SpecialistSelector', () => ({ SpecialistSelector: () => null }));
 vi.mock('@/modules/agent/components/TaskTracker', () => ({ TaskTracker: () => null }));
 vi.mock('@/modules/agent/components/AgentLoopMonitor', () => ({ AgentLoopMonitor: () => null }));
+vi.mock('@/modules/agent/components/ScoutMapVisualization', () => ({ ScoutMapVisualization: () => null }));
+vi.mock('@/modules/agent/components/ScoutControls', () => ({ ScoutControls: () => null }));
 vi.mock('@/modules/agent/store/AgentStore', () => ({
     useAgentStore: () => ({ venues: [], isScanning: false, setScanning: vi.fn(), addVenue: vi.fn() }),
 }));
@@ -20,15 +22,26 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 
 const history = Array.from({ length: 1000 }, (_, i) => ({ id: `m${i}`, role: i % 2 ? 'model' : 'user', text: `message ${i}`, timestamp: i }));
 
-describe('AgentDashboard chat (ISSUE-1814)', () => {
+describe('AgentDashboard on a phone (ISSUE-1813, ISSUE-1814)', () => {
     beforeAll(() => {
         Element.prototype.scrollIntoView = vi.fn();
         const state = { agentHistory: history };
         vi.mocked(useStore).mockImplementation(((selector: (s: typeof state) => unknown) => selector(state)) as never);
     });
 
-    it('renders only the newest messages of a long history', () => {
+    const openChat = () => {
         render(<AgentDashboard />);
+        fireEvent.click(screen.getByRole('button', { name: 'agent.tabs.chat' }));
+    };
+
+    it('opens on The Scout on phones (ISSUE-1813)', () => {
+        render(<AgentDashboard />);
+
+        expect(screen.getByTestId('agent-content-scout')).toBeInTheDocument();
+    });
+
+    it('renders only the newest messages of a long history', () => {
+        openChat();
 
         const rendered = screen.getAllByTestId('chat-message');
         expect(rendered).toHaveLength(40);
@@ -37,7 +50,7 @@ describe('AgentDashboard chat (ISSUE-1814)', () => {
     });
 
     it('loads older messages on request', () => {
-        render(<AgentDashboard />);
+        openChat();
 
         fireEvent.click(screen.getByRole('button', { name: 'Show earlier messages (960 remaining)' }));
 

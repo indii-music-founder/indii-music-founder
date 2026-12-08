@@ -173,15 +173,9 @@ const AgentDashboard: React.FC = () => {
     // Reactive mobile detection via centralized hook
     const { isAnyPhone } = useMobile();
 
-    // On mobile, default to 'chat' tab and hide desktop-only features
-    const _defaultTab = isAnyPhone ? 'chat' : 'scout';
-    // Set initial tab to appropriate default based on device
-    useEffect(() => {
-        if (isAnyPhone && activeTab === 'scout') {
-            setActiveTab('chat');
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isAnyPhone]);
+    // ISSUE-1813: phones open the Booking Agent on The Scout like every other width.
+    // The phone Chat tab now opens the conductor chat overlay, so this screen no
+    // longer has to stand in for it.
 
     const handleAddToRoster = async (venue: Venue) => {
         try {
@@ -243,7 +237,7 @@ const AgentDashboard: React.FC = () => {
                     {/* Mobile Tab Strip — visible only on phones */}
                     {isAnyPhone && (
                         <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-800 overflow-x-auto shrink-0 no-scrollbar">
-                            {(['chat', 'tasks', 'campaigns', 'inbox', 'loops'] as const).map((tab) => (
+                            {(['scout', 'chat', 'tasks', 'campaigns', 'inbox', 'loops'] as const).map((tab) => (
                                 <button
                                     key={tab}
                                     onClick={() => setActiveTab(tab)}
