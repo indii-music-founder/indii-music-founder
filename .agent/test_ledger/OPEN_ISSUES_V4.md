@@ -6054,3 +6054,45 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Evidence:** `userProfile.uid || userProfile.id` evaluates to `'pending'` until the profile loads; Firestore rules check `request.auth.uid`. Callers on `main` `4d46bd5c6`: `usePublicist`, `useLicensing`, `LicensingService.getCatalogTracksForSync` and `getSyncBriefs`, `SubmitReleaseModal`, `UniversalTools` (credential fallback), `DomainTools` (`list_records`). `DashboardService.getCurrentUserId` read a global store handle nothing sets and had no callers.
 - **Fix (on branches):** Each owner id comes from the signed-in uid (`state.user.uid` or `auth.currentUser.uid`); the dead method is removed. Callers that already skip `'pending'` (touring, marketing, publishing harness, subscription) are unchanged.
 - **Acceptance:** `grep -rnE "uid \|\| userProfile\??\.id|userProfile\?\.id \|\| (auth|useStore)" packages/renderer/src` finds no owner lookups; Publicist and Licensing open on production with no permission error.
+
+### ISSUE-1848: Live checkout refused by Stripe Tax: address-less customer with automatic tax on
+
+- **Status:** 🟡 PARTIAL (2026-12-08, fixed in code on `claude/busy-brown-k3j59j`; not merged, never run against Stripe)
+- **Severity:** 🔴 CRITICAL (blocks every subscription and Founding Owner card purchase once live)
+- **Module:** `packages/firebase/src/subscription/createCheckoutSession.ts`, `packages/firebase/src/subscription/foundingOwnerCheckout.ts`
+- **Found:** 2026-12-08, read-only payments audit for the 90-day revenue plan (`docs/plans/revenue-90-day-plan-2026-12-08.md` §3c slice 1)
+- **Evidence:** both functions pass `customer` (created with email and metadata only, no address) together with `automatic_tax: { enabled: true }`. Stripe Checkout refuses that combination unless the customer has a valid address or the session sets `customer_update[address]` (or `[shipping]`) to `auto`. Neither did. `createOneTimeCheckout.ts` passes `customer_email` instead of a customer, so Checkout creates the customer with the collected address and is not affected.
+- **Fix (on branch):** both sessions set `customer_update: { address: 'auto' }`, so Checkout collects the billing address and saves it to the customer. Tests: `createCheckoutSession.test.ts` (new and returning customer) and the new `foundingOwnerCheckout.session.test.ts`.
+- **Acceptance:** one genuine test-mode, then live, subscription purchase and one Founding Owner purchase complete with tax calculated (ISSUE-1372, ISSUE-1424); Stripe Tax origin address is set in the Dashboard first.
+
+### ISSUE-1849: No sale can be traced to the creator or ad that brought the buyer
+
+- **Status:** 🟡 PARTIAL (2026-12-08, server half on `claude/busy-brown-k3j59j`; not merged)
+- **Severity:** 🟠 HIGH (creator commissions and the ad stop rules in `docs/plans/revenue-90-day-plan-2026-12-08.md` §5 cannot work without it)
+- **Module:** `packages/firebase/src/subscription/` (`checkoutAttribution.ts`, `createCheckoutSession.ts`, `foundingOwnerCheckout.ts`)
+- **Found:** 2026-12-08, revenue plan §3c slice 6
+- **Evidence:** the landing site saves `utm_*` tags on `users/{uid}.campaign` at sign-up (`packages/landing/src/lib/auth.ts:154-155`), but neither checkout read them, so Stripe payments carried no source.
+- **Fix (on branch):** both checkouts copy the cleaned tags (five `utm_*` keys, plain characters, 100 characters max, spread before the seat and tier fields so they cannot overwrite them) into the Stripe session metadata; a subscription's prepaid term also carries them on the subscription. A paid Founding Owner seat records them as `acquisition` on `founder_fulfillment_queue/{sessionId}`. A failed read never blocks a sale. 123 subscription tests pass; two mutation checks fail as they should.
+- **Remaining:** accounts created in the Studio sign-in (not the landing site) save no tags; creator links should point at the landing site until that is added. A report of sales by source for paying creators.
+- **Unrelated, seen while testing:** `src/stripe/redirectAndSsrfSecurity.test.ts` fails to load locally on `main` too ("The default Firebase app does not exist").
+
+### ISSUE-1850: Plans can only be bought monthly in the app; Free and Founder cards call a checkout the server refuses
+
+- **Status:** 🟡 PARTIAL (2026-12-08, fixed in code on `claude/busy-brown-k3j59j`; not merged, not seen on production)
+- **Severity:** 🟠 HIGH (annual prepay is the cash-forward plan in `docs/plans/revenue-90-day-plan-2026-12-08.md` §2; the server supports it but no screen asked for it)
+- **Module:** `packages/renderer/src/modules/finance/components/SubscriptionTab.tsx`, `modules/finance/hooks/useSubscription.ts`
+- **Found:** 2026-12-08, revenue plan §3c slice 5
+- **Evidence:** `useSubscription.createCheckoutSession` sent no `billingPeriod`, so every purchase was monthly; the plan grid listed Free ("Switch to Basic") and Founder, both of which `createCheckoutSession` rejects.
+- **Fix (on branch):** a Monthly / Yearly switch, yearly selected by default. Yearly shows the first-year price from `calculateBillingTotal` (Start $132, Build $330, Scale $660) and "Renews at $264 / $660 / $1,320 a year until you cancel"; monthly says it renews monthly until cancelled. The chosen period goes to checkout. Only Start, Build and Scale are offered here. `SubscriptionTab.test.tsx` (3 tests; a mutation that drops the period fails 2), 153 finance and subscription tests, typecheck, lint, on-screen copy check pass.
+- **Remaining:** deploy; set the `STRIPE_COUPON_<TIER>_ANNUAL_INTRO` coupons and annual prices in live Stripe (the server refuses prepaid checkout without them); one genuine yearly purchase. Not checked visually in a browser.
+
+### ISSUE-1851: Founding seat: invitation required, card buyers got no seat or receipt, fixed 11-seat cap, no final-sale notice
+
+- **Status:** 🟡 PARTIAL (2026-12-08, fixed in code on `claude/busy-brown-k3j59j` on the owner's decisions; not merged, never run against Stripe)
+- **Severity:** 🔴 CRITICAL (a $2,500 card buyer paid and saw a regular account; a creator's audience could not buy at all)
+- **Module:** `packages/firebase/src/subscription/` (`founderSeat.ts` new, `foundingOwnerCheckout.ts`, `activateFounderPass.ts`), `packages/renderer/src/modules/founders/`, `packages/renderer/src/config/founders.ts`
+- **Found:** 2026-12-08, revenue plan §3c slices 2, 4 and 7; owner decisions the same day: as many seats as the owner wants, remove the invitation gate, all sales final, "tax-deductible" stays.
+- **Evidence:** the seat checkout refused anyone not invited from the admin dashboard; card fulfillment wrote no seat, name, hash or public entry, and manual activation then refused the account; manual activation stopped at 11 seats; nothing at checkout stated the refund terms.
+- **Fix (on branch):** any verified account can buy (a waitlist entry is read but not required). Seat numbering, receipt hash and the public record live in `founderSeat.ts`, used by both card payment and manual activation; numbers go one above the highest seat taken, so an old seat 11 never collides. Optional `FOUNDER_SEAT_LIMIT` (total seats including seat 1; unset = none), checked before payment. A card buyer gets seat, public name (their chosen name if clean, else "Founder N"), hash, `founders_meta/summary` entry, `subscriptions` and `users` founder status at payment; a repeated webhook keeps the same seat. The seat checkout requires the Terms checkbox (`consent_collection.terms_of_service`) with "All sales are final" beside it. Founders portal shows "N founders so far" from `count`. Tests: 132 subscription tests and 601 renderer tests in the touched areas pass; mutation checks (invitation restored; seat dropped) fail 2 tests each; typecheck, lint, copy check pass.
+- **Owner step:** set the Terms URL (`https://indii.music/terms`) in Stripe Dashboard → Settings → Public details, or Stripe refuses the seat checkout once the Terms checkbox is required.
+- **Remaining:** refunds and disputes do not remove access yet; the Terms page should say all sales are final for the seat; investment-rollover wording in `founders.ts` still open with the owner.

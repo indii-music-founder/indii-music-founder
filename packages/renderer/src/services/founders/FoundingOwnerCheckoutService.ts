@@ -2,8 +2,8 @@
  * Founding Owner checkout (ISSUE-1424).
  *
  * The Founding Owner seat is sold through its own callable,
- * `createFoundingOwnerCheckout`, because only that function checks waitlist
- * eligibility on the server and stamps the Stripe session `type: 'founder_seat'`,
+ * `createFoundingOwnerCheckout`, because only that function checks the buyer
+ * on the server and stamps the Stripe session `type: 'founder_seat'`,
  * which is the one value the webhook routes to founder fulfillment. The generic
  * one-off checkout deliberately overwrites that field with `one_time`, so a seat
  * bought through it would be paid for and never fulfilled.
