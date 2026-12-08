@@ -161,6 +161,24 @@ describe('createCheckoutSession', () => {
     );
   });
 
+  it('carries the utm tags saved at sign-up into the session metadata', async () => {
+    mocks.mockDocGet.mockResolvedValue({
+      exists: true,
+      data: () => ({ stripeCustomerId: 'cus_existing_customer', campaign: { utm_source: 'meta', utm_campaign: 'calc', tier: 'scale' } }),
+      ref: { update: mocks.mockDocUpdate },
+    });
+    mocks.mockSessionsCreate.mockResolvedValue({ id: 'cs_attr', url: 'https://checkout.stripe.com/cs_attr' });
+
+    const { createCheckoutSession } = await import('./createCheckoutSession');
+    await (createCheckoutSession as unknown as (req: unknown) => Promise<unknown>)(makeRequest({ tier: 'pro_monthly' }));
+
+    expect(mocks.mockSessionsCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({ utm_source: 'meta', utm_campaign: 'calc', userId: 'user-123', tier: 'pro_monthly' }),
+      })
+    );
+  });
+
   it('clamps client-supplied trialDays to the server-side maximum', async () => {
     const { createCheckoutSession } = await import('./createCheckoutSession');
     mocks.mockSessionsCreate.mockResolvedValueOnce({ url: 'https://checkout.stripe.com/x', id: 'cs_trial' });

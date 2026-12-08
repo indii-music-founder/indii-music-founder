@@ -178,6 +178,24 @@ describe('Founding Owner eligibility, fulfillment, and tier ranking (ISSUE-1424)
     await expect(fulfillFoundingOwnerCheckout(underpaid, db)).rejects.toThrow('below seat price');
   });
 
+  it('records which link sold the seat on the fulfillment record, for creator commissions', async () => {
+    const db = makeFakeFirestore() as never;
+    const paidSession = {
+      id: 'cs_paid_attr',
+      payment_status: 'paid',
+      amount_total: FOUNDING_OWNER_PRICE_CENTS,
+      currency: 'usd',
+      metadata: { type: 'founder_seat', userId: 'artist-attr', utm_source: 'andrew-southworth', utm_medium: 'youtube' },
+    } as unknown as Stripe.Checkout.Session;
+
+    await fulfillFoundingOwnerCheckout(paidSession, db);
+
+    expect(docs.get('founder_fulfillment_queue/cs_paid_attr')?.acquisition).toEqual({
+      utm_source: 'andrew-southworth',
+      utm_medium: 'youtube',
+    });
+  });
+
   it('atomically grants permanent software access, 1-year usage boundary, recognition, and waitlist acceptance idempotently', async () => {
     const db = makeFakeFirestore() as never;
     const now = new Date('2026-11-26T12:00:00.000Z');

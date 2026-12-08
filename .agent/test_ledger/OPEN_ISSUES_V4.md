@@ -6058,3 +6058,14 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Evidence:** both functions pass `customer` (created with email and metadata only, no address) together with `automatic_tax: { enabled: true }`. Stripe Checkout refuses that combination unless the customer has a valid address or the session sets `customer_update[address]` (or `[shipping]`) to `auto`. Neither did. `createOneTimeCheckout.ts` passes `customer_email` instead of a customer, so Checkout creates the customer with the collected address and is not affected.
 - **Fix (on branch):** both sessions set `customer_update: { address: 'auto' }`, so Checkout collects the billing address and saves it to the customer. Tests: `createCheckoutSession.test.ts` (new and returning customer) and the new `foundingOwnerCheckout.session.test.ts`.
 - **Acceptance:** one genuine test-mode, then live, subscription purchase and one Founding Owner purchase complete with tax calculated (ISSUE-1372, ISSUE-1424); Stripe Tax origin address is set in the Dashboard first.
+
+### ISSUE-1849: No sale can be traced to the creator or ad that brought the buyer
+
+- **Status:** 🟡 PARTIAL (2026-12-08, server half on `claude/busy-brown-k3j59j`; not merged)
+- **Severity:** 🟠 HIGH (creator commissions and the ad stop rules in `docs/plans/revenue-90-day-plan-2026-12-08.md` §5 cannot work without it)
+- **Module:** `packages/firebase/src/subscription/` (`checkoutAttribution.ts`, `createCheckoutSession.ts`, `foundingOwnerCheckout.ts`)
+- **Found:** 2026-12-08, revenue plan §3c slice 6
+- **Evidence:** the landing site saves `utm_*` tags on `users/{uid}.campaign` at sign-up (`packages/landing/src/lib/auth.ts:154-155`), but neither checkout read them, so Stripe payments carried no source.
+- **Fix (on branch):** both checkouts copy the cleaned tags (five `utm_*` keys, plain characters, 100 characters max, spread before the seat and tier fields so they cannot overwrite them) into the Stripe session metadata; a subscription's prepaid term also carries them on the subscription. A paid Founding Owner seat records them as `acquisition` on `founder_fulfillment_queue/{sessionId}`. A failed read never blocks a sale. 123 subscription tests pass; two mutation checks fail as they should.
+- **Remaining:** accounts created in the Studio sign-in (not the landing site) save no tags; creator links should point at the landing site until that is added. A report of sales by source for paying creators.
+- **Unrelated, seen while testing:** `src/stripe/redirectAndSsrfSecurity.test.ts` fails to load locally on `main` too ("The default Firebase app does not exist").

@@ -98,4 +98,26 @@ describe('createFoundingOwnerCheckout session parameters', () => {
       }),
     );
   });
+
+  it('carries the utm tags saved at sign-up into the payment, and never lets them overwrite the seat fields', async () => {
+    mocks.docs.set('users/founder-uid', {
+      campaign: { utm_source: 'andrew-southworth', utm_medium: 'youtube', userId: 'attacker', type: 'one_time' },
+    });
+
+    await (createFoundingOwnerCheckout as unknown as Handler)({
+      auth: { uid: 'founder-uid', token: { email: 'artist@example.com', email_verified: true } },
+      data: {
+        successUrl: 'https://app.indii.music/finance?payment=success&type=founder',
+        cancelUrl: 'https://app.indii.music/founders-checkout',
+      },
+    });
+
+    const params = mocks.sessionsCreate.mock.calls[0][0] as { metadata: Record<string, string> };
+    expect(params.metadata).toMatchObject({
+      utm_source: 'andrew-southworth',
+      utm_medium: 'youtube',
+      type: 'founder_seat',
+      userId: 'founder-uid',
+    });
+  });
 });

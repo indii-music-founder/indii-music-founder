@@ -22,6 +22,7 @@ import { requireVerifiedEmailV2, validateAppCheckV2 } from '../middleware/appChe
 import { SubscriptionTier } from '../shared/subscription/types';
 import { writeFounderEntitlementGrant } from '../functions/auth/entitlements';
 import { FOUNDING_ARTIST_WAITLIST_COLLECTION } from '../foundingArtist/waitlist';
+import { readCheckoutAttribution, sanitizeAttribution } from './checkoutAttribution';
 
 export const FOUNDING_OWNER_PRICE_CENTS = 250_000; // $2,500.00 one-time
 export const FOUNDING_OWNER_INCLUDED_USAGE_DAYS = 365;
@@ -146,6 +147,9 @@ export const createFoundingOwnerCheckout = onCall(
       throw new HttpsError('failed-precondition', 'Founding Owner checkout price is not configured yet.');
     }
 
+    // Which creator, ad or post brought this buyer (utm tags saved at sign-up).
+    const attribution = await readCheckoutAttribution(db, uid);
+
     const customer = await stripe.customers.create(
       {
         email: eligibility.email,
@@ -167,6 +171,7 @@ export const createFoundingOwnerCheckout = onCall(
       automatic_tax: { enabled: true },
       customer_update: { address: 'auto' },
       metadata: {
+        ...attribution,
         type: 'founder_seat',
         userId: uid,
         licenseVersion: FOUNDING_OWNER_LICENSE_VERSION,
@@ -294,8 +299,12 @@ export async function fulfillFoundingOwnerCheckout(
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
 
+    // Source of the sale, for creator commissions (attribution hint only).
+    const acquisition = sanitizeAttribution(session.metadata);
+
     tx.set(queueRef, {
       userId,
+      ...(Object.keys(acquisition).length ? { acquisition } : {}),
       stripeSessionId: session.id,
       paymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : null,
       amountCents: paidCents,

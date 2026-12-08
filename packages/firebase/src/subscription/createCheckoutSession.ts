@@ -17,6 +17,7 @@ import { Subscription, SubscriptionTier } from '../shared/subscription/types';
 import { stripeSecretKey, arcjetKey } from '../config/secrets';
 import { protectAuthenticatedApiRequest } from '../functions/security/arcjet';
 import { validateAppCheckV2 } from '../middleware/appCheck';
+import { readCheckoutAttribution } from './checkoutAttribution';
 
 export const createCheckoutSession = onCall({
   secrets: [stripeSecretKey, arcjetKey],
@@ -114,6 +115,9 @@ export const createCheckoutSession = onCall({
       stripeCustomerId = customer.id;
     }
 
+    // Which creator, ad or post brought this buyer (utm tags saved at sign-up).
+    const attribution = await readCheckoutAttribution(db, userId);
+
     // Build checkout session parameters
     const sessionParams: Stripe.Checkout.SessionCreateParams = {
       mode: 'subscription',
@@ -127,12 +131,12 @@ export const createCheckoutSession = onCall({
       ],
       success_url: validatedSuccessUrl,
       cancel_url: validatedCancelUrl,
-      metadata: { userId, tier, billingPeriod: cadence },
+      metadata: { ...attribution, userId, tier, billingPeriod: cadence },
       // A once-only fixed discount preserves whole-dollar first-term prices.
       // Do not stack customer promotion codes onto the introductory offer.
       ...(introductoryCoupon ? {
         discounts: [{ coupon: introductoryCoupon }],
-        subscription_data: { metadata: { userId, tier, billingPeriod: cadence, introductoryOffer: 'first_prepaid_term_v1' } },
+        subscription_data: { metadata: { ...attribution, userId, tier, billingPeriod: cadence, introductoryOffer: 'first_prepaid_term_v1' } },
       } : { allow_promotion_codes: true }),
       // Stripe Tax needs the buyer's address. The customer above is created
       // without one, so Checkout must collect it and save it to the customer;
