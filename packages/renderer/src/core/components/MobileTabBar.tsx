@@ -27,7 +27,7 @@ import { useGlobalShortcut } from '@/hooks/useGlobalShortcut';
  */
 
 interface TabItem {
-    id: ModuleId | 'more';
+    id: ModuleId | 'more' | 'chat';
     icon: LucideIcon;
     label: string;
 }
@@ -35,7 +35,9 @@ interface TabItem {
 const TABS: TabItem[] = [
     { id: 'dashboard', icon: LayoutDashboard, label: 'Home' },
     { id: 'creative', icon: Palette, label: 'Creative' },
-    { id: 'agent', icon: MessageCircle, label: 'Chat' },
+    // ISSUE-1813: Chat opens the conductor chat overlay. It used to open the
+    // 'agent' module, which is the Booking Agent, so Chat read "Booking Agent".
+    { id: 'chat', icon: MessageCircle, label: 'Chat' },
     { id: 'finance', icon: DollarSign, label: 'Finance' },
     { id: 'more', icon: Menu, label: 'More' },
 ];
@@ -104,11 +106,12 @@ export const MobileTabBar: React.FC = () => {
     // pre-launch (feature-flag-gated) module like merch and hit GatedModuleFallback.
     // Apply the same gated-module filter the desktop Sidebar applies.
     const gatedModules = useGatedModules();
-    const { currentModule, setModule, isAgentOpen } = useStore(
+    const { currentModule, setModule, isAgentOpen, toggleAgentWindow } = useStore(
         useShallow(state => ({
             currentModule: state.currentModule,
             setModule: state.setModule,
             isAgentOpen: state.isAgentOpen,
+            toggleAgentWindow: state.toggleAgentWindow,
         }))
     );
     const [isMoreOpen, setIsMoreOpen] = useState(false);
@@ -130,7 +133,7 @@ export const MobileTabBar: React.FC = () => {
     // Only render on phone-class viewports
     if (!isAnyPhone) return null;
 
-    const visibleTabs = TABS.filter(tab => tab.id === 'more' || (!gatedModules.has(tab.id) && canAccessModule(tab.id)));
+    const visibleTabs = TABS.filter(tab => tab.id === 'more' || tab.id === 'chat' || (!gatedModules.has(tab.id) && canAccessModule(tab.id)));
     const visibleMoreSections = MORE_SECTIONS
         .map(section => ({
             ...section,
@@ -141,7 +144,13 @@ export const MobileTabBar: React.FC = () => {
     const handleTabPress = (tab: TabItem) => {
         haptic('light');
         if (tab.id === 'more') {
+            // The phone chat overlay sits above the drawer; close it so the drawer is usable.
+            if (isAgentOpen) {
+                useStore.setState({ isAgentOpen: false });
+            }
             setIsMoreOpen(true);
+        } else if (tab.id === 'chat') {
+            toggleAgentWindow();
         } else {
             // Auto-close the ChatOverlay when switching to a non-agent module on mobile.
             // This prevents the Orchestrator overlay from blocking the destination module
@@ -208,8 +217,12 @@ export const MobileTabBar: React.FC = () => {
             >
                 <div className="flex items-center justify-around h-[56px] max-w-lg mx-auto px-2">
                     {visibleTabs.map((tab) => {
-                        const isActive = tab.id !== 'more' && currentModule === tab.id;
-                        const colors = tab.id !== 'more' ? getColorForModule(tab.id as ModuleId) : null;
+                        const isActive = tab.id === 'chat'
+                            ? isAgentOpen
+                            : tab.id !== 'more' && !isAgentOpen && currentModule === tab.id;
+                        const colors = tab.id === 'chat'
+                            ? getColorForModule('agent')
+                            : tab.id !== 'more' ? getColorForModule(tab.id as ModuleId) : null;
 
                         return (
                             <button

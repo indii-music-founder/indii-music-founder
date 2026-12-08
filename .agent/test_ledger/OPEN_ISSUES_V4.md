@@ -5670,7 +5670,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1813: On a phone the Chat tab opens the Booking Agent module, and the Booking Agent screen cannot be reached
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`; not merged or deployed. The bottom bar's Chat tab now opens the conductor chat overlay instead of the Booking Agent module, and Booking Agent opens on The Scout at phone width. Test: `MobileTabBar.test.tsx`, which fails on main)
 - **Severity:** 🟠 HIGH (a whole module is missing on phones and the chat carries the wrong name)
 - **Module:** `core/components/MobileTabBar.tsx` (tab `{ id: 'agent', label: 'Chat' }` and More entry `{ id: 'agent', label: 'Booking Agent' }`), `modules/agent`
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5681,7 +5681,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1814: Phone chat renders the entire conversation history at once (about 130,000 page elements) and shows a blank message area
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`; not merged or deployed. The Booking Agent chat renders the newest 40 messages with a Show earlier messages button. Test: `AgentDashboard.chatWindow.test.tsx`, which fails on main)
 - **Severity:** 🟠 HIGH (the chat is the centre tab on phones; the page becomes slow enough to stall)
 - **Module:** Phone chat surface reached at `/agent` (see the previous entry), chat message list
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5714,7 +5714,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1800: Knowledge Base document list is slow and its file request returned 503
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`; not merged or deployed. Cause: `ragProxy` is deliberately switched off (503 `VERTEX_RAG_MIGRATION_REQUIRED`) and the page listed legacy files from it on every load, after the other sources, retrying the 503 with backoff. That call now fails fast and lists nothing, the sources load in parallel, and a failed load shows a message with Try again. Still to check: the three-second target on production)
 - **Severity:** 🟡 MEDIUM (works after a wait; no message while it fails)
 - **Module:** `modules/knowledge` (`KnowledgeBase`), `ragProxy` Cloud Function (`/v1beta/files`)
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5725,7 +5725,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1801: On a phone, floating panel buttons cover the department header (icon, title and Journeys control)
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`; not merged or deployed. Cause: phones use a 13px rem but a constant 44px touch target, so the 2rem the header reserved was too small and the button hung below a 39px header. Headers now reserve the touch target and are 56px tall on phones; the repeated title is screen-reader-only there. Checked at 375×812 with the e2e mock harness on Finance, Distribution, Legal, Publishing, Licensing and Merch)
 - **Severity:** 🟡 MEDIUM (every department screen on phones)
 - **Module:** Shared department header and panel toggles; seen on Finance and Distribution
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5791,7 +5791,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1807: Root `DESIGN.md` describes a palette and fonts the product no longer uses
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`; not merged. `DESIGN.md` now defers to `docs/design/DESIGN_AESTHETICS.md`, which names the shipped fonts. `docs/UI_DESIGN_SYSTEM_STRATEGY.md` still names Geist Sans)
 - **Severity:** 🟢 LOW (docs; misleads agents asked to judge or build UI)
 - **Module:** `DESIGN.md`, `docs/design/DESIGN_AESTHETICS.md`
 - **Found:** 2026-12-06, full UI audit (first pass)

@@ -135,6 +135,9 @@ const CampaignsTab: React.FC = () => {
 
 // No hardcoded inbox data — messages come from connected email integrations.
 
+/** Messages rendered per page in the agent chat (ISSUE-1814). */
+const AGENT_CHAT_MESSAGE_BATCH_SIZE = 40;
+
 const AgentDashboard: React.FC = () => {
     const { t } = useTranslation();
     const moduleColor = getColorForModule('agent');
@@ -144,11 +147,23 @@ const AgentDashboard: React.FC = () => {
     const chatBottomRef = useRef<HTMLDivElement>(null);
     const { agentMessages } = useStore(useShallow(s => ({ agentMessages: s.agentHistory })));
 
-    // Auto-scroll chat to bottom on new messages
+    // ISSUE-1814: the chat rendered the whole history at once (~130,000 elements on a
+    // long account) and then smooth-scrolled a million-pixel page, leaving the message
+    // area blank. Render the newest messages and load older ones on request.
+    const [visibleMessageCount, setVisibleMessageCount] = useState(AGENT_CHAT_MESSAGE_BATCH_SIZE);
+    const firstVisibleMessageIndex = Math.max(0, agentMessages.length - visibleMessageCount);
+    const visibleMessages = agentMessages.slice(firstVisibleMessageIndex);
+    const hasScrolledChatRef = useRef(false);
+
+    // Keep the newest message in view: jump on first open, glide for new messages and while a
+    // reply streams (streaming updates the last message in place, so this watches the list).
     useEffect(() => {
-        if (activeTab === 'chat') {
-            chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        if (activeTab !== 'chat') {
+            hasScrolledChatRef.current = false;
+            return;
         }
+        chatBottomRef.current?.scrollIntoView({ behavior: hasScrolledChatRef.current ? 'smooth' : 'auto' });
+        hasScrolledChatRef.current = true;
     }, [agentMessages, activeTab]);
     const { venues, isScanning, setScanning, addVenue } = useAgentStore();
     const { showToast } = useToast();
@@ -159,15 +174,9 @@ const AgentDashboard: React.FC = () => {
     // Reactive mobile detection via centralized hook
     const { isAnyPhone } = useMobile();
 
-    // On mobile, default to 'chat' tab and hide desktop-only features
-    const _defaultTab = isAnyPhone ? 'chat' : 'scout';
-    // Set initial tab to appropriate default based on device
-    useEffect(() => {
-        if (isAnyPhone && activeTab === 'scout') {
-            setActiveTab('chat');
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isAnyPhone]);
+    // ISSUE-1813: phones open the Booking Agent on The Scout like every other width.
+    // The phone Chat tab now opens the conductor chat overlay, so this screen no
+    // longer has to stand in for it.
 
     const handleAddToRoster = async (venue: Venue) => {
         try {
@@ -229,7 +238,7 @@ const AgentDashboard: React.FC = () => {
                     {/* Mobile Tab Strip — visible only on phones */}
                     {isAnyPhone && (
                         <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-800 overflow-x-auto shrink-0 no-scrollbar">
-                            {(['chat', 'tasks', 'campaigns', 'inbox', 'loops'] as const).map((tab) => (
+                            {(['scout', 'chat', 'tasks', 'campaigns', 'inbox', 'loops'] as const).map((tab) => (
                                 <button
                                     key={tab}
                                     onClick={() => setActiveTab(tab)}
@@ -382,7 +391,18 @@ const AgentDashboard: React.FC = () => {
                                             <p className="text-sm">{t('agent.chat.startConversation')}</p>
                                         </div>
                                     )}
-                                    {agentMessages.map((msg) => (
+                                    {firstVisibleMessageIndex > 0 && (
+                                        <div className="flex justify-center pb-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => setVisibleMessageCount(count => count + AGENT_CHAT_MESSAGE_BATCH_SIZE)}
+                                                className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+                                            >
+                                                Show earlier messages ({firstVisibleMessageIndex} remaining)
+                                            </button>
+                                        </div>
+                                    )}
+                                    {visibleMessages.map((msg) => (
                                         <MessageItem key={msg.id} msg={msg} />
                                     ))}
                                     <div ref={chatBottomRef} />

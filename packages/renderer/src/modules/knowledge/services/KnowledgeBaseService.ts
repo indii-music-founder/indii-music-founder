@@ -17,6 +17,14 @@ export interface KnowledgeDoc {
     content?: string; // Optional: raw content if it's a Wiki
 }
 
+export type KnowledgeDocSource = 'documents' | 'legacy' | 'wiki';
+
+export interface KnowledgeDocsResult {
+    documents: KnowledgeDoc[];
+    /** Sources whose list could not be read; their documents are missing from `documents`. */
+    failedSources: KnowledgeDocSource[];
+}
+
 export interface ChatMessage {
     id: string;
     role: 'user' | 'model';
@@ -29,56 +37,58 @@ class KnowledgeBaseService {
     private wikiStorage = new WikiStorageAdapter();
 
     async getDocuments(projectId?: string): Promise<KnowledgeDoc[]> {
-        try {
-            const docs: KnowledgeDoc[] = [];
+        return (await this.loadDocuments(projectId)).documents;
+    }
 
-            // 1. Fetch new RAG Documents from KnowledgeRetrievalService
-            try {
-                const newDocs = await knowledgeRetrievalService.getDocuments(projectId);
-                docs.push(...newDocs);
-            } catch (err) {
-                logger.error("KnowledgeBaseService: Failed to load new RAG documents", err);
-            }
+    /**
+     * Loads the three document sources at once (they were awaited one after another, and the
+     * legacy file list retries a 503 with backoff) and says which ones failed, so the page can
+     * tell a failed load from an empty one (ISSUE-1800).
+     */
+    async loadDocuments(projectId?: string): Promise<KnowledgeDocsResult> {
+        const uid = auth.currentUser?.uid;
+        const [ragResult, legacyResult, wikiResult] = await Promise.allSettled([
+            knowledgeRetrievalService.getDocuments(projectId),
+            GeminiRetrieval.listFiles(),
+            uid ? this.wikiStorage.listWikiDocs(uid) : Promise.resolve([]),
+        ]);
 
-            // 2. Fetch Legacy RAG Files (mark as needs_reupload)
-            try {
-                const { files } = await GeminiRetrieval.listFiles();
-                const legacyDocs = (files || []).map(f => {
-                    const doc = this.mapGeminiFileToDoc(f);
-                    doc.status = 'needs_reupload'; // Force re-upload requirement
-                    return doc;
-                });
-                docs.push(...legacyDocs);
-            } catch (ragError) {
-                logger.warn("KnowledgeBaseService: Failed to load legacy RAG files from proxy", ragError);
-            }
+        const documents: KnowledgeDoc[] = [];
+        const failedSources: KnowledgeDocSource[] = [];
 
-            // 3. Fetch Wiki Documents
-            if (auth.currentUser) {
-                const wikiDocs = await this.wikiStorage.listWikiDocs(auth.currentUser.uid);
-                const mappedWikiDocs = wikiDocs.map(w => ({
-                    id: w.id,
-                    title: w.title,
-                    type: 'WIKI',
-                    size: `${(w.content.length / 1024).toFixed(1)} KB`,
-                    date: w.updatedAt.toDate().toLocaleDateString('en-US'),
-                    status: 'indexed' as const,
-                    rawName: w.id,
-                    mimeType: 'text/markdown',
-                    content: w.content
-                }));
-                docs.push(...mappedWikiDocs);
-            }
-
-            // Filter by project ID if provided
-            if (projectId) {
-                // docs = docs.filter(prev => prev.rawName.includes(projectId)); 
-            }
-            return docs;
-        } catch (error: unknown) {
-            logger.error("KnowledgeBaseService: Failed to load docs completely", error);
-            throw error;
+        if (ragResult.status === 'fulfilled') {
+            documents.push(...ragResult.value);
+        } else {
+            logger.error("KnowledgeBaseService: Failed to load new RAG documents", ragResult.reason);
+            failedSources.push('documents');
         }
+
+        // Legacy RAG files are listed so they can be re-uploaded.
+        if (legacyResult.status === 'fulfilled') {
+            documents.push(...(legacyResult.value.files || []).map(f => ({ ...this.mapGeminiFileToDoc(f), status: 'needs_reupload' as const })));
+        } else {
+            logger.warn("KnowledgeBaseService: Failed to load legacy RAG files from proxy", legacyResult.reason);
+            failedSources.push('legacy');
+        }
+
+        if (wikiResult.status === 'fulfilled') {
+            documents.push(...wikiResult.value.map(w => ({
+                id: w.id,
+                title: w.title,
+                type: 'WIKI',
+                size: `${(w.content.length / 1024).toFixed(1)} KB`,
+                date: w.updatedAt.toDate().toLocaleDateString('en-US'),
+                status: 'indexed' as const,
+                rawName: w.id,
+                mimeType: 'text/markdown',
+                content: w.content,
+            })));
+        } else {
+            logger.error("KnowledgeBaseService: Failed to load wiki documents", wikiResult.reason);
+            failedSources.push('wiki');
+        }
+
+        return { documents, failedSources };
     }
 
     async uploadFiles(files: FileList, projectId?: string, onProgress?: (fileName: string) => void): Promise<number> {
