@@ -135,6 +135,9 @@ const CampaignsTab: React.FC = () => {
 
 // No hardcoded inbox data — messages come from connected email integrations.
 
+/** Messages rendered per page in the agent chat (ISSUE-1814). */
+const AGENT_CHAT_MESSAGE_BATCH_SIZE = 40;
+
 const AgentDashboard: React.FC = () => {
     const { t } = useTranslation();
     const moduleColor = getColorForModule('agent');
@@ -144,12 +147,23 @@ const AgentDashboard: React.FC = () => {
     const chatBottomRef = useRef<HTMLDivElement>(null);
     const { agentMessages } = useStore(useShallow(s => ({ agentMessages: s.agentHistory })));
 
-    // Auto-scroll chat to bottom on new messages
+    // ISSUE-1814: the chat rendered the whole history at once (~130,000 elements on a
+    // long account) and then smooth-scrolled a million-pixel page, leaving the message
+    // area blank. Render the newest messages and load older ones on request.
+    const [visibleMessageCount, setVisibleMessageCount] = useState(AGENT_CHAT_MESSAGE_BATCH_SIZE);
+    const firstVisibleMessageIndex = Math.max(0, agentMessages.length - visibleMessageCount);
+    const visibleMessages = agentMessages.slice(firstVisibleMessageIndex);
+    const hasScrolledChatRef = useRef(false);
+
+    // Keep the newest message in view: jump on first open, glide for new messages.
     useEffect(() => {
-        if (activeTab === 'chat') {
-            chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        if (activeTab !== 'chat') {
+            hasScrolledChatRef.current = false;
+            return;
         }
-    }, [agentMessages, activeTab]);
+        chatBottomRef.current?.scrollIntoView({ behavior: hasScrolledChatRef.current ? 'smooth' : 'auto' });
+        hasScrolledChatRef.current = true;
+    }, [agentMessages.length, activeTab]);
     const { venues, isScanning, setScanning, addVenue } = useAgentStore();
     const { showToast } = useToast();
     const [city, setCity] = useState('Nashville');
@@ -382,7 +396,18 @@ const AgentDashboard: React.FC = () => {
                                             <p className="text-sm">{t('agent.chat.startConversation')}</p>
                                         </div>
                                     )}
-                                    {agentMessages.map((msg) => (
+                                    {firstVisibleMessageIndex > 0 && (
+                                        <div className="flex justify-center pb-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => setVisibleMessageCount(count => count + AGENT_CHAT_MESSAGE_BATCH_SIZE)}
+                                                className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+                                            >
+                                                Show earlier messages ({firstVisibleMessageIndex} remaining)
+                                            </button>
+                                        </div>
+                                    )}
+                                    {visibleMessages.map((msg) => (
                                         <MessageItem key={msg.id} msg={msg} />
                                     ))}
                                     <div ref={chatBottomRef} />
