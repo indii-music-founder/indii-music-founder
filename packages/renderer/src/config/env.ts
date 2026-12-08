@@ -168,6 +168,13 @@ export const firebaseDefaultConfig = {
 
 const firebaseEnv = processEnv;
 
+// ISSUE-1834: the mock build (VITE_FIREBASE_E2E_MOCK=true) with no .env started
+// Firestore with an empty project id, so every path became `projects//databases/…`
+// and threw. A `demo-` id is the Firebase emulator convention: it names no real
+// project and cannot reach one. Only the mock build ever uses it.
+const MOCK_BUILD_PROJECT_ID = 'demo-indii-local';
+const isMockBuild = import.meta.env.VITE_FIREBASE_E2E_MOCK === 'true';
+
 // Firebase configuration — all values sourced from .env (VITE_FIREBASE_*).
 // No hardcoded fallbacks. If keys are missing, the app will show the login
 // screen with an error rather than silently connecting to the wrong project.
@@ -175,7 +182,7 @@ export const firebaseConfig = {
     apiKey: firebaseEnv.firebaseApiKey || "",
     authDomain: firebaseEnv.firebaseAuthDomain || (firebaseEnv.firebaseProjectId ? `${firebaseEnv.firebaseProjectId}.firebaseapp.com` : ""),
     databaseURL: firebaseEnv.firebaseDatabaseURL || "",
-    projectId: firebaseEnv.firebaseProjectId || "",
+    projectId: firebaseEnv.firebaseProjectId || (isMockBuild ? MOCK_BUILD_PROJECT_ID : ""),
     storageBucket: firebaseEnv.firebaseStorageBucket || "",
     messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || getProcessEnv('VITE_FIREBASE_MESSAGING_SENDER_ID') || "",
     appId: firebaseEnv.appId || import.meta.env.VITE_FIREBASE_APP_ID || getProcessEnv('VITE_FIREBASE_APP_ID') || "",
