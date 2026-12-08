@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useStore } from '@/core/store';
 import { isValidModule, type ModuleId } from '@/core/constants';
 import { useShallow } from 'zustand/react/shallow';
+import { isMobileRemoteBypassPath } from '@/modules/mobile-remote/routing';
 
 interface URLSyncOptions {
     disabled?: boolean;
@@ -50,6 +51,9 @@ export function isUnknownStudioPath(
     protocol: string = typeof window !== 'undefined' ? window.location.protocol : 'https:',
 ): boolean {
     if (protocol !== 'http:' && protocol !== 'https:') return false;
+    // Sign-in, legal and callback routes are App's own (URL sync is off there), and a
+    // completed sign-in keeps the Studio on /login, /signup… — never "not found".
+    if (isMobileRemoteBypassPath(pathname)) return false;
     const firstSegment = pathname.split('/').filter(Boolean)[0];
     if (!firstSegment || PUBLIC_ROUTE_SEGMENTS.has(firstSegment)) return false;
     return !isValidModule(resolvePathModule(firstSegment));
@@ -248,8 +252,12 @@ export function useURLSync(options: URLSyncOptions = {}) {
             const held = unknownPathHeld.current;
             if (held && held.module === currentModule && held.switchAt === lastModuleSwitch) return;
             unknownPathHeld.current = null;
-            // The user picked a module (possibly the one already open): show it.
-            navigate(currentModule === 'dashboard' ? '/' : `/${currentModule}`);
+            // The user picked a module (possibly the one already open): show it,
+            // keeping its store-backed tab as a normal module switch does.
+            const heldConfig = TAB_STATE[currentModule as string];
+            const heldTab = heldConfig ? (activeTab ?? heldConfig.defaultTab) : null;
+            const carriedHeldTab = heldConfig && heldTab && heldTab !== heldConfig.defaultTab ? heldTab : null;
+            navigate(buildUrl(currentModule === 'dashboard' ? '/' : `/${currentModule}`, '', carriedHeldTab));
             return;
         }
 

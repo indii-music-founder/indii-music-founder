@@ -61,8 +61,8 @@ describe('ISSUE-1806: unknown and alias addresses', () => {
             distributionTab: 'releases',
             financeTab: 'overview',
             setModule: vi.fn(),
-            setDistributionTab: vi.fn(),
-            setFinanceTab: vi.fn(),
+            setDistributionTab: vi.fn((tab: string) => setState({ distributionTab: tab })),
+            setFinanceTab: vi.fn((tab: string) => setState({ financeTab: tab })),
             setConversationMode: vi.fn(),
         };
     });
@@ -92,6 +92,15 @@ describe('ISSUE-1806: unknown and alias addresses', () => {
         expect(screen.getByTestId('address')).toHaveTextContent('/finance');
     });
 
+    it('keeps the held module\'s tab when leaving an unknown address', () => {
+        setState({ financeTab: 'forensics', _lastModuleSwitch: 1 } as Partial<State>);
+        renderAt('/zzz-not-a-module');
+
+        act(() => setState({ _lastModuleSwitch: 2 } as Partial<State>));
+
+        expect(screen.getByTestId('address')).toHaveTextContent('/finance?tab=forensics');
+    });
+
     it('replaces an old alias address with the current one, keeping its tab', () => {
         setState({ financeTab: 'forensics' });
 
@@ -111,6 +120,12 @@ describe('isUnknownStudioPath', () => {
         expect(isUnknownStudioPath('/format-foundry', 'https:')).toBe(false);
         expect(isUnknownStudioPath('/', 'https:')).toBe(false);
         expect(isUnknownStudioPath('/privacy', 'https:')).toBe(false);
+    });
+
+    it('never flags sign-in, sign-up and callback routes, which stay in the bar after sign-in', () => {
+        for (const path of ['/login', '/signin', '/signup', '/register', '/auth/instagram/callback', '/tax-form-upload']) {
+            expect(isUnknownStudioPath(path, 'https:'), path).toBe(false);
+        }
     });
 
     it('never flags the desktop app, which loads a file path', () => {
