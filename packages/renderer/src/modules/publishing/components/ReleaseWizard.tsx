@@ -22,6 +22,7 @@ import {
 import { useDDEXRelease, WizardStep } from '@/modules/publishing/hooks/useDDEXRelease';
 import { ReleaseHarnessWorkspace } from '@/modules/publishing/components/ReleaseHarnessWorkspace';
 import { ReleaseReviewStep } from '@/modules/publishing/components/ReleaseReviewStep';
+import { ReleaseSendOutcomes } from '@/modules/publishing/components/ReleaseSendOutcomes';
 // ISSUE-1440: shared disclosure + dropdown primitives for denser steps.
 import SectionCard from '@/components/ui/SectionCard';
 import {
@@ -115,7 +116,8 @@ export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProp
     isSubmitting,
     submitError,
     submitStage,
-    releaseId
+    releaseId,
+    sendOutcomes
   } = useDDEXRelease();
 
   // ISSUE-1707: while this dialog is open, Project Assets must not navigate to the
@@ -762,8 +764,9 @@ export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProp
       </div>
       <h3 className="text-sm font-black uppercase tracking-widest text-white mb-1">Release Created</h3>
       <p className="text-xs text-gray-400 mb-4">
-        Your release has been submitted for processing.
+        Your release is saved and packaged. Here is what happened at each distributor:
       </p>
+      <ReleaseSendOutcomes outcomes={sendOutcomes} />
       <p className="text-[11px] font-mono text-gray-500 mb-4">Release ID: {releaseId}</p>
       <button
         onClick={onClose}

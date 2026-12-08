@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useDDEXRelease } from '@/modules/publishing/hooks/useDDEXRelease';
 
-const { mockAddDoc, mockUpdateDoc, mockRunAgent, mockUploadFile, mockPersistMaster, mockPersistCover, mockPersistFromUrl, mockAuditArtwork, docIds, mockStoreState } = vi.hoisted(() => ({
+const { mockAddDoc, mockUpdateDoc, mockRunAgent, mockUploadFile, mockPersistMaster, mockPersistCover, mockPersistFromUrl, mockAuditArtwork, mockSend, docIds, mockStoreState } = vi.hoisted(() => ({
     mockAddDoc: vi.fn(),
     mockUpdateDoc: vi.fn(),
     mockRunAgent: vi.fn(),
@@ -11,6 +11,7 @@ const { mockAddDoc, mockUpdateDoc, mockRunAgent, mockUploadFile, mockPersistMast
     mockPersistCover: vi.fn(),
     mockPersistFromUrl: vi.fn(),
     mockAuditArtwork: vi.fn(),
+    mockSend: vi.fn(),
     docIds: { counter: 0 },
     mockStoreState: {
         currentOrganizationId: 'org-1',
@@ -54,6 +55,10 @@ vi.mock('@/services/distribution/CanonicalCoverArtService', () => ({
 
 vi.mock('@/services/agent/AgentService', () => ({
     agentService: { runAgent: mockRunAgent },
+}));
+
+vi.mock('@/modules/publishing/services/sendReleaseToDistributors', () => ({
+    sendReleaseToDistributors: mockSend,
 }));
 
 vi.mock('@/core/store', () => ({
@@ -104,6 +109,44 @@ describe('useDDEXRelease.submitRelease (ISSUE-964)', () => {
         mockAddDoc.mockImplementation(async () => ({ id: `release-${++docIds.counter}` }));
         mockUpdateDoc.mockResolvedValue(undefined);
         mockAuditArtwork.mockResolvedValue({ data: { status: 'compliant' } });
+        mockSend.mockResolvedValue([]);
+    });
+
+    it('sends the packaged release to each chosen distributor and saves what happened (ISSUE-1772)', async () => {
+        mockRunAgent.mockResolvedValue({ text: 'Packaged successfully' });
+        const outcomes = [{ distributorId: 'distrokid', name: 'DistroKid', status: 'manual', message: 'Nothing was sent to DistroKid. Upload it in your DistroKid account.' }];
+        mockSend.mockResolvedValue(outcomes);
+        const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
+        act(() => { result.current.updateAssets({ audioFile: VALID_AUDIO_FILE, coverArt: VALID_COVER_ART }); });
+
+        await act(async () => { await result.current.submitRelease(); });
+
+        expect(mockSend).toHaveBeenCalledWith('release-1', ['distrokid'], expect.anything(), expect.objectContaining({ audioFile: VALID_AUDIO_FILE }), expect.any(Function));
+        // Sending happens only after packaging is confirmed.
+        expect(mockRunAgent.mock.invocationCallOrder[0]).toBeLessThan(mockSend.mock.invocationCallOrder[0]!);
+        expect(mockUpdateDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+            distributors: [{ distributorId: 'distrokid', status: 'manual', message: outcomes[0]!.message }],
+        }));
+        expect(result.current.sendOutcomes).toEqual(outcomes);
+        expect(result.current.currentStep).toBe('complete');
+    });
+
+    it('still shows the outcomes when saving them on the release fails', async () => {
+        mockRunAgent.mockResolvedValue({ text: 'Packaged successfully' });
+        const outcomes = [{ distributorId: 'distrokid', name: 'DistroKid', status: 'sent', message: 'Uploaded.' }];
+        mockSend.mockResolvedValue(outcomes);
+        mockUpdateDoc.mockImplementation(async (_ref: unknown, data: Record<string, unknown>) => {
+            if ('distributors' in data) throw new Error('offline');
+        });
+        const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
+        act(() => { result.current.updateAssets({ audioFile: VALID_AUDIO_FILE, coverArt: VALID_COVER_ART }); });
+
+        await act(async () => { await result.current.submitRelease(); });
+
+        expect(result.current.sendOutcomes).toEqual(outcomes);
+        expect(result.current.currentStep).toBe('complete');
     });
 
     it('only marks metadata_complete after packaging actually succeeds', async () => {
@@ -181,6 +224,7 @@ describe('useDDEXRelease.submitRelease (ISSUE-964)', () => {
             status: 'packaging_failed',
             packagingError: 'Publishing agent unavailable',
         }));
+        expect(mockSend).not.toHaveBeenCalled();
         // Never reaches the metadata_complete write.
         expect(mockUpdateDoc).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: 'metadata_complete' }));
         expect(result.current.currentStep).toBe('review');
