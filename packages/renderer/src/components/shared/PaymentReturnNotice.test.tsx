@@ -170,7 +170,15 @@ describe('PaymentReturnNotice', () => {
         expect(screen.getByText('Your purchase is recorded on this account.')).toBeInTheDocument();
     });
 
-    it('does not claim confirmation for a cart return, which carries no session id', () => {
+    it('confirms a cart checkout from the records for the session Stripe returned', () => {
+        visit('/marketplace?checkout=success&purchase_session=cs_test_cart1');
+        render(<PaymentReturnNotice />);
+
+        expect(mocks.watchMarketplacePurchase).toHaveBeenCalledWith('buyer-uid', 'cs_test_cart1', expect.any(Function));
+        expect(window.location.search).toBe('');
+    });
+
+    it('does not claim confirmation for a cart return that carries no session id', () => {
         visit('/marketplace?checkout=success');
         render(<PaymentReturnNotice />);
 

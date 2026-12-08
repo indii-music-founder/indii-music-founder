@@ -2711,6 +2711,7 @@ import { createMicroTransaction } from "./subscription/createMicroTransaction";
 import { deductCredits } from "./subscription/deductCredits";
 import { updateWalletSettings } from "./subscription/updateWalletSettings";
 import { createMarketplaceCheckout } from "./marketplace/createMarketplaceCheckout";
+import { createMarketplaceCartCheckout } from "./marketplace/createMarketplaceCartCheckout";
 import { getStemDownloadUrl } from "./marketplace/getStemDownloadUrl";
 
 export {
@@ -2718,6 +2719,7 @@ export {
     createCheckoutSession,
     createOneTimeCheckout,
     createMarketplaceCheckout,
+    createMarketplaceCartCheckout,
     getStemDownloadUrl,
     generateInvoice,
     cancelSubscription,

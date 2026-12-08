@@ -1,8 +1,12 @@
 import { StateCreator } from 'zustand';
 
+/** Most of one product a cart line may hold; the server checkout refuses more. */
+export const MAX_CART_LINE_QUANTITY = 10;
+
 export interface CartItem {
     productId: string;
     title: string;
+    /** Unit price in integer cents, shown to the buyer only; checkout re-reads it on the server. */
     price: number;
     currency: string;
     quantity: number;
@@ -27,12 +31,12 @@ export const createMarketplaceSlice: StateCreator<MarketplaceSlice> = (set, get)
                 return {
                     cart: state.cart.map((c) =>
                         c.productId === item.productId
-                            ? { ...c, quantity: c.quantity + item.quantity }
+                            ? { ...c, quantity: Math.min(MAX_CART_LINE_QUANTITY, c.quantity + item.quantity) }
                             : c
                     ),
                 };
             }
-            return { cart: [...state.cart, item] };
+            return { cart: [...state.cart, { ...item, quantity: Math.min(MAX_CART_LINE_QUANTITY, Math.max(1, item.quantity)) }] };
         });
     },
     removeFromCart: (productId: string) => {

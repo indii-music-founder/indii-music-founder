@@ -3,7 +3,7 @@ import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
 import { ShoppingCart, Store, X, Trash2 } from 'lucide-react';
 import MarketplaceStorefront from '@/modules/marketplace/components/MarketplaceStorefront';
-import { createMarketplaceCheckoutSession } from '@/services/marketplace/MarketplaceCheckoutService';
+import { formatCents, startCartCheckout } from '@/services/marketplace/MarketplaceCheckoutService';
 
 const CartSidebar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     const { cart, removeFromCart, clearCart, cartTotal } = useStore(
@@ -23,20 +23,15 @@ const CartSidebar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         setCheckingOut(true);
         setCheckoutError(null);
         try {
-            const result = await createMarketplaceCheckoutSession({
-                items: cart,
-                successUrl: window.location.href + '?checkout=success',
-                cancelUrl: window.location.href + '?checkout=cancel',
-            });
-            if (result?.url) {
-                window.location.href = result.url;
-            }
+            // The server prices every line itself; only ids and quantities leave the browser.
+            const checkoutUrl = await startCartCheckout(cart);
+            window.location.href = checkoutUrl;
         } catch (err: unknown) {
             setCheckoutError(err instanceof Error ? err.message : 'Checkout failed. Please try again.');
-        } finally {
             setCheckingOut(false);
         }
     };
+    const currency = cart[0]?.currency ?? 'USD';
 
     return (
         <div className="w-80 h-full flex flex-col bg-[--card] border-l border-[--border]">
@@ -61,7 +56,7 @@ const CartSidebar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                             <div className="flex-1 min-w-0">
                                 <p className="text-sm font-medium text-white truncate">{item.title}</p>
                                 <p className="text-xs text-slate-400">Qty: {item.quantity}</p>
-                                <p className="text-xs text-emerald-400">${(item.price * item.quantity).toFixed(2)} {item.currency}</p>
+                                <p className="text-xs text-emerald-400">{formatCents(item.price * item.quantity, item.currency)}</p>
                             </div>
                             <button
                                 onClick={() => removeFromCart(item.productId)}
@@ -79,7 +74,7 @@ const CartSidebar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 <div className="p-4 border-t border-[--border] space-y-3">
                     <div className="flex justify-between text-sm">
                         <span className="text-slate-400">Total</span>
-                        <span className="text-white font-semibold">${cartTotal().toFixed(2)}</span>
+                        <span className="text-white font-semibold">{formatCents(cartTotal(), currency)}</span>
                     </div>
                     {checkoutError && (
                         <p className="text-xs text-red-400 text-center">{checkoutError}</p>
@@ -89,7 +84,7 @@ const CartSidebar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                         disabled={checkingOut}
                         className="w-full py-2 bg-white hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed text-black text-sm font-medium rounded-lg transition-colors"
                     >
-                        {checkingOut ? 'Redirecting...' : 'Checkout'}
+                        {checkingOut ? 'Opening checkout…' : 'Checkout'}
                     </button>
                     <button
                         onClick={clearCart}

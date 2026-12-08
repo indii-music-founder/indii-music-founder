@@ -3,7 +3,7 @@ import { Product, StemFile } from '@/services/marketplace/types';
 import { MarketplaceService } from '@/services/marketplace/MarketplaceService';
 import { useStore } from '@/core/store';
 import { useShallow } from 'zustand/react/shallow';
-import { ShoppingBag, Loader2, Check, Music, Download } from 'lucide-react';
+import { ShoppingBag, ShoppingCart, Loader2, Check, Music, Download } from 'lucide-react';
 import { useToast } from '@/core/context/ToastContext';
 import { logger } from '@/utils/logger';
 
@@ -42,6 +42,7 @@ const ProductCard = React.memo(({ product, variant = 'default', source, sourceId
     const [purchased, setPurchased] = useState(false);
     const [downloadingStems, setDownloadingStems] = useState(false);
     const currentUser = useStore(useShallow((state) => state.userProfile));
+    const { cart, addToCart } = useStore(useShallow((state) => ({ cart: state.cart, addToCart: state.addToCart })));
     const toast = useToast();
 
     // Prices are stored as integer cents end-to-end; format only at this UI boundary.
@@ -68,6 +69,31 @@ const ProductCard = React.memo(({ product, variant = 'default', source, sourceId
             logger.error("Purchase failed:", error);
             setPurchasing(false);
         }
+    };
+
+    const inCart = (cart ?? []).some((item) => item.productId === product.id);
+    const canAddToCart = !purchased
+        && product.inventory !== 0
+        && Boolean(product.id)
+        && currentUser?.id !== product.sellerId;
+
+    const handleAddToCart = () => {
+        if (!product.id || !addToCart) return;
+        // One checkout charges one currency; the server refuses a mixed cart.
+        if ((cart ?? []).some((item) => item.currency !== product.currency)) {
+            toast.error(`Your cart is priced in another currency. Check it out first, then add ${product.title}.`);
+            return;
+        }
+        addToCart({
+            productId: product.id,
+            title: product.title,
+            price: product.price,
+            currency: product.currency,
+            quantity: 1,
+            artistId: product.sellerId,
+            imageUrl: product.images?.[0],
+        });
+        toast.success(`${product.title} added to your cart.`);
     };
 
     const isEmbedded = variant === 'embedded';
@@ -223,6 +249,17 @@ const ProductCard = React.memo(({ product, variant = 'default', source, sourceId
                             Download Stems
                         </button>
                     ) : (
+                        <div className="flex items-center gap-2">
+                        {canAddToCart && (
+                            <button
+                                onClick={handleAddToCart}
+                                aria-label={inCart ? `Add another ${product.title} to cart` : `Add ${product.title} to cart`}
+                                title={inCart ? 'In your cart — add another' : 'Add to cart'}
+                                className="p-2 rounded-lg text-sm flex items-center transition-colors bg-gray-800 text-gray-200 hover:bg-gray-700 border border-gray-700"
+                            >
+                                <ShoppingCart size={16} aria-hidden="true" />
+                            </button>
+                        )}
                         <button
                             onClick={handlePurchase}
                             disabled={purchasing || purchased || product.inventory === 0}
@@ -247,6 +284,7 @@ const ProductCard = React.memo(({ product, variant = 'default', source, sourceId
                                 'Purchase'
                             )}
                         </button>
+                        </div>
                     )}
                 </div>
             </div>

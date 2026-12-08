@@ -20,9 +20,8 @@ export interface PaymentReturn {
      */
     creditSessionId?: string;
     /**
-     * Stripe session id of a marketplace checkout. Stripe writes it into the
-     * return URL (`purchase_session={CHECKOUT_SESSION_ID}`). The cart checkout
-     * does not send one, so a cart return cannot be confirmed (ISSUE-1769).
+     * Stripe session id of a marketplace checkout, single item or cart. Stripe
+     * writes it into the return URL (`purchase_session={CHECKOUT_SESSION_ID}`).
      */
     purchaseSessionId?: string;
 }
