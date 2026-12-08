@@ -7,7 +7,7 @@ import { EncounterService } from '@/services/encounters/EncounterService';
 import { exportContactToIPhone } from '@/utils/vcard';
 import { useToast } from '@/core/context/ToastContext';
 import { triggerHaptic } from '@/modules/mobile-remote/haptics';
-import { Timestamp } from 'firebase/firestore';
+import { createFieldContactTimestamp } from '@/services/encounters/FieldContactFactory';
 import { useStore } from '@/core/store';
 import { auth } from '@/services/firebase';
 import { StorageService } from '@/services/StorageService';
@@ -204,7 +204,7 @@ export default function EncounterFeedView({
             audioMemoUrl: encounter.assets.find(a => a.type === 'audio')?.downloadUrl,
             encounterId: encounter.id,
             capturedContext: encounter.location?.venueName || 'Mobile Remote Field Capture',
-            capturedAt: Timestamp.now(),
+            capturedAt: createFieldContactTimestamp(),
             source: 'encounter_ai',
         };
 

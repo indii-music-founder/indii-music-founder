@@ -31,8 +31,7 @@ import { trackLibrary } from '@/services/metadata/TrackLibraryService';
 import { SongIntakeQuestionnaire } from '@/modules/creative/video/components/SongIntakeQuestionnaire';
 import type { ExtendedGoldenMetadata } from '@/services/metadata/types';
 import { VideoKindSchema } from '@indii/shared';
-import { storage } from '@/services/firebase';
-import { ref as storageRef } from 'firebase/storage';
+import { getCanonicalStorageRefUri } from '@/services/video/VideoWorkflowFirebaseService';
 
 /** Converts the final decoded frame of a generated clip into a real image input for Veo. */
 async function extractLastVideoFrame(videoUri: string): Promise<string> {
@@ -231,7 +230,7 @@ export function StoryboardTimeline() {
             if (!master?.generation || !durationSeconds || durationSeconds <= 0 || !measuredBpm || measuredBpm <= 0) {
                 throw new Error('Canonical audio analysis did not return a complete timing receipt.');
             }
-            const canonicalUri = storageRef(storage, master.storagePath).toString();
+            const canonicalUri = getCanonicalStorageRefUri(master.storagePath);
             const fps = activeVideoProject.fps;
             const durationInFrames = Math.max(1, Math.round(durationSeconds * fps));
             const audioTrackId = activeVideoProject.tracks.find(track => track.type === 'audio')?.id

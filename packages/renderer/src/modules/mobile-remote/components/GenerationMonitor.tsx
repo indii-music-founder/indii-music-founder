@@ -18,7 +18,6 @@ import { Loader2, Send, AlertCircle } from 'lucide-react';
 import { remoteRelayService, type RemoteCommand, type RemoteResponse } from '@/services/agent/RemoteRelayService';
 import RelayFeedAlert from '@/modules/mobile-remote/components/RelayFeedAlert';
 import { useRelayFeed } from '@/modules/mobile-remote/useRelayFeed';
-import type { Unsubscribe } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
 import { remoteUi, segmentItem, chip } from '@/modules/mobile-remote/remoteUi';
 import { logger } from '@/utils/logger';
@@ -140,7 +139,7 @@ export default function GenerationMonitor({ isPaired = true }: { isPaired?: bool
     const { commands: relayCommands, responses: relayResponses, feedError, retryFeed } = useRelayFeed(true);
     const [error, setError] = useState<string | null>(null);
     const [activeStylePreset, setActiveStylePreset] = useState<string | null>(null);
-    const activeListenerRef = useRef<Unsubscribe | null>(null);
+    const activeListenerRef = useRef<(() => void) | null>(null);
     const activeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isMountedRef = useRef(true);
     const sendingRef = useRef(false);

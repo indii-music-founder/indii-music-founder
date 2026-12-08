@@ -12,9 +12,11 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { Moon, Sun, Power, MonitorSmartphone, Check } from 'lucide-react';
-import { auth, db } from '@/services/firebase';
+import {
+    saveRemoteSleepSettings,
+    subscribeRemoteSleepSettings,
+} from '@/services/remote/RemoteSettingsService';
 import {
     isFreshStudioState,
     remoteRelayService,
@@ -74,13 +76,8 @@ export default function SettingsView({ desktopState, isPaired, onNavigateTab }: 
 
     // Load settings reactively (desktop writes nothing here, but other devices might).
     useEffect(() => {
-        const uid = auth.currentUser?.uid;
-        if (!uid) return;
-        const ref = doc(db, 'users', uid, 'settings', 'remoteSettings');
-        const unsub = onSnapshot(
-            ref,
-            (snap) => {
-                const data = snap.data();
+        return subscribeRemoteSleepSettings(
+            (data) => {
                 if (data) {
                     setSettings({
                         sleepEnabled: typeof data.sleepEnabled === 'boolean'
@@ -94,7 +91,6 @@ export default function SettingsView({ desktopState, isPaired, onNavigateTab }: 
             },
             (err) => logger.warn('[SettingsView] settings snapshot failed:', err)
         );
-        return unsub;
     }, []);
 
     useEffect(() => {
@@ -110,14 +106,8 @@ export default function SettingsView({ desktopState, isPaired, onNavigateTab }: 
         const previous = settings;
         setSettings(next); // optimistic
         setSaveError(null);
-        const uid = auth.currentUser?.uid;
-        if (!uid) return;
         try {
-            await setDoc(
-                doc(db, 'users', uid, 'settings', 'remoteSettings'),
-                { ...next, updatedAt: serverTimestamp() },
-                { merge: true }
-            );
+            await saveRemoteSleepSettings(next);
         } catch (err) {
             logger.error('[SettingsView] Failed to persist remote settings:', err);
             // Show what is actually stored instead of a toggle that would revert on reload.

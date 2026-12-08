@@ -1,5 +1,4 @@
 import React from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
 import { Film, Pause, Play, UploadCloud, X } from 'lucide-react';
 import { VideoSessionSchema, type VideoSession } from '@indii/shared';
 import {
@@ -7,7 +6,7 @@ import {
     type SessionUploadHandle,
     type SessionUploadProgress,
 } from '@/services/video/SessionVideoUploadService';
-import { db } from '@/services/firebase';
+import { subscribeVideoSessionRecord } from '@/services/video/VideoWorkflowFirebaseService';
 import { useToast } from '@/core/context/ToastContext';
 import { useStore } from '@/core/store';
 
@@ -90,20 +89,12 @@ const ScopedSessionIngestionPanel: React.FC<SessionIngestionPanelProps> = ({
         try { remembered = localStorage.getItem(storageKey(ownerUid, projectId)); }
         catch { setError('This browser cannot remember uploads. Keep this page open.'); return undefined; }
         if (!remembered) return undefined;
-        return onSnapshot(doc(db, 'videoSessions', remembered), snapshot => {
-            acceptSession(snapshot.data());
-        }, snapshotError => {
-            setError(snapshotError.message);
-        });
+        return subscribeVideoSessionRecord(remembered, acceptSession, setError);
     }, [ownerUid, projectId, canUpload, session?.sessionId, acceptSession]);
 
     React.useEffect(() => {
         if (!session?.sessionId) return undefined;
-        return onSnapshot(doc(db, 'videoSessions', session.sessionId), snapshot => {
-            acceptSession(snapshot.data());
-        }, snapshotError => {
-            setError(snapshotError.message);
-        });
+        return subscribeVideoSessionRecord(session.sessionId, acceptSession, setError);
     }, [session?.sessionId, acceptSession]);
 
     const selectFile = async (event: React.ChangeEvent<HTMLInputElement>) => {

@@ -1,10 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { db } from '@/services/firebase';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { subscribeVideoJobStatus } from '@/services/video/VideoWorkflowFirebaseService';
 import { Play, Pause, Volume2, VolumeX, Maximize, Download, AlertTriangle, Loader2, ShieldAlert } from 'lucide-react';
 import { useToast } from '@/core/context/ToastContext';
 import { logger } from '@/utils/logger';
-import { COLLECTIONS } from '@/core/config/collections';
 import { useResolvedStorageUrl } from '@/hooks/useResolvedStorageUrl';
 
 interface CreativeVideoPlayerProps {
@@ -38,28 +36,22 @@ export const CreativeVideoPlayer: React.FC<CreativeVideoPlayerProps> = ({
     useEffect(() => {
         if (!jobId) return;
 
-        const jobRef = doc(db, COLLECTIONS.VIDEO.JOBS, jobId);
-        const unsubscribe = onSnapshot(jobRef, (docSnap) => {
-            if (docSnap.exists()) {
-                const data = docSnap.data();
-                setStatus(data.status);
-                
-                if (data.status === 'completed' && data.videoUrl) {
-                    setVideoUrl(data.videoUrl);
-                } else if (data.status === 'failed') {
-                    // Map safety ratings or generic error
-                    let errorMsg = 'Failed to generate video.';
-                    if (data.safety_ratings && data.safety_ratings.length > 0) {
-                        errorMsg = 'Video blocked due to safety guidelines.';
-                    } else if (data.error) {
-                        errorMsg = data.error;
-                    }
-                    setError(errorMsg);
+        return subscribeVideoJobStatus(jobId, (data) => {
+            setStatus(data.status);
+
+            if (data.status === 'completed' && data.videoUrl) {
+                setVideoUrl(data.videoUrl);
+            } else if (data.status === 'failed') {
+                // Map safety ratings or generic error
+                let errorMsg = 'Failed to generate video.';
+                if (data.safety_ratings && data.safety_ratings.length > 0) {
+                    errorMsg = 'Video blocked due to safety guidelines.';
+                } else if (data.error) {
+                    errorMsg = data.error;
                 }
+                setError(errorMsg);
             }
         });
-
-        return () => unsubscribe();
     }, [jobId]);
 
     const togglePlay = (e: React.MouseEvent) => {
