@@ -10,9 +10,9 @@
  * - checks the release against the distributor's requirements;
  * - builds the DDEX release message (ERN);
  * - delivers it by SFTP only when the account has SFTP access the
- *   distributor issued, the desktop app's SFTP bridge is available, and the
- *   audio and cover art the message names are files on this computer, so the
- *   package carries them;
+ *   distributor issued and the desktop app's SFTP bridge is available, with
+ *   the audio and cover art the message names in the package (copied from
+ *   this computer, or downloaded and checked from indii's storage);
  * - otherwise says plainly that nothing was sent and where to upload it.
  *
  * It calls no invented HTTP endpoints, never reports a status it did not
@@ -49,26 +49,100 @@ function localSource(asset?: { url: string; path?: string }): string | undefined
     return asset.url?.startsWith('file://') ? asset.url : undefined;
 }
 
+/** A plain file name the desktop packager accepts (no folders, no traversal). */
+function safeFileName(raw: string, fallback: string): string {
+    const cleaned = raw.replace(/[\\/\0\r\n]/g, '-').replace(/\.{2,}/g, '.').trim().slice(0, 200);
+    return cleaned && cleaned !== 'batch.xml' ? cleaned : fallback;
+}
+
 /**
- * The audio and cover files, named exactly as the release message names them
- * (`IngestionNotificationMapper`), or the reason they cannot go in the package.
+ * Gives the audio and cover the file names the release message and the
+ * package will both use, so the message always names files the package has.
  */
-export function ernResourceFiles(metadata: ExtendedGoldenMetadata, assets: ReleaseAssets): { files: StagedFile[] } | { reason: string } {
+export function withPackageFileNames(metadata: ExtendedGoldenMetadata, assets: ReleaseAssets): ReleaseAssets {
+    const audio = assets.audioFile;
+    const cover = assets.coverArt;
+    return {
+        ...assets,
+        ...(audio ? { audioFile: { ...audio, name: safeFileName(audio.name || `${metadata.trackTitle}.${audio.format}`, `track.${audio.format}`) } } : {}),
+        ...(cover ? { coverArt: { ...cover, name: safeFileName(cover.name || (cover.mimeType === 'image/png' ? 'cover.png' : 'cover.jpg'), 'cover.jpg') } } : {}),
+    };
+}
+
+/** How the master and cover get into an SFTP package, or why they cannot. */
+export type PackagePlan =
+    | { kind: 'local'; files: StagedFile[] }
+    | {
+        kind: 'cloud';
+        audio: { fileName: string; masterAsset: Record<string, unknown> };
+        cover: { fileName: string; coverAsset: Record<string, unknown> };
+    }
+    | { kind: 'blocked'; reason: string };
+
+/**
+ * Local files are copied as they are; masters and covers the wizard stored in
+ * Firebase Storage are downloaded and checked by the desktop app
+ * (`distribution:stage-partner-package`). Expects `withPackageFileNames` assets.
+ */
+export function packagePlan(metadata: ExtendedGoldenMetadata, assets: ReleaseAssets): PackagePlan {
     if ((metadata.tracks?.length ?? 0) > 1) {
-        return { reason: 'indii can send only single-track releases by SFTP today' };
+        return { kind: 'blocked', reason: 'indii can send only single-track releases by SFTP today' };
     }
     const audio = assets.audioFile;
-    const audioSource = localSource(audio);
-    const coverSource = localSource(assets.coverArt);
-    if (!audio || !audioSource || !coverSource) {
-        return { reason: 'the audio and cover art are stored online, not on this computer, so they could not be put in the package' };
+    const cover = assets.coverArt;
+    if (!audio || !cover) {
+        return { kind: 'blocked', reason: 'the release needs its master audio and cover art' };
     }
-    return {
-        files: [
-            { type: 'path', data: audioSource, name: audio.name || `${metadata.trackTitle}.${audio.format}` },
-            { type: 'path', data: coverSource, name: assets.coverArt.name || 'cover.jpg' },
-        ],
-    };
+    const audioName = audio.name || `track.${audio.format}`;
+    const coverName = cover.name || 'cover.jpg';
+
+    const audioSource = localSource(audio);
+    const coverSource = localSource(cover);
+    if (audioSource && coverSource) {
+        return {
+            kind: 'local',
+            files: [
+                { type: 'path', data: audioSource, name: audioName },
+                { type: 'path', data: coverSource, name: coverName },
+            ],
+        };
+    }
+
+    if (audio.storagePath && audio.contentHash && audio.masterFingerprint && cover.storagePath && cover.contentHash) {
+        return {
+            kind: 'cloud',
+            audio: {
+                fileName: audioName,
+                masterAsset: {
+                    content_hash: audio.contentHash,
+                    download_url: audio.url,
+                    master_fingerprint: audio.masterFingerprint,
+                    mime_type: audio.mimeType,
+                    original_file_name: audioName,
+                    size_bytes: audio.sizeBytes,
+                    storage_path: audio.storagePath,
+                },
+            },
+            cover: {
+                fileName: coverName,
+                coverAsset: {
+                    content_hash: cover.contentHash,
+                    download_url: cover.url,
+                    mime_type: cover.mimeType,
+                    original_file_name: coverName,
+                    size_bytes: cover.sizeBytes,
+                    storage_path: cover.storagePath,
+                },
+            },
+        };
+    }
+
+    return { kind: 'blocked', reason: 'the audio and cover art are neither on this computer nor saved as verified masters in indii' };
+}
+
+/** A fresh package folder id; the desktop packager accepts only UUIDs. */
+function newStageId(): string {
+    return globalThis.crypto.randomUUID();
 }
 
 export abstract class PartnerDdexAdapter extends BaseDistributorAdapter {
@@ -102,6 +176,7 @@ export abstract class PartnerDdexAdapter extends BaseDistributorAdapter {
     async createRelease(metadata: ExtendedGoldenMetadata, assets: ReleaseAssets): Promise<ReleaseResult> {
         const releaseId = metadata.id || `${this.id.toUpperCase()}-${Date.now()}`;
         const folderId = metadata.upc || releaseId;
+        assets = withPackageFileNames(metadata, assets);
 
         try {
             const { ingestionNotificationService } = await import('@/services/distribution/proprietary-ingestion/IngestionNotificationService');
@@ -121,11 +196,17 @@ export abstract class PartnerDdexAdapter extends BaseDistributorAdapter {
             let sftpBlockedReason: string | undefined;
 
             if (stage && this.canDeliverBySftp() && await this.isConnected()) {
-                const resources = ernResourceFiles(metadata, assets);
-                if ('reason' in resources) {
-                    sftpBlockedReason = resources.reason;
+                const plan = packagePlan(metadata, assets);
+                const stagePartnerPackage = window.electronAPI?.distribution?.stagePartnerPackage;
+                if (plan.kind === 'blocked') {
+                    sftpBlockedReason = plan.reason;
+                } else if (plan.kind === 'cloud' && !stagePartnerPackage) {
+                    sftpBlockedReason = 'this version of the desktop app cannot download the master into the package';
                 } else {
-                    const staged = await stage(folderId, [message, ...resources.files]);
+                    const stageId = newStageId();
+                    const staged = plan.kind === 'local'
+                        ? await stage(stageId, [message, ...plan.files])
+                        : await stagePartnerPackage!({ stageId, ernXml: ern.xml, audio: plan.audio, cover: plan.cover });
                     if (!staged.success || !staged.packagePath) {
                         return {
                             success: false,
@@ -148,7 +229,7 @@ export abstract class PartnerDdexAdapter extends BaseDistributorAdapter {
             }
 
             // Hand-off: keep the release message on this computer when possible.
-            const staged = stage ? await stage(folderId, [message]) : undefined;
+            const staged = stage ? await stage(newStageId(), [message]) : undefined;
             const packagePath = staged?.success ? staged.packagePath : undefined;
             const why = sftpBlockedReason ? ` Not sent by SFTP: ${sftpBlockedReason}.` : '';
 

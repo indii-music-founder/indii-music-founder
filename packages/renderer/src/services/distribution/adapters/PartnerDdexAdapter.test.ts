@@ -57,6 +57,27 @@ const localAssets = {
     coverArt: { ...assets.coverArt, name: 'cover.jpg', path: '/Users/artist/Pictures/cover.jpg' },
 } as unknown as ReleaseAssets;
 
+/** The master and cover as the release wizard saves them: verified copies in indii's storage. */
+const cloudAssets = {
+    ...assets,
+    audioFile: {
+        ...assets.audioFiles[0],
+        name: 'Night Drive.wav',
+        hash: 'a'.repeat(64),
+        storagePath: `masters/u1/${'a'.repeat(64)}/original.wav`,
+        contentHash: 'a'.repeat(64),
+        masterFingerprint: `SHA256-${'a'.repeat(64)}`,
+    },
+    coverArt: {
+        ...assets.coverArt,
+        name: 'cover.jpg',
+        storagePath: `covers/u1/${'b'.repeat(64)}/original.jpg`,
+        contentHash: 'b'.repeat(64),
+    },
+} as unknown as ReleaseAssets;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 const sftp = {
     connectDistributor: vi.fn(),
     uploadDirectory: vi.fn(),
@@ -64,11 +85,12 @@ const sftp = {
     disconnect: vi.fn(),
 };
 const stageRelease = vi.fn();
+const stagePartnerPackage = vi.fn();
 
-function installDesktopBridge() {
+function installDesktopBridge({ canDownloadMasters = true } = {}) {
     (window as unknown as { electronAPI: unknown }).electronAPI = {
         sftp,
-        distribution: { stageRelease },
+        distribution: canDownloadMasters ? { stageRelease, stagePartnerPackage } : { stageRelease },
     };
 }
 
@@ -79,6 +101,7 @@ describe('Partner DDEX adapters (ISSUE-1772)', () => {
         sftp.uploadDirectory.mockResolvedValue({ success: true });
         sftp.isConnected.mockResolvedValue(true);
         stageRelease.mockResolvedValue({ success: true, packagePath: '/tmp/pkg/123456789012' });
+        stagePartnerPackage.mockResolvedValue({ success: true, packagePath: '/tmp/pkg/cloud', files: ['batch.xml', 'Night Drive.wav', 'cover.jpg'] });
     });
 
     afterEach(() => {
@@ -124,7 +147,7 @@ describe('Partner DDEX adapters (ISSUE-1772)', () => {
             const result = await adapter.createRelease(metadata, localAssets);
 
             expect(generateERN).toHaveBeenCalledWith(metadata, 'INDII-TEST', 'onerpm', localAssets);
-            expect(stageRelease).toHaveBeenCalledWith('123456789012', [
+            expect(stageRelease).toHaveBeenCalledWith(expect.stringMatching(UUID), [
                 { type: 'content', data: '<ern/>', name: 'batch.xml' },
                 { type: 'path', data: '/Users/artist/Music/night-drive.wav', name: 'night-drive.wav' },
                 { type: 'path', data: '/Users/artist/Pictures/cover.jpg', name: 'cover.jpg' },
@@ -146,16 +169,104 @@ describe('Partner DDEX adapters (ISSUE-1772)', () => {
             expect(result.errors?.[0]?.code).toBe('DELIVERY_FAILED');
         });
 
-        it('does not send a package without the music: cloud-stored audio stops SFTP delivery', async () => {
+        it('downloads the verified master and cover from indii into the package and uploads it', async () => {
             installDesktopBridge();
             const adapter = new SymphonicAdapter();
             await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
 
-            const result = await adapter.createRelease(metadata, assets);
+            const result = await adapter.createRelease(metadata, cloudAssets);
+
+            expect(stageRelease).not.toHaveBeenCalled();
+            expect(stagePartnerPackage).toHaveBeenCalledWith({
+                stageId: expect.stringMatching(UUID),
+                ernXml: '<ern/>',
+                audio: {
+                    fileName: 'Night Drive.wav',
+                    masterAsset: {
+                        content_hash: 'a'.repeat(64),
+                        download_url: 'https://cdn.example/track.wav',
+                        master_fingerprint: `SHA256-${'a'.repeat(64)}`,
+                        mime_type: 'audio/wav',
+                        original_file_name: 'Night Drive.wav',
+                        size_bytes: 50_000_000,
+                        storage_path: `masters/u1/${'a'.repeat(64)}/original.wav`,
+                    },
+                },
+                cover: {
+                    fileName: 'cover.jpg',
+                    coverAsset: {
+                        content_hash: 'b'.repeat(64),
+                        download_url: 'https://cdn.example/cover.jpeg',
+                        mime_type: 'image/jpeg',
+                        original_file_name: 'cover.jpg',
+                        size_bytes: 4_000_000,
+                        storage_path: `covers/u1/${'b'.repeat(64)}/original.jpg`,
+                    },
+                },
+            });
+            // The release message names the same files the package carries.
+            const ernAssets = generateERN.mock.calls[0][3] as ReleaseAssets;
+            expect(ernAssets.audioFile?.name).toBe('Night Drive.wav');
+            expect(ernAssets.coverArt?.name).toBe('cover.jpg');
+            expect(sftp.uploadDirectory).toHaveBeenCalledWith('/tmp/pkg/cloud', '/123456789012');
+            expect(result).toMatchObject({ success: true, status: 'processing' });
+        });
+
+        it('names files the package can hold: no folders, and never the message file', async () => {
+            installDesktopBridge();
+            const adapter = new SymphonicAdapter();
+            await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
+            const risky = {
+                ...cloudAssets,
+                audioFile: { ...cloudAssets.audioFile!, name: '../../etc/night.wav' },
+                coverArt: { ...cloudAssets.coverArt!, name: 'batch.xml' },
+            } as unknown as ReleaseAssets;
+
+            await adapter.createRelease(metadata, risky);
+
+            const input = stagePartnerPackage.mock.calls[0][0] as { audio: { fileName: string }; cover: { fileName: string } };
+            expect(input.audio.fileName).not.toMatch(/[\\/]|\.\./);
+            expect(input.cover.fileName).toBe('cover.jpg');
+        });
+
+        it('reports a master that fails the download checks and sends nothing', async () => {
+            installDesktopBridge();
+            stagePartnerPackage.mockResolvedValue({ success: false, error: 'Canonical master SHA-256 mismatch.' });
+            const adapter = new BelieveAdapter();
+            await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
+
+            const result = await adapter.createRelease(metadata, cloudAssets);
+
+            expect(sftp.uploadDirectory).not.toHaveBeenCalled();
+            expect(result).toMatchObject({ success: false, status: 'failed' });
+            expect(result.errors?.[0]?.code).toBe('STAGING_FAILED');
+            expect(result.errors?.[0]?.message).toMatch(/SHA-256 mismatch.*Nothing was sent to Believe/);
+        });
+
+        it('hands off when an older desktop app cannot download the master', async () => {
+            installDesktopBridge({ canDownloadMasters: false });
+            const adapter = new SymphonicAdapter();
+            await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
+
+            const result = await adapter.createRelease(metadata, cloudAssets);
 
             expect(sftp.uploadDirectory).not.toHaveBeenCalled();
             expect(result.status).toBe('ready_for_manual_submission');
-            expect(result.errors?.[0]?.message).toMatch(/Nothing was sent to Symphonic\. Not sent by SFTP: the audio and cover art are stored online/);
+            expect(result.errors?.[0]?.message).toMatch(/Not sent by SFTP: this version of the desktop app cannot download the master/);
+        });
+
+        it('does not send a package without the music: online files without verified copies stop SFTP delivery', async () => {
+            installDesktopBridge();
+            const adapter = new SymphonicAdapter();
+            await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
+            const unverified = { ...assets, audioFile: assets.audioFiles[0] } as unknown as ReleaseAssets;
+
+            const result = await adapter.createRelease(metadata, unverified);
+
+            expect(stagePartnerPackage).not.toHaveBeenCalled();
+            expect(sftp.uploadDirectory).not.toHaveBeenCalled();
+            expect(result.status).toBe('ready_for_manual_submission');
+            expect(result.errors?.[0]?.message).toMatch(/Nothing was sent to Symphonic\. Not sent by SFTP: the audio and cover art are neither on this computer nor saved as verified masters/);
         });
 
         it('does not send a multi-track release whose message names only one track', async () => {

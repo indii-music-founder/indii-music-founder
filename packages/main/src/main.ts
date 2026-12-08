@@ -553,7 +553,7 @@ if (!gotTheLock) {
             'net:fetch-url', 'net:fetch-url-base64',
             'sftp:connect', 'sftp:connect-distributor', 'sftp:upload-directory', 'sftp:disconnect', 'sftp:is-connected', 'sftp:list-directory', 'sftp:read-file',
             'distribution:validate-metadata', 'distribution:generate-isrc', 'distribution:generate-upc',
-            'distribution:generate-ddex', 'distribution:stage-release', 'distribution:submit-release',
+            'distribution:generate-ddex', 'distribution:stage-release', 'distribution:stage-partner-package', 'distribution:submit-release',
             'distribution:transmit', 'distribution:package-itmsp', 'distribution:package-spotify',
             'distribution:deliver-apple', 'distribution:validate-xsd', 'distribution:register-release',
             'distribution:generate-bwarm', 'distribution:check-merlin-status', 'distribution:run-forensics',
