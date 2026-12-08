@@ -23,6 +23,7 @@ import { logger } from '@/utils/logger';
 import { DEFAULT_PROJECT_ID } from '@/core/constants';
 import { validateImageForDistributor } from '@/services/onboarding/DistributorContext';
 import { measureReleaseAudio, sha256Hex, validateReleaseAudio } from '@/modules/publishing/hooks/releaseAssetValidation';
+import { sendReleaseToDistributors, type DistributorSendOutcome } from '@/modules/publishing/services/sendReleaseToDistributors';
 
 // Map display names from onboarding to DistributorId
 const DISTRIBUTOR_NAME_MAP: Record<string, DistributorId> = {
@@ -37,6 +38,13 @@ const DISTRIBUTOR_NAME_MAP: Record<string, DistributorId> = {
   'united masters': 'unitedmasters',
   'awal': 'awal',
   'amuse': 'amuse'
+};
+
+/** Names for the distributors indii has no adapter for; the others name themselves. */
+const DISTRIBUTOR_DISPLAY_NAMES: Partial<Record<DistributorId, string>> = {
+  ditto: 'Ditto Music',
+  amuse: 'Amuse',
+  awal: 'AWAL',
 };
 
 // Audio format type matching DDEXReleaseRecord
@@ -121,6 +129,8 @@ export interface UseDDEXReleaseReturn {
   /** Plain-language name of the submission step in progress, for the progress view. */
   submitStage: string | null;
   releaseId: string | null;
+  /** What happened at each chosen distributor once the release was packaged. */
+  sendOutcomes: DistributorSendOutcome[];
 
   // Reset
   resetWizard: () => void;
@@ -233,6 +243,7 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitStage, setSubmitStage] = useState<string | null>(null);
+  const [sendOutcomes, setSendOutcomes] = useState<DistributorSendOutcome[]>([]);
   const [releaseId, setReleaseId] = useState<string | null>(null);
 
   // Update metadata
@@ -625,6 +636,33 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
         logger.warn('[useDDEXRelease] Release status write not acknowledged in time; it stays queued and will sync.', finishError);
       }
 
+      // ISSUE-1772: hand the packaged release to each chosen distributor. Each
+      // adapter sends only what it can (SFTP for issued access) and otherwise
+      // says where the artist uploads it; every outcome is shown and saved.
+      setSubmitStage('Sending to your distributors');
+      const outcomes = await sendReleaseToDistributors(
+        docId,
+        selectedDistributors,
+        metadata as ExtendedGoldenMetadata,
+        assets as ReleaseAssets,
+        id => DISTRIBUTOR_DISPLAY_NAMES[id] ?? id,
+      );
+      setSendOutcomes(outcomes);
+      try {
+        await withStepDeadline('Saving where your release went', 30_000, updateDoc(doc(db, 'proprietaryIngestionReleases', docId), {
+          distributors: outcomes.map(outcome => ({
+            distributorId: outcome.distributorId,
+            status: outcome.status,
+            message: outcome.message,
+            ...(outcome.status === 'sent' ? { submittedAt: new Date().toISOString() } : {}),
+          })),
+          updatedAt: serverTimestamp(),
+        }));
+      } catch (recordError: unknown) {
+        // The outcomes already happened; a slow or failed write must not hide them.
+        logger.warn('[useDDEXRelease] Could not save the distributor outcomes on the release record.', recordError);
+      }
+
       setCurrentStep('complete');
 
       return docId;
@@ -650,6 +688,7 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
     setIsSubmitting(false);
     setSubmitError(null);
     setReleaseId(null);
+    setSendOutcomes([]);
   }, [userDistributor]);
 
   return {
@@ -675,6 +714,7 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
     submitError,
     submitStage,
     releaseId,
+    sendOutcomes,
     resetWizard
   };
 }
