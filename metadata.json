@@ -1,0 +1,66 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M99R7XTBDT8YJ8GDSK96FHAF",
+  "strategy": "manual-commit",
+  "branch": "claude/delete-unreachable-functions-1826",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/plans/connect-and-grow-plan-2026-12-03.md",
+    "packages/firebase/src/analytics/__tests__/aggregateUserDashboardStats.test.ts",
+    "packages/firebase/src/functions/encounters/index.ts",
+    "packages/firebase/src/functions/index.ts",
+    "packages/firebase/src/functions/ingestion/index.ts",
+    "packages/firebase/src/functions/intelligence/typesafeClient.ts",
+    "packages/firebase/src/functions/knowledge/evaluation/TypeSafeEvidenceProvider.ts",
+    "packages/firebase/src/functions/openapi.ts",
+    "packages/firebase/src/lib/PersonaCacheManager.ts",
+    "packages/firebase/src/lib/aiProviderTelemetry.ts",
+    "packages/firebase/src/middleware/gdf.ts",
+    "packages/firebase/src/observability/GcpErrorReporter.ts",
+    "packages/firebase/src/observability/__tests__/GcpErrorReporter.test.backup.ts",
+    "packages/firebase/src/observability/logger.ts",
+    "packages/firebase/src/orchestration/circuit-breaker.ts",
+    "packages/firebase/src/orchestration/fsm/machine.ts",
+    "packages/firebase/src/shared/sonic_profile.ts",
+    "packages/firebase/src/test-express.ts",
+    "scripts/connectedness.allowlist.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 40,
+    "cache_creation_tokens": 23738,
+    "cache_read_tokens": 5512004,
+    "output_tokens": 9771,
+    "api_call_count": 20,
+    "subagent_tokens": {
+      "input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "output_tokens": 0,
+      "api_call_count": 0
+    }
+  },
+  "redaction": {
+    "replacements": 355,
+    "layers": {
+      "betterleaks": 7,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 0,
+      "entropy": 313,
+      "key_context": 29,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
