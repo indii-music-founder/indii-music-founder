@@ -12,13 +12,6 @@
       "streaming": false
     },
     {
-      "name": "generate_video_chain",
-      "description": "Generate an end-to-end multi-segment frame-chained video sequence with dramatic beat snapping and seamless xfade transitions.",
-      "inputSchemaRef": "#/components/schemas/GenerateVideoChainInput",
-      "outputSchemaRef": "#/components/schemas/GenerateVideoChainOutput",
-      "streaming": false
-    },
-    {
       "name": "batch_edit_videos",
       "description": "Edit/grade uploaded video clips with multimodal Gemini Omni Flash while preserving boundary transition anchors.",
       "inputSchemaRef": "#/components/schemas/BatchEditVideosInput",

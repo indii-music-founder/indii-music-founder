@@ -12,13 +12,6 @@
       "streaming": false
     },
     {
-      "name": "calculate_tour_budget",
-      "description": "Calculate estimated budget for a tour.",
-      "inputSchemaRef": "#/components/schemas/Empty",
-      "outputSchemaRef": "#/components/schemas/Empty",
-      "streaming": false
-    },
-    {
       "name": "create_project",
       "description": "Create a new tour or event project.",
       "inputSchemaRef": "#/components/schemas/Empty",
@@ -80,15 +73,7 @@
       "inputSchemaRef": "#/components/schemas/Empty",
       "outputSchemaRef": "#/components/schemas/Empty",
       "streaming": false
-    },
-    {
-      "name": "generate_itinerary",
-      "description": "Generate a detailed day-by-day tour itinerary including travel, load-in, soundcheck, and show times.",
-      "inputSchemaRef": "#/components/schemas/Empty",
-      "outputSchemaRef": "#/components/schemas/Empty",
-      "streaming": false
-    }
-  ],
+    }],
   "inputSchemas": {},
   "outputSchemas": {},
   "costModel": {
