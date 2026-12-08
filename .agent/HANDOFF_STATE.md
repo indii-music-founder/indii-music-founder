@@ -1,3 +1,21 @@
+# Claude handoff: distributor delivery (ISSUE-1772) — all merged (2026-12-08)
+
+Everything from this session is on `main`; no open branches or PRs. Main CI for the last merge (`4435ddf26f`) is green, deploy included (run 47980663375).
+
+| PR | Commit | What |
+|---|---|---|
+| 1159 | `8973ff1d94` | Believe, ONErpm and UnitedMasters registered on what they actually offer |
+| 1160 | `4d46bd5c62` | Honesty pass on DistroKid, TuneCore, CD Baby and Symphonic |
+| 1161 | `a4cb778b96` | Partner SFTP packages carry the verified cloud master and cover (desktop `distribution:stage-partner-package`) |
+| 1162 | `4435ddf26f` | The release wizard actually sends to the chosen distributors (`sendReleaseToDistributors.ts`), saves each outcome on the release, and shows Sent / Upload it yourself / Not sent (`ReleaseSendOutcomes.tsx`). Before this no screen called any adapter's send step. |
+
+- **Not verified:** structural tests only. No release has reached any distributor; the wizard has not run end to end with a real account.
+- **Owner-only:** one genuine release through the desktop wizard with a connected Symphonic, ONErpm or Believe partner account (ISSUE-1772 acceptance).
+- **Parked:** multi-track ERN; the wizard takes one track, so nothing would produce one.
+- **Next agent, from `docs/plans/connect-and-grow-plan-2026-12-03.md` §10 "Next, in order":** §6.1 truth and safety fixes, then Track A ∥ Track B; ISSUE-1770 waits on an owner decision; real-account checks of PARTIAL items 1769, 1776, 1778, 1824, 1825, 1828, 1838, 1772.
+
+---
+
 # Claude handoff to Antigravity: Remote follow-up and audit fixes — 15 branches (2026-12-07)
 
 Antigravity manages GitHub: Claude opened no PR. Each branch is cut from `main` `4d46bd5c6`, holds one fix, and touches code only; every ledger update is on `claude/remote-ledger-followup`. All 15 were merged onto `main` together in a scratch tree with no conflicts; that tree passed `node scripts/typecheck.mjs` (12 projects) and 1,339 tests across the touched areas. Please open a PR per branch (or one combined), merge when CI is green, and merge the ledger branch last.
