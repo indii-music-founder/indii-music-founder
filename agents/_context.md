@@ -30,7 +30,7 @@ All skills are in `.agent/skills/<name>/SKILL.md`. Read the SKILL.md before exec
 
 All primary agents are configured with the **Gemini API Docs MCP** server (`gemini-api-docs`) in their `.mcp.json`. This gives agents live access to current Gemini API documentation, SDK references, and model IDs — preventing stale API code.
 
-- **MCP server:** `@google/gemini-api-docs-mcp@latest`
+- **MCP server:** Google-hosted, `https://gemini-api-docs-mcp.dev` (HTTP; there is no npm package)
 - **Reference:** [ai.google.dev/gemini-api/docs/coding-agents](https://ai.google.dev/gemini-api/docs/coding-agents)
 - **Skill:** `agents/conductor/skills/gemini_api/SKILL.md` — invoke before writing any Gemini API code
 

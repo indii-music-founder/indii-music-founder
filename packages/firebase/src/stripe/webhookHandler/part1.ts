@@ -9,6 +9,7 @@ import { enqueueConversionEvent } from '../../marketing/conversionEventOutbox';
 import { buildConversionEventId } from '@indii/shared';
 import { PAYOUT_FUNDING_CHECKOUT_TYPE, recordPayoutBatchFunding } from '../../functions/finance/payouts/payoutFunding';
 import { handlePodOrderPaid } from './part2';
+import { completeMarketplaceCart, releaseMarketplaceCart } from '../../marketplace/cartFulfillment';
 
 export function maskId(id: string): string {
   if (!id) return '';
@@ -389,6 +390,13 @@ async function handleMarketplacePurchaseCompleted(session: Stripe.Checkout.Sessi
  * inventory reservation made at checkout-creation time (ISSUE-978).
  */
 export async function handleMarketplaceCheckoutExpired(session: Stripe.Checkout.Session): Promise<void> {
+  // A cart checkout holds several reservations; release them all (ISSUE-1769).
+  if (session.metadata?.type === 'marketplace_cart') {
+    const cartId = session.metadata.cartId;
+    if (cartId) await releaseMarketplaceCart(cartId, 'checkout_expired', session.id);
+    return;
+  }
+
   const reservationId = session.metadata?.reservationId;
   if (!reservationId || session.metadata?.type !== 'marketplace_purchase') return;
 
@@ -469,6 +477,7 @@ export async function emitSaleConversion(session: Stripe.Checkout.Session): Prom
 const PURCHASE_HANDLERS = new Map<string, (session: Stripe.Checkout.Session) => Promise<void>>([
   ['micro_transaction', session => handleMicroTransactionCheckoutCompleted(session)],
   ['marketplace_purchase', session => handleMarketplacePurchaseCompleted(session)],
+  ['marketplace_cart', session => completeMarketplaceCart(session)],
   ['licensing_purchase', session => handleLicensingCheckoutCompleted(session)],
   ['founder_seat', session => handleFounderSeatCheckoutCompleted(session)],
   ['pod_order', session => handlePodOrderPaid(session)],

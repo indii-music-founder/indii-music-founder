@@ -5308,7 +5308,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1828: No screen acknowledges a completed payment
 
-- **Status:** 🟡 PARTIAL (2026-12-04, branch `claude/founders-checkout-wiring`: founder seat and subscription returns built; credit pack and marketplace cannot be confirmed yet; not deployed, not run with a real payment)
+- **Status:** 🟡 PARTIAL (2026-12-07: founder seat, subscription, credit pack and marketplace returns (single item and, from ISSUE-1769, cart) are confirmed from the server record; not run with a real payment)
 - **Severity:** 🔴 HIGH (a buyer who has just paid is returned to a page that says nothing)
 - **Merge reconciliation (2026-12-04):** Renumbered from ISSUE-1768 because the P5 collaborator funnel on `main` independently used that ID; both findings are retained. Commit messages on `claude/founders-checkout-wiring` written before the merge still say ISSUE-1768.
 - **Module:** `packages/renderer/src/modules/finance`, `packages/renderer/src/modules/founders`, `packages/renderer/src/services/MembershipService.ts`, `packages/renderer/src/modules/marketplace`
@@ -5332,6 +5332,9 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 - **Remaining:** confirm a credit pack from `users/{uid}/credit_transactions` (the return URL carries no session id today) and a marketplace order from its order record; Stripe Connect return pages (ISSUE-1778); deploy; one genuine test-mode purchase per checkout.
 - **Change (2026-12-07, branch `claude/wallet-no-client-credits`):** credit pack returns are now confirmed from the server record. The wallet remembers the Stripe session id of the checkout it starts (session storage, this tab only); on return the notice watches `users/{uid}/credit_transactions/{sessionId}`, the document the webhook writes, and says "Payment received" only when it exists. The remembered id is cleared once the return is confirmed, cancelled or dismissed. With no remembered id (another tab or device) the notice still says it cannot confirm.
 - **Remaining (updated):** marketplace order confirmation; Stripe Connect return pages; one genuine test-mode purchase per checkout.
+- **Change (2026-12-07, branch `claude/marketplace-return-1828`):** single-item marketplace returns are now confirmed from the server record. `MarketplaceService.purchaseProduct` asks Stripe to write the session id into the return address (`?purchase=success&purchase_session={CHECKOUT_SESSION_ID}`; the server's redirect check keeps the braces). On return the notice asks for the buyer's own purchase with that session id (`purchases` where `buyerId` is the buyer and `transactionId` is the session, the record `handleMarketplacePurchaseCompleted` writes) and says "Payment received" only when it exists. It queries rather than reading `purchases/{sessionId}` directly because the rules refuse a read of a purchase that does not exist yet. The cart return (`?checkout=success`) carries no session id and still says it cannot confirm; the cart checkout itself is broken (ISSUE-1769).
+- **Evidence (2026-12-07):** 41 unit tests across the decision logic, status reader and notice (6 new); 3 new Firestore emulator rule tests (`packages/firebase/src/test/security/purchases.rules.test.ts`): the buyer's query succeeds before and after the record exists, a direct read of a missing purchase is refused, another account's query is refused. Local dev server, signed out: the purchase return shows "Confirming your payment" and the result and session id are removed from the address.
+- **Remaining:** one genuine test-mode purchase per checkout. (The Stripe Connect return now lands on a payout card; that is tracked in ISSUE-1778.)
 
 ## Connect-and-grow audit — 2026-12-03
 
@@ -5339,7 +5342,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1769: Marketplace cart checkout calls the subscription checkout function
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/marketplace-cart-checkout-1769`: cart checkout built end to end with a server function; not deployed, not run with a real payment)
 - **Severity:** 🟠 HIGH (latent: `MARKETPLACE` is off by default in `config/featureFlags.ts`)
 - **Module:** `packages/renderer/src/modules/marketplace/index.tsx`, `packages/renderer/src/services/marketplace/MarketplaceCheckoutService.ts`
 - **Evidence:** `index.tsx:26` calls `createMarketplaceCheckoutSession`, which invokes the callable `createCheckoutSession` with `{ items, successUrl, cancelUrl }` (`MarketplaceCheckoutService.ts:18`). That callable is the subscription checkout and expects a tier and billing period. The marketplace callable is `createMarketplaceCheckout`, used correctly by `MarketplaceService.ts:233`.
@@ -5347,6 +5350,13 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 - **Fix:** Route the cart through `createMarketplaceCheckout`; remove the mis-named wrapper.
 - **Acceptance:** A genuine account buys a marketplace item in Stripe test mode from the cart before the flag is turned on.
 - **Scope note (2026-12-04):** this is not a rewire. `createMarketplaceCheckout` sells one product per Stripe session (`productId`, quantity 1) and reserves inventory for it; the cart holds several items. A cart checkout needs a server function that reserves and prices every line in one transaction.
+- **Also found (2026-12-07):** nothing in the app ever called `addToCart`, so the cart could never hold anything; and the cart showed integer cents as dollars (`$1500.00` for a $15 item).
+- **Change (2026-12-07, branch `claude/marketplace-cart-checkout-1769`):**
+  - New callable `createMarketplaceCartCheckout` (`packages/firebase/src/marketplace/createMarketplaceCartCheckout.ts`). The client sends only product ids and quantities (at most 20 lines, 1–10 each). One transaction reads every product, refuses a missing, inactive, own, unpriced, sold-out or other-currency line, then reserves every line (one `marketplace_reservations` document each, stock taken by quantity) and writes `marketplace_carts/{cartId}` with the server total. Either the whole cart is reserved or nothing is. One Stripe session carries every line; the cart and its lines are then bound to the session id. If Stripe cannot create the session, every line is released; if the binding write fails, the session is expired first, then the stock is released.
+  - Webhook (`packages/firebase/src/marketplace/cartFulfillment.ts`): `checkout.session.completed` with type `marketplace_cart` records one purchase (`purchases/{sessionId}_{reservationId}`, `transactionId` = session id) and one revenue row per line, only when the cart is bound to that session and the amount and currency paid equal the cart total; expired or failed async payment releases every still-reserved line; a full refund claws each line back from its seller's credit balance, shortfall recorded as debt (the ISSUE-1406 rule), per seller in one transaction. All three are idempotent.
+  - Screen: the product card has an "Add to cart" button (not on your own listing, sold-out or owned items; a different currency from the cart is refused with a message); the cart shows prices from cents in the item's currency, holds at most 10 of a product, and checks out through the new callable. Stripe returns to `?checkout=success&purchase_session={CHECKOUT_SESSION_ID}`, so the payment notice confirms the cart from the buyer's own purchase records (ISSUE-1828). The old wrapper that called the subscription checkout is gone.
+- **Evidence (2026-12-07):** functions: 11 checkout tests and 9 fulfilment tests against an in-memory database that applies stock increments, plus 3 webhook routing tests (`stripeWebhook.test.ts`, 21 pass); a mutation that disables the paid-amount check is caught. Renderer: checkout service 3, product card 3 new, cart 2, notice 1 new. Firestore emulator: 5 rule tests (`purchases.rules.test.ts`), including that buyers can neither read nor write carts and reservations nor forge a purchase. Typecheck (12 projects) and the full lint chain pass. Not run in a browser: the marketplace is behind a flag that is off, and a real checkout needs a deployed function and a Stripe test payment.
+- **Remaining:** deploy; a genuine account fills a cart with two items from two sellers and pays in Stripe test mode; then expire one checkout unpaid and confirm the stock comes back.
 
 ### ISSUE-1770: Contract analyzer calls the model from the browser and skips its hardened callable
 
@@ -5586,13 +5596,15 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1825: Landing calculator is unmounted and the team size is stated three ways
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/landing-calculator-1825`: mounted and corrected; not yet on the deployed site)
 - **Severity:** 🟢 LOW
 - **Module:** `packages/landing/src/components/FounderRoyaltyCalculator.tsx`, `LegacyComparison.tsx`, `.agent-os/product/mission.md`, `packages/renderer/src/services/agent/agentConfig.ts`
 - **Evidence:** `FounderRoyaltyCalculator.tsx` (402 lines, updated 2026-11-26) is imported by nothing. Mission says 21 specialists, the landing page says "23-piece team" (`LegacyComparison.tsx:200`), `agentConfig.ts` registers 25.
 - **Impact:** A finished sales tool is not on the site; the count differs by page.
 - **Fix:** Mount the calculator; use one true number.
 - **Acceptance:** The calculator is on the deployed site and the count matches the registry.
+- **Change (2026-12-07):** the calculator is on the landing page after the comparison section (`#distribution-fees`). Before mounting, every price was checked against the providers' own pages that day. DistroKid Musician $24.99/yr was right, but its link went to a sign-in page (now `distrokid.com/pricing/`). CD Baby's page had moved (404; now `cdbaby.com/pricing/`: $9.99 single, $14.99 album, 9%, no annual fee); the estimate prices every release as a single and says so. TuneCore has no "Rising Artist" plan; the $22.99/yr plan is CORE, and its 20% social-platform fee is named as left out. Team size: the landing page no longer states a number; mission.md now states the registry's 25. Evidence: landing tests 69 passed, including one that pins the checked prices; seen in the landing dev server with CD Baby selected (5 releases, 1.0M streams: $3,500.00 gross, $315.00 commission, $49.95 fees, $3,135.05 net), no console errors.
+- **Remaining:** confirm on the deployed site. Prices expire from the page 180 days after 2026-12-07 unless rechecked.
 
 ### ISSUE-1826: Server code that is never deployed
 

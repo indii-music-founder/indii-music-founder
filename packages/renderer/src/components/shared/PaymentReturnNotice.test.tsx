@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
     watchCreditPackPayment: vi.fn(),
     watchFounderPayment: vi.fn(),
+    watchMarketplacePurchase: vi.fn(),
     watchSubscriptionPayment: vi.fn(),
     stop: vi.fn(),
 }));
@@ -13,6 +14,7 @@ vi.mock('@/core/store', () => ({ useStore: (selector: (state: Record<string, unk
 vi.mock('@/services/payment/PaymentReturnStatusService', () => ({
     watchCreditPackPayment: mocks.watchCreditPackPayment,
     watchFounderPayment: mocks.watchFounderPayment,
+    watchMarketplacePurchase: mocks.watchMarketplacePurchase,
     watchSubscriptionPayment: mocks.watchSubscriptionPayment,
 }));
 
@@ -33,6 +35,7 @@ describe('PaymentReturnNotice', () => {
         vi.clearAllMocks();
         mocks.watchFounderPayment.mockReturnValue(mocks.stop);
         mocks.watchCreditPackPayment.mockReturnValue(mocks.stop);
+        mocks.watchMarketplacePurchase.mockReturnValue(mocks.stop);
         window.sessionStorage.clear();
         mocks.watchSubscriptionPayment.mockReturnValue(mocks.stop);
         mockStore = { user: { uid: 'buyer-uid' } };
@@ -149,6 +152,39 @@ describe('PaymentReturnNotice', () => {
         expect(screen.getByText('Checkout cancelled')).toBeInTheDocument();
         expect(mocks.watchCreditPackPayment).not.toHaveBeenCalled();
         expect(window.sessionStorage.getItem('indii_pending_credit_session')).toBeNull();
+    });
+
+    it('confirms a marketplace purchase from the record for the session Stripe returned', () => {
+        visit('/marketplace?purchase=success&purchase_session=cs_test_buy1');
+        render(<PaymentReturnNotice />);
+
+        expect(screen.getByText('Confirming your payment')).toBeInTheDocument();
+        expect(mocks.watchMarketplacePurchase).toHaveBeenCalledWith('buyer-uid', 'cs_test_buy1', expect.any(Function));
+        expect(mocks.watchSubscriptionPayment).not.toHaveBeenCalled();
+        expect(window.location.search).toBe('');
+
+        const onState = mocks.watchMarketplacePurchase.mock.calls[0]?.[2] as (next: PaymentServerState) => void;
+        act(() => { onState('confirmed'); });
+
+        expect(screen.getByText('Payment received')).toBeInTheDocument();
+        expect(screen.getByText('Your purchase is recorded on this account.')).toBeInTheDocument();
+    });
+
+    it('confirms a cart checkout from the records for the session Stripe returned', () => {
+        visit('/marketplace?checkout=success&purchase_session=cs_test_cart1');
+        render(<PaymentReturnNotice />);
+
+        expect(mocks.watchMarketplacePurchase).toHaveBeenCalledWith('buyer-uid', 'cs_test_cart1', expect.any(Function));
+        expect(window.location.search).toBe('');
+    });
+
+    it('does not claim confirmation for a cart return that carries no session id', () => {
+        visit('/marketplace?checkout=success');
+        render(<PaymentReturnNotice />);
+
+        expect(screen.getByText('Back from Stripe')).toBeInTheDocument();
+        expect(mocks.watchMarketplacePurchase).not.toHaveBeenCalled();
+        expect(mocks.watchSubscriptionPayment).not.toHaveBeenCalled();
     });
 
     it('waits for sign-in before reading the server record', () => {

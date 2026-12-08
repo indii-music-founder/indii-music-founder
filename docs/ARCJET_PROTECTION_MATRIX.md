@@ -4,8 +4,8 @@ Generated from current source with `npm run inventory:arcjet`. Check freshness w
 
 This replaces the earlier blanket compliance claim. **No row is a runtime protection certification.**
 
-- Trigger declarations: **236** across **116** source files.
-- Declarations with both a local guard-call reference and an ARCJET_KEY option reference: **236**.
+- Trigger declarations: **237** across **117** source files.
+- Declarations with both a local guard-call reference and an ARCJET_KEY option reference: **237**.
 - Declarations missing at least one of those local references: **0**. These require review; absence of local evidence does not prove the absence of imported middleware.
 
 Scope: non-test TypeScript under `packages/firebase/src`; `onCall`, `onRequest` (including namespace/v1 chains) and imported `defineCallable` / `defineHttps` wrappers. Factory declarations are included and labeled. Event triggers are outside this HTTP inventory; that exclusion makes no IAM or caller-authentication guarantee. This is a source inventory, not a deployed export list.
@@ -158,11 +158,11 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `index.ts:2556` | `executeBigQueryQuery` | `onCall` | Present | Present |
 | `index.ts:2609` | `getBigQueryTableSchema` | `onCall` | Present | Present |
 | `index.ts:2654` | `listBigQueryDatasets` | `onCall` | Present | Present |
-| `index.ts:2747` | `exportUserData` | `onCall` | Present | Present |
-| `index.ts:2839` | `requestAccountDeletion` | `onCall` | Present | Present |
-| `index.ts:3067` | `healthCheck` | `onRequest` | Present | Present |
-| `index.ts:3114` | `healthCheckWest1` | `onRequest` | Present | Present |
-| `index.ts:3159` | `enrichFanData` | `onCall` | Present | Present |
+| `index.ts:2749` | `exportUserData` | `onCall` | Present | Present |
+| `index.ts:2841` | `requestAccountDeletion` | `onCall` | Present | Present |
+| `index.ts:3069` | `healthCheck` | `onRequest` | Present | Present |
+| `index.ts:3116` | `healthCheckWest1` | `onRequest` | Present | Present |
+| `index.ts:3161` | `enrichFanData` | `onCall` | Present | Present |
 | `legal/agreementCallables.ts:80` | `createSplitSheetAgreementCallable` | `onCall` | Present | Present |
 | `legal/agreementCallables.ts:85` | `requestAgreementSignaturesCallable` | `onCall` | Present | Present |
 | `legal/agreementCallables.ts:90` | `getAgreementForSigningCallable` | `onCall` | Present | Present |
@@ -209,6 +209,7 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `marketing/presaveRegister.ts:180` | `presaveRegister` | `onCall` | Present | Present |
 | `marketing/shopifyWebhook.ts:211` | `shopifyWebhook` | `onRequest` | Present | Present |
 | `marketing/smartLink.ts:105` | `smartLinkRedirect` | `onRequest` | Present | Present |
+| `marketplace/createMarketplaceCartCheckout.ts:82` | `createMarketplaceCartCheckout` | `onCall` | Present | Present |
 | `marketplace/createMarketplaceCheckout.ts:42` | `createMarketplaceCheckout` | `onCall` | Present | Present |
 | `marketplace/getStemDownloadUrl.ts:28` | `getStemDownloadUrl` | `onCall` | Present | Present |
 | `mcp/index.ts:199` | `mcpEndpoint` | `onRequest` | Present | Present |
@@ -237,7 +238,7 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `stripe/splitEscrow.ts:237` | `signEscrow` | `onCall` | Present | Present |
 | `stripe/splitEscrow.ts:335` | `releaseEscrow` | `onCall` | Present | Present |
 | `stripe/taxForms.ts:14` | `requestTaxForms` | `onCall` | Present | Present |
-| `stripe/webhookHandler/part2.ts:462` | `stripeWebhook` | `onRequest` | Present | Present |
+| `stripe/webhookHandler/part2.ts:466` | `stripeWebhook` | `onRequest` | Present | Present |
 | `subscription/activateFounderPass.ts:98` | `activateFounderPass` | `onCall` | Present | Present |
 | `subscription/cancelSubscription.ts:16` | `cancelSubscription` | `onCall` | Present | Present |
 | `subscription/createCheckoutSession.ts:21` | `createCheckoutSession` | `onCall` | Present | Present |

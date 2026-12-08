@@ -57,30 +57,30 @@ export const DISTRIBUTOR_RATE_RECORDS: readonly DistributorRateRecord[] = [
     perReleaseFeeUsd: 0,
     annualPerReleaseFeeUsd: 0,
     commissionRate: 0,
-    sourceUrl: 'https://distrokid.com/plan/',
-    verifiedAt: '2026-11-26',
+    sourceUrl: 'https://distrokid.com/pricing/',
+    verifiedAt: '2026-12-07',
     maxAgeDays: 180,
     publishedTermsSummary:
-      'Published entry plan uses a flat annual subscription with 0% royalty commission; optional add-ons are priced separately and excluded from base-plan math.',
+      'Musician plan: $24.99 a year. The pricing page says all plans keep 100% of earnings. Optional add-ons are priced separately and left out of this estimate.',
   },
   {
     id: 'cdbaby-standard',
-    name: 'CD Baby (Standard)',
+    name: 'CD Baby',
     dealType: 'commission',
     badge: 'Per-Release + Commission',
     annualSubscriptionUsd: 0,
     perReleaseFeeUsd: 9.99,
     annualPerReleaseFeeUsd: 0,
     commissionRate: 0.09,
-    sourceUrl: 'https://cdbaby.com/music-distribution-pricing/',
-    verifiedAt: '2026-11-26',
+    sourceUrl: 'https://cdbaby.com/pricing/',
+    verifiedAt: '2026-12-07',
     maxAgeDays: 180,
     publishedTermsSummary:
-      'Published standard model charges a one-time fee per release plus a 9% commission on digital distribution royalties, with no recurring annual renewal fee.',
+      'One-time $9.99 per single ($14.99 per album) and a 9% share of distribution revenue; no annual fee. This estimate prices every release as a single.',
   },
   {
-    id: 'tunecore-rising',
-    name: 'TuneCore (Rising Artist)',
+    id: 'tunecore-core',
+    name: 'TuneCore (CORE)',
     dealType: 'subscription',
     badge: 'Unlimited Annual Plan',
     annualSubscriptionUsd: 22.99,
@@ -88,10 +88,10 @@ export const DISTRIBUTOR_RATE_RECORDS: readonly DistributorRateRecord[] = [
     annualPerReleaseFeeUsd: 0,
     commissionRate: 0,
     sourceUrl: 'https://www.tunecore.com/pricing',
-    verifiedAt: '2026-11-26',
+    verifiedAt: '2026-12-07',
     maxAgeDays: 180,
     publishedTermsSummary:
-      'Published Rising Artist plan uses an annual subscription covering unlimited releases with 0% digital store royalty commission while the plan remains active.',
+      'CORE plan: $22.99 a year for unlimited releases to digital stores, with no store commission stated. A 20% fee on TikTok, Facebook, Instagram and YouTube earnings is left out of this estimate.',
   },
 ];
 
@@ -178,7 +178,7 @@ export const FounderRoyaltyCalculator: React.FC<FounderRoyaltyCalculatorProps> =
 
   if (!selectedDistributor || !comparison) {
     return (
-      <section className="relative z-10 mx-auto my-20 w-full max-w-[1600px] px-5 md:px-10">
+      <section id="distribution-fees" className="relative z-10 mx-auto my-20 w-full max-w-[1600px] px-5 md:px-10">
         <div className="rounded-3xl border border-white/15 bg-black/80 p-8 text-sm text-white/70">
           <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-amber-300">
             <Info size={14} />
@@ -206,7 +206,7 @@ export const FounderRoyaltyCalculator: React.FC<FounderRoyaltyCalculatorProps> =
   };
 
   return (
-    <section className="relative z-10 mx-auto my-20 w-full max-w-[1600px] px-5 md:px-10">
+    <section id="distribution-fees" className="relative z-10 mx-auto my-20 w-full max-w-[1600px] px-5 md:px-10">
       <div className="lacquer-card-gold relative overflow-hidden rounded-3xl p-8 md:p-12 shadow-[0_30px_90px_rgba(0,0,0,0.95)]">
         <div className="absolute inset-x-0 top-0 h-[1px] specular-line-gold" />
 

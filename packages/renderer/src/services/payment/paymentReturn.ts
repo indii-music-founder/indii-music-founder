@@ -19,6 +19,11 @@ export interface PaymentReturn {
      * redirect. Without it a credit pack return cannot be matched to a record.
      */
     creditSessionId?: string;
+    /**
+     * Stripe session id of a marketplace checkout, single item or cart. Stripe
+     * writes it into the return URL (`purchase_session={CHECKOUT_SESSION_ID}`).
+     */
+    purchaseSessionId?: string;
 }
 
 /** What the server's record says: not seen yet, confirmed, or could not be read. */
@@ -38,6 +43,9 @@ export const PAYMENT_CONFIRMATION_WINDOW_MS = 90_000;
 const STRIPE_SESSION_ID = /^cs_[A-Za-z0-9_]+$/;
 
 const PENDING_CREDIT_SESSION_KEY = 'indii_pending_credit_session';
+
+/** Return-URL parameter that carries a marketplace checkout's Stripe session id. */
+export const PURCHASE_SESSION_PARAM = 'purchase_session';
 
 const CONFIRMED_BODY: Record<PaymentReturnKind, string> = {
     founder: 'Your Founding Owner access is recorded on this account.',
@@ -83,6 +91,7 @@ export function clearPendingCreditSession(): void {
 export function isVerifiablePaymentReturn(paymentReturn: PaymentReturn): boolean {
     if (paymentReturn.outcome !== 'success') return false;
     if (paymentReturn.kind === 'founder' || paymentReturn.kind === 'subscription') return true;
+    if (paymentReturn.kind === 'purchase') return isStripeSessionId(paymentReturn.purchaseSessionId);
     return paymentReturn.kind === 'credit_pack' && isStripeSessionId(paymentReturn.creditSessionId);
 }
 
@@ -104,7 +113,12 @@ export function parsePaymentReturn(search: string): PaymentReturn | null {
     }
 
     const marketplace = params.get('checkout') ?? params.get('purchase');
-    if (marketplace === 'success') return { kind: 'purchase', outcome: 'success' };
+    if (marketplace === 'success') {
+        const purchaseSessionId = params.get(PURCHASE_SESSION_PARAM);
+        return isStripeSessionId(purchaseSessionId)
+            ? { kind: 'purchase', outcome: 'success', purchaseSessionId }
+            : { kind: 'purchase', outcome: 'success' };
+    }
     if (marketplace === 'cancel' || marketplace === 'cancelled') return { kind: 'purchase', outcome: 'cancelled' };
 
     return null;
@@ -118,7 +132,7 @@ export function stripPaymentReturnParams(search: string): string {
         params.delete('type');
         params.delete('pack');
     }
-    for (const key of ['payment', 'session_id', 'checkout', 'purchase']) params.delete(key);
+    for (const key of ['payment', 'session_id', 'checkout', 'purchase', PURCHASE_SESSION_PARAM]) params.delete(key);
     const rest = params.toString();
     return rest ? `?${rest}` : '';
 }

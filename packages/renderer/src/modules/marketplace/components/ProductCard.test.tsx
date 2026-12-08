@@ -1,8 +1,19 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import { vi, describe, it, expect } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import ProductCard from '@/modules/marketplace/components/ProductCard';
 import { Product } from '@/services/marketplace/types';
+
+const cartMocks = vi.hoisted(() => ({
+    addToCart: vi.fn(),
+    cart: [] as Array<{ productId: string; currency: string }>,
+    toastSuccess: vi.fn(),
+    toastError: vi.fn(),
+}));
+
+vi.mock('@/core/context/ToastContext', () => ({
+    useToast: () => ({ success: cartMocks.toastSuccess, error: cartMocks.toastError }),
+}));
 
 // Mock dependencies
 vi.mock('@/services/marketplace/MarketplaceService', () => ({
@@ -14,7 +25,9 @@ vi.mock('@/services/marketplace/MarketplaceService', () => ({
 
 vi.mock('@/core/store', () => ({
     useStore: vi.fn((selector) => selector({
-        userProfile: { id: 'test-user-id' }
+        userProfile: { id: 'test-user-id' },
+        cart: cartMocks.cart,
+        addToCart: cartMocks.addToCart,
     })),
 }));
 
@@ -69,5 +82,44 @@ describe('ProductCard', () => {
         expect(screen.getByText('Sold Out')).toBeInTheDocument();
         const button = screen.getByRole('button');
         expect(button).toBeDisabled();
+    });
+
+    describe('add to cart (ISSUE-1769)', () => {
+        beforeEach(() => {
+            cartMocks.addToCart.mockClear();
+            cartMocks.toastSuccess.mockClear();
+            cartMocks.toastError.mockClear();
+            cartMocks.cart.length = 0;
+        });
+
+        it('adds one of the product, priced in cents, to the cart', () => {
+            render(<ProductCard product={mockProduct} />);
+            fireEvent.click(screen.getByRole('button', { name: 'Add Test Product to cart' }));
+
+            expect(cartMocks.addToCart).toHaveBeenCalledWith({
+                productId: 'prod-123',
+                title: 'Test Product',
+                price: 1000,
+                currency: 'USD',
+                quantity: 1,
+                artistId: 'seller-123',
+                imageUrl: 'test-image.jpg',
+            });
+            expect(cartMocks.toastSuccess).toHaveBeenCalled();
+        });
+
+        it('is not offered for your own listing', () => {
+            render(<ProductCard product={{ ...mockProduct, sellerId: 'test-user-id' }} />);
+            expect(screen.queryByRole('button', { name: /to cart/ })).not.toBeInTheDocument();
+        });
+
+        it('refuses a product in another currency than the cart', () => {
+            cartMocks.cart.push({ productId: 'other', currency: 'EUR' });
+            render(<ProductCard product={mockProduct} />);
+            fireEvent.click(screen.getByRole('button', { name: 'Add Test Product to cart' }));
+
+            expect(cartMocks.addToCart).not.toHaveBeenCalled();
+            expect(cartMocks.toastError).toHaveBeenCalledWith(expect.stringContaining('another currency'));
+        });
     });
 });

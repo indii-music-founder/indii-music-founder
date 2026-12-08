@@ -6,9 +6,13 @@
  * - Subscription: the billing record returned by `getSubscription`.
  * - Credit pack: the webhook writes `users/{uid}/credit_transactions/{sessionId}`,
  *   keyed by the Stripe session id (`handleMicroTransaction`).
+ * - Marketplace purchase: the webhook writes `purchases/{sessionId}` with the
+ *   buyer's id (`handleMarketplacePurchaseCompleted`). The rules let a buyer read
+ *   only their own purchases, and reading a document that does not exist yet is
+ *   refused, so this asks for the buyer's purchases with that session id.
  */
 
-import { doc, onSnapshot } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '@/services/firebase';
 import { subscriptionService } from '@/services/subscription/SubscriptionService';
 import { SubscriptionTier } from '@/services/subscription/SubscriptionTier';
@@ -50,6 +54,29 @@ export function watchCreditPackPayment(
         },
         (error) => {
             logger.warn('[PaymentReturn] Credit pack status could not be read.', error);
+            onState('unavailable');
+        },
+    );
+}
+
+/** Watches for the purchase record the webhook writes for one marketplace checkout session. */
+export function watchMarketplacePurchase(
+    uid: string,
+    sessionId: string,
+    onState: (state: PaymentServerState) => void,
+): () => void {
+    return onSnapshot(
+        query(
+            collection(db, 'purchases'),
+            where('buyerId', '==', uid),
+            where('transactionId', '==', sessionId),
+            limit(1),
+        ),
+        (snapshot) => {
+            onState(snapshot.empty ? 'unknown' : 'confirmed');
+        },
+        (error) => {
+            logger.warn('[PaymentReturn] Purchase status could not be read.', error);
             onState('unavailable');
         },
     );

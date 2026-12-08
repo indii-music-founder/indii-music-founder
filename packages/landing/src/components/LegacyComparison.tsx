@@ -34,7 +34,7 @@ const breakthroughPillars: BreakthroughPillar[] = [
   },
   {
     number: '02',
-    title: 'Your 23-Piece Dedicated Team',
+    title: 'Your Dedicated Specialist Team',
     tagline: 'Real domain expertise. Not a general chatbot.',
     hex: '#00B8D4',
     Icon: Users,
@@ -197,7 +197,7 @@ export default function LegacyComparison() {
               Set your studio rules, sound standards, and brand style in your Master Directive.
             </p>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-white/75 sm:text-base">
-              Your 23-piece team executes everything around the clock—distribution, marketing, legal work, and visual campaigns—without you repeating yourself.
+              Your specialist team executes everything around the clock—distribution, marketing, legal work, and visual campaigns—without you repeating yourself.
             </p>
             <span className="mt-5 block text-lg font-black text-[#FFB800] [text-shadow:0_0_25px_rgba(255,184,0,0.5)] sm:text-xl">
               Music business at the speed of you.
