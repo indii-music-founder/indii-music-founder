@@ -53,15 +53,7 @@ export class LicensingService {
             constraints.push(where('userId', '==', userId));
         }
 
-        const results = await this.licensesStore.list(constraints);
-
-        if (results.length === 0 && userId) {
-            await this.seedDatabase(userId);
-            // After seeding, fetch again once to check if seeding populated anything
-            return this.licensesStore.list(constraints);
-        }
-
-        return results;
+        return this.licensesStore.list(constraints);
     }
 
     /**
@@ -166,14 +158,6 @@ export class LicensingService {
         }, onError);
     }
 
-    /**
-     * Seed initial data for a new user/org
-     */
-    private async seedDatabase(userId: string) {
-        // No-op: Licensing data is created by user actions, not auto-seeded
-        logger.info(`[LicensingService] Database ready for ${userId}.`);
-    }
-
     // ── Sync Brief Matcher ──────────────────────────────────────────────────
 
     /**
@@ -182,10 +166,11 @@ export class LicensingService {
      * if stored on the document (set by AudioAnalysisService after upload).
      */
     async getCatalogTracksForSync(): Promise<SyncCatalogTrack[]> {
+        // Owner queries use the signed-in uid: the profile id is 'pending' until it loads.
         const userProfile = useStore.getState().userProfile;
-        const currentUid = auth.currentUser?.uid;
-        const targetId = userProfile?.id || currentUid;
+        const targetId = auth.currentUser?.uid;
         if (!targetId) return [];
+        const orgId = userProfile?.id && userProfile.id !== 'pending' ? userProfile.id : null;
 
         try {
             const col = collection(db, 'proprietaryIngestionReleases');
@@ -194,14 +179,9 @@ export class LicensingService {
             );
 
             let docs = [...userSnap.docs];
-            if (docs.length === 0 && userProfile?.id && userProfile.id !== targetId) {
+            if (docs.length === 0 && orgId) {
                 const orgSnap = await getDocs(
-                    query(col, where('orgId', '==', userProfile.id), limit(50))
-                );
-                docs = [...orgSnap.docs];
-            } else if (docs.length === 0 && userProfile?.id) {
-                const orgSnap = await getDocs(
-                    query(col, where('orgId', '==', userProfile.id), limit(50))
+                    query(col, where('orgId', '==', orgId), limit(50))
                 );
                 docs = [...orgSnap.docs];
             }
@@ -234,11 +214,11 @@ export class LicensingService {
      * If the collection is empty, return an honest empty list instead of inventing opportunities.
      */
     async getSyncBriefs(): Promise<SyncBrief[]> {
-        const userProfile = useStore.getState().userProfile;
-        if (!userProfile?.id) return [];
+        const uid = auth.currentUser?.uid;
+        if (!uid) return [];
 
         try {
-            const col = collection(db, 'users', userProfile.id, 'syncBriefs');
+            const col = collection(db, 'users', uid, 'syncBriefs');
             const snapshot = await getDocs(query(col, orderBy('deadline', 'asc'), limit(30)));
 
             if (!snapshot.empty) {

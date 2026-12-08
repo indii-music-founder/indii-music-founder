@@ -24,7 +24,8 @@ export const buildDomainRetrievalTools = (
             }
 
             const state = useStore.getState();
-            const userId = state.userProfile?.id || auth.currentUser?.uid;
+            // The signed-in uid: the profile id is 'pending' until the profile loads.
+            const userId = auth.currentUser?.uid ?? state.user?.uid;
 
             if (!userId) {
                 return toolError('User profile not found. Must be authenticated to list records.', 'UNAUTHENTICATED');

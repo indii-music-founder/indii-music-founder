@@ -56,7 +56,8 @@ export const UniversalTools = {
         // Web mode fallback: check Firestore socialTokens / analyticsTokens
         try {
             const { useStore } = await import('@/core/store');
-            const uid = useStore.getState().userProfile?.id || useStore.getState().user?.uid;
+            // The signed-in uid: the profile id is 'pending' until the profile loads.
+            const uid = useStore.getState().user?.uid;
             const isWriteAction = action === 'save' || action === 'store' || action === 'set' || action === 'delete' || action === 'remove';
             if (uid && !isWriteAction) {
                 const { doc, getDoc } = await import('firebase/firestore');

@@ -6,8 +6,9 @@ import { Campaign, Contact, PublicistStats } from '@/modules/publicist/types';
 import { safeUnsubscribe } from '@/utils/safeUnsubscribe';
 
 export const usePublicist = () => {
-    const { userProfile } = useStore(useShallow(state => ({
-        userProfile: state.userProfile
+    const { userProfile, authUid } = useStore(useShallow(state => ({
+        userProfile: state.userProfile,
+        authUid: state.user?.uid,
     })));
     const [activeTab, setActiveTab] = useState<'campaigns' | 'contacts' | 'superfans'>('campaigns');
     const [searchQuery, setSearchQuery] = useState('');
@@ -17,7 +18,10 @@ export const usePublicist = () => {
     const [campaigns, setCampaigns] = useState<Campaign[]>([]);
     const [contacts, setContacts] = useState<Contact[]>([]);
     const [hasReceivedData, setHasReceivedData] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [campaignsError, setCampaignsError] = useState<string | null>(null);
+    const [contactsError, setContactsError] = useState<string | null>(null);
+    const [reloadKey, setReloadKey] = useState(0);
+    const error = campaignsError ?? contactsError;
 
     // Mounted guard to prevent state updates on unmounted component (Firestore b815 crash fix)
     const isMountedRef = useRef(true);
@@ -26,8 +30,10 @@ export const usePublicist = () => {
         return () => { isMountedRef.current = false; };
     }, []);
 
-    // Derive loading from userId presence + data receipt (distinct from error state)
-    const userId = userProfile?.uid || userProfile?.id;
+    // The rules only let a user read documents whose userId is their own auth uid.
+    // The profile is the wrong source: before it loads it is the default profile
+    // (id 'pending'), and a query for 'pending' is denied (ISSUE-1798).
+    const userId = authUid;
     const loading = !!userId && !hasReceivedData && !error;
 
     // Initial Data Fetch
@@ -41,11 +47,11 @@ export const usePublicist = () => {
                 if (!isMountedRef.current) return;
                 setCampaigns(data);
                 setHasReceivedData(true);
-                setError(null);
+                setCampaignsError(null);
             },
             (err) => {
                 if (!isMountedRef.current) return;
-                if (err) setError(err instanceof Error ? err.message : String(err));
+                if (err) setCampaignsError("Your campaigns couldn't be loaded.");
             }
         );
         const unsubContacts = PublicistService.subscribeToContacts(
@@ -53,10 +59,11 @@ export const usePublicist = () => {
             (data) => {
                 if (!isMountedRef.current) return;
                 setContacts(data);
+                setContactsError(null);
             },
             (err) => {
                 if (!isMountedRef.current) return;
-                if (err) setError(err instanceof Error ? err.message : String(err));
+                if (err) setContactsError("Your media contacts couldn't be loaded.");
             }
         );
 
@@ -64,7 +71,13 @@ export const usePublicist = () => {
             safeUnsubscribe(unsubCampaigns);
             safeUnsubscribe(unsubContacts);
         };
-    }, [userId]);
+    }, [userId, reloadKey]);
+
+    const retry = () => {
+        setCampaignsError(null);
+        setContactsError(null);
+        setReloadKey((key) => key + 1);
+    };
 
     const filteredCampaigns = useMemo(() => {
         return campaigns.filter(c => {
@@ -98,6 +111,7 @@ export const usePublicist = () => {
         setFilterType,
         loading,
         error,
+        retry,
         userProfile // Expose for creating campaigns
     };
 };

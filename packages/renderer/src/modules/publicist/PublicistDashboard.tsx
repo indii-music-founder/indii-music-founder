@@ -12,6 +12,7 @@ import {
     Loader2,
     Sparkles,
     Crown,
+    AlertCircle,
     type LucideIcon
 } from 'lucide-react';
 import { usePublicist } from '@/modules/publicist/hooks/usePublicist';
@@ -41,6 +42,8 @@ export default function PublicistDashboard() {
         activeTab,
         setActiveTab,
         loading,
+        error,
+        retry,
         userProfile
     } = usePublicist();
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -234,6 +237,22 @@ export default function PublicistDashboard() {
                             )}
                         </div>
                     </header>
+
+                    {error && (
+                        <div role="alert" className="mx-4 md:mx-6 mt-4 flex items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+                            <span className="flex items-center gap-2 min-w-0">
+                                <AlertCircle size={16} className="shrink-0 text-red-300" aria-hidden="true" />
+                                <span>{error} What you see below may be incomplete.</span>
+                            </span>
+                            <button
+                                type="button"
+                                onClick={retry}
+                                className="shrink-0 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10"
+                            >
+                                Try again
+                            </button>
+                        </div>
+                    )}
 
                     {/* Scrollable Content Stage */}
                     <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6 scroll-smooth no-scrollbar">

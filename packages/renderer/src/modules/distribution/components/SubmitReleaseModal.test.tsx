@@ -31,7 +31,7 @@ vi.mock('@/core/context/ToastContext', () => ({
 }));
 
 vi.mock('@/core/store', () => ({
-    useStore: (selector: any) => selector({ userProfile: mockUserProfile, generatedHistory: mockGeneratedHistory, currentOrganizationId: 'org-default' }),
+    useStore: (selector: any) => selector({ userProfile: mockUserProfile, user: { uid: mockUserProfile.id }, generatedHistory: mockGeneratedHistory, currentOrganizationId: 'org-default' }),
 }));
 
 vi.mock('@/services/metadata/TrackLibraryService', () => ({

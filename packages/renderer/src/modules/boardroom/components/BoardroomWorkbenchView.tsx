@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/core/context/ToastContext';
 import ReactMarkdown from 'react-markdown';
+import { messageHeadingComponents } from '@/core/components/chat/messageHeadings';
 import remarkGfm from 'remark-gfm';
 import type { HistoryItem } from '@/core/types/history';
 import type { BoardroomWorkbenchTarget, ReferencedAsset } from '@/core/store/slices/boardroomSlice';
@@ -624,7 +625,7 @@ export function BoardroomWorkbenchView({
                                     </div>
                                 ) : currentRead.content.trim() ? (
                                     <div className="prose prose-invert prose-sm leading-relaxed text-xs">
-                                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                        <ReactMarkdown remarkPlugins={[remarkGfm]} components={messageHeadingComponents}>
                                             {currentRead.content}
                                         </ReactMarkdown>
                                     </div>
@@ -665,7 +666,7 @@ export function BoardroomWorkbenchView({
                                 </div>
                                 <div className="text-xs text-white/80">
                                     {typeof panel.data === 'string' ? (
-                                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{panel.data}</ReactMarkdown>
+                                        <ReactMarkdown remarkPlugins={[remarkGfm]} components={messageHeadingComponents}>{panel.data}</ReactMarkdown>
                                     ) : (
                                         <pre className="p-3 bg-black/40 rounded-lg overflow-x-auto text-[11px] font-mono">
                                             {JSON.stringify(panel.data, null, 2)}

@@ -32,9 +32,28 @@ import { logger } from '@/utils/logger';
 /*  └──────────┴───────────────────────────┴──────────────┘            */
 /* ================================================================== */
 
+/** A list that failed to load is not an empty list: say so and offer a retry. */
+function LoadFailedNotice({ message, onRetry }: { message: string; onRetry: () => void }) {
+    return (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+            <span className="flex items-center gap-2 min-w-0">
+                <AlertCircle size={16} className="shrink-0 text-red-300" aria-hidden="true" />
+                {message}
+            </span>
+            <button
+                type="button"
+                onClick={onRetry}
+                className="shrink-0 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10"
+            >
+                Try again
+            </button>
+        </div>
+    );
+}
+
 export default function LicensingDashboard() {
     const [activeTab, setActiveTab] = React.useState<string>('overview');
-    const { licenses, requests, projectedValue, loading: isLoading, initiateDrafting } = useLicensing();
+    const { licenses, requests, projectedValue, loading: isLoading, licensesError, requestsError, retry, initiateDrafting } = useLicensing();
     const { userProfile } = useStore(useShallow(state => ({
         userProfile: state.userProfile,
     })));
@@ -171,7 +190,9 @@ export default function LicensingDashboard() {
                                 Pending Clearances
                             </h2>
                             <AnimatePresence mode="popLayout">
-                                {requests.length === 0 ? (
+                                {requestsError ? (
+                                    <LoadFailedNotice message={requestsError} onRetry={retry} />
+                                ) : requests.length === 0 ? (
                                     <EmptyActionState
                                         icon={Clock}
                                         title="No Pending Clearances"
@@ -228,15 +249,17 @@ export default function LicensingDashboard() {
                                 Active Portfolio
                             </h2>
                             <AnimatePresence mode="popLayout">
-                                {licenses.length === 0 ? (
+                                {licensesError ? (
+                                    <LoadFailedNotice message={licensesError} onRetry={retry} />
+                                ) : licenses.length === 0 ? (
                                     <EmptyActionState
                                         icon={ShieldCheck}
-                                        title="Portfolio Empty"
-                                        description="You haven't registered any active licenses yet. Import existing agreements or scan your catalog for potential sync opportunities."
-                                        actionLabel="Import Agreement"
-                                        onAction={() => logger.info('Import modal')}
-                                        secondaryLabel="Scan Catalog"
-                                        onSecondary={() => toast.info("Beta: Semantic Deal Scanner initiated.")}
+                                        title="No active licenses yet"
+                                        description="A license appears here once a deal is paid and its terms are signed. In the meantime, find sync-ready tracks in your catalog or match them to a brief."
+                                        actionLabel="Search your catalog"
+                                        onAction={() => setActiveTab('catalog')}
+                                        secondaryLabel="Match a sync brief"
+                                        onSecondary={() => setActiveTab('briefs')}
                                         gradient="from-emerald-500/20 to-teal-500/20"
                                     />
                                 ) : (

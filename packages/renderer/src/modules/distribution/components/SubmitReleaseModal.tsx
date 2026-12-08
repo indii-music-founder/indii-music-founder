@@ -43,8 +43,9 @@ interface Props {
 export const SubmitReleaseModal: React.FC<Props> = ({ open, onClose, onSubmitted }) => {
     const dialogRef = useModalAccessibility(open, onClose);
     const { success: toastSuccess, error: toastError } = useToast();
-    const { userProfile, generatedHistory, currentOrganizationId } = useStore(useShallow(state => ({
+    const { userProfile, authUid, generatedHistory, currentOrganizationId } = useStore(useShallow(state => ({
         userProfile: state.userProfile,
+        authUid: state.user?.uid,
         generatedHistory: state.generatedHistory,
         currentOrganizationId: state.currentOrganizationId,
     })));
@@ -74,7 +75,8 @@ export const SubmitReleaseModal: React.FC<Props> = ({ open, onClose, onSubmitted
     // Read for display only on each render, so account changes cannot retain a
     // previous account's identifier through a useState initializer.
     let reportedIsrcPrefix = '';
-    const ownerId = userProfile?.uid || userProfile?.id;
+    // The signed-in uid, not the profile: the profile id is 'pending' until it loads.
+    const ownerId = authUid;
     if (ownerId) {
         try {
             reportedIsrcPrefix = parsePrerequisiteReports(
@@ -171,7 +173,7 @@ export const SubmitReleaseModal: React.FC<Props> = ({ open, onClose, onSubmitted
             return;
         }
 
-        const ownerId = userProfile?.uid || userProfile?.id;
+        const ownerId = authUid;
         if (!ownerId) {
             toastError('An authenticated owner is required before submitting a release.');
             return;

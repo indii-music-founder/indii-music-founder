@@ -1,4 +1,5 @@
 import { useMobile } from '@/hooks/useMobile';
+import { messageHeadingComponents } from '@/core/components/chat/messageHeadings';
 import React, { useRef, useLayoutEffect } from 'react';
 import { AnimatePresence } from 'motion/react';
 import type { Components } from 'react-markdown';
@@ -75,6 +76,7 @@ export function BoardroomConversationPanel({
     const visibleMessages = messages.slice(firstVisibleMessageIndex);
     const agentsResponding = messages.some(message => message.role !== 'user' && message.isStreaming);
     const markdownComponents = React.useMemo<Components>(() => ({
+        ...messageHeadingComponents,
         a: ({ node: _node, href, children, ...props }: React.ComponentPropsWithoutRef<'a'> & { node?: unknown }) => (
             <a
                 {...props}

@@ -89,19 +89,6 @@ export class DashboardService {
     private static analyticsCache: CachedAnalytics | null = null;
     private static storageCache: CachedStorageStats | null = null;
 
-    static getCurrentUserId(): string | null {
-        try {
-            // Use the global store's state if possible
-            const store = (globalThis as { indiiStore?: { getState: () => { userProfile?: { id?: string } } } }).indiiStore;
-            if (store && typeof store.getState === 'function') {
-                return store.getState().userProfile?.id || null;
-            }
-            return null;
-        } catch {
-            return null;
-        }
-    }
-
     static async getProjects(): Promise<ProjectMetadata[]> {
         try {
             const { useStore } = await import('@/core/store');
