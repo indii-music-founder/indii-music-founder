@@ -1,0 +1,13 @@
+@.agent/workflows/middle.md
+
+---
+
+make them so
+
+---
+
+@.agent/workflows/middle.md
+
+---
+
+We don't have stripe officially fully set up yet. Is that part of the issue or is there something else either way handle it?
