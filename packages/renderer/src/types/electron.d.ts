@@ -262,6 +262,13 @@ export interface ElectronAPI {
     // Distribution (Proprietary Ingestion IP)
     distribution: {
         stageRelease: (releaseId: string, files: { type: 'content' | 'path' | 'metadata'; data: string; name: string }[]) => Promise<DistributionTypes.PackageResponse>;
+        /** ISSUE-1772: downloads and verifies the master and cover from Firebase Storage into a partner SFTP package. */
+        stagePartnerPackage?: (input: {
+            stageId: string;
+            ernXml: string;
+            audio: { fileName: string; masterAsset: Record<string, unknown> };
+            cover: { fileName: string; coverAsset: Record<string, unknown> };
+        }) => Promise<DistributionTypes.PackageResponse>;
         runForensics: (filePath: string) => Promise<DistributionTypes.IPCResponse<DistributionTypes.ForensicsReport>>;
         packageITMSP: (releaseId: string) => Promise<DistributionTypes.PackageResponse>;
         calculateTax: (data: DistributionTypes.TaxCalculationData) => Promise<DistributionTypes.IPCResponse<DistributionTypes.TaxReport>>;

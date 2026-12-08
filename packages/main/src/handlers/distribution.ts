@@ -17,6 +17,7 @@ import { credentialService } from '../services/CredentialService';
 import { authStorage } from '../services/AuthStorage';
 import { stageCanonicalMasters } from '../services/MasterAudioStagingService';
 import { stageCanonicalCoverArt } from '../services/CanonicalCoverArtStagingService';
+import { stagePartnerPackage } from '../services/PartnerPackageStagingService';
 
 interface StagedFile {
     type: 'content' | 'path';
@@ -108,6 +109,21 @@ export const setupDistributionHandlers = () => {
             log.error('[Distribution] Stage release failed:', error);
             if (error instanceof z.ZodError) {
                 return { success: false, error: `Validation Error: ${error.errors[0].message}` };
+            }
+            return { success: false, error: error instanceof Error ? error.message : String(error) };
+        }
+    });
+
+    // ISSUE-1772: a partner SFTP package with the verified master and cover the release message names.
+    ipcMain.handle('distribution:stage-partner-package', async (event, input: unknown) => {
+        try {
+            validateSender(event);
+            const staged = await stagePartnerPackage(input);
+            return { success: true, packagePath: staged.packagePath, files: staged.files };
+        } catch (error) {
+            log.error('[Distribution] Partner package staging failed:', error);
+            if (error instanceof z.ZodError) {
+                return { success: false, error: `Validation Error: ${error.errors[0]?.message}` };
             }
             return { success: false, error: error instanceof Error ? error.message : String(error) };
         }

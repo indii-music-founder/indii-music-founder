@@ -213,6 +213,13 @@ export interface ElectronSonicBridgeAPI {
 
 export interface ElectronDistributionAPI {
     stageRelease: (releaseId: string, files: { type: string; data: string; name: string }[]) => Promise<{ success: boolean; error?: string; itmspPath?: string; packagePath?: string; files?: string[]; message?: string }>;
+    /** ISSUE-1772: downloads and verifies the master and cover from Firebase Storage into a partner SFTP package. Absent in older desktop builds. */
+    stagePartnerPackage?: (input: {
+        stageId: string;
+        ernXml: string;
+        audio: { fileName: string; masterAsset: Record<string, unknown> };
+        cover: { fileName: string; coverAsset: Record<string, unknown> };
+    }) => Promise<{ success: boolean; error?: string; packagePath?: string; files?: string[] }>;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     runForensics: (filePath: string) => Promise<{ success: boolean; error?: string; report?: any }>;
     packageITMSP: (releaseId: string) => Promise<{ success: boolean; error?: string; packagePath?: string; itmspPath?: string; files?: string[]; message?: string }>;
