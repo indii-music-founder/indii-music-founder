@@ -1,11 +1,11 @@
 /**
  * DistributorCredentialsPanel
  *
- * Settings-accessible panel for configuring SFTP / API credentials for
- * each distributor adapter. Surfaces DistroKid-specific onboarding guidance
- * with step-by-step SFTP setup instructions.
- *
- * Item 214: DistroKid credential onboarding UI.
+ * Settings panel for SFTP delivery credentials. Only distributors that issue
+ * SFTP access to label and partner accounts are listed, and the host is the
+ * one the distributor gives the account (ISSUE-1772). DistroKid, TuneCore,
+ * CD Baby and UnitedMasters offer indii no delivery connection; releases for
+ * them are checked in indii and uploaded in the distributor's own account.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -25,48 +25,18 @@ interface DistributorEntry {
 
 const SFTP_DISTRIBUTORS: DistributorEntry[] = [
     {
-        id: 'distrokid',
-        name: 'DistroKid',
-        sftpHost: 'sftp.distrokid.com',
-        sftpPath: '/incoming/{upc}',
-        docsUrl: 'https://distrokid.com/help/sftp',
-        requiresApiKey: false,
-        sftpGuide: [
-            'Log into your DistroKid account at distrokid.com',
-            'Go to Account → Extras → Developer API',
-            'Enable SFTP Access and copy your SFTP username',
-            'Generate a new SFTP password and paste it below',
-            'Enter the host: sftp.distrokid.com, Port: 22',
-        ],
-    },
-    {
         id: 'symphonic',
         name: 'Symphonic',
-        sftpHost: 'sftp.symphonicms.com',
-        sftpPath: '/deliveries/{releaseId}',
-        docsUrl: 'https://symphonicms.com/label-services',
+        sftpHost: '',
+        sftpPath: '/{upc}',
+        docsUrl: 'https://symphonic.com',
         requiresApiKey: false,
         sftpGuide: [
-            'Contact your Symphonic label manager for SFTP credentials',
-            'They will provide: Host, Username, and Password',
-            'Use Port 22 unless advised otherwise',
+            'SFTP delivery is for label accounts Symphonic has set up for it',
+            'Ask your Symphonic account manager for the SFTP host, username and password',
+            'Without SFTP access, upload releases in your Symphonic account; indii still checks them first',
         ],
     },
-    {
-        id: 'cdbaby',
-        name: 'CD Baby',
-        sftpHost: 'sftp.cdbaby.com',
-        sftpPath: '/upload/{releaseId}',
-        docsUrl: 'https://support.cdbaby.com/hc/en-us',
-        requiresApiKey: true,
-        sftpGuide: [
-            'Log into CD Baby Pro at members.cdbaby.com',
-            'Navigate to Account Settings → API & Delivery',
-            'Copy your API Key and SFTP credentials',
-        ],
-    },
-    // ISSUE-1772: neither publishes a self-serve delivery API. SFTP delivery exists
-    // only for accounts they set up, so the host comes from the distributor.
     {
         id: 'onerpm',
         name: 'ONErpm',
@@ -105,7 +75,7 @@ interface CredentialFormState {
 }
 
 export default function DistributorCredentialsPanel() {
-    const [expanded, setExpanded] = useState<string | null>('distrokid');
+    const [expanded, setExpanded] = useState<string | null>(null);
     const [saving, setSaving] = useState<string | null>(null);
     const [saved, setSaved] = useState<Set<string>>(new Set());
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -165,7 +135,8 @@ export default function DistributorCredentialsPanel() {
                 </div>
                 <div>
                     <h3 className="text-sm font-bold text-white">Distributor SFTP / API Credentials</h3>
-                    <p className="text-[11px] text-gray-500">Configure secure delivery credentials. Stored in your system keychain.</p>
+                    <p className="text-[11px] text-gray-500">For accounts a distributor has given SFTP access. Stored in your system keychain.</p>
+                    <p className="text-[11px] text-gray-500">DistroKid, TuneCore, CD Baby and UnitedMasters have no delivery connection: indii checks the release, then you upload it in their app.</p>
                 </div>
             </div>
 

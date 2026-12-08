@@ -63,10 +63,6 @@ const ALLOWED_ORIGINS = {
         'https://graph.facebook.com',
         'https://open.tiktokapis.com',
         'https://graph.microsoft.com',
-        'https://api.believemusic.com',
-        'https://api.onerpm.com',
-        'https://api.tunecore.com',
-        'https://api.unitedmasters.com',
     ],
 };
 

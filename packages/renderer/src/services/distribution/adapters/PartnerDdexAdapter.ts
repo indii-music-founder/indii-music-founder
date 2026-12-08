@@ -1,8 +1,8 @@
 /**
  * PartnerDdexAdapter (ISSUE-1772)
  *
- * For distributors that publish no self-serve delivery API: Believe, ONErpm
- * and UnitedMasters. Their real delivery routes are a DDEX package over SFTP,
+ * For distributors that publish no self-serve delivery API: all seven
+ * (DistroKid, TuneCore, CD Baby, Symphonic, Believe, ONErpm, UnitedMasters). Their real delivery routes are a DDEX package over SFTP,
  * for an account the distributor has set up for it (label and partner
  * accounts), or an upload by the artist in the distributor's own app.
  *
@@ -10,7 +10,9 @@
  * - checks the release against the distributor's requirements;
  * - builds the DDEX release message (ERN);
  * - delivers it by SFTP only when the account has SFTP access the
- *   distributor issued and the desktop app's SFTP bridge is available;
+ *   distributor issued, the desktop app's SFTP bridge is available, and the
+ *   audio and cover art the message names are files on this computer, so the
+ *   package carries them;
  * - otherwise says plainly that nothing was sent and where to upload it.
  *
  * It calls no invented HTTP endpoints, never reports a status it did not
@@ -38,10 +40,46 @@ export type PartnerDeliveryRoute =
     /** Only the artist's own upload in the distributor's app. */
     | 'manual_only';
 
+type StagedFile = { type: 'content' | 'path'; data: string; name: string };
+
+/** A local file the desktop app can copy into the package, or undefined for a cloud link. */
+function localSource(asset?: { url: string; path?: string }): string | undefined {
+    if (!asset) return undefined;
+    if (asset.path) return asset.path;
+    return asset.url?.startsWith('file://') ? asset.url : undefined;
+}
+
+/**
+ * The audio and cover files, named exactly as the release message names them
+ * (`IngestionNotificationMapper`), or the reason they cannot go in the package.
+ */
+export function ernResourceFiles(metadata: ExtendedGoldenMetadata, assets: ReleaseAssets): { files: StagedFile[] } | { reason: string } {
+    if ((metadata.tracks?.length ?? 0) > 1) {
+        return { reason: 'indii can send only single-track releases by SFTP today' };
+    }
+    const audio = assets.audioFile;
+    const audioSource = localSource(audio);
+    const coverSource = localSource(assets.coverArt);
+    if (!audio || !audioSource || !coverSource) {
+        return { reason: 'the audio and cover art are stored online, not on this computer, so they could not be put in the package' };
+    }
+    return {
+        files: [
+            { type: 'path', data: audioSource, name: audio.name || `${metadata.trackTitle}.${audio.format}` },
+            { type: 'path', data: coverSource, name: assets.coverArt.name || 'cover.jpg' },
+        ],
+    };
+}
+
 export abstract class PartnerDdexAdapter extends BaseDistributorAdapter {
     protected abstract readonly deliveryRoute: PartnerDeliveryRoute;
     /** Where the artist uploads by hand, e.g. "the UnitedMasters app". */
     protected abstract readonly manualUploadPlace: string;
+
+    /** Whether there is anything to authorize: SFTP access the distributor can issue. */
+    get offersDeliveryConnection(): boolean {
+        return this.deliveryRoute === 'sftp_or_manual';
+    }
 
     /** True when this account can deliver by SFTP from here. */
     protected canDeliverBySftp(): boolean {
@@ -79,28 +117,40 @@ export abstract class PartnerDdexAdapter extends BaseDistributorAdapter {
             }
 
             const stage = typeof window !== 'undefined' ? window.electronAPI?.distribution?.stageRelease : undefined;
-            const staged = stage ? await stage(folderId, [{ type: 'content', data: ern.xml, name: 'batch.xml' }]) : undefined;
-            const packagePath = staged?.success ? staged.packagePath : undefined;
+            const message: StagedFile = { type: 'content', data: ern.xml, name: 'batch.xml' };
+            let sftpBlockedReason: string | undefined;
 
-            if (this.canDeliverBySftp() && await this.isConnected()) {
-                if (!packagePath) {
+            if (stage && this.canDeliverBySftp() && await this.isConnected()) {
+                const resources = ernResourceFiles(metadata, assets);
+                if ('reason' in resources) {
+                    sftpBlockedReason = resources.reason;
+                } else {
+                    const staged = await stage(folderId, [message, ...resources.files]);
+                    if (!staged.success || !staged.packagePath) {
+                        return {
+                            success: false,
+                            status: 'failed',
+                            releaseId,
+                            errors: [{ code: 'STAGING_FAILED', message: `The release package could not be prepared${staged.error ? ` (${staged.error})` : ''}. Nothing was sent to ${this.name}.` }],
+                        };
+                    }
+                    const packagePath = staged.packagePath;
+                    // Throws on failure; the catch below reports it.
+                    await this.uploadBundle(packagePath, `/${folderId}`);
                     return {
-                        success: false,
-                        status: 'failed',
+                        success: true,
+                        status: 'processing',
                         releaseId,
-                        errors: [{ code: 'STAGING_FAILED', message: `The release package could not be prepared. Nothing was sent to ${this.name}.` }],
+                        distributorReleaseId: folderId,
+                        metadata: { packagePath, reviewRequired: true, note: `Uploaded to ${this.name} by SFTP. ${this.name} reviews it before stores receive it.` },
                     };
                 }
-                // Throws on failure; the catch below reports it.
-                await this.uploadBundle(packagePath, `/${folderId}`);
-                return {
-                    success: true,
-                    status: 'processing',
-                    releaseId,
-                    distributorReleaseId: folderId,
-                    metadata: { packagePath, reviewRequired: true, note: `Uploaded to ${this.name} by SFTP. ${this.name} reviews it before stores receive it.` },
-                };
             }
+
+            // Hand-off: keep the release message on this computer when possible.
+            const staged = stage ? await stage(folderId, [message]) : undefined;
+            const packagePath = staged?.success ? staged.packagePath : undefined;
+            const why = sftpBlockedReason ? ` Not sent by SFTP: ${sftpBlockedReason}.` : '';
 
             return {
                 success: false,
@@ -108,7 +158,7 @@ export abstract class PartnerDdexAdapter extends BaseDistributorAdapter {
                 releaseId,
                 errors: [{
                     code: 'MANUAL_DELIVERY_REQUIRED',
-                    message: `Nothing was sent to ${this.name}. The release meets ${this.name}'s requirements; upload it in ${this.manualUploadPlace}.`,
+                    message: `Nothing was sent to ${this.name}.${why} The release meets ${this.name}'s requirements; upload it in ${this.manualUploadPlace}.`,
                 }],
                 metadata: {
                     reviewRequired: true,

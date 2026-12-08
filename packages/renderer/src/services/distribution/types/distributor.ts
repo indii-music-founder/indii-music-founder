@@ -289,12 +289,16 @@ export interface AggregatedEarnings {
 // Distributor connection status
 export interface DistributorConnection {
   distributorId: DistributorId;
+  /** Display name from the adapter, e.g. "CD Baby". */
+  distributorName?: string;
   isConnected: boolean;
   accountId?: string;
   accountEmail?: string;
   lastSyncedAt?: string;
   authExpiresAt?: string;
   features: {
+    /** False when the distributor offers indii no delivery connection (ISSUE-1772); the artist uploads in its app. */
+    canConnect?: boolean;
     canCreateRelease: boolean;
     canUpdateRelease: boolean;
     canTakedown: boolean;
@@ -309,6 +313,8 @@ export interface DistributorAdapter {
   readonly name: string;
   readonly requirements: DistributorRequirements;
   readonly supportsAutomatedTakedown?: boolean;
+  /** False when the distributor offers indii no delivery connection to authorize (ISSUE-1772). */
+  readonly offersDeliveryConnection?: boolean;
 
   // Connection
   isConnected(): Promise<boolean>;

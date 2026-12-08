@@ -201,8 +201,10 @@ class DistributorServiceImpl {
       const isConnected = await adapter.isConnected();
       connections.push({
         distributorId: id,
+        distributorName: adapter.name,
         isConnected,
         features: {
+          canConnect: adapter.offersDeliveryConnection !== false,
           canCreateRelease: true,
           canUpdateRelease: true,
           canTakedown: adapter.supportsAutomatedTakedown === true,

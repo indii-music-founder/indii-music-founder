@@ -2,12 +2,17 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { BelieveAdapter } from '@/services/distribution/adapters/BelieveAdapter';
 import { OnerpmAdapter } from '@/services/distribution/adapters/OnerpmAdapter';
 import { UnitedMastersAdapter } from '@/services/distribution/adapters/UnitedMastersAdapter';
+import { DistroKidAdapter } from '@/services/distribution/adapters/DistroKidAdapter';
+import { TuneCoreAdapter } from '@/services/distribution/adapters/TuneCoreAdapter';
+import { CDBabyAdapter } from '@/services/distribution/adapters/CDBabyAdapter';
+import { SymphonicAdapter } from '@/services/distribution/adapters/SymphonicAdapter';
 import type { ExtendedGoldenMetadata, ReleaseAssets } from '@/services/distribution/types/distributor';
 
 /**
- * ISSUE-1772: Believe, ONErpm and UnitedMasters publish no self-serve delivery
+ * ISSUE-1772: none of the seven distributors publishes a self-serve delivery
  * API. These adapters deliver a DDEX package by SFTP only for accounts the
- * distributor set up, and otherwise say plainly that nothing was sent.
+ * distributor set up, with the audio and cover in the package, and otherwise
+ * say plainly that nothing was sent.
  */
 
 const { generateERN, getEarnings, getAllEarnings } = vi.hoisted(() => ({
@@ -43,6 +48,13 @@ const metadata = {
 const assets = {
     coverArt: { url: 'https://cdn.example/cover.jpeg', mimeType: 'image/jpeg', width: 3000, height: 3000, sizeBytes: 4_000_000 },
     audioFiles: [{ url: 'https://cdn.example/track.wav', mimeType: 'audio/wav', sizeBytes: 50_000_000, format: 'wav', sampleRate: 44100, bitDepth: 24 }],
+} as unknown as ReleaseAssets;
+
+/** The audio and cover as files on this computer, which the package can carry. */
+const localAssets = {
+    ...assets,
+    audioFile: { ...assets.audioFiles[0], name: 'night-drive.wav', path: '/Users/artist/Music/night-drive.wav' },
+    coverArt: { ...assets.coverArt, name: 'cover.jpg', path: '/Users/artist/Pictures/cover.jpg' },
 } as unknown as ReleaseAssets;
 
 const sftp = {
@@ -109,10 +121,14 @@ describe('Partner DDEX adapters (ISSUE-1772)', () => {
             const adapter = new OnerpmAdapter();
             await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
 
-            const result = await adapter.createRelease(metadata, assets);
+            const result = await adapter.createRelease(metadata, localAssets);
 
-            expect(generateERN).toHaveBeenCalledWith(metadata, 'INDII-TEST', 'onerpm', assets);
-            expect(stageRelease).toHaveBeenCalledWith('123456789012', [{ type: 'content', data: '<ern/>', name: 'batch.xml' }]);
+            expect(generateERN).toHaveBeenCalledWith(metadata, 'INDII-TEST', 'onerpm', localAssets);
+            expect(stageRelease).toHaveBeenCalledWith('123456789012', [
+                { type: 'content', data: '<ern/>', name: 'batch.xml' },
+                { type: 'path', data: '/Users/artist/Music/night-drive.wav', name: 'night-drive.wav' },
+                { type: 'path', data: '/Users/artist/Pictures/cover.jpg', name: 'cover.jpg' },
+            ]);
             expect(sftp.uploadDirectory).toHaveBeenCalledWith('/tmp/pkg/123456789012', '/123456789012');
             expect(result).toMatchObject({ success: true, status: 'processing', distributorReleaseId: '123456789012' });
         });
@@ -123,11 +139,35 @@ describe('Partner DDEX adapters (ISSUE-1772)', () => {
             const adapter = new BelieveAdapter();
             await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
 
-            const result = await adapter.createRelease(metadata, assets);
+            const result = await adapter.createRelease(metadata, localAssets);
 
             expect(result.success).toBe(false);
             expect(result.status).toBe('failed');
             expect(result.errors?.[0]?.code).toBe('DELIVERY_FAILED');
+        });
+
+        it('does not send a package without the music: cloud-stored audio stops SFTP delivery', async () => {
+            installDesktopBridge();
+            const adapter = new SymphonicAdapter();
+            await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
+
+            const result = await adapter.createRelease(metadata, assets);
+
+            expect(sftp.uploadDirectory).not.toHaveBeenCalled();
+            expect(result.status).toBe('ready_for_manual_submission');
+            expect(result.errors?.[0]?.message).toMatch(/Nothing was sent to Symphonic\. Not sent by SFTP: the audio and cover art are stored online/);
+        });
+
+        it('does not send a multi-track release whose message names only one track', async () => {
+            installDesktopBridge();
+            const adapter = new OnerpmAdapter();
+            await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
+
+            const album = { ...metadata, tracks: [metadata, metadata] } as unknown as ExtendedGoldenMetadata;
+            const result = await adapter.createRelease(album, localAssets);
+
+            expect(sftp.uploadDirectory).not.toHaveBeenCalled();
+            expect(result.errors?.[0]?.message).toMatch(/only single-track releases by SFTP/);
         });
 
         it('says nothing was sent and where to upload when there is no SFTP access', async () => {
@@ -163,6 +203,49 @@ describe('Partner DDEX adapters (ISSUE-1772)', () => {
             expect(stageRelease).not.toHaveBeenCalled();
             expect(result).toMatchObject({ success: false, status: 'failed' });
             expect(result.errors?.[0]).toMatchObject({ code: 'ERN_FAILED', message: 'Missing ISRC' });
+        });
+    });
+
+    describe('DistroKid, TuneCore and CD Baby', () => {
+        it.each([
+            [new DistroKidAdapter(), /Upload the release in your DistroKid account/],
+            [new TuneCoreAdapter(), /Upload the release in your TuneCore account/],
+            [new CDBabyAdapter(), /Upload the release in your CD Baby account/],
+        ])('refuse a delivery connection none of them offers (%#)', async (adapter, message) => {
+            installDesktopBridge();
+            await expect(adapter.connect({ sftpHost: 'sftp.invented.example', sftpUsername: 'u', apiKey: 'k' })).rejects.toThrow(message);
+            expect(sftp.connectDistributor).not.toHaveBeenCalled();
+        });
+
+        it('offer nothing to authorize, unlike the distributors that issue SFTP access', () => {
+            for (const adapter of [new DistroKidAdapter(), new TuneCoreAdapter(), new CDBabyAdapter(), new UnitedMastersAdapter()]) {
+                expect(adapter.offersDeliveryConnection).toBe(false);
+            }
+            for (const adapter of [new SymphonicAdapter(), new OnerpmAdapter(), new BelieveAdapter()]) {
+                expect(adapter.offersDeliveryConnection).toBe(true);
+            }
+        });
+
+        it('call no web address: a TuneCore release is checked and handed off', async () => {
+            const fetchSpy = vi.fn();
+            vi.stubGlobal('fetch', fetchSpy);
+            try {
+                installDesktopBridge();
+                const result = await new TuneCoreAdapter().createRelease(metadata, localAssets);
+                expect(fetchSpy).not.toHaveBeenCalled();
+                expect(sftp.uploadDirectory).not.toHaveBeenCalled();
+                expect(result).toMatchObject({ success: false, status: 'ready_for_manual_submission' });
+                expect(result.errors?.[0]?.message).toMatch(/Nothing was sent to TuneCore.*your TuneCore account/);
+            } finally {
+                vi.unstubAllGlobals();
+            }
+        });
+
+        it('report no made-up status or zero earnings', async () => {
+            getEarnings.mockResolvedValue(null);
+            await expect(new DistroKidAdapter().getReleaseStatus('rel-1')).rejects.toThrow(/no status feed/);
+            await expect(new CDBabyAdapter().getEarnings('rel-1', { startDate: '2027-01-01', endDate: '2027-01-31' }))
+                .rejects.toThrow(/No CD Baby statement has been imported/);
         });
     });
 

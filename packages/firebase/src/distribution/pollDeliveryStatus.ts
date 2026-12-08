@@ -10,8 +10,11 @@
  * Architecture:
  * - Queries `releases` collection for documents with `deliveryStatus` in
  *   ['pending', 'processing', 'validating', 'in_review']
- * - For each pending delivery, checks the distributor-specific status endpoint
- *   if an API key is available; otherwise applies time-based heuristics
+ * - For each pending delivery, applies time-based heuristics that stop at
+ *   'likely_live'. No distributor offers indii a status API (ISSUE-1772: the
+ *   TuneCore, ONErpm and UnitedMasters endpoints this used to call do not
+ *   exist), so a confirmed 'live' comes only from a DDEX acknowledgement
+ *   (processDDEXAck.ts).
  * - Writes status updates + timestamps back to Firestore
  * - Triggers a Firestore write that client-side listeners can react to
  */
@@ -48,65 +51,6 @@ interface DeliveryRecord {
     distributorReleaseId?: string;
     deliveredAt?: number;
     lastStatusCheck?: number;
-    apiKey?: string;
-}
-
-/**
- * Attempt to fetch delivery status from a distributor API.
- * Returns null if the distributor doesn't support status polling or
- * no API key is configured.
- */
-export async function checkDistributorStatus(
-    distributorId: string,
-    distributorReleaseId: string,
-    apiKey?: string
-): Promise<string | null> {
-    if (!apiKey || !distributorReleaseId) return null;
-
-    try {
-        const encodedId = encodeURIComponent(distributorReleaseId);
-        const endpoints: Record<string, string> = {
-            tunecore: `https://api.tunecore.com/v1/releases/${encodedId}`,
-            onerpm: `https://api.onerpm.com/v1/releases/${encodedId}`,
-            unitedmasters: `https://api.unitedmasters.com/v1/releases/${encodedId}`,
-        };
-
-        const url = endpoints[distributorId];
-        if (!url) return null;
-
-        const response = await fetch(url, {
-            headers: { 'Authorization': `Bearer ${apiKey}` },
-            signal: AbortSignal.timeout(8000),
-        });
-
-        if (!response.ok) {
-            logger.warn(`[checkDistributorStatus] API request failed with status ${response.status} for ${distributorId} / ${distributorReleaseId}`);
-            return null;
-        }
-
-        const data = await response.json() as { status?: string; state?: string };
-        const rawStatus = data.status || data.state;
-
-        // Normalize to internal status vocabulary
-        const statusMap: Record<string, string> = {
-            live: 'live',
-            published: 'live',
-            active: 'live',
-            approved: 'live',
-            in_review: 'in_review',
-            reviewing: 'in_review',
-            processing: 'processing',
-            pending: 'pending',
-            rejected: 'failed',
-            failed: 'failed',
-            error: 'failed',
-        };
-
-        return rawStatus ? (statusMap[rawStatus.toLowerCase()] ?? null) : null;
-    } catch (err) {
-        logger.error(`[checkDistributorStatus] API call failed for ${distributorId} / ${distributorReleaseId}:`, err);
-        return null;
-    }
 }
 
 /**
@@ -193,13 +137,7 @@ export const pollDeliveryStatus = onSchedule({
                 chunk.map(async (doc) => {
                     const data = doc.data() as DeliveryRecord;
 
-                    const apiStatus = await checkDistributorStatus(
-                        data.distributorId,
-                        data.distributorReleaseId || '',
-                        data.apiKey
-                    );
-
-                    const newStatus = apiStatus ?? applyStatusHeuristic(
+                    const newStatus = applyStatusHeuristic(
                         data.deliveryStatus,
                         data.distributorId,
                         data.deliveredAt
@@ -212,7 +150,7 @@ export const pollDeliveryStatus = onSchedule({
                             statusHistory: FieldValue.arrayUnion({
                                 status: newStatus,
                                 checkedAt: now,
-                                source: apiStatus ? 'api' : 'heuristic',
+                                source: 'heuristic',
                             }),
                         });
                         logger.info(

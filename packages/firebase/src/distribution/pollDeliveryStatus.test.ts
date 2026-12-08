@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('firebase-functions/v2/scheduler', () => ({ onSchedule: vi.fn(() => vi.fn()) }));
+const scheduled = vi.hoisted(() => ({ handler: undefined as undefined | ((event: unknown) => Promise<void>) }));
+vi.mock('firebase-functions/v2/scheduler', () => ({
+    onSchedule: (_options: unknown, handler: (event: unknown) => Promise<void>) => {
+        scheduled.handler = handler;
+        return handler;
+    },
+}));
 vi.mock('firebase-admin/firestore', () => ({
     getFirestore: vi.fn(),
     FieldValue: { arrayUnion: vi.fn() },
@@ -9,7 +15,8 @@ vi.mock('firebase-functions', () => ({
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { applyStatusHeuristic, PENDING_STATUSES, checkDistributorStatus } from './pollDeliveryStatus';
+import { getFirestore } from 'firebase-admin/firestore';
+import { applyStatusHeuristic, PENDING_STATUSES } from './pollDeliveryStatus';
 
 const hoursAgo = (h: number) => Date.now() - h * 60 * 60 * 1000;
 
@@ -54,52 +61,35 @@ describe('applyStatusHeuristic (ISSUE-1288)', () => {
     });
 });
 
-describe('checkDistributorStatus (ISSUE-1569)', () => {
-    it('returns null when apiKey or distributorReleaseId is missing', async () => {
-        expect(await checkDistributorStatus('tunecore', '', 'api_key_123')).toBeNull();
-        expect(await checkDistributorStatus('tunecore', 'rel_123', undefined)).toBeNull();
-    });
-
-    it('returns null for an unsupported distributor', async () => {
-        expect(await checkDistributorStatus('unknown_distributor', 'rel_123', 'api_key_123')).toBeNull();
-    });
-
-    it('encodes distributorReleaseId and includes authorization header', async () => {
-        const mockFetch = vi.fn().mockResolvedValue({
-            ok: true,
-            json: async () => ({ status: 'live' }),
-        });
-        const originalFetch = global.fetch;
-        global.fetch = mockFetch as unknown as typeof fetch;
-
-        try {
-            const status = await checkDistributorStatus('tunecore', 'rel/123?foo=bar', 'test_key');
-            expect(mockFetch).toHaveBeenCalledWith(
-                'https://api.tunecore.com/v1/releases/rel%2F123%3Ffoo%3Dbar',
-                expect.objectContaining({
-                    headers: { Authorization: 'Bearer test_key' },
-                    signal: expect.anything(),
-                })
-            );
-            expect(status).toBe('live');
-        } finally {
-            global.fetch = originalFetch;
-        }
-    });
-
-    it('returns null when API returns a non-ok HTTP status', async () => {
-        const mockFetch = vi.fn().mockResolvedValue({
-            ok: false,
-            status: 404,
-        });
-        const originalFetch = global.fetch;
-        global.fetch = mockFetch as unknown as typeof fetch;
+describe('pollDeliveryStatus run (ISSUE-1772)', () => {
+    it('calls no distributor endpoint and records the update as a heuristic', async () => {
+        const update = vi.fn().mockResolvedValue(undefined);
+        const doc = {
+            id: 'rel-1',
+            ref: { update },
+            data: () => ({
+                releaseId: 'rel-1',
+                distributorId: 'tunecore',
+                distributorReleaseId: 'TC-1',
+                deliveryStatus: 'in_review',
+                deliveredAt: hoursAgo(100),
+                apiKey: 'stored-key',
+            }),
+        };
+        const get = vi.fn().mockResolvedValue({ empty: false, size: 1, docs: [doc] });
+        vi.mocked(getFirestore).mockReturnValue({
+            collection: () => ({ where: () => ({ limit: () => ({ get }) }) }),
+        } as unknown as ReturnType<typeof getFirestore>);
+        const fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
 
         try {
-            const status = await checkDistributorStatus('onerpm', 'rel_404', 'test_key');
-            expect(status).toBeNull();
+            await scheduled.handler!({});
+
+            expect(fetchSpy).not.toHaveBeenCalled();
+            expect(update).toHaveBeenCalledWith(expect.objectContaining({ deliveryStatus: 'likely_live' }));
         } finally {
-            global.fetch = originalFetch;
+            vi.unstubAllGlobals();
         }
     });
 });

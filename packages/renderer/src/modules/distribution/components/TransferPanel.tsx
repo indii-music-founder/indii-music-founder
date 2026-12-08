@@ -113,7 +113,8 @@ export const TransferPanel: React.FC = () => {
 
         // Check if preset has direct profile host
         const dspProfile = DIRECT_DSP_PROFILES[distId];
-        const defaultHost = dspProfile?.ftpHost || (distId === 'distrokid' ? 'sftp.distrokid.com' : distId === 'symphonic' ? 'sftp.symphonicms.com' : distId === 'cdbaby' ? 'sftp.cdbaby.com' : '');
+        // ISSUE-1772: no distributor host is guessed; a partner SFTP host is the one the distributor issued.
+        const defaultHost = dspProfile?.ftpHost || '';
         const defaultPort = dspProfile?.ftpPort || 22;
 
         try {
@@ -125,7 +126,7 @@ export const TransferPanel: React.FC = () => {
                     port: Number(stored.sftpPort) || defaultPort || prev.port,
                     user: stored.sftpUsername || stored.username || prev.user,
                     password: stored.sftpPassword || stored.password || prev.password,
-                    remotePath: (stored.sftpPath as string) || (distId === 'distrokid' ? '/incoming/' : '/inbound/'),
+                    remotePath: (stored.sftpPath as string) || '/',
                 }));
                 info(`Loaded saved credentials for ${distId.toUpperCase()}`);
             } else {
@@ -133,7 +134,7 @@ export const TransferPanel: React.FC = () => {
                     ...prev,
                     host: defaultHost || prev.host,
                     port: defaultPort,
-                    remotePath: distId === 'distrokid' ? '/incoming/' : '/inbound/',
+                    remotePath: '/',
                 }));
                 info(`Loaded preset for ${distId.toUpperCase()}. Credentials not yet configured.`);
             }
@@ -230,12 +231,9 @@ export const TransferPanel: React.FC = () => {
                             <option value="">-- Manual Configuration (Custom Host) --</option>
                             <option value="merlin">Merlin Network (sftp.merlinnetwork.org)</option>
                             <option value="apple">Apple Music Transporter (transporter.apple.com)</option>
-                            <option value="distrokid">DistroKid (sftp.distrokid.com)</option>
-                            <option value="symphonic">Symphonic (sftp.symphonicms.com)</option>
-                            <option value="cdbaby">CD Baby (sftp.cdbaby.com)</option>
+                            <option value="symphonic">Symphonic (host from your account manager)</option>
                         </select>
                     </div>
-
                     <div className="space-y-6">
                         <div className="grid grid-cols-3 gap-4">
                             <div className="col-span-2 text-left">
