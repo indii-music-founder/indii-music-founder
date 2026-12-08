@@ -214,6 +214,9 @@ All six "why it will recur" write-downs are now closed in code on this tree. The
   3. Add the four `STRIPE_PRICE_*` values to `packages/firebase/.env.indii-music-founder` (price IDs are public identifiers — safe to commit) and deploy.
   4. Re-run a test checkout end-to-end before inviting customers.
 - **Note:** STRIPE_WEBHOOK_SECRET also exists in Secret Manager — verify it matches the live webhook endpoint's signing secret.
+- **Re-checked (2026-12-07):** Secret Manager `STRIPE_SECRET_KEY` still has one version (created 2026-05-21) and still starts `MOCK_KE`; `STRIPE_WEBHOOK_SECRET` now starts `whsec_`. `deploy.yml` now sets Start/Build/Scale/founder/credit-pack price ids and `STRIPE_PLATFORM_ACCOUNT_ID=acct_1TdEjSFePy0u3aVt`, so evidence item 2 no longer holds for those tiers. The Stripe connector in the agent sessions is signed in to a different account (`acct_1T7e43ECGAoF2ZTQ`, "New business sandbox", charges and payouts not enabled, details not submitted), which holds only the old Pro/Studio/Founders Pass test prices. Not checked: whether `acct_1TdEjSFePy0u3aVt` is activated, and whether the webhook secret belongs to it.
+- **Code change (2026-12-07, branch `claude/stripe-not-configured-1372`, not merged or deployed):** `stripe/config.ts` refuses to build a Stripe client unless the key has the shape of a Stripe secret or restricted key (`isUsableStripeSecretKey` in `config/secrets.ts`). With a placeholder it throws `failed-precondition` with `details.code = STRIPE_NOT_CONFIGURED` and the message "Payments are not set up yet. Nothing was charged or created." before any request, so the placeholder is never sent to Stripe. Subscription checkout, founder checkout, credit packs, the customer portal, payment links and payout setup pass that error through; marketplace, print-on-demand, cancel/resume and escrow callables still re-wrap it as a generic internal error. Tests: `config.test.ts` (8 new cases; file 15/15). The founder steps above are unchanged and still required.
+
 
 ---
 
@@ -5671,7 +5674,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1813: On a phone the Chat tab opens the Booking Agent module, and the Booking Agent screen cannot be reached
 
-- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`; not merged or deployed. The bottom bar's Chat tab now opens the conductor chat overlay instead of the Booking Agent module, and Booking Agent opens on The Scout at phone width. Test: `MobileTabBar.test.tsx`, which fails on main)
+- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`, merged to `main` in PR #1164 (c5b3286) and deployed 2026-12-08; signed-in production check pending. The bottom bar's Chat tab now opens the conductor chat overlay instead of the Booking Agent module, and Booking Agent opens on The Scout at phone width. Test: `MobileTabBar.test.tsx`, which fails on main)
 - **Severity:** 🟠 HIGH (a whole module is missing on phones and the chat carries the wrong name)
 - **Module:** `core/components/MobileTabBar.tsx` (tab `{ id: 'agent', label: 'Chat' }` and More entry `{ id: 'agent', label: 'Booking Agent' }`), `modules/agent`
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5682,7 +5685,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1814: Phone chat renders the entire conversation history at once (about 130,000 page elements) and shows a blank message area
 
-- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`; not merged or deployed. The Booking Agent chat renders the newest 40 messages with a Show earlier messages button. Test: `AgentDashboard.chatWindow.test.tsx`, which fails on main)
+- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`, merged to `main` in PR #1164 (c5b3286) and deployed 2026-12-08; signed-in production check pending. The Booking Agent chat renders the newest 40 messages with a Show earlier messages button. Test: `AgentDashboard.chatWindow.test.tsx`, which fails on main)
 - **Severity:** 🟠 HIGH (the chat is the centre tab on phones; the page becomes slow enough to stall)
 - **Module:** Phone chat surface reached at `/agent` (see the previous entry), chat message list
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5693,7 +5696,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1798: Publicist fails to load contacts and campaigns ("Missing or insufficient permissions") and says nothing
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/publicist-reads-1798`; not merged or deployed. Cause: the hook queried with `userProfile.uid || userProfile.id`, which is `'pending'` until the profile loads, and the rules deny that. Now the auth uid; a failed list shows an error with Try again)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/publicist-reads-1798`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending. Cause: the hook queried with `userProfile.uid || userProfile.id`, which is `'pending'` until the profile loads, and the rules deny that. Now the auth uid; a failed list shows an error with Try again)
 - **Severity:** 🟠 HIGH (the module's two main lists do not load)
 - **Module:** `modules/publicist` (`PublicistDashboard`), Firestore rules for publicist contacts and campaigns
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5704,7 +5707,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1799: Licensing fails on open (permission denied and a missing Firestore index) and presents the failure as empty lists
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/licensing-reads-1799`; not merged or deployed. Permission: the same `'pending'` profile id. Index: the hook's one-off "seeding" read, which wrote nothing; removed, and the two composite indexes added. A failed list shows an error instead of the empty state. Seeding confirmed to write no data)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/licensing-reads-1799`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending. Permission: the same `'pending'` profile id. Index: the hook's one-off "seeding" read, which wrote nothing; removed, and the two composite indexes added. A failed list shows an error instead of the empty state. Seeding confirmed to write no data)
 - **Severity:** 🟠 HIGH (a read failure is shown as "nothing here")
 - **Module:** `modules/licensing/hooks/useLicensing.ts`, `packages/firebase/firestore.indexes.json`, Firestore rules
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5715,7 +5718,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1800: Knowledge Base document list is slow and its file request returned 503
 
-- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`; not merged or deployed. Cause: `ragProxy` is deliberately switched off (503 `VERTEX_RAG_MIGRATION_REQUIRED`) and the page listed legacy files from it on every load, after the other sources, retrying the 503 with backoff. That call now fails fast and lists nothing, the sources load in parallel, and a failed load shows a message with Try again. Still to check: the three-second target on production)
+- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`, merged to `main` in PR #1164 (c5b3286) and deployed 2026-12-08; signed-in production check pending. Cause: `ragProxy` is deliberately switched off (503 `VERTEX_RAG_MIGRATION_REQUIRED`) and the page listed legacy files from it on every load, after the other sources, retrying the 503 with backoff. That call now fails fast and lists nothing, the sources load in parallel, and a failed load shows a message with Try again. Still to check: the three-second target on production)
 - **Severity:** 🟡 MEDIUM (works after a wait; no message while it fails)
 - **Module:** `modules/knowledge` (`KnowledgeBase`), `ragProxy` Cloud Function (`/v1beta/files`)
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5726,7 +5729,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1801: On a phone, floating panel buttons cover the department header (icon, title and Journeys control)
 
-- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`; not merged or deployed. Cause: phones use a 13px rem but a constant 44px touch target, so the 2rem the header reserved was too small and the button hung below a 39px header. Headers now reserve the touch target and are 56px tall on phones; the repeated title is screen-reader-only there. Checked at 375×812 with the e2e mock harness on Finance, Distribution, Legal, Publishing, Licensing and Merch)
+- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`, merged to `main` in PR #1164 (c5b3286) and deployed 2026-12-08; signed-in production check pending. Cause: phones use a 13px rem but a constant 44px touch target, so the 2rem the header reserved was too small and the button hung below a 39px header. Headers now reserve the touch target and are 56px tall on phones; the repeated title is screen-reader-only there. Checked at 375×812 with the e2e mock harness on Finance, Distribution, Legal, Publishing, Licensing and Merch)
 - **Severity:** 🟡 MEDIUM (every department screen on phones)
 - **Module:** Shared department header and panel toggles; seen on Finance and Distribution
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5737,7 +5740,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1802: History & Vault: 50 of 103 buttons have no accessible name
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/history-button-names-1802`; not merged or deployed. The 50 were each session's icon-only delete button; Delete and Resume are now named per session, and the row's actions show on keyboard focus)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/history-button-names-1802`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending. The 50 were each session's icon-only delete button; Delete and Resume are now named per session, and the row's actions show on keyboard focus)
 - **Severity:** 🟡 MEDIUM (screen-reader users cannot tell the row actions apart)
 - **Module:** `modules/history` (`HistoryDashboard`)
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5748,7 +5751,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1803: `npm run test:production-reality:inventory` crashes on main
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/production-reality-inventory-1803`; not merged. The script reads `MODULE_SCREENS`; the inventory exits 0 and resolves all 46 modules)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/production-reality-inventory-1803`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending. The script reads `MODULE_SCREENS`; the inventory exits 0 and resolves all 46 modules)
 - **Severity:** 🟡 MEDIUM (the production-reality gate cannot run)
 - **Module:** `scripts/audit-production-reality.ts`, `.github/workflows/evolas-production-reality.yml`
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5759,7 +5762,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1804: Landing page: the content security policy blocks `apis.google.com/js/api.js`
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/landing-csp-google-signin-1804`; not merged or deployed. The landing CSP now allows `https://apis.google.com` in script-src and the auth domain in frame-src, as the Studio got for ISSUE-1837. `/login-bridge` Google sign-in was likely failing for the same reason; not yet tried with a real sign-in)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/landing-csp-google-signin-1804`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending. The landing CSP now allows `https://apis.google.com` in script-src and the auth domain in frame-src, as the Studio got for ISSUE-1837. `/login-bridge` Google sign-in was likely failing for the same reason; not yet tried with a real sign-in)
 - **Severity:** 🟡 MEDIUM until Google sign-in from the landing site is confirmed working
 - **Module:** Landing hosting headers (`firebase.json`, `landing` target), `packages/landing/src/lib/firebase`
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5770,7 +5773,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1805: Three screens show their internal id as the page heading ("notes", "desktop", "video-popout")
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/module-names-1805`; not merged or deployed. Names added, and `MODULE_DISPLAY_NAMES` is now a full `Record<ModuleId, string>`, so a module without a name fails the type check)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/module-names-1805`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending. Names added, and `MODULE_DISPLAY_NAMES` is now a full `Record<ModuleId, string>`, so a module without a name fails the type check)
 - **Severity:** 🟢 LOW
 - **Module:** `core/constants.ts` (`MODULE_DISPLAY_NAMES` has no entry for `notes`, `desktop`, `video-popout`)
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5781,7 +5784,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1806: Studio has no not-found page: an unknown address silently shows the last module, and old addresses are not rewritten
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/not-found-1806`; not merged or deployed. Unknown web addresses show a not-found screen with Go to Home; alias addresses are replaced with the current one, keeping the tab. The desktop app's file path is never treated as unknown)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/not-found-1806`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending. Unknown web addresses show a not-found screen with Go to Home; alias addresses are replaced with the current one, keeping the tab. The desktop app's file path is never treated as unknown)
 - **Severity:** 🟢 LOW
 - **Module:** `hooks/useURLSync.ts` (`moduleForPath`, `ROUTE_ALIASES`)
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5792,7 +5795,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1807: Root `DESIGN.md` describes a palette and fonts the product no longer uses
 
-- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`; not merged. `DESIGN.md` now defers to `docs/design/DESIGN_AESTHETICS.md`, which names the shipped fonts. `docs/UI_DESIGN_SYSTEM_STRATEGY.md` still names Geist Sans)
+- **Status:** 🟡 PARTIAL (2026-12-08, repaired on `claude/chat-history-window-1814`, merged to `main` in PR #1164 (c5b3286) and deployed 2026-12-08; signed-in production check pending. `DESIGN.md` now defers to `docs/design/DESIGN_AESTHETICS.md`, which names the shipped fonts. `docs/UI_DESIGN_SYSTEM_STRATEGY.md` still names Geist Sans)
 - **Severity:** 🟢 LOW (docs; misleads agents asked to judge or build UI)
 - **Module:** `DESIGN.md`, `docs/design/DESIGN_AESTHETICS.md`
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5803,7 +5806,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1808: Distribution New Release shows the browser's raw file control inside the styled drop zone
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/release-dropzone-1808`; not merged or deployed)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/release-dropzone-1808`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending)
 - **Severity:** 🟢 LOW (polish)
 - **Module:** `modules/distribution` New Release tab, song file preview
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5814,7 +5817,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1809: Sidebar label "Agent Canvas" is cut off
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/sidebar-label-1809`; not merged or deployed. The sidebar cell reads "Canvas"; the full name stays in its accessible name and tooltip)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/sidebar-label-1809`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending. The sidebar cell reads "Canvas"; the full name stays in its accessible name and tooltip)
 - **Severity:** 🟢 LOW (polish)
 - **Module:** `core/components/Sidebar.tsx`, `core/components/AgentCanvasToggle`
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5825,7 +5828,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1810: Headings inside agent replies become page-level headings (17 on one chat page)
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/reply-headings-1810`; not merged or deployed. Reply headings start at h3 in chat and Boardroom)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/reply-headings-1810`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending. Reply headings start at h3 in chat and Boardroom)
 - **Severity:** 🟢 LOW (document outline for assistive tech)
 - **Module:** Chat message markdown rendering
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5893,7 +5896,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1834: The mock build starts Firestore with an empty project id
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/mock-project-id-1834`; not merged. The mock build defaults to `demo-indii-local`; on the mock dev server with no `.env`, 24 `projects//` errors on main and 0 with the fix)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/mock-project-id-1834`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending. The mock build defaults to `demo-indii-local`; on the mock dev server with no `.env`, 24 `projects//` errors on main and 0 with the fix)
 - **Severity:** 🟢 LOW (local and CI mock builds only; it fills the console with path errors and can trigger ISSUE-1833)
 - **Module:** Firebase initialisation in `packages/renderer/src/services/firebase*`, Vite mock mode (`VITE_FIREBASE_E2E_MOCK=true`)
 - **Found:** 2026-12-06, phone remote cleanup
@@ -5948,13 +5951,16 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1839: The agent's Stripe Connect tool says it onboards a collaborator, and it cannot
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/stripe-connect-tool-truth-1839`: the tool matches the server; not merged or deployed)
 - **Severity:** 🟢 LOW (the tool is in the registry and the risk catalog but is declared to no agent, so nothing can call it today)
 - **Module:** `packages/renderer/src/services/agent/tools/FinanceTools.ts` (`onboard_stripe_connect`), `packages/firebase/src/stripe/connect.ts`
 - **Evidence:** Found 2026-12-07 while fixing ISSUE-1778. The tool sends `{ email, role, splitPercentage }` for a collaborator to `createStripeConnectAccount`. That function only ever creates or reuses a payout account for the signed-in caller, ignores `role` and `splitPercentage`, and refuses an email that differs from the caller's own. So with the collaborator's email the call is refused; with the artist's own email it sets up the artist's account, and the tool reports "Stripe Connect custom account onboarding initiated for <email>" with a `status` field the server never returns.
 - **Impact:** None today. The moment the tool is declared to an agent, that agent can tell an artist a collaborator was onboarded when nothing of the kind happened. A collaborator is onboarded only by signing a split sheet and using the payout card on their own page.
 - **Fix:** Either make the tool start the caller's own payout setup and say so, or replace it with one that sends the collaborator a split sheet to sign. Update the tool's declaration to match.
 - **Acceptance:** The tool's description, arguments and result match what the server does, proven by a test on the arguments it sends.
+- **Change (2026-12-07):** `onboard_stripe_connect` now starts payout setup for the signed-in artist only, through `startPayoutSetup('finance')` in `services/legal/CollaboratorService.ts`, so it sends `{ returnTo: 'finance' }` and nothing else. It returns the setup link and says the account is the caller's own and that setup is not complete until Stripe confirms it. Given an email, role or split it refuses with `STRIPE_CONNECT_SELF_ONLY`, calls nothing, and points to the split sheet path. The invented `status` field and the "custom account onboarding initiated for <email>" message are gone. The server comment that called `createStripeConnectAccount` a collaborator onboarding function is corrected.
+- **Evidence:** `FinanceTools.stripeConnect.test.ts` (5): arguments sent, result shape, refusal for each collaborator field, and failure when Stripe returns no link. Red before the change (5 failed), green after. Agent tools, legal services and card suites: 359 passed. The tool is still declared to no agent; it was not run against Stripe.
+
 
 ### ISSUE-1840: Since ISSUE-1797, every Studio reopen waits one extra round trip to revalidate `bootstrap.js`
 
@@ -6022,7 +6028,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1845: Phone emulation on a Mac is treated as an iPad, so the Remote shows the iPad prompt and the Studio sign-in
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/phone-emulation-not-ipad-1845`; not merged. A phone user agent now wins over the `MacIntel` check)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/phone-emulation-not-ipad-1845`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending. A phone user agent now wins over the `MacIntel` check)
 - **Severity:** 🟢 LOW (real phones are not affected; it blocks testing the Remote in Chrome DevTools device mode and the Claude browser pane on a Mac)
 - **Module:** `modules/mobile-remote/routing.ts` (`isIpadOrTabletDevice`)
 - **Found:** 2026-12-07, real-test pass on production build `4d46bd5c6`
@@ -6032,7 +6038,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1846: Licensing's empty portfolio offered two buttons that did nothing
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/licensing-empty-actions`; not merged or deployed)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/licensing-empty-actions`, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending)
 - **Severity:** 🟡 MEDIUM (a button that claims to start work and does nothing misleads the artist)
 - **Module:** `modules/licensing/LicensingDashboard.tsx`
 - **Found:** 2026-12-07, while fixing ISSUE-1799
@@ -6042,10 +6048,52 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1847: Owner ids taken from the profile placeholder (`'pending'`) before the profile loads
 
-- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/owner-id-not-pending` for the remaining callers; Publicist and Licensing on their own branches; not merged)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/owner-id-not-pending` for the remaining callers, merged to `main` in PR #1163 (b6b33a6) and deployed 2026-12-07; signed-in production check pending)
 - **Severity:** 🟠 HIGH (reads are denied and look empty; a write or local key can carry the wrong owner)
 - **Module:** `core/store/slices/profileSlice.ts` (`DEFAULT_USER_PROFILE` has `id: 'pending'`, `uid: ''`), callers that use the profile as the owner
 - **Found:** 2026-12-07, root cause of ISSUE-1798 and ISSUE-1799
 - **Evidence:** `userProfile.uid || userProfile.id` evaluates to `'pending'` until the profile loads; Firestore rules check `request.auth.uid`. Callers on `main` `4d46bd5c6`: `usePublicist`, `useLicensing`, `LicensingService.getCatalogTracksForSync` and `getSyncBriefs`, `SubmitReleaseModal`, `UniversalTools` (credential fallback), `DomainTools` (`list_records`). `DashboardService.getCurrentUserId` read a global store handle nothing sets and had no callers.
 - **Fix (on branches):** Each owner id comes from the signed-in uid (`state.user.uid` or `auth.currentUser.uid`); the dead method is removed. Callers that already skip `'pending'` (touring, marketing, publishing harness, subscription) are unchanged.
 - **Acceptance:** `grep -rnE "uid \|\| userProfile\??\.id|userProfile\?\.id \|\| (auth|useStore)" packages/renderer/src` finds no owner lookups; Publicist and Licensing open on production with no permission error.
+
+### ISSUE-1848: Live checkout refused by Stripe Tax: address-less customer with automatic tax on
+
+- **Status:** 🟡 PARTIAL (2026-12-08, fixed in code on `claude/busy-brown-k3j59j`; not merged, never run against Stripe)
+- **Severity:** 🔴 CRITICAL (blocks every subscription and Founding Owner card purchase once live)
+- **Module:** `packages/firebase/src/subscription/createCheckoutSession.ts`, `packages/firebase/src/subscription/foundingOwnerCheckout.ts`
+- **Found:** 2026-12-08, read-only payments audit for the 90-day revenue plan (`docs/plans/revenue-90-day-plan-2026-12-08.md` §3c slice 1)
+- **Evidence:** both functions pass `customer` (created with email and metadata only, no address) together with `automatic_tax: { enabled: true }`. Stripe Checkout refuses that combination unless the customer has a valid address or the session sets `customer_update[address]` (or `[shipping]`) to `auto`. Neither did. `createOneTimeCheckout.ts` passes `customer_email` instead of a customer, so Checkout creates the customer with the collected address and is not affected.
+- **Fix (on branch):** both sessions set `customer_update: { address: 'auto' }`, so Checkout collects the billing address and saves it to the customer. Tests: `createCheckoutSession.test.ts` (new and returning customer) and the new `foundingOwnerCheckout.session.test.ts`.
+- **Acceptance:** one genuine test-mode, then live, subscription purchase and one Founding Owner purchase complete with tax calculated (ISSUE-1372, ISSUE-1424); Stripe Tax origin address is set in the Dashboard first.
+
+### ISSUE-1849: No sale can be traced to the creator or ad that brought the buyer
+
+- **Status:** 🟡 PARTIAL (2026-12-08, server half on `claude/busy-brown-k3j59j`; not merged)
+- **Severity:** 🟠 HIGH (creator commissions and the ad stop rules in `docs/plans/revenue-90-day-plan-2026-12-08.md` §5 cannot work without it)
+- **Module:** `packages/firebase/src/subscription/` (`checkoutAttribution.ts`, `createCheckoutSession.ts`, `foundingOwnerCheckout.ts`)
+- **Found:** 2026-12-08, revenue plan §3c slice 6
+- **Evidence:** the landing site saves `utm_*` tags on `users/{uid}.campaign` at sign-up (`packages/landing/src/lib/auth.ts:154-155`), but neither checkout read them, so Stripe payments carried no source.
+- **Fix (on branch):** both checkouts copy the cleaned tags (five `utm_*` keys, plain characters, 100 characters max, spread before the seat and tier fields so they cannot overwrite them) into the Stripe session metadata; a subscription's prepaid term also carries them on the subscription. A paid Founding Owner seat records them as `acquisition` on `founder_fulfillment_queue/{sessionId}`. A failed read never blocks a sale. 123 subscription tests pass; two mutation checks fail as they should.
+- **Remaining:** accounts created in the Studio sign-in (not the landing site) save no tags; creator links should point at the landing site until that is added. A report of sales by source for paying creators.
+- **Unrelated, seen while testing:** `src/stripe/redirectAndSsrfSecurity.test.ts` fails to load locally on `main` too ("The default Firebase app does not exist").
+
+### ISSUE-1850: Plans can only be bought monthly in the app; Free and Founder cards call a checkout the server refuses
+
+- **Status:** 🟡 PARTIAL (2026-12-08, fixed in code on `claude/busy-brown-k3j59j`; not merged, not seen on production)
+- **Severity:** 🟠 HIGH (annual prepay is the cash-forward plan in `docs/plans/revenue-90-day-plan-2026-12-08.md` §2; the server supports it but no screen asked for it)
+- **Module:** `packages/renderer/src/modules/finance/components/SubscriptionTab.tsx`, `modules/finance/hooks/useSubscription.ts`
+- **Found:** 2026-12-08, revenue plan §3c slice 5
+- **Evidence:** `useSubscription.createCheckoutSession` sent no `billingPeriod`, so every purchase was monthly; the plan grid listed Free ("Switch to Basic") and Founder, both of which `createCheckoutSession` rejects.
+- **Fix (on branch):** a Monthly / Yearly switch, yearly selected by default. Yearly shows the first-year price from `calculateBillingTotal` (Start $132, Build $330, Scale $660) and "Renews at $264 / $660 / $1,320 a year until you cancel"; monthly says it renews monthly until cancelled. The chosen period goes to checkout. Only Start, Build and Scale are offered here. `SubscriptionTab.test.tsx` (3 tests; a mutation that drops the period fails 2), 153 finance and subscription tests, typecheck, lint, on-screen copy check pass.
+- **Remaining:** deploy; set the `STRIPE_COUPON_<TIER>_ANNUAL_INTRO` coupons and annual prices in live Stripe (the server refuses prepaid checkout without them); one genuine yearly purchase. Not checked visually in a browser.
+
+### ISSUE-1851: Founding seat: invitation required, card buyers got no seat or receipt, fixed 11-seat cap, no final-sale notice
+
+- **Status:** 🟡 PARTIAL (2026-12-08, fixed in code on `claude/busy-brown-k3j59j` on the owner's decisions; not merged, never run against Stripe)
+- **Severity:** 🔴 CRITICAL (a $2,500 card buyer paid and saw a regular account; a creator's audience could not buy at all)
+- **Module:** `packages/firebase/src/subscription/` (`founderSeat.ts` new, `foundingOwnerCheckout.ts`, `activateFounderPass.ts`), `packages/renderer/src/modules/founders/`, `packages/renderer/src/config/founders.ts`
+- **Found:** 2026-12-08, revenue plan §3c slices 2, 4 and 7; owner decisions the same day: as many seats as the owner wants, remove the invitation gate, all sales final, "tax-deductible" stays.
+- **Evidence:** the seat checkout refused anyone not invited from the admin dashboard; card fulfillment wrote no seat, name, hash or public entry, and manual activation then refused the account; manual activation stopped at 11 seats; nothing at checkout stated the refund terms.
+- **Fix (on branch):** any verified account can buy (a waitlist entry is read but not required). Seat numbering, receipt hash and the public record live in `founderSeat.ts`, used by both card payment and manual activation; numbers go one above the highest seat taken, so an old seat 11 never collides. Optional `FOUNDER_SEAT_LIMIT` (total seats including seat 1; unset = none), checked before payment. A card buyer gets seat, public name (their chosen name if clean, else "Founder N"), hash, `founders_meta/summary` entry, `subscriptions` and `users` founder status at payment; a repeated webhook keeps the same seat. The seat checkout requires the Terms checkbox (`consent_collection.terms_of_service`) with "All sales are final" beside it. Founders portal shows "N founders so far" from `count`. Tests: 132 subscription tests and 601 renderer tests in the touched areas pass; mutation checks (invitation restored; seat dropped) fail 2 tests each; typecheck, lint, copy check pass.
+- **Owner step:** set the Terms URL (`https://indii.music/terms`) in Stripe Dashboard → Settings → Public details, or Stripe refuses the seat checkout once the Terms checkbox is required.
+- **Remaining:** refunds and disputes do not remove access yet; the Terms page should say all sales are final for the seat; investment-rollover wording in `founders.ts` still open with the owner.

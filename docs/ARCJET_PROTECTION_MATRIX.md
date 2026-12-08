@@ -229,8 +229,8 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `social/instagramWebhook.ts:27` | `instagramWebhook` | `onRequest` | Present | Present |
 | `streaming/agentStream.ts:85` | `agentStreamResponse` | `onRequest` | Present | Present |
 | `streaming/agentStream.ts:319` | `agentStreamHealth` | `onRequest` | Present | Present |
-| `stripe/connect.ts:32` | `createStripeConnectAccount` | `onCall` | Present | Present |
-| `stripe/connect.ts:146` | `createTransfer` | `onCall` | Present | Present |
+| `stripe/connect.ts:33` | `createStripeConnectAccount` | `onCall` | Present | Present |
+| `stripe/connect.ts:147` | `createTransfer` | `onCall` | Present | Present |
 | `stripe/escrow.ts:10` | `handleEscrowWebhook` | `onRequest` | Present | Present |
 | `stripe/paymentLinks.ts:226` | `createStripePaymentLinks` | `onCall` | Present | Present |
 | `stripe/splitEscrow.ts:47` | `initiateSplitEscrow` | `onCall` | Present | Present |
@@ -238,13 +238,13 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `stripe/splitEscrow.ts:335` | `releaseEscrow` | `onCall` | Present | Present |
 | `stripe/taxForms.ts:14` | `requestTaxForms` | `onCall` | Present | Present |
 | `stripe/webhookHandler/part2.ts:466` | `stripeWebhook` | `onRequest` | Present | Present |
-| `subscription/activateFounderPass.ts:98` | `activateFounderPass` | `onCall` | Present | Present |
+| `subscription/activateFounderPass.ts:92` | `activateFounderPass` | `onCall` | Present | Present |
 | `subscription/cancelSubscription.ts:16` | `cancelSubscription` | `onCall` | Present | Present |
-| `subscription/createCheckoutSession.ts:21` | `createCheckoutSession` | `onCall` | Present | Present |
+| `subscription/createCheckoutSession.ts:22` | `createCheckoutSession` | `onCall` | Present | Present |
 | `subscription/createMicroTransaction.ts:13` | `createMicroTransaction` | `onCall` | Present | Present |
 | `subscription/createOneTimeCheckout.ts:42` | `createOneTimeCheckout` | `onCall` | Present | Present |
 | `subscription/deductCredits.ts:22` | `deductCredits` | `onCall` | Present | Present |
-| `subscription/foundingOwnerCheckout.ts:105` | `createFoundingOwnerCheckout` | `onCall` | Present | Present |
+| `subscription/foundingOwnerCheckout.ts:107` | `createFoundingOwnerCheckout` | `onCall` | Present | Present |
 | `subscription/generateInvoice.ts:43` | `generateInvoice` | `onCall` | Present | Present |
 | `subscription/getCustomerPortal.ts:17` | `getCustomerPortal` | `onCall` | Present | Present |
 | `subscription/getSubscription.ts:9` | `getSubscription` | `onCall` | Present | Present |

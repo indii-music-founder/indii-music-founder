@@ -16,6 +16,31 @@ Everything from this session is on `main`; no open branches or PRs. Main CI for 
 
 ---
 
+# Claude handoff: 90-day revenue plan — branch `claude/busy-brown-k3j59j` (2026-12-08)
+
+Docs only, one commit, cut from `main` c5b3286. Adds `docs/plans/revenue-90-day-plan-2026-12-08.md`: how $5,000 of the owner's money becomes $25,000 in the account 90 days after deposit, without direct selling. No product code changed. Antigravity manages GitHub: Claude opened no PR.
+
+- **Waiting on the owner:** the decisions in the plan's §9 (weekly live session, deposit day, seat terms, invitation gate, which LLC sells).
+- **Agent work it defines (§3c, not started):** checkout tax fix, full founder record for card buyers, founder terms rewrite, public buy buttons and annual prepay, tracking for creators and ads, refund policy, waitlist referral and email series, one real purchase per checkout. Each gets a ledger entry when work starts; ISSUE-1372 and ISSUE-1424 cover parts.
+- **Code (ISSUE-1848):** `fdab088` makes both card checkouts collect the buyer address so Stripe Tax accepts the session. 115 subscription tests pass, mutation check fails 3 of them as it should, typecheck 12/12, lint clean. Not run against Stripe.
+- **Code (ISSUE-1849):** checkouts attach the buyer's `utm_*` tags to the Stripe payment; founder sales record them for creator commissions. Slice 2 (seat number for card buyers) is held on the owner's seat-cap answer.
+- **Code (ISSUE-1850):** the app's plan screen sells yearly prepay (default) or monthly, and no longer offers Free or Founder there. Needs live yearly coupons and prices in Stripe.
+- **Code (ISSUE-1851), owner decisions 2026-12-08:** no invitation needed for the seat; no seat limit unless `FOUNDER_SEAT_LIMIT` is set; card buyers get seat, hash, public entry and founder status on payment; seat checkout requires the Terms checkbox with "All sales are final". Owner step: Terms URL in Stripe public details.
+- **Legal flag:** `packages/renderer/src/config/founders.ts` investment-rollover wording is still open with the owner ("Tax-deductible" stays, owner decision).
+
+---
+
+# Claude handoff: audit fixes merged — PRs #1163 and #1164 (2026-12-08)
+
+Supersedes the "Remote follow-up and audit fixes — 15 branches" handoff below: those branches were combined into PR #1163 and merged.
+
+- **On `main` and deployed:** PR #1163 (b6b33a6, 2026-12-07) — ISSUE-1798, 1799, 1802–1806, 1808–1810, 1834, 1845–1847, with the two Firestore composite indexes deployed. PR #1164 (c5b3286, 2026-12-08; the deploy run passed staging e2e and production) — ISSUE-1813 (phone Chat tab opens the chat overlay; Booking Agent opens on The Scout), 1814 (chat renders the newest 40 messages), 1801 (phone headers reserve the 44px panel buttons), 1800 (Knowledge Base: the switched-off `ragProxy` 503 fails fast, sources load in parallel, failed loads show Try again), 1807 (`DESIGN.md` defers to `docs/design/DESIGN_AESTHETICS.md`). The ledger marks all 19 as merged and deployed, signed-in check pending.
+- **Not verified:** none of these fixes has been checked on production signed in as the owner. Check: `/publicist` and `/licensing` open with no permission or index error; `/zzz` shows "This page doesn't exist"; `/format-foundry` becomes `/finance?tab=forensics`; Google sign-in on `https://indii.music/login-bridge`; Knowledge Base list loads within three seconds (ISSUE-1800 acceptance); at a 375px-wide window, the Chat tab opens the chat and department headers are clear of the panel buttons. Then close the issues with closure evidence.
+- **Still open:** ISSUE-1812 (overlaps the ISSUE-1826 work on `main`). `docs/UI_DESIGN_SYSTEM_STRATEGY.md` still names Geist Sans as the body face. The `ragProxy` / Vertex RAG migration itself (the cause of the 503) is not done; legacy files are simply not listed until it ships.
+- **Branches to delete** (merged; Claude's access can't delete): `claude/chat-history-window-1814`, the 14 fix branches and `claude/remote-ledger-followup` listed in the handoff below, `claude/fix-main-merge-duplicates`, and this handoff's `claude/handoff-2026-12-08` once merged.
+
+---
+
 # Claude handoff to Antigravity: Remote follow-up and audit fixes — 15 branches (2026-12-07)
 
 Antigravity manages GitHub: Claude opened no PR. Each branch is cut from `main` `4d46bd5c6`, holds one fix, and touches code only; every ledger update is on `claude/remote-ledger-followup`. All 15 were merged onto `main` together in a scratch tree with no conflicts; that tree passed `node scripts/typecheck.mjs` (12 projects) and 1,339 tests across the touched areas. Please open a PR per branch (or one combined), merge when CI is green, and merge the ledger branch last.

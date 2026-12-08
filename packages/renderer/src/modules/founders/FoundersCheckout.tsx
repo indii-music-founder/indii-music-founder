@@ -79,7 +79,7 @@ export default function FoundersCheckout() {
                 );
             }
             // ISSUE-1424: the seat is sold only through the Founding Owner callable.
-            // It checks waitlist eligibility on the server and is the one checkout
+            // It checks the buyer on the server and is the one checkout
             // the Stripe webhook routes to founder fulfillment.
             const { checkoutUrl } = await createFoundingOwnerCheckout({ recognitionName: recognitionMessage });
 
@@ -88,7 +88,7 @@ export default function FoundersCheckout() {
         } catch (err: unknown) {
             logger.warn('[FoundersCheckout] Stripe checkout was not started.', err);
             setCheckoutState('payment-option');
-            // The server's own reason (not invited yet, already an owner, …) is shown as written.
+            // The server's own reason (already an owner, seats full, …) is shown as written.
             setErrorMsg(err instanceof FoundingOwnerCheckoutError
                 ? err.message
                 : FOUNDING_OWNER_CHECKOUT_UNAVAILABLE_MESSAGE);
@@ -240,7 +240,7 @@ export default function FoundersCheckout() {
 
                         <p className="text-gray-400 text-base md:text-lg max-w-2xl mx-auto leading-relaxed mb-10">
                             {selectedPath === 'software-purchase'
-                                ? 'Pay securely via Stripe. Your Founder seat is activated within 24 hours of payment — you\'ll receive your seat number and permanent agreement hash.'
+                                ? 'Pay securely via Stripe. Your Founder seat number and permanent agreement hash are issued as soon as payment completes. All sales are final.'
                                 : 'Support indii\'s launch and receive full platform access.'}
                         </p>
 

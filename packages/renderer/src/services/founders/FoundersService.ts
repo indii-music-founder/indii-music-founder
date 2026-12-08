@@ -15,7 +15,8 @@ export interface FounderData {
 }
 
 export interface FoundersSummary {
-    remainingSeats?: number;
+    /** Founders recorded so far (written by activation and card payment). */
+    count?: number;
 }
 
 export interface ReleaseDownloadUrlResponse {

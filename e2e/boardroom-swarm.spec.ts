@@ -28,15 +28,16 @@ test.describe('Boardroom swarm — structural-only', () => {
         // Relies on `auth.ts` fixture for Gemini API and RAG network mocking.
 
         await page.goto('/', { waitUntil: 'domcontentloaded' });
-        
-        // Wait for store initialization and then open the boardroom overlay
+        await expect(page.getByTestId('app-container')).toBeVisible({ timeout: 30_000 });
+
+        // Wait for store initialization and then open the lazy-loaded boardroom overlay (ISSUE-1780)
         await page.waitForFunction(() => window.useStore !== undefined);
         await page.evaluate(() => {
             window.useStore.getState().setConversationMode('boardroom');
         });
-        
-        // Wait for the modal to be visible
-        await expect(page.locator('[data-testid="boardroom-module"]')).toBeVisible();
+
+        // Wait for the lazy-loaded BoardroomModule chunk to mount
+        await expect(page.locator('[data-testid="boardroom-module"]')).toBeVisible({ timeout: 15_000 });
     });
 
     test('should show warning if no agents are seated at the table', async ({ authedPage: page }) => {

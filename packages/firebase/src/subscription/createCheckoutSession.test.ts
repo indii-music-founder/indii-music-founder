@@ -135,6 +135,9 @@ describe('createCheckoutSession', () => {
         customer: 'cus_new_customer',
         client_reference_id: 'user-123',
         line_items: [{ price: 'price_test_pro_monthly', quantity: 1 }],
+        // Stripe Tax refuses an address-less customer unless Checkout saves the address.
+        automatic_tax: { enabled: true },
+        customer_update: { address: 'auto' },
       })
     );
   });
@@ -154,7 +157,25 @@ describe('createCheckoutSession', () => {
 
     expect(mocks.mockCustomersCreate).not.toHaveBeenCalled();
     expect(mocks.mockSessionsCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ customer: 'cus_existing_customer' })
+      expect.objectContaining({ customer: 'cus_existing_customer', customer_update: { address: 'auto' } })
+    );
+  });
+
+  it('carries the utm tags saved at sign-up into the session metadata', async () => {
+    mocks.mockDocGet.mockResolvedValue({
+      exists: true,
+      data: () => ({ stripeCustomerId: 'cus_existing_customer', campaign: { utm_source: 'meta', utm_campaign: 'calc', tier: 'scale' } }),
+      ref: { update: mocks.mockDocUpdate },
+    });
+    mocks.mockSessionsCreate.mockResolvedValue({ id: 'cs_attr', url: 'https://checkout.stripe.com/cs_attr' });
+
+    const { createCheckoutSession } = await import('./createCheckoutSession');
+    await (createCheckoutSession as unknown as (req: unknown) => Promise<unknown>)(makeRequest({ tier: 'pro_monthly' }));
+
+    expect(mocks.mockSessionsCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({ utm_source: 'meta', utm_campaign: 'calc', userId: 'user-123', tier: 'pro_monthly' }),
+      })
     );
   });
 
