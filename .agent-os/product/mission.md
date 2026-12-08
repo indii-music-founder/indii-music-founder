@@ -22,7 +22,7 @@ indii is explicitly **not built for major artists, major labels, or major manage
 
 An independent artist without label infrastructure currently has to stitch together 10–15 separate tools to run the business side of their career:
 
-- a distributor (DistroKid, TuneCore, CDBaby, Symphonic, Believe, OneRPM, or UnitedMasters)
+- a distributor (DistroKid, TuneCore, CDBaby, Symphonic, Believe, ONErpm, or UnitedMasters)
 - a publishing administrator
 - a PRO (ASCAP / BMI / SESAC)
 - split / payroll software

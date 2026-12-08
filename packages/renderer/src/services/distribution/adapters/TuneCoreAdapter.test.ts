@@ -3,10 +3,8 @@ import { TuneCoreAdapter } from '@/services/distribution/adapters/TuneCoreAdapte
 
 /**
  * ISSUE-814: BaseDistributorAdapter.connect() marks any adapter "connected"
- * from mere apiKey presence, with zero verification. Believe/OneRPM/
- * UnitedMasters already override connect() to ping their real API and
- * reject on 401/403 — TuneCore had the identical apiBaseUrl infrastructure
- * but never did this check, so a typo'd or expired key still reported
+ * from mere apiKey presence, with zero verification. TuneCore had an
+ * apiBaseUrl but never checked the key against it, so a typo'd or expired key still reported
  * connected: true. These prove TuneCore now uses the same real check.
  */
 describe('TuneCoreAdapter.connect (ISSUE-814)', () => {

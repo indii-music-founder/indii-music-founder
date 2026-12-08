@@ -3,6 +3,7 @@ import { DistributorService } from '@/services/distribution/DistributorService';
 import { distributionStore } from '@/services/distribution/DistributionPersistenceService';
 import { currencyConversionService } from '@/services/distribution/CurrencyConversionService';
 import { useStore } from '@/core/store';
+import { credentialService } from '@/services/security/CredentialService';
 import { DistributorAdapter, DistributorEarnings, DateRange } from '@/services/distribution/types/distributor';
 
 // Mock CurrencyConversionService
@@ -27,6 +28,7 @@ vi.mock('@/services/security/CredentialService', () => ({
   credentialService: {
     saveCredentials: vi.fn(),
     getCredentials: vi.fn(),
+    deleteCredentials: vi.fn(),
   }
 }));
 
@@ -275,5 +277,69 @@ describe('DistributorService.createRelease', () => {
     // Act & Assert
     await expect(DistributorService.createRelease('distrokid', metadata, assets))
       .rejects.toThrow('User or Organization not identified');
+  });
+});
+
+describe('DistributorService registration (ISSUE-1772)', () => {
+  it('registers every distributor the release forms offer', () => {
+    const ids = DistributorService.getRegisteredDistributors();
+    for (const id of ['distrokid', 'tunecore', 'cdbaby', 'symphonic', 'believe', 'onerpm', 'unitedmasters'] as const) {
+      expect(ids).toContain(id);
+    }
+  });
+});
+
+describe('DistributorService.connect credential order (ISSUE-1772)', () => {
+  const credentials = { sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    DistributorService.registerAdapter(mockAdapter1);
+  });
+
+  it('stores new credentials before connecting, since the desktop SFTP login reads them from the keychain', async () => {
+    const order: string[] = [];
+    vi.mocked(credentialService.getCredentials).mockResolvedValue(null);
+    vi.mocked(credentialService.saveCredentials).mockImplementation(async () => { order.push('save'); });
+    vi.mocked(mockAdapter1.connect).mockImplementation(async () => { order.push('connect'); });
+
+    await DistributorService.connect('distrokid', credentials);
+
+    expect(order).toEqual(['save', 'connect']);
+    expect(credentialService.deleteCredentials).not.toHaveBeenCalled();
+  });
+
+  it('puts the earlier credentials back when the new ones fail', async () => {
+    vi.useFakeTimers();
+    try {
+      const earlier = { sftpHost: 'sftp.partner.example', sftpUsername: 'old', sftpPassword: 'old' };
+      vi.mocked(credentialService.getCredentials).mockResolvedValue(earlier);
+      vi.mocked(mockAdapter1.connect).mockRejectedValue(new Error('Failed to establish SFTP connection'));
+
+      const attempt = expect(DistributorService.connect('distrokid', credentials)).rejects.toThrow(/Failed to establish SFTP connection/);
+      await vi.runAllTimersAsync();
+      await attempt;
+
+      expect(credentialService.saveCredentials).toHaveBeenNthCalledWith(1, 'distrokid', credentials);
+      expect(credentialService.saveCredentials).toHaveBeenLastCalledWith('distrokid', earlier);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('removes new credentials that fail when none were stored before', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(credentialService.getCredentials).mockResolvedValue(null);
+      vi.mocked(mockAdapter1.connect).mockRejectedValue(new Error('Failed to establish SFTP connection'));
+
+      const attempt = expect(DistributorService.connect('distrokid', credentials)).rejects.toThrow(/Failed to establish SFTP connection/);
+      await vi.runAllTimersAsync();
+      await attempt;
+
+      expect(credentialService.deleteCredentials).toHaveBeenCalledWith('distrokid');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

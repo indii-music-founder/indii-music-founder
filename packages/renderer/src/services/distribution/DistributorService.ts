@@ -43,6 +43,9 @@ import { DistroKidAdapter } from '@/services/distribution/adapters/DistroKidAdap
 import { TuneCoreAdapter } from '@/services/distribution/adapters/TuneCoreAdapter';
 import { CDBabyAdapter } from '@/services/distribution/adapters/CDBabyAdapter';
 import { SymphonicAdapter } from '@/services/distribution/adapters/SymphonicAdapter';
+import { BelieveAdapter } from '@/services/distribution/adapters/BelieveAdapter';
+import { OnerpmAdapter } from '@/services/distribution/adapters/OnerpmAdapter';
+import { UnitedMastersAdapter } from '@/services/distribution/adapters/UnitedMastersAdapter';
 import { logger } from '@/utils/logger';
 
 class DistributorServiceImpl {
@@ -56,6 +59,10 @@ class DistributorServiceImpl {
     this.registerAdapter(new TuneCoreAdapter());
     this.registerAdapter(new CDBabyAdapter());
     this.registerAdapter(new SymphonicAdapter());
+    // ISSUE-1772: DDEX by SFTP for partner accounts, otherwise an honest manual handoff.
+    this.registerAdapter(new BelieveAdapter());
+    this.registerAdapter(new OnerpmAdapter());
+    this.registerAdapter(new UnitedMastersAdapter());
   }
 
   // Allow injection for testing
@@ -120,6 +127,15 @@ class DistributorServiceImpl {
       throw new Error(`Circuit breaker not initialized for ${distributorId}`);
     }
 
+    // The desktop app's SFTP connection reads credentials from the keychain, so
+    // new credentials must be stored before connecting (ISSUE-1772). Keep the
+    // previous ones so a failed attempt puts them back.
+    let previousCredentials: Record<string, string | undefined> | null = null;
+    if (credentials) {
+      previousCredentials = await credentialService.getCredentials(distributorId);
+      await credentialService.saveCredentials(distributorId, credentials as Record<string, string | undefined>);
+    }
+
     try {
       await breaker.execute(async () => {
         return await retryWithBackoff(
@@ -135,14 +151,22 @@ class DistributorServiceImpl {
       });
 
       logger.info(`[DistributorService] Connection verified for ${adapter.name}`);
-
-      // 3. Save successful credentials if they were passed in
       if (credentials) {
-        await credentialService.saveCredentials(distributorId, credentials as Record<string, string | undefined>);
         logger.info(`[DistributorService] Credentials saved for ${distributorId}`);
       }
     } catch (error: unknown) {
       logger.error(`[DistributorService] Connection failed for ${distributorId}:`, error);
+      if (credentials) {
+        try {
+          if (previousCredentials) {
+            await credentialService.saveCredentials(distributorId, previousCredentials);
+          } else {
+            await credentialService.deleteCredentials(distributorId);
+          }
+        } catch (restoreError: unknown) {
+          logger.error(`[DistributorService] Could not restore earlier credentials for ${distributorId}:`, restoreError);
+        }
+      }
       throw error;
     }
   }

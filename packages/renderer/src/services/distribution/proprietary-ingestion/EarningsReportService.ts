@@ -49,8 +49,9 @@ export class EarningsReportService {
             const adapter = DistributorService.getAdapter(distributorKey as DistributorId);
             if (adapter) {
                 const payoutPercentage = adapter.requirements.pricing.payoutPercentage;
-                // If payout is 85%, fee is 15%
-                distributorFeePercent = Math.max(0, 100 - payoutPercentage);
+                // If payout is 85%, fee is 15%. A contract-set split is unknown here,
+                // so no fee is deducted beyond what the statement itself shows.
+                distributorFeePercent = payoutPercentage === null ? 0 : Math.max(0, 100 - payoutPercentage);
             }
         }
 

@@ -23,7 +23,7 @@ Every item below is verified against the codebase at v1.55.3. Nothing aspiration
 - [x] **analytics** — dashboard + Firestore event tracking + stream / revenue metrics
 - [x] **creative** — canvas editor (Fabric.js), image gen (Direct SDK pipeline, v1.52.2), video producer
 - [x] **dashboard** — 3-panel org / project navigation with KPI cards
-- [x] **distribution** — 7 real distributor adapters (DistroKid, TuneCore, CDBaby, Symphonic, Believe, OneRPM, UnitedMasters) + DDEX ERN generation + QC checklist + YouTube Content ID
+- [x] **distribution** — 7 distributor adapters (DistroKid, TuneCore, CDBaby, Symphonic; Believe and ONErpm by DDEX over SFTP for partner accounts; UnitedMasters as a checked release the artist uploads in its app) + DDEX ERN generation + QC checklist + YouTube Content ID
 - [x] **finance** — revenue ledger, cost predictor, waterfall payout, subscription quotas
 - [x] **marketing** — campaign AI + content calendar + social media integration
 - [x] **merchandise** — shop builder + inventory + fulfillment workflow

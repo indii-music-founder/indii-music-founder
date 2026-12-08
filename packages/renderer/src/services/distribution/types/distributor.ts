@@ -239,10 +239,11 @@ export interface DistributorRequirements {
     reviewTimeDays: number;
   };
   pricing: {
-    model: 'subscription' | 'per_release' | 'free' | 'revenue_share';
+    model: 'subscription' | 'per_release' | 'free' | 'revenue_share' | 'negotiated';
     costPerRelease?: number;
     annualFee?: number;
-    payoutPercentage: number;
+    /** Share the artist keeps; null when it is set per contract (`negotiated`). */
+    payoutPercentage: number | null;
   };
 }
 
