@@ -1,3 +1,34 @@
+# Claude handoff to Antigravity: Remote follow-up and audit fixes — 15 branches (2026-12-07)
+
+Antigravity manages GitHub: Claude opened no PR. Each branch is cut from `main` `4d46bd5c6`, holds one fix, and touches code only; every ledger update is on `claude/remote-ledger-followup`. All 15 were merged onto `main` together in a scratch tree with no conflicts; that tree passed `node scripts/typecheck.mjs` (12 projects) and 1,339 tests across the touched areas. Please open a PR per branch (or one combined), merge when CI is green, and merge the ledger branch last.
+
+| Branch | Issue | What |
+|---|---|---|
+| `claude/publicist-reads-1798` | 1798, 1847 | Publicist reads with the signed-in uid (the `'pending'` profile id was denied); load errors shown with Try again |
+| `claude/licensing-reads-1799` | 1799, 1847 | Licensing reads with the signed-in uid; no-op "seeding" read removed; two composite indexes in `firestore.indexes.json`; per-list load errors |
+| `claude/owner-id-not-pending` | 1847 | Submit Release, two agent tools: owner id from the signed-in uid; dead `DashboardService.getCurrentUserId` removed |
+| `claude/licensing-empty-actions` | 1846 | Empty-portfolio buttons open real tabs instead of a log line and a fake "scanner initiated" toast |
+| `claude/not-found-1806` | 1806 | Not-found screen for unknown web addresses; alias addresses rewritten to the current one (tab kept) |
+| `claude/landing-csp-google-signin-1804` | 1804 | Landing CSP allows Firebase Auth's Google helper (`apis.google.com`, auth-domain frame) for `/login-bridge` |
+| `claude/history-button-names-1802` | 1802 | History session buttons named; actions show on keyboard focus |
+| `claude/reply-headings-1810` | 1810 | Headings inside chat and Boardroom replies start at h3 |
+| `claude/module-names-1805` | 1805 | Notes, Desktop, Video Player names; the name map is a full Record |
+| `claude/release-dropzone-1808` | 1808 | New Release drop zone hides the raw file control |
+| `claude/sidebar-label-1809` | 1809 | Sidebar "Canvas" toggle fits its cell |
+| `claude/production-reality-inventory-1803` | 1803 | Inventory script reads `MODULE_SCREENS`; exits 0 |
+| `claude/mock-project-id-1834` | 1834 | Mock build uses `demo-indii-local` instead of an empty project id |
+| `claude/phone-emulation-not-ipad-1845` | 1845 | Phone emulation on a Mac is a phone, not an iPad |
+| `claude/remote-ledger-followup` | ledger | Statuses for all of the above; ISSUE-1832/1833 closed; ISSUE-1811 WONTFIX (Google's own report-only header); correction on 1813/1814 restored; new 1845–1847 |
+
+`claude/fix-main-merge-duplicates` is no longer needed (`main` `66adde3` made the same change) and can be deleted.
+
+- **Index deploy:** `claude/licensing-reads-1799` adds two Firestore composite indexes; the deploy workflow's `firestore:indexes` step must run for them.
+- **Not verified:** no fix has been checked on production with a real signed-in account; the owner's sign-in in the Claude browser pane expired and was not renewed. The Remote still needs the real-phone, paired-Studio check (ISSUE-1831 acceptance list).
+- **After deploy, please check (signed in as the owner):** `/publicist` and `/licensing` open with no "Missing or insufficient permissions" or index error in the console; `/zzz` shows "This page doesn't exist"; `/format-foundry` becomes `/finance?tab=forensics`; `/history` delete buttons have names; Google sign-in works on `https://indii.music/login-bridge`.
+- **Still open from the audit:** ISSUE-1800 (Knowledge Base slow, 503), 1801/1813/1814 (narrow desktop windows only), 1807 (stale root `DESIGN.md`), 1812 (overlaps the ISSUE-1826 work already on `main`).
+
+---
+
 # Claude handoff to Antigravity: e2e specs that skipped, second pass — branch `claude/e2e-skips-179669027128982` (2026-12-08)
 
 Antigravity manages GitHub: Claude opened no PR. PR #1146 (this branch's earlier work) was merged into `main` as b65a1bd on 2026-12-08 and the branch was deleted. The follow-up is **two commits** (the spec changes, then the shard times) on `claude/e2e-skips-179669027128982`, cut from `main` at 8d0f08f. Please open a PR for it and merge when CI is green. Ignore the remote branch `claude/ci-speed-1796661030` at f3a4960: Claude pushed it before learning of the merge; it holds the same change on the pre-merge history and can be deleted (Claude's force-push to replace it was refused, and Claude does not delete remote branches).
