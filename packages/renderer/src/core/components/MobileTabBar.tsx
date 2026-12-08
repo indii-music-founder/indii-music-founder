@@ -144,6 +144,10 @@ export const MobileTabBar: React.FC = () => {
     const handleTabPress = (tab: TabItem) => {
         haptic('light');
         if (tab.id === 'more') {
+            // The phone chat overlay sits above the drawer; close it so the drawer is usable.
+            if (isAgentOpen) {
+                useStore.setState({ isAgentOpen: false });
+            }
             setIsMoreOpen(true);
         } else if (tab.id === 'chat') {
             toggleAgentWindow();

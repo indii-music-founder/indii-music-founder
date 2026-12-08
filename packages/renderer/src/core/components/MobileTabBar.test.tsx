@@ -35,4 +35,15 @@ describe('MobileTabBar (ISSUE-1813)', () => {
 
         expect(state.setModule).toHaveBeenCalledWith('agent');
     });
+
+    it('closes the chat overlay before opening the More drawer', () => {
+        state.isAgentOpen = true;
+        render(<MobileTabBar />);
+
+        fireEvent.click(screen.getByRole('tab', { name: 'More' }));
+
+        expect(useStore.setState).toHaveBeenCalledWith({ isAgentOpen: false });
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        state.isAgentOpen = false;
+    });
 });

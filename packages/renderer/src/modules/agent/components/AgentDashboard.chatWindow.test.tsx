@@ -22,10 +22,11 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 
 const history = Array.from({ length: 1000 }, (_, i) => ({ id: `m${i}`, role: i % 2 ? 'model' : 'user', text: `message ${i}`, timestamp: i }));
 
+const state: { agentHistory: typeof history } = { agentHistory: history };
+
 describe('AgentDashboard on a phone (ISSUE-1813, ISSUE-1814)', () => {
     beforeAll(() => {
         Element.prototype.scrollIntoView = vi.fn();
-        const state = { agentHistory: history };
         vi.mocked(useStore).mockImplementation(((selector: (s: typeof state) => unknown) => selector(state)) as never);
     });
 
@@ -56,5 +57,19 @@ describe('AgentDashboard on a phone (ISSUE-1813, ISSUE-1814)', () => {
 
         expect(screen.getAllByTestId('chat-message')).toHaveLength(80);
         expect(screen.getByRole('button', { name: 'Show earlier messages (920 remaining)' })).toBeInTheDocument();
+    });
+
+    it('keeps following the last message while its reply streams', () => {
+        const { rerender } = render(<AgentDashboard />);
+        fireEvent.click(screen.getByRole('button', { name: 'agent.tabs.chat' }));
+        const scroll = vi.mocked(Element.prototype.scrollIntoView);
+        scroll.mockClear();
+
+        // Streaming replaces the last message's text; the count stays the same.
+        state.agentHistory = [...history.slice(0, -1), { ...history[999], text: 'message 999 and more' }];
+        rerender(<AgentDashboard />);
+
+        expect(scroll).toHaveBeenCalledTimes(1);
+        state.agentHistory = history;
     });
 });

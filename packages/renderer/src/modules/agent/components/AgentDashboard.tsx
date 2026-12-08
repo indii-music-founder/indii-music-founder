@@ -155,7 +155,8 @@ const AgentDashboard: React.FC = () => {
     const visibleMessages = agentMessages.slice(firstVisibleMessageIndex);
     const hasScrolledChatRef = useRef(false);
 
-    // Keep the newest message in view: jump on first open, glide for new messages.
+    // Keep the newest message in view: jump on first open, glide for new messages and while a
+    // reply streams (streaming updates the last message in place, so this watches the list).
     useEffect(() => {
         if (activeTab !== 'chat') {
             hasScrolledChatRef.current = false;
@@ -163,7 +164,7 @@ const AgentDashboard: React.FC = () => {
         }
         chatBottomRef.current?.scrollIntoView({ behavior: hasScrolledChatRef.current ? 'smooth' : 'auto' });
         hasScrolledChatRef.current = true;
-    }, [agentMessages.length, activeTab]);
+    }, [agentMessages, activeTab]);
     const { venues, isScanning, setScanning, addVenue } = useAgentStore();
     const { showToast } = useToast();
     const [city, setCity] = useState('Nashville');
