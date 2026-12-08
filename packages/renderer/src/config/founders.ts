@@ -36,9 +36,11 @@ export const AGREEMENT_VERSION = '1.0.0';
 export const AGREEMENT_TERMS = {
   price_usd: 2500,
   payment_type: 'one_time' as const,
-  seats_total: 11,
-  paid_seats_total: 10,
+  // The number of seats is set by New Detroit Music LLC and can change
+  // (FOUNDER_SEAT_LIMIT on the server; unset means no limit). Seat 1 is reserved.
+  seat_limit: 'set_by_company' as const,
   reserved_internal_seats: 1,
+  refunds: 'all_sales_final' as const,
   access: 'lifetime' as const,
   desktop_delivery: ['macOS DMG', 'Windows EXE'] as const,
   // API costs (Gemini, Vertex AI, etc.) are passed through at cost — no markup.

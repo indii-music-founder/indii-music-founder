@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type Stripe from 'stripe';
 
@@ -23,6 +24,15 @@ function makeCollectionRef(path: string) {
   return {
     path,
     doc: (id: string) => makeDocRef(`${path}/${id}`),
+    // Direct children of this collection, like a Firestore collection query.
+    get: async () => {
+      const prefix = `${path}/`;
+      const children = [...docs.entries()].filter(([key]) => key.startsWith(prefix) && !key.slice(prefix.length).includes('/'));
+      return {
+        size: children.length,
+        docs: children.map(([key, data]) => ({ id: key.slice(prefix.length), data: () => data })),
+      };
+    },
   };
 }
 
@@ -106,23 +116,31 @@ describe('Founding Owner eligibility, fulfillment, and tier ranking (ISSUE-1424)
     expect(entitlementTierToBudgetTier(SubscriptionTier.FOUNDER)).toBe('founder');
   });
 
-  it('rejects waitlist eligibility when user is not waitlisted, unverified, still waiting, or already a founder', async () => {
+  it('lets any verified account buy, invited or not, and refuses an existing founder or an unverified email', async () => {
     const db = makeFakeFirestore() as never;
 
-    await expect(verifyFoundingOwnerEligibility('user-missing', db)).rejects.toMatchObject({
-      code: 'failed-precondition',
+    // No waitlist entry: the verified sign-in email is enough (invitation gate removed 2026-12-08).
+    await expect(verifyFoundingOwnerEligibility('user-new', db, 'New@Example.com')).resolves.toEqual({
+      uid: 'user-new',
+      email: 'new@example.com',
+      queuePosition: 0,
+      waitlistStatus: 'none',
     });
 
-    docs.set('foundingArtistWaitlist/user-uninvited', {
+    // Still waiting on the list: no longer blocked.
+    docs.set('foundingArtistWaitlist/user-waiting', {
       email: 'artist@example.com',
       emailVerified: true,
       status: 'waitlisted',
       queuePosition: 12,
     });
-    await expect(verifyFoundingOwnerEligibility('user-uninvited', db)).rejects.toMatchObject({
-      code: 'failed-precondition',
+    await expect(verifyFoundingOwnerEligibility('user-waiting', db)).resolves.toMatchObject({
+      email: 'artist@example.com',
+      queuePosition: 12,
+      waitlistStatus: 'waitlisted',
     });
 
+    // No verified email anywhere.
     docs.set('foundingArtistWaitlist/user-unverified', {
       email: 'artist@example.com',
       emailVerified: false,
@@ -133,24 +151,67 @@ describe('Founding Owner eligibility, fulfillment, and tier ranking (ISSUE-1424)
       code: 'failed-precondition',
     });
 
-    docs.set('foundingArtistWaitlist/user-invited', {
-      email: 'Invited@Example.com',
-      emailVerified: true,
-      status: 'invited',
-      queuePosition: 4,
-    });
-    const eligible = await verifyFoundingOwnerEligibility('user-invited', db);
-    expect(eligible).toEqual({
-      uid: 'user-invited',
-      email: 'invited@example.com',
-      queuePosition: 4,
-      waitlistStatus: 'invited',
-    });
-
-    docs.set('founders/user-invited', { uid: 'user-invited', softwareAccess: 'permanent' });
-    await expect(verifyFoundingOwnerEligibility('user-invited', db)).rejects.toMatchObject({
+    docs.set('founders/user-new', { uid: 'user-new', softwareAccess: 'permanent' });
+    await expect(verifyFoundingOwnerEligibility('user-new', db, 'new@example.com')).rejects.toMatchObject({
       code: 'already-exists',
     });
+  });
+
+  it('gives a card buyer the next seat, a receipt hash anyone can recompute, a public entry and founder status', async () => {
+    const db = makeFakeFirestore() as never;
+    const now = new Date('2026-12-08T12:00:00.000Z');
+    docs.set('founders/owner-uid', { seat: 1, name: 'Owner', joinedAt: '2026-03-17T00:00:00.000Z', verificationHash: 'a'.repeat(64), agreementVersion: '1.0.0' });
+    docs.set('founders/early-uid', { seat: 2, name: 'Early', joinedAt: '2026-11-01T00:00:00.000Z', verificationHash: 'b'.repeat(64), agreementVersion: '1.0.0' });
+
+    const result = await fulfillFoundingOwnerCheckout({
+      id: 'cs_seat_3',
+      payment_status: 'paid',
+      amount_total: FOUNDING_OWNER_PRICE_CENTS,
+      currency: 'usd',
+      customer_details: { name: 'Kai <script>' },
+      metadata: { type: 'founder_seat', userId: 'buyer-3', recognitionName: 'Kai Rivers' },
+    } as unknown as Stripe.Checkout.Session, db, now);
+
+    const expectedHash = createHash('sha256').update('Kai Rivers|1.0.0|2026-12-08T12:00:00.000Z').digest('hex');
+    expect(result).toMatchObject({ seat: 3, verificationHash: expectedHash });
+    expect(docs.get('founders/buyer-3')).toMatchObject({
+      seat: 3,
+      name: 'Kai Rivers',
+      joinedAt: '2026-12-08T12:00:00.000Z',
+      verificationHash: expectedHash,
+      agreementVersion: '1.0.0',
+    });
+    expect(docs.get('founders_meta/summary')?.founders).toEqual([
+      expect.objectContaining({ seat: 1 }),
+      expect.objectContaining({ seat: 2 }),
+      { seat: 3, name: 'Kai Rivers', joinedAt: '2026-12-08T12:00:00.000Z', verificationHash: expectedHash, agreementVersion: '1.0.0' },
+    ]);
+    expect(docs.get('subscriptions/buyer-3')).toMatchObject({ tier: SubscriptionTier.FOUNDER, status: 'active' });
+    expect(docs.get('users/buyer-3')).toMatchObject({ isFounder: true, tier: SubscriptionTier.FOUNDER });
+
+    // A repeated delivery keeps the same seat and receipt.
+    const again = await fulfillFoundingOwnerCheckout({
+      id: 'cs_seat_3',
+      payment_status: 'paid',
+      amount_total: FOUNDING_OWNER_PRICE_CENTS,
+      currency: 'usd',
+      metadata: { type: 'founder_seat', userId: 'buyer-3' },
+    } as unknown as Stripe.Checkout.Session, db, new Date('2026-12-09T00:00:00.000Z'));
+    expect(again.alreadyFulfilled).toBe(true);
+    expect(docs.get('founders/buyer-3')?.seat).toBe(3);
+  });
+
+  it('names the seat after the buyer only with a clean name, otherwise "Founder N"', async () => {
+    const db = makeFakeFirestore() as never;
+    await fulfillFoundingOwnerCheckout({
+      id: 'cs_unnamed',
+      payment_status: 'paid',
+      amount_total: FOUNDING_OWNER_PRICE_CENTS,
+      currency: 'usd',
+      customer_details: { name: '<img src=x>' },
+      metadata: { type: 'founder_seat', userId: 'buyer-x' },
+    } as unknown as Stripe.Checkout.Session, db, new Date('2026-12-08T12:00:00.000Z'));
+    expect(docs.get('founders/buyer-x')).toMatchObject({ seat: 2, name: 'Founder 2' });
   });
 
   it('ignores unpaid sessions and rejects underpaid sessions', async () => {
@@ -176,6 +237,24 @@ describe('Founding Owner eligibility, fulfillment, and tier ranking (ISSUE-1424)
     } as unknown as Stripe.Checkout.Session;
 
     await expect(fulfillFoundingOwnerCheckout(underpaid, db)).rejects.toThrow('below seat price');
+  });
+
+  it('records which link sold the seat on the fulfillment record, for creator commissions', async () => {
+    const db = makeFakeFirestore() as never;
+    const paidSession = {
+      id: 'cs_paid_attr',
+      payment_status: 'paid',
+      amount_total: FOUNDING_OWNER_PRICE_CENTS,
+      currency: 'usd',
+      metadata: { type: 'founder_seat', userId: 'artist-attr', utm_source: 'andrew-southworth', utm_medium: 'youtube' },
+    } as unknown as Stripe.Checkout.Session;
+
+    await fulfillFoundingOwnerCheckout(paidSession, db);
+
+    expect(docs.get('founder_fulfillment_queue/cs_paid_attr')?.acquisition).toEqual({
+      utm_source: 'andrew-southworth',
+      utm_medium: 'youtube',
+    });
   });
 
   it('atomically grants permanent software access, 1-year usage boundary, recognition, and waitlist acceptance idempotently', async () => {

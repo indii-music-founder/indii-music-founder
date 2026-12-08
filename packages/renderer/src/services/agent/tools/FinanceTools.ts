@@ -397,32 +397,35 @@ export const FinanceTools = {
         }, `Converted ${args.amount} ${args.sourceCurrency} to ${converted.toFixed(2)} ${args.targetCurrency} (Rate: ${rate.toFixed(6)}, Source: ${source}).`);
     }),
 
-    onboard_stripe_connect: wrapTool('onboard_stripe_connect', async (args: { email: string; role: string; splitPercentage: number }) => {
-        // Item 154: Onboard collaborator to Stripe Connect via Cloud Function
-        try {
-            const onboardFn = httpsCallable<
-                { email: string; role: string; splitPercentage: number },
-                { accountId: string; onboardingUrl: string; status: string }
-            >(functions, 'createStripeConnectAccount');
-
-            const result = await onboardFn({
-                email: args.email,
-                role: args.role,
-                splitPercentage: args.splitPercentage
-            });
-
-            return toolSuccess({
-                email: args.email,
-                role: args.role,
-                assignedSplit: args.splitPercentage,
-                stripeConnectAccountId: result.data.accountId,
-                onboardingUrl: result.data.onboardingUrl,
-                status: result.data.status
-            }, `Stripe Connect custom account onboarding initiated for ${args.email}. Account ID: ${result.data.accountId}.`);
-        } catch (error: unknown) {
-            logger.warn('[FinanceTools] Stripe Connect Cloud Function unavailable:', error);
+    /**
+     * Starts Stripe payout setup for the signed-in artist's own account.
+     *
+     * ISSUE-1839: `createStripeConnectAccount` only creates or reuses the
+     * caller's own payout account. It cannot onboard anyone else, so this tool
+     * refuses collaborator details instead of quietly setting up the artist.
+     * A collaborator gets paid by signing a split sheet and using the payout
+     * card on their own Collaborations page.
+     */
+    onboard_stripe_connect: wrapTool('onboard_stripe_connect', async (args: { email?: string; role?: string; splitPercentage?: number } = {}) => {
+        if (args?.email !== undefined || args?.role !== undefined || args?.splitPercentage !== undefined) {
             return toolError(
-                'Stripe Connect onboarding failed: createStripeConnectAccount is unavailable or misconfigured. No account was created.',
+                'This tool only starts payout setup for the signed-in artist. It cannot onboard a collaborator. Send the collaborator a split sheet to sign; they set up their own payouts from their Collaborations page. Nothing was created.',
+                'STRIPE_CONNECT_SELF_ONLY'
+            );
+        }
+
+        try {
+            const { startPayoutSetup } = await importWithRetry(() => import('@/services/legal/CollaboratorService'));
+            const onboardingUrl = await startPayoutSetup('finance');
+
+            return toolSuccess(
+                { onboardingUrl, accountOwner: 'signed_in_user' },
+                'Stripe returned a setup link for your own payout account. Open it to finish setup with Stripe; nothing is complete until Stripe confirms it. This does not set up payouts for anyone else.'
+            );
+        } catch (error: unknown) {
+            logger.warn('[FinanceTools] Stripe payout setup could not start:', error);
+            return toolError(
+                'Stripe payout setup could not start. No setup link was returned.',
                 'STRIPE_CONNECT_UNAVAILABLE'
             );
         }

@@ -82,14 +82,14 @@ describe('FoundersPortal Component', () => {
         const { getDoc } = await import('firebase/firestore');
         vi.mocked(getDoc).mockResolvedValue({
             exists: () => true,
-            data: () => ({ remainingSeats: 8 }), // 3 claimed
+            data: () => ({ count: 3 }),
         } as never);
         (useStore as any).setState({
             userProfile: { id: 'user123', isFounder: false },
         });
 
         render(<FoundersPortal />);
-        await screen.findByText('3 of 11 founder seats claimed · 8 open');
+        await screen.findByText('3 founders so far');
     });
 
     it('navigates to checkout if non-founder clicks Become a Founder', () => {

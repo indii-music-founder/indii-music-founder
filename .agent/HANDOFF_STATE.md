@@ -1,3 +1,35 @@
+# Claude handoff: distributor delivery (ISSUE-1772) — all merged (2026-12-08)
+
+Everything from this session is on `main`; no open branches or PRs. Main CI for the last merge (`4435ddf26f`) is green, deploy included (run 47980663375).
+
+| PR | Commit | What |
+|---|---|---|
+| 1159 | `8973ff1d94` | Believe, ONErpm and UnitedMasters registered on what they actually offer |
+| 1160 | `4d46bd5c62` | Honesty pass on DistroKid, TuneCore, CD Baby and Symphonic |
+| 1161 | `a4cb778b96` | Partner SFTP packages carry the verified cloud master and cover (desktop `distribution:stage-partner-package`) |
+| 1162 | `4435ddf26f` | The release wizard actually sends to the chosen distributors (`sendReleaseToDistributors.ts`), saves each outcome on the release, and shows Sent / Upload it yourself / Not sent (`ReleaseSendOutcomes.tsx`). Before this no screen called any adapter's send step. |
+
+- **Not verified:** structural tests only. No release has reached any distributor; the wizard has not run end to end with a real account.
+- **Owner-only:** one genuine release through the desktop wizard with a connected Symphonic, ONErpm or Believe partner account (ISSUE-1772 acceptance).
+- **Parked:** multi-track ERN; the wizard takes one track, so nothing would produce one.
+- **Next agent, from `docs/plans/connect-and-grow-plan-2026-12-03.md` §10 "Next, in order":** §6.1 truth and safety fixes, then Track A ∥ Track B; ISSUE-1770 waits on an owner decision; real-account checks of PARTIAL items 1769, 1776, 1778, 1824, 1825, 1828, 1838, 1772.
+
+---
+
+# Claude handoff: 90-day revenue plan — branch `claude/busy-brown-k3j59j` (2026-12-08)
+
+Docs only, one commit, cut from `main` c5b3286. Adds `docs/plans/revenue-90-day-plan-2026-12-08.md`: how $5,000 of the owner's money becomes $25,000 in the account 90 days after deposit, without direct selling. No product code changed. Antigravity manages GitHub: Claude opened no PR.
+
+- **Waiting on the owner:** the decisions in the plan's §9 (weekly live session, deposit day, seat terms, invitation gate, which LLC sells).
+- **Agent work it defines (§3c, not started):** checkout tax fix, full founder record for card buyers, founder terms rewrite, public buy buttons and annual prepay, tracking for creators and ads, refund policy, waitlist referral and email series, one real purchase per checkout. Each gets a ledger entry when work starts; ISSUE-1372 and ISSUE-1424 cover parts.
+- **Code (ISSUE-1848):** `fdab088` makes both card checkouts collect the buyer address so Stripe Tax accepts the session. 115 subscription tests pass, mutation check fails 3 of them as it should, typecheck 12/12, lint clean. Not run against Stripe.
+- **Code (ISSUE-1849):** checkouts attach the buyer's `utm_*` tags to the Stripe payment; founder sales record them for creator commissions. Slice 2 (seat number for card buyers) is held on the owner's seat-cap answer.
+- **Code (ISSUE-1850):** the app's plan screen sells yearly prepay (default) or monthly, and no longer offers Free or Founder there. Needs live yearly coupons and prices in Stripe.
+- **Code (ISSUE-1851), owner decisions 2026-12-08:** no invitation needed for the seat; no seat limit unless `FOUNDER_SEAT_LIMIT` is set; card buyers get seat, hash, public entry and founder status on payment; seat checkout requires the Terms checkbox with "All sales are final". Owner step: Terms URL in Stripe public details.
+- **Legal flag:** `packages/renderer/src/config/founders.ts` investment-rollover wording is still open with the owner ("Tax-deductible" stays, owner decision).
+
+---
+
 # Claude handoff: audit fixes merged — PRs #1163 and #1164 (2026-12-08)
 
 Supersedes the "Remote follow-up and audit fixes — 15 branches" handoff below: those branches were combined into PR #1163 and merged.

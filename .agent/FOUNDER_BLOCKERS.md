@@ -32,6 +32,15 @@ Related: Terms draft `docs/legal/TERMS_OF_SERVICE_DRAFT_2026-12-03.md` (Part B =
 | C5 | Request a D-U-N-S number for the new LLC | **Free** | dnb.com, or through Apple's D-U-N-S lookup. Takes **up to 5 business days**, plus up to 2 for Apple to see it, so it will finish next week. D&B must list the LLC as a legal entity, not a sole proprietorship. |
 | C6 | Open a **Chase business checking account** for the new LLC | Chase's monthly account fee for the plan you choose (waivable on some plans; confirm with Chase) | After C2 (LLC approved) and C3 (EIN). Bring the filed Articles of Organization, the EIN letter, and your photo ID; Chase may also ask for an operating agreement. Then: point Stripe payouts and the Apple/Windows/DMCA/registrar billing at this account so company money stays out of personal accounts. |
 
+### 1a. Stripe (payments do not work in production until this is done — ISSUE-1372)
+| # | Item | Cost | How / notes |
+|---|------|------|-------------|
+| ST1 | Decide which Stripe account is the real one | — | The deploy config points at `acct_1TdEjSFePy0u3aVt` (it holds the Start/Build/Scale, founder and credit-pack prices). The agents' Stripe connector is signed in to a different, unactivated sandbox (`acct_1T7e43ECGAoF2ZTQ`). If the new LLC (C2) will own payments, the account must be in its name, with the Chase account (C6) for payouts. |
+| ST2 | Activate that account in the Stripe dashboard (business details, bank account, identity) | Free; Stripe takes its per-charge fee | Needs the LLC, EIN and bank account. Turn on Connect for collaborator payouts. |
+| ST3 | Put the real secret key into Secret Manager as a new version of `STRIPE_SECRET_KEY` | — | Today it is the placeholder `MOCK_KEY_DO_NOT_USE`, so every payment call fails. Use a test key (`sk_test_…`) first, then the live key. Only you may handle the key; never paste it into chat. |
+| ST4 | Create the webhook endpoint in that account and store its signing secret as `STRIPE_WEBHOOK_SECRET` | — | Confirm the stored secret belongs to the same account as ST3. |
+| ST5 | Tell Claude when ST3 is done | — | Then one test-mode purchase of each kind is run end to end before any customer is invited. |
+
 ### 1b. Own the brand (trademark)
 | # | Item | Cost | How / notes |
 |---|------|------|-------------|

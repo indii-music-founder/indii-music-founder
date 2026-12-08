@@ -5,7 +5,8 @@
 import Stripe from 'stripe';
 import { Subscription, SubscriptionTier, BillingPeriod } from '../shared/subscription/types';
 
-import { getStripeSecretKey } from '../config/secrets';
+import { HttpsError } from 'firebase-functions/v2/https';
+import { getStripeSecretKey, isUsableStripeSecretKey } from '../config/secrets';
 
 // Lazy-initialized Stripe singleton to avoid crashing during Firebase CLI analysis
 // (secrets aren't available at module load time)
@@ -13,12 +14,28 @@ let _stripe: Stripe | null = null;
 
 function getStripe(): Stripe {
   if (!_stripe) {
-    _stripe = new Stripe(getStripeSecretKey(), {
+    const secretKey = getStripeSecretKey();
+    // ISSUE-1372: a placeholder in Secret Manager is not a credential. Refuse
+    // here, before any request, so callers report "not set up" instead of a
+    // Stripe 401, and the placeholder never leaves this process.
+    if (!isUsableStripeSecretKey(secretKey)) {
+      throw new HttpsError(
+        'failed-precondition',
+        'Payments are not set up yet. Nothing was charged or created.',
+        { code: 'STRIPE_NOT_CONFIGURED' },
+      );
+    }
+    _stripe = new Stripe(secretKey, {
       apiVersion: '2026-02-25.clover' as Stripe.LatestApiVersion,
       typescript: true,
     });
   }
   return _stripe;
+}
+
+/** Test hook: forget the cached client so a changed key is read again. */
+export function resetStripeClientForTests(): void {
+  _stripe = null;
 }
 
 // Re-export as a getter proxy for backward compatibility
