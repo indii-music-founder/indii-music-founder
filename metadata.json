@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M99GQC0Z6J5JFKYTEVH4F469",
+  "strategy": "manual-commit",
+  "branch": "claude/mcp-servers-real-packages",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".mcp.json",
+    "agents/_context.md",
+    "agents/conductor/.mcp.json",
+    "agents/creative/.mcp.json",
+    "agents/default/.mcp.json",
+    "agents/indii_curriculum/.mcp.json",
+    "agents/indii_executor/.mcp.json",
+    "agents/marketing/.mcp.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 102,
+    "cache_creation_tokens": 159964,
+    "cache_read_tokens": 13515883,
+    "output_tokens": 22511,
+    "api_call_count": 51,
+    "subagent_tokens": {
+      "input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "output_tokens": 0,
+      "api_call_count": 0
+    }
+  },
+  "redaction": {
+    "replacements": 265,
+    "layers": {
+      "betterleaks": 7,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 233,
+      "key_context": 25,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
