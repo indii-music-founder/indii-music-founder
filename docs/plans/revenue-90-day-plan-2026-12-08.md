@@ -130,7 +130,12 @@ The week-by-week schedule runs from deposit day ("D").
 ### Days 1–30: launch to the list, test paid channels small
 
 - **D1:** email the list: indii is open. The first cohort of 5 founding seats comes with onboarding. Annual prepay is the main checkout. The 10-seat cap is the real scarcity, so no fake deadlines (`docs/business-decisions/07` rules out fake scarcity).
-- **Weekly live session, about 45 minutes ("Your 2027 release plan, done live"):** you run a real release through indii on screen, answer questions, and point to the seat and annual plans at the end. A recording goes to everyone who signed up.
+- **Weekly live session, about 45 minutes ("Your 2027 release plan, done live").** You run a real release through indii on screen, answer questions, and point to the seat and annual plans at the end. **It never depends on your own channel's followers.** People arrive three ways:
+  1. **Guest spots (first month):** you are the guest on a small music-business creator's live stream, podcast or video, and their audience watches. This is what the creator budget below pays for.
+  2. **A sign-up page filled by ads:** the session link is a Zoom or unlisted-stream sign-up page, not a channel. Meta ads aimed at musicians and producers send people to it. At $2–$8 per sign-up (research figure), $300 brings about 40–150 sign-ups. If about a third attend (agent's estimate, not measured), that is roughly 15–50 people live; everyone gets the replay.
+  3. **Studio and mastering referrals:** engineers send their finishing clients the sign-up link for 20–30% of any sale.
+
+  Your own short videos are extra reach, not the plan: new accounts usually get a few hundred views per video.
 - **Creators:** three micro YouTube or short-form creators (10k–100k followers) who teach music business or music production. Each gets:
   - $300–$400 flat
   - 30% of first-year subscription revenue
