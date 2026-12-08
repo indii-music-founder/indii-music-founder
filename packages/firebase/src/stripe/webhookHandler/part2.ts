@@ -10,6 +10,7 @@ import { protectAnonymousSignupRequest } from '../../functions/security/arcjet';
 import { confirmPrintfulOrder } from '../../pod/printfulApi';
 import { printfulApiKey } from '../../config/secrets';
 import { shouldAdvanceDisputeSummary, type DisputeLifecycleEventType } from '../disputeLifecycle';
+import { refundMarketplaceCart } from '../../marketplace/cartFulfillment';
 import { handleCheckoutCompleted, handleInvoicePaid, handleInvoicePaymentFailed, handleMarketplaceCheckoutExpired, handleSubscriptionCreated, handleSubscriptionDeleted, handleSubscriptionUpdated, maskId, resolveChargeCheckoutSession, verifyStripeWebhook } from './part1';
 
 /**
@@ -250,6 +251,9 @@ async function handleChargeRefunded(event: Stripe.Event): Promise<void> {
       return;
     case 'marketplace_purchase':
       await handleMarketplaceRefund(session, charge);
+      return;
+    case 'marketplace_cart':
+      await refundMarketplaceCart(session, charge);
       return;
     case 'licensing_purchase':
       await handleLicensingRefund(session, charge);

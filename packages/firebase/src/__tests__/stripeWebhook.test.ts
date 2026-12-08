@@ -163,6 +163,15 @@ vi.mock('../stripe/config', async () => {
     };
 });
 
+// The cart's own behaviour is tested in marketplace/cartFulfillment.test.ts;
+// here only the routing from each Stripe event to it is checked.
+const cartMocks = vi.hoisted(() => ({
+    completeMarketplaceCart: vi.fn().mockResolvedValue(undefined),
+    releaseMarketplaceCart: vi.fn().mockResolvedValue(undefined),
+    refundMarketplaceCart: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../marketplace/cartFulfillment', () => cartMocks);
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper: make a fake req/res
 // ─────────────────────────────────────────────────────────────────────────────
@@ -756,6 +765,54 @@ describe('Stripe Webhook Handler (WO-8)', () => {
         expect(mocks.mockUpdate).toHaveBeenCalledWith(
             expect.anything(),
             expect.objectContaining({ status: 'released', releasedReason: 'checkout_expired' })
+        );
+    });
+
+    // ── Marketplace cart (ISSUE-1769) ─────────────────────────────────────────
+    it('routes a paid cart checkout to the cart fulfilment, and a single-item checkout away from it', async () => {
+        const session = { id: 'cs_cart_paid', payment_status: 'paid', metadata: { type: 'marketplace_cart', cartId: 'cart-1' } };
+        const event = { id: 'evt_cart_paid', type: 'checkout.session.completed', data: { object: session } } as unknown as Stripe.Event;
+        mocks.mockConstructEvent.mockReturnValueOnce(event);
+
+        const { req, res, jsonFn } = makeReqRes(event);
+        await stripeWebhook(req, res);
+
+        expect(jsonFn).toHaveBeenCalledWith({ received: true });
+        expect(cartMocks.completeMarketplaceCart).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_cart_paid' }));
+        expect(cartMocks.releaseMarketplaceCart).not.toHaveBeenCalled();
+    });
+
+    it('releases a cart when its checkout expires, bound to that session', async () => {
+        const session = { id: 'cs_cart_expired', metadata: { type: 'marketplace_cart', cartId: 'cart-2' } };
+        const event = { id: 'evt_cart_expired', type: 'checkout.session.expired', data: { object: session } } as unknown as Stripe.Event;
+        mocks.mockConstructEvent.mockReturnValueOnce(event);
+
+        const { req, res, jsonFn } = makeReqRes(event);
+        await stripeWebhook(req, res);
+
+        expect(jsonFn).toHaveBeenCalledWith({ received: true });
+        expect(cartMocks.releaseMarketplaceCart).toHaveBeenCalledWith('cart-2', 'checkout_expired', 'cs_cart_expired');
+        expect(cartMocks.completeMarketplaceCart).not.toHaveBeenCalled();
+    });
+
+    it('routes a refunded cart charge to the cart refund', async () => {
+        mocks.mockSessionsList.mockResolvedValueOnce({
+            data: [{ id: 'cs_cart_refund', metadata: { type: 'marketplace_cart', cartId: 'cart-3' } }],
+        });
+        const event = {
+            id: 'evt_cart_refund',
+            type: 'charge.refunded',
+            data: { object: { id: 'ch_cart', payment_intent: 'pi_cart', amount: 6400, amount_refunded: 6400 } },
+        } as unknown as Stripe.Event;
+        mocks.mockConstructEvent.mockReturnValueOnce(event);
+
+        const { req, res, jsonFn } = makeReqRes(event);
+        await stripeWebhook(req, res);
+
+        expect(jsonFn).toHaveBeenCalledWith({ received: true });
+        expect(cartMocks.refundMarketplaceCart).toHaveBeenCalledWith(
+            expect.objectContaining({ id: 'cs_cart_refund' }),
+            expect.objectContaining({ id: 'ch_cart' }),
         );
     });
 
