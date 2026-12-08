@@ -166,16 +166,26 @@ jobs:
           build-shared: 'false'
           # Also brings the dev server's dependency bundle, so no shard re-bundles it.
           native-binaries: 'false'
-      # main's pipeline (deploy.yml, e2e-staging) saves this cache.
+      # main's pipeline (deploy.yml, e2e-staging) saves this cache. Its key hashes only the root
+      # lockfile, which pins Playwright: a `**` pattern walks the restored node_modules (8-12 s),
+      # even with node_modules excluded.
       - name: Restore Playwright browsers
         id: playwright-cache
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ hashFiles('**/package-lock.json') }}
+          key: playwright-chromium-${{ hashFiles('package-lock.json') }}
       - name: Install Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+      # A run on a branch (manual dispatch) that missed keeps the browsers for its next run;
+      # pull requests leave saving to main.
+      - name: Save Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && matrix.shard == 1
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
       - name: Run local Playwright structural tests
         run: |
           mapfile -t files < <(node scripts/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }} 2)
@@ -215,24 +225,16 @@ jobs:
     steps:
     - uses: actions/checkout@v5
 
-    # The system packages are needed only by the electron-builder step below, so
-    # they install in the background while dependencies restore and the app builds.
-    - name: Start installing system dependencies (Linux)
-      if: runner.os == 'Linux'
-      run: |
-        (
-          sudo apt-get update &&
-          sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libgbm1 libpangocairo-1.0-0 libxss1 libgtk-3-0 libsecret-1-dev &&
-          { sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2; }
-          echo $? > "$RUNNER_TEMP/apt.status"
-        ) > "$RUNNER_TEMP/apt.log" 2>&1 &
-
     - name: Use Node.js
       uses: actions/setup-node@v5
       with:
         node-version: '24.x'
 
+    # Linux builds the shared packages in the build step, beside the renderer
+    # build, which reads their source and not their dist.
     - uses: ./.github/actions/node-deps
+      with:
+        build-shared: ${{ runner.os != 'Linux' }}
 
     # Item 376: Windows code signing — inject WINDOWS_CERTIFICATE secret for NSIS installer
     - name: Decode Windows certificate
@@ -248,10 +250,12 @@ jobs:
         Remove-Item win_cert.pfx -Force
 
     # The Linux leg checks that the desktop app packages (unsigned, never
-    # uploaded) while the renderer builds, about 40 s off the slowest job: main
-    # and preload first, then the renderer build and electron-builder side by
-    # side. The package leaves out dist/renderer, which that build is writing
-    # (electron-builder.verify.cjs). macOS and Windows legs build only.
+    # uploaded) while the renderer builds, about 50 s off the slowest job: the
+    # renderer build (which reads packages/shared and video-compiler from source)
+    # runs beside the shared packages' build, main and preload (main bundles
+    # @indii/shared from its dist) and electron-builder. The package leaves out
+    # dist/renderer, which that build is writing (electron-builder.verify.cjs).
+    # macOS and Windows legs build only.
     - name: Build Electron App
       run: |
         if [[ "$RUNNER_OS" != "Linux" ]]; then
@@ -259,14 +263,17 @@ jobs:
           exit 0
         fi
         npm run preflight:prod
-        INDII_BUILD_TARGETS=main,preload npx electron-vite build
-        until [[ -f "$RUNNER_TEMP/apt.status" ]]; do sleep 1; done
-        cat "$RUNNER_TEMP/apt.log"
-        if [[ "$(cat "$RUNNER_TEMP/apt.status")" != "0" ]]; then exit 1; fi
-        npx electron-builder --dir --linux --publish never --config electron-builder.verify.cjs > "$RUNNER_TEMP/package.log" 2>&1 &
+        # Packaging runs no Electron binary (the bundled MCP check runs the servers
+        # with Node), so this job installs none of Electron's system libraries;
+        # release.yml installs them for the real Linux build.
+        (
+          npx tsc -b packages/shared packages/video-compiler &&
+          INDII_BUILD_TARGETS=main,preload npx electron-vite build &&
+          npx electron-builder --dir --linux --publish never --config electron-builder.verify.cjs
+        ) > "$RUNNER_TEMP/package.log" 2>&1 &
         package_pid=$!
         INDII_BUILD_TARGETS=renderer npx electron-vite build
-        echo "::group::Package the desktop app (electron-builder --dir)"
+        echo "::group::Build shared packages, main and preload; package the desktop app (electron-builder --dir)"
         package_status=0
         wait "$package_pid" || package_status=$?
         cat "$RUNNER_TEMP/package.log"

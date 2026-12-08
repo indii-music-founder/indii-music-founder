@@ -1,59 +1,40 @@
 import { test, expect } from './fixtures/auth';
+import { openMarketingTab, trackPageErrors } from './fixtures/navigation';
 
 /**
  * Campaign Module E2E Tests
- * Covers: module load, campaign dashboard render, no crash on mount
+ * Covers: reaching the campaign dashboard, its empty state and the ways to start a campaign.
+ *
+ * "Campaign Manager" showed the same dashboard as Marketing and lost its own
+ * entry (ISSUE-1436). An artist reaches it as the Marketing Department's opening
+ * tab; /campaign still works as a direct link. A missing dashboard fails the test.
  *
  * Run: npx playwright test e2e/campaign.spec.ts
  */
 
 test.describe('Campaign Module', () => {
-    test.beforeEach(async ({ authedPage: page }) => {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
+    test('opens as the Marketing Department campaign workspace', async ({ authedPage: page }) => {
+        const pane = await openMarketingTab(page, 'departments');
+
+        await expect(pane.getByRole('heading', { name: 'Campaign Dashboard', exact: true })).toBeVisible();
     });
 
-    test('navigates to campaign module without crash', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-campaign"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+    test('a direct /campaign link renders the dashboard without uncaught errors', async ({ authedPage: page }) => {
+        const errors = trackPageErrors(page);
 
-        await nav.click();
-        await page.waitForTimeout(2_000);
-        await expect(page.locator('#root')).toBeVisible();
+        await page.goto('/campaign');
+
+        await expect(page.getByRole('heading', { name: 'Campaign Dashboard', exact: true })).toBeVisible();
+        expect(errors.fatal()).toEqual([]);
     });
 
-    test('campaign module loads without fatal JS errors', async ({ authedPage: page }) => {
-        const errors: string[] = [];
-        page.on('pageerror', (err) => errors.push(err.message));
+    test('shows the empty campaign list and the ways to start one', async ({ authedPage: page }) => {
+        const pane = await openMarketingTab(page, 'departments');
 
-        const nav = page.locator('[data-testid="nav-item-campaign"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
-
-        await nav.click();
-        await page.waitForTimeout(2_500);
-
-        const fatal = errors.filter(
-            (e) => !e.includes('permission-denied') && !e.includes('offline')
-        );
-        expect(fatal).toHaveLength(0);
-    });
-
-    test('campaign module renders dashboard content', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-campaign"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
-
-        await nav.click();
-        await page.waitForTimeout(2_500);
-
-        const body = await page.locator('body').innerText();
-        const hasCampaign = body.toLowerCase().includes('campaign')
-            || body.toLowerCase().includes('marketing')
-            || body.toLowerCase().includes('dashboard');
-
-        expect(hasCampaign).toBe(true);
+        await expect(pane.getByRole('heading', { name: 'No active campaigns', exact: true })).toBeVisible();
+        await expect(pane.getByText('Create your first campaign to start reaching fans and tracking performance.')).toBeVisible();
+        await expect(pane.getByRole('button', { name: 'Create Campaign', exact: true })).toBeVisible();
+        await expect(pane.getByRole('button', { name: /^Build a campaign\s+Create a complete campaign from a brief$/ })).toBeVisible();
     });
 });

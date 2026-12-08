@@ -6,12 +6,7 @@ import { test, expect } from './fixtures/auth';
  */
 
 test.describe('Observability Module', () => {
-    test.beforeEach(async ({ authedPage: page }) => {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
-    });
-
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
     test('navigates to observability module via footer button', async ({ authedPage: page }) => {
         // Find observability button
         const obsBtn = page.locator('button').filter({ hasText: /Observability/i }).first(); // bypass-strict: action button may appear in multiple responsive viewports or action bars

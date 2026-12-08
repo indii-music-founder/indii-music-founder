@@ -8,6 +8,8 @@ import { test, expect } from './fixtures/auth';
  */
 
 test.describe('Right Panel & Swarm Tabs', () => {
+    // Each test gets its own signed-in page (authedPage), so the shard's two workers split them.
+    test.describe.configure({ mode: 'parallel' });
     test.use({ viewport: { width: 1280, height: 800 } });
 
     test.beforeEach(async ({ authedPage: page }) => {

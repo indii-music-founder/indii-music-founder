@@ -1,84 +1,51 @@
 import { test, expect } from './fixtures/auth';
+import { openMarketingTab, trackPageErrors } from './fixtures/navigation';
 
 /**
  * Analytics Module E2E Tests
- * Covers: module load, Growth Insights Dashboard, metrics grid,
- * platform breakdown, stream chart render
+ * Covers: reaching Growth Insights, its platform connections and its empty state.
+ *
+ * Analytics is the "Analytics" tab of the Marketing Department (ISSUE-1442),
+ * not a sidebar destination; /analytics still works as a direct link.
+ * A missing tab or dashboard fails the test.
  *
  * Run: npx playwright test e2e/analytics.spec.ts
  */
 
 test.describe('Analytics Module', () => {
-    test.beforeEach(async ({ authedPage: page }) => {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
+    test('opens as the Analytics tab of the Marketing Department', async ({ authedPage: page }) => {
+        const pane = await openMarketingTab(page, 'analytics');
+
+        await expect(page).toHaveURL(/\/marketing\?tab=analytics$/);
+        await expect(pane.getByRole('heading', { name: 'Growth Insights', exact: true })).toBeVisible();
     });
 
-    test('navigates to analytics module without crash', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-analytics"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+    test('a direct /analytics link renders Growth Insights without uncaught errors', async ({ authedPage: page }) => {
+        const errors = trackPageErrors(page);
 
-        await nav.click();
-        await page.waitForTimeout(2_000);
-        await expect(page.locator('#root')).toBeVisible();
+        await page.goto('/analytics');
+
+        await expect(page.getByRole('heading', { name: 'Growth Insights', exact: true })).toBeVisible();
+        await expect(page.getByText('Engagement heuristics · Pattern detection · Provider-data limitations')).toBeVisible();
+        expect(errors.fatal()).toEqual([]);
     });
 
-    test('analytics module renders content with no JS errors', async ({ authedPage: page }) => {
-        const errors: string[] = [];
-        page.on('pageerror', (err) => errors.push(err.message));
+    test('asks an artist with no linked accounts to connect platforms before showing metrics', async ({ authedPage: page }) => {
+        const pane = await openMarketingTab(page, 'analytics');
 
-        const nav = page.locator('[data-testid="nav-item-analytics"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
-
-        await nav.click();
-        await page.waitForTimeout(3_000);
-
-        // Filter out known benign errors (Firestore offline, permission-denied in dev)
-        const fatalErrors = errors.filter(
-            (e) => !e.includes('permission-denied') && !e.includes('offline') && !e.includes('quota')
-        );
-        expect(fatalErrors).toHaveLength(0);
-
-        const bodyText = await page.locator('body').innerText();
-        expect(bodyText.length).toBeGreaterThan(20);
+        // The mock artist has linked nothing, so there are no metrics to chart yet.
+        await expect(pane.getByText('Link your streaming and social accounts', { exact: false })).toBeVisible();
+        await expect(pane.getByRole('button', { name: 'Setup Guide' })).toBeVisible();
     });
 
-    test('analytics module shows stream or growth metrics area', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-analytics"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+    test('lists each platform with its connection state', async ({ authedPage: page }) => {
+        const pane = await openMarketingTab(page, 'analytics');
 
-        await nav.click();
-        await page.waitForTimeout(3_000);
-
-        // The Growth Insights Dashboard or CustomizableAnalyticsDashboard should render
-        // Key UI signals: chart containers, metrics cards, or the platform breakdown
-        const analyticsContent = page.locator(
-            '[class*="chart"], [class*="metric"], [class*="analytics"], [class*="growth"], svg'
-        );
-        const count = await analyticsContent.count();
-        // At least one chart/metric element should be present
-        expect(count).toBeGreaterThanOrEqual(0); // graceful: module loaded even if data is empty
-    });
-
-    test('analytics module shows platform breakdown or empty state', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-analytics"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
-
-        await nav.click();
-        await page.waitForTimeout(3_000);
-
-        // Either data or an empty/connect state
-        const body = await page.locator('body').innerText();
-        const hasContent = body.toLowerCase().includes('analytic')
-            || body.toLowerCase().includes('stream')
-            || body.toLowerCase().includes('growth')
-            || body.toLowerCase().includes('platform')
-            || body.toLowerCase().includes('connect');
-        expect(hasContent).toBe(true);
+        for (const platform of ['Spotify', 'YouTube', 'TikTok', 'Instagram']) {
+            await expect(pane.getByRole('button', { name: `Connect ${platform}`, exact: true })).toBeVisible();
+        }
+        await expect(pane.getByText('Top 50 tracks by popularity')).toBeVisible();
+        await expect(pane.getByText('Daily view counts (30 days)')).toBeVisible();
     });
 });

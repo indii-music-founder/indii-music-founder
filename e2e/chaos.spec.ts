@@ -1,5 +1,8 @@
 import { test, expect } from './fixtures/auth';
 
+// Each test gets its own signed-in page (authedPage), so the shard's two workers split them.
+test.describe.configure({ mode: 'parallel' });
+
 /**
  * Chaos E2E Tests — Resilience and Error Recovery
  *
@@ -59,12 +62,7 @@ test.describe('Chaos — Offline and Network Failures', () => {
 test.describe('Chaos — Rapid Navigation', () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
-    test.beforeEach(async ({ authedPage: page }) => {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
-    });
-
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
     test('navigating rapidly between 5 modules does not cause white-screen', async ({ authedPage: page }) => {
         const moduleIds = ['dashboard', 'finance', 'distribution', 'creative', 'publishing'];
 
@@ -104,23 +102,15 @@ test.describe('Chaos — Rapid Navigation', () => {
 test.describe('Chaos — Error Boundaries', () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
-    test.beforeEach(async ({ authedPage: page }) => {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
-    });
-
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
     test('submitting empty prompt is rejected without crash', async ({ authedPage: page }) => {
         // Find an actual input, textarea, or contenteditable element inside or as the prompt-input
         const input = page
             .locator('textarea:visible, input[type="text"]:visible, [contenteditable="true"]:visible')
             .first(); // bypass-strict: target first visible element in DOM matching selector
 
-        const isVisible = await input.isVisible().catch(() => false);
-        if (!isVisible) {
-            test.skip();
-            return;
-        }
+        // The prompt box mounts a moment after the shell; without it this test checks nothing.
+        await expect(input).toBeVisible({ timeout: 15_000 });
 
         // Ensure field is empty and press Enter
         await input.fill('');
@@ -135,11 +125,8 @@ test.describe('Chaos — Error Boundaries', () => {
             .locator('textarea:visible, input[type="text"]:visible, [contenteditable="true"]:visible')
             .first(); // bypass-strict: target first visible element in DOM matching selector
 
-        const isVisible = await input.isVisible().catch(() => false);
-        if (!isVisible) {
-            test.skip();
-            return;
-        }
+        // The prompt box mounts a moment after the shell; without it this test checks nothing.
+        await expect(input).toBeVisible({ timeout: 15_000 });
 
         // Try various potentially problematic inputs
         const payloads = [

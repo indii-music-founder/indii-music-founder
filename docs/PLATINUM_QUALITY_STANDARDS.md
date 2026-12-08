@@ -70,6 +70,7 @@ Test deployed realtime endpoint defaults against the client resolver and intende
 **Why:** Placeholder assertions create ghost test coverage that passes in CI while features are broken or unrendered. Violates the Real-User Authenticity Standard.
 **Detect:** `node scripts/check-test-quality.js`
 **Enforce:** Assert actual DOM elements, data mutations, or error handling paths. If an end-to-end user path cannot run in CI/emulator, mark it explicitly with `test.skip('Requires live environment')` rather than checking `expect(true).toBe(true)`.
+**Variant (silent skip, ISSUE-1843):** a test that calls `test.skip()` when the page lacks the element it came to check (`if (!(await nav.isVisible())) { test.skip(); return; }`) passes CI forever once that element is removed. Assert the element; skip only on a stated environment fact, with its reason.
 
 ### 11. Call-Order FIFO Mocking ("Order-Dependent Mock Queues")
 **Rule:** Zero multi-endpoint mocks keyed purely by global invocation order (`mockResolvedValueOnce().mockResolvedValueOnce()` chains on `httpsCallable`, `fetch`, or IPC).

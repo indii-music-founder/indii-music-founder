@@ -1,96 +1,94 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
+import { openFromCommandMenu, trackPageErrors } from './fixtures/navigation';
 
 /**
  * History Module E2E Tests
- * Covers: module load, unified activity feed render, filter controls,
- * search interaction, and no crash on mount
+ * Covers: reaching the module, the unified activity feed, its filters and its search box.
+ *
+ * History has no sidebar entry. An artist opens it from the ⌘K menu
+ * ("History & Vault") or a direct /history link, so the tests do the same.
+ * A missing module fails the test.
+ *
+ * The shell gives every module a screen-reader-only <h1> with its name
+ * ("History"), so the dashboard's own "HISTORY" heading is matched exactly.
  *
  * Run: npx playwright test e2e/history.spec.ts
  */
 
+const SESSION_TITLE = 'Tour budget notes';
+
+/** Gives the feed one conversation to list; a fresh mock account has no activity. */
+async function startConversation(page: Page, title: string): Promise<void> {
+    await page.waitForFunction(() => window.useStore !== undefined);
+    await page.evaluate((sessionTitle) => {
+        window.useStore.getState().createSession(sessionTitle);
+    }, title);
+}
+
 test.describe('History Module', () => {
-    test.beforeEach(async ({ authedPage: page }) => {
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
+    test('opens from the command menu', async ({ authedPage: page }) => {
+        await openFromCommandMenu(page, 'History & Vault');
+
+        await expect(page).toHaveURL(/\/history$/);
+        await expect(page.getByRole('heading', { name: 'HISTORY', exact: true })).toBeVisible();
     });
 
-    test('navigates to history module without crash', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-history"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+    test('a direct /history link renders the feed without uncaught errors', async ({ authedPage: page }) => {
+        const errors = trackPageErrors(page);
 
-        await nav.click();
-        await page.waitForTimeout(2_000);
-        await expect(page.locator('#root')).toBeVisible();
+        await page.goto('/history');
+
+        await expect(page.getByRole('heading', { name: 'HISTORY', exact: true })).toBeVisible();
+        await expect(page.getByPlaceholder('Search history, agent sessions, or files...')).toBeVisible();
+        expect(errors.fatal()).toEqual([]);
     });
 
-    test('history module loads without JS errors', async ({ authedPage: page }) => {
-        const errors: string[] = [];
-        page.on('pageerror', (err) => errors.push(err.message));
+    test('shows the unified activity feed and its filters', async ({ authedPage: page }) => {
+        await openFromCommandMenu(page, 'History & Vault');
 
-        const nav = page.locator('[data-testid="nav-item-history"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
-
-        await nav.click();
-        await page.waitForTimeout(2_500);
-
-        const fatal = errors.filter(
-            (e) => !e.includes('permission-denied') && !e.includes('offline')
-        );
-        expect(fatal).toHaveLength(0);
+        await expect(page.getByText('Unified Activity Feed', { exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'All Activity' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Agent Sessions' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Asset Creation' })).toBeVisible();
+        // A fresh account has nothing to list yet.
+        await expect(page.getByText('No activity found')).toBeVisible();
     });
 
-    test('history module shows unified activity feed label', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-history"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+    test('the filters choose which activity is listed', async ({ authedPage: page }) => {
+        await startConversation(page, SESSION_TITLE);
+        await openFromCommandMenu(page, 'History & Vault');
 
-        await nav.click();
-        await page.waitForTimeout(2_500);
+        const entry = page.getByRole('heading', { name: SESSION_TITLE, level: 3 });
+        await expect(entry).toBeVisible();
 
-        // HistoryDashboard renders "Unified Activity Feed" label
-        const body = await page.locator('body').innerText();
-        const hasHistory = body.toLowerCase().includes('activity')
-            || body.toLowerCase().includes('history')
-            || body.toLowerCase().includes('feed');
-        expect(hasHistory).toBe(true);
+        // A conversation is not an asset, so the asset filter hides it.
+        await page.getByRole('button', { name: 'Asset Creation' }).click();
+        await expect(entry).toBeHidden();
+        await expect(page.getByText('No activity found')).toBeVisible();
+
+        await page.getByRole('button', { name: 'Agent Sessions' }).click();
+        await expect(entry).toBeVisible();
+
+        await page.getByRole('button', { name: 'All Activity' }).click();
+        await expect(entry).toBeVisible();
     });
 
-    test('history module filter tabs are clickable', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-history"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+    test('the search box filters the feed by title', async ({ authedPage: page }) => {
+        await startConversation(page, SESSION_TITLE);
+        await openFromCommandMenu(page, 'History & Vault');
 
-        await nav.click();
-        await page.waitForTimeout(2_500);
+        const search = page.getByPlaceholder('Search history, agent sessions, or files...');
+        const entry = page.getByRole('heading', { name: SESSION_TITLE, level: 3 });
+        await expect(entry).toBeVisible();
 
-        // "All Activity" filter (rendered as label="All Activity")
-        const allTab = page.locator('button:has-text("All Activity"), [aria-label*="All Activity"]');
-        const tabCount = await allTab.count();
-        if (tabCount > 0) {
-            await allTab.first().click(); // bypass-strict: navigation element rendered across desktop and mobile layouts
-            await page.waitForTimeout(500);
-            await expect(page.locator('#root')).toBeVisible();
-        }
-    });
+        await search.fill('no such activity');
+        await expect(search).toHaveValue('no such activity');
+        await expect(entry).toBeHidden();
+        await expect(page.getByText('No activity found')).toBeVisible();
 
-    test('history module search input accepts text', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-history"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
-
-        await nav.click();
-        await page.waitForTimeout(2_500);
-
-        const searchInput = page.locator('input[type="search"], input[placeholder*="search" i], input[placeholder*="Search" i]');
-        const inputVisible = await searchInput.isVisible().catch(() => false);
-        if (!inputVisible) { return; } // No search bar visible — skip gracefully
-
-        await searchInput.fill('test');
-        await page.waitForTimeout(500);
-        const value = await searchInput.inputValue();
-        expect(value).toBe('test');
+        await search.fill('tour budget');
+        await expect(entry).toBeVisible();
     });
 });

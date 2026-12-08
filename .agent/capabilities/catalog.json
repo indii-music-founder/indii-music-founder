@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "sourceDigest": "5c533b34abe8ce5a1a2aac94b97e37d09bfad31bff8e9d373915fefc8e5bc798",
   "sourceDigest": "d612901c59652bbb216106aeecdb09a954c86b72070302d092cb767371520d95",
   "contract": ".agent/capabilities/CONTRACT.md",
   "registry": ".agent/capabilities/registry.json",
@@ -1034,9 +1035,9 @@
       "path": "package.json",
       "mutable": true,
       "available": true,
-      "description": "node --test scripts/stable-chunks.test.mjs scripts/import-map-chunks.test.mjs scripts/importmap-csp.test.mjs",
-      "descriptionHash": "edc1194e10f2652d7ab675470ee7dbd26b7b9389484f9bebf2ae2132aec93606",
-      "contentHash": "1efd1f6a45d75977bc94228d26cf0c0646458f0deed78368b71f7e1367afc9e3",
+      "description": "node --test scripts/stable-chunks.test.mjs scripts/import-map-chunks.test.mjs scripts/importmap-csp.test.mjs scripts/hashed-bootstrap.test.mjs",
+      "descriptionHash": "c133b15d99b2dd54448a3fb6828f0fcf5d7868e9ab86f769c6876aed15d28be2",
+      "contentHash": "df43b42f9b049ff83580229a7116774a3d024bad46c626807c90fd312f0cafed",
       "state": "quarantined",
       "authority": "local-execution",
       "prerequisites": [

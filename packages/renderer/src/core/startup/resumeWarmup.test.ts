@@ -10,6 +10,18 @@ vi.mock('@/services/security/ExecApprovalService', () => {
     loads.loaded.push('exec-approvals');
     return { execApprovalService: {} };
 });
+vi.mock('@/modules/debug/BugReportDialog', () => {
+    loads.loaded.push('bug-report-dialog');
+    return { BugReportDialog: () => null };
+});
+vi.mock('@/components/shared/AudioVisualizer', () => {
+    loads.loaded.push('audio-visualizer');
+    return { AudioVisualizer: () => null };
+});
+vi.mock('@/modules/distribution/components/TransmissionMonitor', () => {
+    loads.loaded.push('transmission-monitor');
+    return { TransmissionMonitor: () => null };
+});
 vi.mock('@/core/AppShell', () => {
     loads.loaded.push('app-shell');
     return { default: Object.assign(() => null, { preloadModuleScreen: loads.preloadModuleScreen }) };
@@ -37,13 +49,21 @@ describe('warmSignedInSurface', () => {
         expect(loads.preloadModuleScreen).not.toHaveBeenCalled();
     });
 
-    it('starts the boundary check, the shell and the landing screen together for a remembered account', async () => {
+    it('starts the boundary check, the shell, its lazy parts and the landing screen together for a remembered account', async () => {
         localStorage.setItem(LAST_ACCOUNT_KEY, 'artist-1');
 
         expect(warmSignedInSurface('files')).toBe(true);
         await settle();
+        await vi.waitFor(() => expect(loads.loaded).toHaveLength(6));
 
-        expect(new Set(loads.loaded)).toEqual(new Set(['account-boundary', 'exec-approvals', 'app-shell']));
+        expect(new Set(loads.loaded)).toEqual(new Set([
+            'account-boundary',
+            'exec-approvals',
+            'app-shell',
+            'bug-report-dialog',
+            'audio-visualizer',
+            'transmission-monitor',
+        ]));
         expect(loads.preloadModuleScreen).toHaveBeenCalledWith('files');
     });
 
