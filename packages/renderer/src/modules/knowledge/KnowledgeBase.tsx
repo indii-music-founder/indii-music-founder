@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, Suspense, lazy } from 'react';
-import { Upload, Search, Loader2, Book, Sparkles, X, StickyNote, Brain } from 'lucide-react';
+import { Upload, Search, Loader2, Book, Sparkles, X, StickyNote, Brain, AlertCircle } from 'lucide-react';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/core/context/ToastContext';
@@ -11,6 +11,25 @@ import { LoadingFallback } from '@/core/components/LoadingFallbacks';
 import { featureFlags, FEATURE_FLAG_NAMES } from '@/config/featureFlags';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+
+/** A list that failed to load is not an empty list: say so and offer a retry (ISSUE-1800). */
+function LoadFailedNotice({ message, onRetry }: { message: string; onRetry: () => void }) {
+    return (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+            <span className="flex items-center gap-2 min-w-0">
+                <AlertCircle size={16} className="shrink-0 text-red-300" aria-hidden="true" />
+                {message}
+            </span>
+            <button
+                type="button"
+                onClick={onRetry}
+                className="shrink-0 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10"
+            >
+                Try again
+            </button>
+        </div>
+    );
+}
 
 // ISSUE-1442 Stage 2: the "what the system remembers" surfaces fold into one
 // destination. Memory and Notes keep their module ids (deep links and the
@@ -36,6 +55,8 @@ export default function KnowledgeBase() {
     const [documents, setDocuments] = useState<KnowledgeDoc[]>([]);
     const [isUploading, setIsUploading] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+    // 'all': nothing could be read; 'some': part of the list is missing (ISSUE-1800).
+    const [loadFailure, setLoadFailure] = useState<'all' | 'some' | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [isDragging, setIsDragging] = useState(false);
 
@@ -49,14 +70,15 @@ export default function KnowledgeBase() {
     const loadDocuments = useCallback(async () => {
         setIsLoading(true);
         try {
-            const docs = await knowledgeBaseService.getDocuments();
+            const { documents: docs, failedSources } = await knowledgeBaseService.loadDocuments();
             setDocuments(docs);
+            setLoadFailure(failedSources.length === 0 ? null : failedSources.length === 3 ? 'all' : 'some');
         } catch (_error: unknown) {
-            toast.error("Failed to load Knowledge Base.");
+            setLoadFailure('all');
         } finally {
             setIsLoading(false);
         }
-    }, [toast]);
+    }, []);
 
     useEffect(() => {
         loadDocuments();
@@ -290,7 +312,9 @@ export default function KnowledgeBase() {
                             <Loader2 className="animate-spin text-[#FFE135]" size={24} />
                             <p className="animate-pulse">Loading documents…</p>
                         </div>
-                    ) : filteredDocs.length === 0 ? (
+                    ) : loadFailure === 'all' ? (
+                        <LoadFailedNotice message="Couldn't load your documents." onRetry={loadDocuments} />
+                    ) : filteredDocs.length === 0 && !loadFailure ? (
                         <EmptyState
                             icon="document"
                             title="No documents found"
@@ -298,6 +322,12 @@ export default function KnowledgeBase() {
                             className="h-64"
                         />
                     ) : (
+                        <>
+                        {loadFailure === 'some' && (
+                            <div className="mb-3">
+                                <LoadFailedNotice message="Some of your documents couldn't load." onRetry={loadDocuments} />
+                            </div>
+                        )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 pb-10">
                             {filteredDocs.map(doc => (
                                 <DocumentCard
@@ -310,6 +340,7 @@ export default function KnowledgeBase() {
                                 />
                             ))}
                         </div>
+                        </>
                     )}
                 </div>
                 )}

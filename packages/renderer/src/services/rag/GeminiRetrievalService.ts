@@ -9,6 +9,25 @@ import { INTELLIGENCE_MODELS } from '@/core/config/intelligence-models.ts';
 import { delay, fetchWithRetry } from '@/utils/async';
 import { logger } from '@/utils/logger';
 
+/** Code ragProxy sends while it is switched off for the Vertex RAG migration. */
+export const RAG_PROXY_DISABLED_CODE = 'VERTEX_RAG_MIGRATION_REQUIRED';
+
+/** A non-2xx answer from ragProxy. */
+export class RagHttpError extends Error {
+    constructor(endpoint: string, readonly status: number, detail: string) {
+        super(`Gemini API Error (${endpoint}): ${status} ${detail}`);
+        this.name = 'RagHttpError';
+    }
+}
+
+/** ragProxy is switched off; the call cannot succeed until the migration ships. */
+export class RagProxyDisabledError extends RagHttpError {
+    constructor(endpoint: string) {
+        super(endpoint, 503, RAG_PROXY_DISABLED_CODE);
+        this.name = 'RagProxyDisabledError';
+    }
+}
+
 export interface GeminiFile {
     name: string; // "files/..."
     displayName: string;
@@ -99,24 +118,29 @@ export class GeminiRetrievalService {
                 });
 
                 if (!response.ok) {
+                    const errorText = await response.text();
+                    // ragProxy is switched off until the Vertex RAG migration ships and answers
+                    // every call with this code; retrying only delays the caller (ISSUE-1800).
+                    if (response.status === 503 && errorText.includes(RAG_PROXY_DISABLED_CODE)) {
+                        throw new RagProxyDisabledError(endpoint);
+                    }
+                    const httpError = new RagHttpError(endpoint, response.status, `${response.statusText} - ${errorText}`);
                     if (response.status === 429 || response.status >= 500) {
                         attempt++;
-                        if (attempt >= maxRetries) {
-                            const errorText = await response.text();
-                            throw new Error(`Gemini API Error (${endpoint}): ${response.status} ${response.statusText} - ${errorText}`);
-                        }
+                        if (attempt >= maxRetries) throw httpError;
                         const waitTime = Math.min(1000 * Math.pow(2, attempt), 5000);
                         logger.warn(`Gemini API 429/5xx (${endpoint}). Retrying in ${waitTime}ms...`);
                         await delay(waitTime);
                         continue;
                     }
-                    const errorText = await response.text();
-                    throw new Error(`Gemini API Error (${endpoint}): ${response.status} ${response.statusText} - ${errorText}`);
+                    throw httpError;
                 }
 
                 if (response.status === 204) return {}; // No content
                 return response.json();
             } catch (error: unknown) {
+                // HTTP errors were already retried above; only network failures retry here.
+                if (error instanceof RagHttpError) throw error;
                 const errorMessage = error instanceof Error ? error.message : String(error);
                 attempt++;
                 if (attempt >= maxRetries) throw error;
@@ -522,7 +546,13 @@ export class GeminiRetrievalService {
      * Lists files uploaded to the Gemini Files API.
      */
     async listFiles(): Promise<{ files: GeminiFile[] }> {
-        return this.fetch('files');
+        try {
+            return await this.fetch('files');
+        } catch (error: unknown) {
+            // With the proxy switched off there are no legacy files to list.
+            if (error instanceof RagProxyDisabledError) return { files: [] };
+            throw error;
+        }
     }
 
     // --- Legacy Corpus Compatibility Methods Removed ---
