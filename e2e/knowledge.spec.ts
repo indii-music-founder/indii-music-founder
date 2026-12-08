@@ -1,34 +1,37 @@
 import { test, expect } from './fixtures/auth';
 
 /**
- * Knowledge Base Module E2E Tests
- * Covers: module load, search, article rendering
+ * Knowledge Base Module E2E Tests (structural: mock sign-in and mock backend).
+ * Covers: the sidebar link, the Documents tab, document search and upload, the empty state.
+ * A missing sidebar link or module fails these tests; nothing here skips.
  */
 
 test.describe('Knowledge Base Module', () => {
     // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
-    test('navigates to knowledge base without crash', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-knowledge"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
-
+    test('opens from the sidebar on the Documents tab', async ({ authedPage: page }) => {
+        const nav = page.getByTestId('nav-item-knowledge');
         await nav.click();
-        await page.waitForTimeout(1_500);
-        await expect(page.locator('#root')).toBeVisible();
+
+        await expect(page).toHaveURL(/\/knowledge$/);
+        await expect(nav).toHaveAttribute('aria-current', 'page');
+        const module = page.locator('[data-module-scroller]');
+        await expect(module.getByRole('heading', { level: 1, name: 'Knowledge Base', exact: true })).toBeVisible();
+        await expect(page.getByTestId('knowledge-tab-knowledge')).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByTestId('knowledge-tab-notes')).toHaveAttribute('aria-selected', 'false');
     });
 
-    test('knowledge base has searchable content', async ({ authedPage: page }) => {
-        const nav = page.locator('[data-testid="nav-item-knowledge"]');
-        const visible = await nav.isVisible().catch(() => false);
-        if (!visible) { test.skip(); return; }
+    test('offers document search and upload, and says so when there are no documents', async ({ authedPage: page }) => {
+        await page.getByTestId('nav-item-knowledge').click();
 
-        await nav.click();
-        await page.waitForTimeout(2_000);
+        const module = page.locator('[data-module-scroller]');
+        await expect(module.getByRole('heading', { name: 'No documents found', exact: true })).toBeVisible();
+        await expect(module.getByLabel('Upload knowledge documents')).toBeAttached();
+        await expect(module.getByRole('button', { name: 'Ask your documents', exact: true })).toBeVisible();
 
-        // Should have input field (search) or content cards
-        const inputs = page.locator('input, textarea, [role="searchbox"]');
-        const cards = page.locator('[class*="card"], [class*="Card"]');
-        const total = (await inputs.count()) + (await cards.count());
-        expect(total).toBeGreaterThanOrEqual(0); // At minimum renders
+        const search = module.getByPlaceholder('Search documents…');
+        await search.fill('tour rider');
+        await expect(search).toHaveValue('tour rider');
+        // The mock artist has no documents, so a search still shows the empty state.
+        await expect(module.getByRole('heading', { name: 'No documents found', exact: true })).toBeVisible();
     });
 });

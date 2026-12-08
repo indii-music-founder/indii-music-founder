@@ -1,182 +1,144 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
+import { aiStreamBody } from './fixtures/aiStream';
+import { trackPageErrors } from './fixtures/navigation';
 
 /**
- * Maestro Workflow E2E Tests
+ * Maestro Workflow E2E Tests (structural: mock sign-in and mock backend).
  *
- * Covers: Maestro batch task orchestration, workflow status display,
- * task failure handling, and markdown report rendering in chat.
+ * Covers the path from the Home prompt to the agent chat: the request reaches
+ * the conversation, the working state shows while the agent runs, a markdown
+ * report is drawn as a report, and a failed generation call is shown as an
+ * error that leaves the chat usable.
  *
- * All AI API calls are intercepted to prevent real token spend.
+ * The agent's answer comes from the backend `generateContentStream` function.
+ * Each test answers that call itself, so no real model is called and the reply
+ * under test is known. A browser-side Gemini mock would not be used at all.
  *
  * Run: npx playwright test e2e/maestro-workflows.spec.ts
  */
 
+const GENERATION_CALL = '**/generateContentStream';
+
+/** Answers every generation call with one final text, in the backend's stream format. */
+async function agentAnswers(page: Page, text: string): Promise<void> {
+    await page.route(GENERATION_CALL, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: 'text/event-stream',
+            body: aiStreamBody({ text, functionCalls: [] }),
+        });
+    });
+}
+
+/** Types a request into the Home prompt and sends it, as an artist does on the dashboard. */
+async function askFromHome(page: Page, request: string): Promise<void> {
+    // The Home prompt mounts a moment after the shell. Without it these tests check nothing, so its absence fails.
+    const prompt = page.getByTestId('entry-overlay-prompt-input');
+    await expect(prompt).toBeVisible({ timeout: 15_000 });
+    await prompt.fill(request);
+    await prompt.press('Enter');
+    await expect(prompt).toHaveValue('');
+}
+
 test.describe('Maestro Batch Orchestration', () => {
+    // Desktop width: the Home prompt answers in the right panel (a phone-width window goes to the Agent module).
     test.use({ viewport: { width: 1440, height: 900 } });
 
-    test.beforeEach(async ({ authedPage: page }) => {
-        // Mock all Gemini / AI API calls
-        await page.route('**/generativelanguage.googleapis.com/**', async route => {
-            await route.fulfill({
-                status: 200,
-                contentType: 'application/json',
-                body: JSON.stringify({
-                    candidates: [
-                        {
-                            content: {
-                                parts: [
-                                    {
-                                        text: '## Campaign Report\n\n✅ Task completed successfully.\n\n- Analyzed 3 target markets\n- Generated 5 copy variants\n- Budget allocated: $500',
-                                    },
-                                ],
-                                role: 'model',
-                            },
-                            finishReason: 'STOP',
-                        },
-                    ],
-                }),
-            });
-        });
-
-        await page.route('**/v1beta/models/**:generateContent', async route => {
-            await route.fulfill({
-                status: 200,
-                contentType: 'application/json',
-                body: JSON.stringify({
-                    candidates: [
-                        {
-                            content: {
-                                parts: [{ text: 'Mock orchestration response' }],
-                                role: 'model',
-                            },
-                        },
-                    ],
-                }),
-            });
-        });
-
-        // Mock AI sidecar
-        await page.route('**/localhost:50080/**', async route => {
-            await route.fulfill({
-                status: 200,
-                contentType: 'application/json',
-                body: JSON.stringify({ result: 'Mock agent result', status: 'success' }),
-            });
-        });
-
-        await page.goto('/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#root', { timeout: 15_000 });
-        await page.waitForTimeout(2_000);
+    // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
+    test('the Home prompt is ready for a request', async ({ authedPage: page }) => {
+        const prompt = page.getByTestId('entry-overlay-prompt-input');
+        await expect(prompt).toBeVisible({ timeout: 15_000 });
+        await expect(prompt).toBeEditable();
+        await expect(prompt).toHaveValue('');
+        // Nothing has been asked yet, so there is no conversation on screen.
+        await expect(page.getByTestId('user-message')).toHaveCount(0);
     });
 
-    test('app loads and maestro task system is operational (no crash)', async ({ authedPage: page }) => {
-        await expect(page.locator('#root')).toBeVisible();
+    test('a campaign request from Home reaches the agent chat and gets an answer', async ({ authedPage: page }) => {
+        await agentAnswers(page, 'I drafted a three-step campaign plan for the album.');
+
+        await askFromHome(page, 'launch a marketing campaign for my new album');
+
+        const chat = page.getByTestId('right-panel-message-scroll');
+        await expect(chat.getByTestId('user-message')).toContainText('launch a marketing campaign for my new album');
+        await expect(chat.getByTestId('agent-message')).toContainText('I drafted a three-step campaign plan for the album.');
     });
 
-    test('submitting a campaign intent to the prompt does not crash the app', async ({ authedPage: page }) => {
-        const input = page
-            .locator('[data-testid="prompt-input"], textarea, [role="textbox"]')
-            .first(); // bypass-strict: target first visible element in DOM matching selector
+    test('the chat shows the agent working, then clears that state when the answer lands', async ({ authedPage: page }) => {
+        // Hold the generation call so the working state stays on screen until the test lets it go.
+        let letAgentAnswer: () => void = () => undefined;
+        const answerAllowed = new Promise<void>((resolve) => {
+            letAgentAnswer = resolve;
+        });
+        await page.route(GENERATION_CALL, async (route) => {
+            await answerAllowed;
+            await route.fulfill({
+                status: 200,
+                contentType: 'text/event-stream',
+                body: aiStreamBody({ text: 'The distribution plan is ready.', functionCalls: [] }),
+            });
+        });
 
-        const isVisible = await input.isVisible().catch(() => false);
-        if (!isVisible) {
-            test.skip();
-            return;
+        try {
+            await askFromHome(page, 'create a distribution plan for my release');
+
+            const chat = page.getByTestId('right-panel-message-scroll');
+            await expect(chat.getByTestId('agent-thinking-indicator')).toBeVisible();
+            await expect(chat.getByRole('status', { name: 'Intelligence is thinking' })).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Stop agent', exact: true })).toBeVisible();
+        } finally {
+            letAgentAnswer();
         }
 
-        await input.fill('launch a marketing campaign for my new album');
-        await input.press('Enter');
-
-        // Wait for the orchestration to process
-        await page.waitForTimeout(3_000);
-
-        // App must still be alive
-        await expect(page.locator('#root')).toBeVisible();
+        const chat = page.getByTestId('right-panel-message-scroll');
+        await expect(chat.getByTestId('agent-message')).toContainText('The distribution plan is ready.');
+        await expect(chat.getByTestId('agent-thinking-indicator')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Stop agent', exact: true })).toHaveCount(0);
     });
 
-    test('task status indicators appear in right panel or chat', async ({ authedPage: page }) => {
-        const input = page
-            .locator('[data-testid="prompt-input"], textarea, [role="textbox"]')
-            .first(); // bypass-strict: target first visible element in DOM matching selector
-
-        const isVisible = await input.isVisible().catch(() => false);
-        if (!isVisible) {
-            test.skip();
-            return;
-        }
-
-        await input.fill('create a distribution plan for my release');
-        await input.press('Enter');
-
-        await page.waitForTimeout(2_000);
-
-        // Look for task/status indicators in the UI
-        const statusIndicators = page.locator(
-            '[class*="task"], [class*="status"], [class*="progress"], [class*="batch"]'
+    test('a markdown report is drawn as a heading and a list, not as raw markdown', async ({ authedPage: page }) => {
+        await agentAnswers(
+            page,
+            '## Royalty Report\n\nTask completed.\n\n- Streaming income: three sources\n- Sync income: one placement',
         );
-        const count = await statusIndicators.count().catch(() => 0);
-        console.log(`Task status indicators found: ${count}`);
 
-        await expect(page.locator('#root')).toBeVisible();
+        await askFromHome(page, 'generate a royalty report');
+
+        const answer = page.getByTestId('right-panel-message-scroll').getByTestId('agent-message');
+        await expect(answer.getByRole('heading', { name: 'Royalty Report', exact: true })).toBeVisible();
+        await expect(answer.getByRole('listitem')).toHaveText([
+            'Streaming income: three sources',
+            'Sync income: one placement',
+        ]);
+        await expect(answer).not.toContainText('##');
     });
 
-    test('markdown report renders in chat after orchestration', async ({ authedPage: page }) => {
-        const input = page
-            .locator('[data-testid="prompt-input"], textarea, [role="textbox"]')
-            .first(); // bypass-strict: target first visible element in DOM matching selector
-
-        const isVisible = await input.isVisible().catch(() => false);
-        if (!isVisible) {
-            test.skip();
-            return;
-        }
-
-        await input.fill('generate a royalty report');
-        await input.press('Enter');
-
-        await page.waitForTimeout(3_000);
-
-        // Look for markdown content in the chat area
-        const markdownContent = page.locator(
-            '[class*="markdown"], [class*="message"] h2, [class*="chat"] h2, [class*="response"]'
-        ).first(); // bypass-strict: target first visible element in DOM matching selector
-        const mdVisible = await markdownContent.isVisible().catch(() => false);
-        console.log(`Markdown response rendered: ${mdVisible}`);
-
-        await expect(page.locator('#root')).toBeVisible();
-    });
-
-    test('failed workflow step shows error state without crashing UI', async ({ authedPage: page }) => {
-        // Override the mock to return an error
-        await page.route('**/generativelanguage.googleapis.com/**', async route => {
+    test('a failed generation call is shown as an error and the chat stays usable', async ({ authedPage: page }) => {
+        const errors = trackPageErrors(page);
+        // The backend's own answer when generation is down (packages/firebase/src/index.ts): 503 with plain text.
+        await page.route(GENERATION_CALL, async (route) => {
             await route.fulfill({
-                status: 500,
-                contentType: 'application/json',
-                body: JSON.stringify({ error: { message: 'Service unavailable', code: 503 } }),
+                status: 503,
+                contentType: 'text/plain',
+                body: 'Generation is temporarily unavailable.',
             });
         });
 
-        const input = page
-            .locator('[data-testid="prompt-input"], textarea, [role="textbox"]')
-            .first(); // bypass-strict: target first visible element in DOM matching selector
+        await askFromHome(page, 'trigger an orchestration that will fail');
 
-        const isVisible = await input.isVisible().catch(() => false);
-        if (!isVisible) {
-            test.skip();
-            return;
-        }
+        const chat = page.getByTestId('right-panel-message-scroll');
+        await expect(chat.getByTestId('user-message')).toContainText('trigger an orchestration that will fail');
+        await expect(chat.getByTestId('agent-message')).toContainText('Generation is temporarily unavailable.', { timeout: 30_000 });
+        // The agent is no longer working, and the artist can write the next message.
+        await expect(chat.getByTestId('agent-thinking-indicator')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Stop agent', exact: true })).toHaveCount(0);
+        const composer = page.locator('[data-testid="main-prompt-input"]:visible');
+        await composer.fill('try again');
+        await expect(composer).toHaveValue('try again');
 
-        await input.fill('trigger an orchestration that will fail');
-        await input.press('Enter');
-
-        await page.waitForTimeout(3_000);
-
-        // App must survive the error gracefully
-        await expect(page.locator('#root')).toBeVisible();
-
-        // Should not have an unhandled error overlay from Vite
-        const viteError = page.locator('[class*="vite-error-overlay"], #vite-error-overlay');
-        const hasViteError = await viteError.isVisible().catch(() => false);
-        expect(hasViteError).toBe(false);
+        // No dev-server error overlay, and no uncaught error beyond the mock harness's own.
+        await expect(page.locator('vite-error-overlay')).toHaveCount(0);
+        expect(errors.fatal()).toEqual([]);
     });
 });
