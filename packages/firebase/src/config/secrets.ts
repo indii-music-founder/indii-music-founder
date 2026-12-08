@@ -52,6 +52,15 @@ export function getGithubToken(): string | null {
 }
 
 /**
+ * True only for a value shaped like a Stripe secret or restricted key.
+ * Secret Manager has held placeholders such as `MOCK_KEY_DO_NOT_USE`
+ * (ISSUE-1372); those must never be sent to Stripe as a credential.
+ */
+export function isUsableStripeSecretKey(value: string | undefined | null): boolean {
+    return typeof value === 'string' && /^(sk|rk)_(test|live)_[A-Za-z0-9]+$/.test(value.trim());
+}
+
+/**
  * Helper to safely retrieve the Stripe Secret Key.
  */
 export function getStripeSecretKey(): string {

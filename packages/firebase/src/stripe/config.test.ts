@@ -90,3 +90,37 @@ describe('Stripe Config Utilities', () => {
         });
     });
 });
+
+describe('Stripe client refuses a placeholder key (ISSUE-1372)', () => {
+    const originalKey = process.env.STRIPE_SECRET_KEY;
+
+    afterEach(() => {
+        if (originalKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+        else process.env.STRIPE_SECRET_KEY = originalKey;
+    });
+
+    it.each(['MOCK_KEY_DO_NOT_USE', 'value', 'placeholder', 'pk_live_abc123'])(
+        'does not build a client from %s',
+        async (key) => {
+            process.env.STRIPE_SECRET_KEY = key;
+            const { isUsableStripeSecretKey } = await import('../config/secrets');
+            expect(isUsableStripeSecretKey(key)).toBe(false);
+
+            const { stripe, resetStripeClientForTests } = await import('./config');
+            resetStripeClientForTests();
+            let thrown: unknown;
+            try {
+                void stripe.customers;
+            } catch (error) {
+                thrown = error;
+            }
+            expect(thrown).toMatchObject({ code: 'failed-precondition', details: { code: 'STRIPE_NOT_CONFIGURED' } });
+            expect(String((thrown as Error).message)).not.toContain(key);
+        }
+    );
+
+    it.each(['sk_test_51Abc', 'sk_live_51Abc', 'rk_live_51Abc', 'rk_test_51Abc'])('accepts the real key shape %s', async (key) => {
+        const { isUsableStripeSecretKey } = await import('../config/secrets');
+        expect(isUsableStripeSecretKey(key)).toBe(true);
+    });
+});
