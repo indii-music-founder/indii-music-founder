@@ -1,0 +1,56 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M99HQ0BS7WRJFYP0SQ9EPYYP",
+  "strategy": "manual-commit",
+  "branch": "claude/marketplace-return-1828",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "docs/plans/connect-and-grow-plan-2026-12-03.md",
+    "packages/firebase/src/test/security/purchases.rules.test.ts",
+    "packages/renderer/src/components/shared/PaymentReturnNotice.test.tsx",
+    "packages/renderer/src/components/shared/PaymentReturnNotice.tsx",
+    "packages/renderer/src/services/marketplace/MarketplaceService.ts",
+    "packages/renderer/src/services/payment/PaymentReturnStatusService.test.ts",
+    "packages/renderer/src/services/payment/PaymentReturnStatusService.ts",
+    "packages/renderer/src/services/payment/paymentReturn.test.ts",
+    "packages/renderer/src/services/payment/paymentReturn.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 98,
+    "cache_creation_tokens": 73061,
+    "cache_read_tokens": 8512081,
+    "output_tokens": 26993,
+    "api_call_count": 49,
+    "subagent_tokens": {
+      "input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "output_tokens": 0,
+      "api_call_count": 0
+    }
+  },
+  "redaction": {
+    "replacements": 287,
+    "layers": {
+      "betterleaks": 7,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 254,
+      "key_context": 26,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
