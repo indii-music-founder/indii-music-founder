@@ -59,9 +59,17 @@ export function FastPathSongIngestionCard({ artistName = 'indii artist', onCompl
                     onDrop={handleDrop}
                     className={`mt-5 rounded-xl border-2 border-dashed p-6 text-center ${isDragging ? 'border-emerald-500' : 'border-zinc-700'}`}
                 >
-                    <UploadCloud className="mx-auto mb-3 text-emerald-400" aria-hidden="true" />
-                    <label htmlFor="song-file-preview" className="block text-sm font-medium text-white">Choose an audio file or drag it here</label>
-                    <input id="song-file-preview" type="file" accept="audio/*,.wav,.flac,.mp3,.aiff,.m4a" onChange={handleFileSelect} className="mt-3 block w-full text-sm text-zinc-300" />
+                    {/* ISSUE-1808: the native control is visually hidden (still focusable and
+                        labelled); the whole zone is its label, so a click anywhere opens the picker. */}
+                    <input id="song-file-preview" type="file" accept="audio/*,.wav,.flac,.mp3,.aiff,.m4a" onChange={handleFileSelect} className="peer sr-only" />
+                    <label
+                        htmlFor="song-file-preview"
+                        className="flex cursor-pointer flex-col items-center rounded-lg p-2 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-400"
+                    >
+                        <UploadCloud className="mb-3 text-emerald-400" aria-hidden="true" />
+                        <span className="text-sm font-medium text-white">Choose an audio file or drag it here</span>
+                        <span aria-hidden="true" className="mt-3 inline-flex rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800">Browse files</span>
+                    </label>
                 </div>
             ) : (
                 <div className="mt-5 rounded-xl border border-zinc-700 p-4">
