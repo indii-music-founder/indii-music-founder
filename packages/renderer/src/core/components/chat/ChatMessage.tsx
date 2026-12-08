@@ -2,6 +2,7 @@
 import React, { memo, useMemo } from 'react';
 import { motion } from 'motion/react';
 import ReactMarkdown from 'react-markdown';
+import { messageHeadingComponents } from '@/core/components/chat/messageHeadings';
 import remarkGfm from 'remark-gfm';
 import {
     Bot,
@@ -332,6 +333,7 @@ export const MessageItem = memo(({ msg, avatarUrl, variant = 'default' }: Messag
     }, [msg.text, msg.planId, msg.metadata]);
 
     const markdownComponents: Components = useMemo(() => ({
+        ...messageHeadingComponents,
         img: ({ src, alt }: { src?: string; alt?: string }) => <ImageRenderer src={src} alt={alt} messageId={msg.id} agentId={msg.agentId || 'generalist'} />,
         p: ({ children }: { children?: React.ReactNode }) => {
             return <p className="mb-4 last:mb-0">{children}</p>;
