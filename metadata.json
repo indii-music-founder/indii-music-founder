@@ -1,0 +1,50 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "01M99Q5K9ERTX7132MQ9WA71R5",
+  "strategy": "manual-commit",
+  "branch": "claude/stripe-connect-tool-truth-1839",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".agent/test_ledger/OPEN_ISSUES_V4.md",
+    "packages/firebase/src/stripe/connect.ts",
+    "packages/renderer/src/services/agent/tools/FinanceTools.ts",
+    "packages/renderer/src/services/agent/tools/__tests__/FinanceTools.stripeConnect.test.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 17369,
+    "cache_read_tokens": 8575196,
+    "output_tokens": 7153,
+    "api_call_count": 12,
+    "subagent_tokens": {
+      "input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cache_read_tokens": 0,
+      "output_tokens": 0,
+      "api_call_count": 0
+    }
+  },
+  "redaction": {
+    "replacements": 381,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 0,
+      "entropy": 318,
+      "key_context": 51,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
