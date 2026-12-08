@@ -94,6 +94,16 @@ describe('Studio Firebase Hosting policy', () => {
         }
     });
 
+    it('lets the landing page load the Google sign-in helper /login-bridge needs (ISSUE-1804)', () => {
+        // /login-bridge signs in with a Google popup; getAuth() loads apis.google.com/js/api.js
+        // and an iframe from the auth domain. The landing CSP blocked both.
+        const rule = target('landing').headers.find(entry => entry.source === '**');
+        const csp = header(rule!, 'Content-Security-Policy');
+        const directive = (name: string) => csp.split(';').map(part => part.trim().split(/\s+/)).find(parts => parts[0] === name) ?? [];
+        expect(directive('script-src')).toContain('https://apis.google.com');
+        expect(directive('frame-src')).toContain('https://indii-music-founder.firebaseapp.com');
+    });
+
     it('caches only content-hashed files as immutable (ISSUE-1797)', () => {
         // Firebase Hosting applies every matching rule in order; for the same header the
         // last match wins. Only /assets/** has content hashes in its file names.
