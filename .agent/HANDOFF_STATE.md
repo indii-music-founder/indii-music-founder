@@ -1,3 +1,13 @@
+# Claude handoff: 90-day revenue plan — branch `claude/busy-brown-k3j59j` (2026-12-08)
+
+Docs only, one commit, cut from `main` c5b3286. Adds `docs/plans/revenue-90-day-plan-2026-12-08.md`: how $5,000 of the owner's money becomes $25,000 in the account 90 days after deposit, without direct selling. No product code changed. Antigravity manages GitHub: Claude opened no PR.
+
+- **Waiting on the owner:** the decisions in the plan's §9 (weekly live session, deposit day, seat terms, invitation gate, which LLC sells).
+- **Agent work it defines (§3c, not started):** checkout tax fix, full founder record for card buyers, founder terms rewrite, public buy buttons and annual prepay, tracking for creators and ads, refund policy, waitlist referral and email series, one real purchase per checkout. Each gets a ledger entry when work starts; ISSUE-1372 and ISSUE-1424 cover parts.
+- **Legal flag:** `packages/renderer/src/config/founders.ts:52-54` (investment rollover) and "Tax-deductible" on the founder checkout should go before any seat is sold.
+
+---
+
 # Claude handoff to Antigravity: Remote follow-up and audit fixes — 15 branches (2026-12-07)
 
 Antigravity manages GitHub: Claude opened no PR. Each branch is cut from `main` `4d46bd5c6`, holds one fix, and touches code only; every ledger update is on `claude/remote-ledger-followup`. All 15 were merged onto `main` together in a scratch tree with no conflicts; that tree passed `node scripts/typecheck.mjs` (12 projects) and 1,339 tests across the touched areas. Please open a PR per branch (or one combined), merge when CI is green, and merge the ledger branch last.
