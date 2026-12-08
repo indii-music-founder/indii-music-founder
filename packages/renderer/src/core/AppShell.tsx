@@ -38,6 +38,8 @@ import { getGatedModuleIds } from '@/config/featureFlags';
 import { GatedModuleFallback } from '@/core/components/GatedModuleFallback';
 import { env } from '@/config/env';
 import { useLocation } from 'react-router-dom';
+import { isUnknownStudioPath } from '@/hooks/useURLSync';
+import { NotFoundScreen } from '@/core/components/NotFoundScreen';
 import { GlobalKeyboardShortcuts } from '@/components/shared/GlobalKeyboardShortcuts';
 import { useGlobalShortcut } from '@/hooks/useGlobalShortcut';
 import { UnifiedCommandMenu } from '@/components/shared/UnifiedCommandMenu';
@@ -181,14 +183,12 @@ function ModuleRenderer({
 
     const ModuleComponent = MODULE_SCREENS[moduleId];
 
+    // ISSUE-1806: an address that names no page gets a not-found screen, not the last module.
+    if (isUnknownStudioPath(location.pathname)) {
+        return <NotFoundScreen path={location.pathname} />;
+    }
     if (!ModuleComponent) {
-        return (
-            <div className="flex flex-col items-center justify-center h-full gap-4 text-gray-400">
-                <div className="text-2xl">404</div>
-                <div className="text-xl font-semibold text-gray-300">Module not found</div>
-                <div className="text-sm text-gray-500">The page <code className="text-dept-creative">/{moduleId}</code> doesn't exist.</div>
-            </div>
-        );
+        return <NotFoundScreen path={`/${moduleId}`} />;
     }
 
     if (
@@ -329,6 +329,7 @@ function PresentModeHint() {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcutsModal }: any) {
+    const { pathname } = useLocation();
     useSentryUserContext();
     useOnboardingRedirect();
     useModuleDeepLink();
@@ -464,7 +465,7 @@ function AppContent({ currentModule, showChrome, isDesktop, isAnyPhone, shortcut
                               title — the heading is required for the document outline, not the layout.
                             */}
                             <h1 className="sr-only">
-                                {MODULE_DISPLAY_NAMES[currentModule as ModuleId] || currentModule}
+                                {isUnknownStudioPath(pathname) ? 'Page not found' : (MODULE_DISPLAY_NAMES[currentModule as ModuleId] || currentModule)}
                             </h1>
 
                             <ModuleAmbientBackground />

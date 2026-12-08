@@ -38,6 +38,30 @@ function resolvePathModule(pathSegment: string): string {
  * the store (`/` is the dashboard). Null for public routes and paths that name
  * no module: those keep whatever module the store already holds.
  */
+/**
+ * ISSUE-1806: true when a web address names no Studio module (`/zzz`), so the
+ * Studio shows a not-found screen instead of quietly showing the last module.
+ * Only for http(s): the desktop app loads `file://…/index.html`, whose path
+ * names no module and must keep opening normally. Routes App handles before
+ * the Studio (auth callbacks, public pages) never reach this check.
+ */
+export function isUnknownStudioPath(
+    pathname: string,
+    protocol: string = typeof window !== 'undefined' ? window.location.protocol : 'https:',
+): boolean {
+    if (protocol !== 'http:' && protocol !== 'https:') return false;
+    const firstSegment = pathname.split('/').filter(Boolean)[0];
+    if (!firstSegment || PUBLIC_ROUTE_SEGMENTS.has(firstSegment)) return false;
+    return !isValidModule(resolvePathModule(firstSegment));
+}
+
+/** The current address for an old alias (`/format-foundry` → `/finance`), or null. */
+export function canonicalSegmentForAlias(pathSegment: string): string | null {
+    if (VIDEO_ROUTE_SEGMENTS.has(pathSegment)) return null; // handled as /creative/video
+    const target = ROUTE_ALIASES[pathSegment];
+    return target && isValidModule(target) ? target : null;
+}
+
 export function moduleForPath(pathname: string): ModuleId | null {
     const firstSegment = pathname.split('/').filter(Boolean)[0] || '';
     if (PUBLIC_ROUTE_SEGMENTS.has(firstSegment)) return null;
@@ -114,6 +138,8 @@ export function useURLSync(options: URLSyncOptions = {}) {
     const hasInitializedFromURL = useRef(false);
     const pendingPathModule = useRef<string | null>(null);
     const pendingPathTab = useRef<string | undefined>(undefined);
+    // The module the store held when an unknown address was opened (ISSUE-1806).
+    const unknownPathHeldModule = useRef<string | null>(null);
 
     // 1. URL -> Store (Deep Link / Back Button)
     // GUARD: Do not sync URL -> store until auth has fully resolved.
@@ -131,6 +157,7 @@ export function useURLSync(options: URLSyncOptions = {}) {
         }
         const rawSegment = pathSegments[0] || 'dashboard';
         const targetModule = resolvePathModule(rawSegment);
+        unknownPathHeldModule.current = isUnknownStudioPath(location.pathname) ? currentModule : null;
         const aliasTab = rawSegment === 'audio-analyzer' ? 'qc' : rawSegment === 'format-foundry' ? 'forensics' : undefined;
         // ISSUE-1439: an explicit `?tab=` always wins over the legacy alias tab.
         const urlTab = new URLSearchParams(location.search).get('tab') || undefined;
@@ -209,6 +236,13 @@ export function useURLSync(options: URLSyncOptions = {}) {
         const pathSegment = pathSegments[0] || 'dashboard';
         const currentPathModule = resolvePathModule(pathSegment);
 
+        // An unknown address stays in the bar (AppShell shows not-found) until the
+        // user picks a different module than the one the store already held.
+        if (isUnknownStudioPath(location.pathname)) {
+            if (unknownPathHeldModule.current === currentModule) return;
+            unknownPathHeldModule.current = null;
+        }
+
         // URL -> Store owns valid deep links and Back/Forward navigation. Do
         // not let the stale store value rewrite the route in the same effect
         // cycle before Zustand publishes the new module.
@@ -248,6 +282,18 @@ export function useURLSync(options: URLSyncOptions = {}) {
             }
             const query = search.toString();
             navigate(buildUrl(currentModule === 'dashboard' ? '/' : `/${currentModule}`, query ? `?${query}` : '', carried, currentModule === 'settings'));
+            return;
+        }
+
+        // An old alias (`/format-foundry?tab=forensics`) is replaced by the current
+        // address for the module it opened (`/finance?tab=forensics`) (ISSUE-1806).
+        const canonicalSegment = canonicalSegmentForAlias(pathSegment);
+        if (canonicalSegment && canonicalSegment === currentModule) {
+            const aliasConfig = TAB_STATE[currentModule as string];
+            const aliasTab = aliasConfig ? (activeTab ?? aliasConfig.defaultTab) : null;
+            const carriedTab = aliasConfig && aliasTab && aliasTab !== aliasConfig.defaultTab ? aliasTab : null;
+            const rest = pathSegments.slice(1).join('/');
+            navigate(buildUrl(`/${canonicalSegment}${rest ? `/${rest}` : ''}`, location.search, carriedTab, currentModule === 'settings'), { replace: true });
             return;
         }
 
