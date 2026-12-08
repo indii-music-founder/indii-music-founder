@@ -33,6 +33,7 @@ export const VideoAgent: AgentConfig = {
             list_stored_assets: StorageTools.list_files,
             search_stored_assets: StorageTools.search_files,
             generate_video: VideoTools.generate_video,
+            generate_video_chain: VideoTools.generate_video_chain,
             batch_edit_videos: VideoTools.batch_edit_videos,
             extend_video: VideoTools.extend_video,
             update_keyframe: VideoTools.update_keyframe,
@@ -78,6 +79,7 @@ export const VideoAgent: AgentConfig = {
         'list_stored_assets',
         'search_stored_assets',
         'generate_video',
+        'generate_video_chain',
         'batch_edit_videos',
         'extend_video',
         'update_keyframe',
@@ -144,6 +146,21 @@ export const VideoAgent: AgentConfig = {
                         duration: { type: "NUMBER", description: "Duration in seconds (4, 6, or 8 seconds; image-to-video requires 8 seconds)." }
                     },
                     required: ["prompt"]
+                }
+            },
+            {
+                name: "generate_video_chain",
+                description: "Start a long-form video (longer than 8 seconds, up to 300 seconds) as a background job that continues from one of the artist's saved images. Returns a job id; segments appear in history as they finish. Uses video credits.",
+                parameters: {
+                    type: "OBJECT",
+                    properties: {
+                        prompt: { type: "STRING", description: "Description of motion/scene." },
+                        assetId: { type: "STRING", description: "Saved image asset ID to use as the first frame." },
+                        recentImageIndex: { type: "NUMBER", description: "Zero-based index from the most recent generated/uploaded images to use as the first frame, when no assetId is known." },
+                        totalDuration: { type: "NUMBER", description: "Total length in seconds (up to 300)." },
+                        aspectRatio: { type: "STRING", description: "Optional aspect ratio, for example 16:9 or 9:16." }
+                    },
+                    required: ["prompt", "totalDuration"]
                 }
             },
             {

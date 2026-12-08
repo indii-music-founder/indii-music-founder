@@ -12,6 +12,13 @@
       "streaming": false
     },
     {
+      "name": "generate_video_chain",
+      "description": "Start a long-form video as a background job that continues from a saved image.",
+      "inputSchemaRef": "#/components/schemas/Empty",
+      "outputSchemaRef": "#/components/schemas/Empty",
+      "streaming": false
+    },
+    {
       "name": "batch_edit_videos",
       "description": "Edit/grade uploaded video clips with multimodal Gemini Omni Flash while preserving boundary transition anchors.",
       "inputSchemaRef": "#/components/schemas/BatchEditVideosInput",

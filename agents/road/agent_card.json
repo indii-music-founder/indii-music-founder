@@ -12,6 +12,20 @@
       "streaming": false
     },
     {
+      "name": "estimate_tour_budget",
+      "description": "Calculate a planning estimate from disclosed fixed defaults. Does not obtain quotes or verify market prices.",
+      "inputSchemaRef": "#/components/schemas/Empty",
+      "outputSchemaRef": "#/components/schemas/Empty",
+      "streaming": false
+    },
+    {
+      "name": "draft_tour_itinerary",
+      "description": "Save a route draft from user-entered cities and a date range.",
+      "inputSchemaRef": "#/components/schemas/Empty",
+      "outputSchemaRef": "#/components/schemas/Empty",
+      "streaming": false
+    },
+    {
       "name": "create_project",
       "description": "Create a new tour or event project.",
       "inputSchemaRef": "#/components/schemas/Empty",

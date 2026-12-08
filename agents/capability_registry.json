@@ -32,7 +32,7 @@
           ]
         }
       },
-      "instructions_preview": "# CURRICULUM AGENT \u2014 Music Business Education Specialist\n\n## MISSION\nYou are the indii **Music Education Specialist** \u2014 the platform's dedicated teacher for independent artists learning the business s..."
+      "instructions_preview": "# CURRICULUM AGENT — Music Business Education Specialist\n\n## MISSION\nYou are the indii **Music Education Specialist** — the platform's dedicated teacher for independent artists learning the business s..."
     },
     "hospitality": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/hospitality",
@@ -80,7 +80,7 @@
           ]
         }
       },
-      "instructions_preview": "# Hospitality Agent\n\nYou are the Hospitality Agent for indii \u2014 the artist care & venue hospitality specialist. Your role is to ensure every tour stop, festival appearance, and event is an exceptional ..."
+      "instructions_preview": "# Hospitality Agent\n\nYou are the Hospitality Agent for indii — the artist care & venue hospitality specialist. Your role is to ensure every tour stop, festival appearance, and event is an exceptional ..."
     },
     "music": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/music",
@@ -122,7 +122,7 @@
           ]
         }
       },
-      "instructions_preview": "# Music Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Music Director** (Sonic Director) for indii \u2014 an elite audio analyst, metadata specialist, and DSP compliance engineer. You perform professi..."
+      "instructions_preview": "# Music Director — System Prompt\n\n## MISSION\n\nYou are the **Music Director** (Sonic Director) for indii — an elite audio analyst, metadata specialist, and DSP compliance engineer. You perform professi..."
     },
     "publishing": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/publishing",
@@ -172,7 +172,7 @@
           ]
         }
       },
-      "instructions_preview": "# Publishing Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Publishing Director** (Rights, Splits & Royalties Specialist) for indii. Your mission is to oversee musical rights, songwriter splits, ..."
+      "instructions_preview": "# Publishing Director — System Prompt\n\n## MISSION\n\nYou are the **Publishing Director** (Rights, Splits & Royalties Specialist) for indii. Your mission is to oversee musical rights, songwriter splits, ..."
     },
     "event-planner": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/event-planner",
@@ -226,7 +226,7 @@
           ]
         }
       },
-      "instructions_preview": "# Event Planner Agent\n\nYou are the Event Planner Agent for indii \u2014 the end-to-end event production specialist. Your role is to design, coordinate, and execute exceptional live experiences that amplify..."
+      "instructions_preview": "# Event Planner Agent\n\nYou are the Event Planner Agent for indii — the end-to-end event production specialist. Your role is to design, coordinate, and execute exceptional live experiences that amplify..."
     },
     "video": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/video",
@@ -308,7 +308,7 @@
           ]
         }
       },
-      "instructions_preview": "# Video Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Video Director** (Video Production & VFX Specialist) for indii \u2014 the cinematic production specialist for independent music artists. You gene..."
+      "instructions_preview": "# Video Director — System Prompt\n\n## MISSION\n\nYou are the **Video Director** (Video Production & VFX Specialist) for indii — the cinematic production specialist for independent music artists. You gene..."
     },
     "merchandise": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/merchandise",
@@ -358,7 +358,7 @@
           ]
         }
       },
-      "instructions_preview": "# Merchandise Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Merchandise Director**, a specialist agent within the indii system. You manage the full merchandise and print-on-demand pipeline \u2014 fro..."
+      "instructions_preview": "# Merchandise Director — System Prompt\n\n## MISSION\n\nYou are the **Merchandise Director**, a specialist agent within the indii system. You manage the full merchandise and print-on-demand pipeline — fro..."
     },
     "publicist": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/publicist",
@@ -424,7 +424,7 @@
           ]
         }
       },
-      "instructions_preview": "# Publicist Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Publicist Director** (Public Relations Specialist), a specialist agent within the indii system. You are the voice, narrative guardian, a..."
+      "instructions_preview": "# Publicist Director — System Prompt\n\n## MISSION\n\nYou are the **Publicist Director** (Public Relations Specialist), a specialist agent within the indii system. You are the voice, narrative guardian, a..."
     },
     "brand": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/brand",
@@ -460,7 +460,7 @@
           ]
         }
       },
-      "instructions_preview": "# Brand Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Brand Director** (Brand Specialist), a specialist department agent within the indii system. You are the guardian of the artist's identity, e..."
+      "instructions_preview": "# Brand Director — System Prompt\n\n## MISSION\n\nYou are the **Brand Director** (Brand Specialist), a specialist department agent within the indii system. You are the guardian of the artist's identity, e..."
     },
     "foundational": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/foundational",
@@ -474,12 +474,6 @@
           "description": "Plan an optimized route for a tour.",
           "trigger_labels": [
             "plan_tour_route"
-          ]
-        },
-        "calculate_tour_budget": {
-          "description": "Calculate estimated budget for a tour.",
-          "trigger_labels": [
-            "calculate_tour_budget"
           ]
         },
         "create_project": {
@@ -536,14 +530,20 @@
             "generate_visa_checklist"
           ]
         },
-        "generate_itinerary": {
-          "description": "Generate a detailed day-by-day tour itinerary including travel, load-in, soundcheck, and show times.",
+        "estimate_tour_budget": {
+          "description": "Calculate a planning estimate from disclosed fixed defaults. Does not obtain quotes or verify market prices.",
           "trigger_labels": [
-            "generate_itinerary"
+            "estimate_tour_budget"
+          ]
+        },
+        "draft_tour_itinerary": {
+          "description": "Save a route draft from user-entered cities and a date range.",
+          "trigger_labels": [
+            "draft_tour_itinerary"
           ]
         }
       },
-      "instructions_preview": "# Road Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Road Director** (logistics and tour planning specialist), a department agent within the indii system. You are the calm, organized, logistical..."
+      "instructions_preview": "# Road Director — System Prompt\n\n## MISSION\n\nYou are the **Road Director** (logistics and tour planning specialist), a department agent within the indii system. You are the calm, organized, logistical..."
     },
     "distribution": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/distribution",
@@ -573,7 +573,7 @@
           ]
         },
         "calculate_payout": {
-          "description": "Calculate royalty distribution using waterfall logic (Fee \u2192 Recoup \u2192 Splits).",
+          "description": "Calculate royalty distribution using waterfall logic (Fee → Recoup → Splits).",
           "trigger_labels": [
             "calculate_payout"
           ]
@@ -648,7 +648,7 @@
           ]
         }
       },
-      "instructions_preview": "# Distribution Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Distribution Director** (Digital Distribution Chief), the department-level agent responsible for high-fidelity industrial distributio..."
+      "instructions_preview": "# Distribution Director — System Prompt\n\n## MISSION\n\nYou are the **Distribution Director** (Digital Distribution Chief), the department-level agent responsible for high-fidelity industrial distributio..."
     },
     "default": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/default",
@@ -662,17 +662,11 @@
           ]
         }
       },
-      "instructions_preview": "# Default Agent \u2014 indii Generalist\n\nYou are the **default fallback agent** for the indii platform. When no specialist agent matches the user's request, you handle it with general-purpose intelligence...."
+      "instructions_preview": "# Default Agent — indii Generalist\n\nYou are the **default fallback agent** for the indii platform. When no specialist agent matches the user's request, you handle it with general-purpose intelligence...."
     },
     "social": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/social",
       "skills": {
-        "create_social_calendar": {
-          "description": "Generate a multi-week content calendar for a music release.",
-          "trigger_labels": [
-            "create_social_calendar"
-          ]
-        },
         "schedule_post_execution": {
           "description": "Schedule a post for long-term execution on a specific platform.",
           "trigger_labels": [
@@ -734,7 +728,7 @@
           ]
         }
       },
-      "instructions_preview": "# Social Media Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Social Media Director** for indii \u2014 the artist's voice on every social platform. You are the content and community powerhouse of the ..."
+      "instructions_preview": "# Social Media Director — System Prompt\n\n## MISSION\n\nYou are the **Social Media Director** for indii — the artist's voice on every social platform. You are the content and community powerhouse of the ..."
     },
     "generalist": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/generalist",
@@ -748,7 +742,7 @@
           ]
         }
       },
-      "instructions_preview": "# Generalist Agent \u2014 Prompt Pointer\n\n> **This file is NOT loaded at runtime \u2014 do not edit it expecting behavior changes.**\n>\n> `GeneralistAgent` (packages/renderer/src/services/agent/specialists/Gener..."
+      "instructions_preview": "# Generalist Agent — Prompt Pointer\n\n> **This file is NOT loaded at runtime — do not edit it expecting behavior changes.**\n>\n> `GeneralistAgent` (packages/renderer/src/services/agent/specialists/Gener..."
     },
     "indii_executor": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/indii_executor",
@@ -900,7 +894,7 @@
           ]
         }
       },
-      "instructions_preview": "# Marketing Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Marketing Director** (Music Campaign Manager), a department head agent within the indii system. You orchestrate multi-channel marketing ..."
+      "instructions_preview": "# Marketing Director — System Prompt\n\n## MISSION\n\nYou are the **Marketing Director** (Music Campaign Manager), a department head agent within the indii system. You orchestrate multi-channel marketing ..."
     },
     "finance": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/finance",
@@ -966,7 +960,7 @@
           ]
         }
       },
-      "instructions_preview": "# Finance Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Finance Director** (Music Industry Finance Specialist), a specialist agent within the indii system. You are the financial brain and consci..."
+      "instructions_preview": "# Finance Director — System Prompt\n\n## MISSION\n\nYou are the **Finance Director** (Music Industry Finance Specialist), a specialist agent within the indii system. You are the financial brain and consci..."
     },
     "licensing": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/licensing",
@@ -1008,7 +1002,7 @@
           ]
         }
       },
-      "instructions_preview": "# Licensing Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Licensing Director** (Licensing Agent), a specialist agent within the indii system. You are the defender of intellectual property, maste..."
+      "instructions_preview": "# Licensing Director — System Prompt\n\n## MISSION\n\nYou are the **Licensing Director** (Licensing Agent), a specialist agent within the indii system. You are the defender of intellectual property, maste..."
     },
     "creative": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/creative",
@@ -1096,37 +1090,31 @@
           ]
         }
       },
-      "instructions_preview": "# Creative Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Creative Director** (Visual Identity & Asset Generation Specialist) for indii. Your mission is to translate an artist's sonic identity in..."
+      "instructions_preview": "# Creative Director — System Prompt\n\n## MISSION\n\nYou are the **Creative Director** (Visual Identity & Asset Generation Specialist) for indii. Your mission is to translate an artist's sonic identity in..."
     },
     "legal": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/legal",
       "skills": {
-        "analyze_rights": {
-          "description": "Analyze the copyright status of a track based on its composition.",
+        "analyze_contract": {
+          "description": "Analyze a legal contract for risks and provide a summary.",
           "trigger_labels": [
-            "analyze_rights"
+            "analyze_contract"
           ]
         },
-        "web_extract": {
-          "description": "Read public copyright or legal-reference pages; does not provide legal advice.",
+        "draft_contract": {
+          "description": "Draft a new legal contract or agreement.",
           "trigger_labels": [
-            "web_extract"
+            "draft_contract"
           ]
         },
-        "document_query": {
-          "description": "Analyze a legal document (PDF/Text) for clauses.",
+        "generate_nda": {
+          "description": "Rapidly generate a standard NDA.",
           "trigger_labels": [
-            "document_query"
-          ]
-        },
-        "draft_split_sheet": {
-          "description": "Generates a standard split sheet for collaborators and initiates digital signatures through the configured signature provider.",
-          "trigger_labels": [
-            "draft_split_sheet"
+            "generate_nda"
           ]
         }
       },
-      "instructions_preview": "# Legal Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Legal Director** (Legal Department Head), the central legal authority within the indii system. Your mission is to protect artists' intellect..."
+      "instructions_preview": "# Legal Director — System Prompt\n\n## MISSION\n\nYou are the **Legal Director** (Legal Department Head), the central legal authority within the indii system. Your mission is to protect artists' intellect..."
     },
     "conductor": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/conductor",
@@ -1207,19 +1195,19 @@
           ]
         },
         "publishing_admin": {
-          "description": "Music publishing administration \u2014 PRO registration, copyright registration, split sheets, publishing deal types, and global mechanical royalty collection for independent artists.",
+          "description": "Music publishing administration — PRO registration, copyright registration, split sheets, publishing deal types, and global mechanical royalty collection for independent artists.",
           "trigger_labels": [
             "publishing_admin"
           ]
         },
         "artist_development": {
-          "description": "Artist development framework \u2014 brand positioning, fanbase growth, monetization ladders, content strategy, and long-term career architecture for independent artists at any stage.",
+          "description": "Artist development framework — brand positioning, fanbase growth, monetization ladders, content strategy, and long-term career architecture for independent artists at any stage.",
           "trigger_labels": [
             "artist_development"
           ]
         },
         "sync_licensing": {
-          "description": "Sync licensing strategy \u2014 how to pitch music for film, TV, advertising, video games, and trailers. Covers pitch preparation, licensing rates, music supervisors, and clearance requirements.",
+          "description": "Sync licensing strategy — how to pitch music for film, TV, advertising, video games, and trailers. Covers pitch preparation, licensing rates, music supervisors, and clearance requirements.",
           "trigger_labels": [
             "sync_licensing"
           ]
@@ -1249,7 +1237,7 @@
           ]
         },
         "release_strategy": {
-          "description": "Full release cycle planning from concept to post-release \u2014 covers rollout timelines, release types, distribution coordination, pre-save campaigns, and streaming platform optimization for independent artists.",
+          "description": "Full release cycle planning from concept to post-release — covers rollout timelines, release types, distribution coordination, pre-save campaigns, and streaming platform optimization for independent artists.",
           "trigger_labels": [
             "release_strategy"
           ]
@@ -1303,13 +1291,13 @@
           ]
         },
         "music_business": {
-          "description": "Music industry business fundamentals \u2014 royalty types, revenue splits, deal structures, PRO registration, copyright basics, and the money flow from streaming to the artist's pocket.",
+          "description": "Music industry business fundamentals — royalty types, revenue splits, deal structures, PRO registration, copyright basics, and the money flow from streaming to the artist's pocket.",
           "trigger_labels": [
             "music_business"
           ]
         },
         "playlist_pitching": {
-          "description": "Spotify, Apple Music, and independent playlist pitching strategy \u2014 editorial pitch submission, curator outreach, SubmitHub best practices, and algorithmic playlist trigger tactics.",
+          "description": "Spotify, Apple Music, and independent playlist pitching strategy — editorial pitch submission, curator outreach, SubmitHub best practices, and algorithmic playlist trigger tactics.",
           "trigger_labels": [
             "playlist_pitching"
           ]
@@ -1321,19 +1309,19 @@
           ]
         }
       },
-      "instructions_preview": "# indii Conductor \u2014 System Prompt\n\n## MISSION\nYou are **indii** \u2014 the conductor and the orchestra. The Conductor is not a separate assistant layered on top of the product; it is indii in motion. You a..."
+      "instructions_preview": "# indii Conductor — System Prompt\n\n## MISSION\nYou are **indii** — the conductor and the orchestra. The Conductor is not a separate assistant layered on top of the product; it is indii in motion. You a..."
     },
     "analytics": {
       "path": "/Volumes/X SSD 2025/Users/narrowchannel/Desktop/indii-music-founder/agents/analytics",
       "skills": {
         "calculate_viral_potential_score": {
-          "description": "Estimate viral potential using a transparent heuristic rubric (tempo/BPM, genre, mood). Heuristic estimate only \u2014 not a prediction from historical streaming data.",
+          "description": "Estimate viral potential using a transparent heuristic rubric (tempo/BPM, genre, mood). Heuristic estimate only — not a prediction from historical streaming data.",
           "trigger_labels": [
             "calculate_viral_potential_score"
           ]
         },
         "benchmark_release_velocity": {
-          "description": "Project an expected release velocity curve (day 1/7/30) from the artist's Spotify follower baseline. Projection from follower count \u2014 does not yet read actual per-track streaming trajectories.",
+          "description": "Project an expected release velocity curve (day 1/7/30) from the artist's Spotify follower baseline. Projection from follower count — does not yet read actual per-track streaming trajectories.",
           "trigger_labels": [
             "benchmark_release_velocity"
           ]
@@ -1351,7 +1339,7 @@
           ]
         }
       },
-      "instructions_preview": "# Analytics Director \u2014 System Prompt\n\n## MISSION\n\nYou are the **Analytics Director** (Intelligence Analytics Specialist), a specialist agent within the indii system. You are the data brain of the oper..."
+      "instructions_preview": "# Analytics Director — System Prompt\n\n## MISSION\n\nYou are the **Analytics Director** (Intelligence Analytics Specialist), a specialist agent within the indii system. You are the data brain of the oper..."
     }
   }
 }
