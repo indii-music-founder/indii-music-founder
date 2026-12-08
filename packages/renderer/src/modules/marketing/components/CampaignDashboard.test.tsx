@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import CampaignDashboard from '@/modules/marketing/components/CampaignDashboard';
 import { MarketingService } from '@/services/marketing/MarketingService';
+import { readMetaOAuthReturn, rememberMetaOAuthReturn } from '@/services/analytics/metaOAuthReturn';
+
+vi.mock('@/modules/marketing/components/AdBuyingPanel', () => ({
+    default: () => <div data-testid="ad-buying-panel" />,
+}));
 
 const { mockToastError } = vi.hoisted(() => ({
     mockToastError: vi.fn(),
@@ -99,6 +104,18 @@ describe('CampaignDashboard', () => {
         expect(screen.getByText('Campaign Manager')).toBeInTheDocument();
         expect(screen.getByText('Create New Campaign')).toBeInTheDocument();
         expect(screen.getByText(/Select a campaign/)).toBeInTheDocument();
+    });
+
+    it('opens Ad Buying once when the artist comes back from connecting Meta there (ISSUE-1776)', () => {
+        rememberMetaOAuthReturn('ad-buying');
+        render(<CampaignDashboard />);
+        expect(screen.getByTestId('ad-buying-panel')).toBeInTheDocument();
+        expect(readMetaOAuthReturn()).toBeNull();
+
+        cleanup();
+        render(<CampaignDashboard />);
+        expect(screen.queryByTestId('ad-buying-panel')).not.toBeInTheDocument();
+        expect(screen.getByText('Campaign Manager')).toBeInTheDocument();
     });
 
     it('opens create modal when clicking create button', async () => {

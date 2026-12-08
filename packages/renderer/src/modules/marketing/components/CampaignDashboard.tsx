@@ -27,6 +27,7 @@ import { isFirebaseE2EMockEnabled } from '@/utils/e2eMode';
 import { useShallow } from 'zustand/react/shallow';
 import { ModuleErrorBoundary } from '@/core/components/ModuleErrorBoundary';
 import { useToast } from '@/core/context/ToastContext';
+import { clearMetaOAuthReturn, readMetaOAuthReturn } from '@/services/analytics/metaOAuthReturn';
 
 /* ================================================================== */
 /*  Campaign Dashboard — Three-Panel Layout                             */
@@ -48,7 +49,11 @@ const CampaignDashboard: React.FC = () => {
     const [selectedCampaign, setSelectedCampaign] = useState<CampaignAsset | null>(null);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isAIModalOpen, setIsAIModalOpen] = useState(false);
-    const [activeTab, setActiveTab] = useState('campaigns');
+    // Back from connecting a Meta ad account (ISSUE-1776): open Ad Buying once.
+    const [activeTab, setActiveTab] = useState(() => readMetaOAuthReturn() === 'ad-buying' ? 'ad-buying' : 'campaigns');
+    useEffect(() => {
+        if (readMetaOAuthReturn() === 'ad-buying') clearMetaOAuthReturn();
+    }, []);
     const [campaignSearch, setCampaignSearch] = useState('');
     const visibleCampaigns = useMemo(() => {
         const query = campaignSearch.trim().toLowerCase();

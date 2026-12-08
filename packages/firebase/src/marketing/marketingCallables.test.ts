@@ -35,7 +35,7 @@ vi.mock('firebase-admin', () => {
 
 vi.mock('firebase-functions/v2/https', () => ({
     HttpsError: class HttpsError extends Error {
-        constructor(readonly code: string, message: string) {
+        constructor(readonly code: string, message: string, readonly details?: unknown) {
             super(message);
             this.name = 'HttpsError';
         }
@@ -114,6 +114,18 @@ describe('marketingCallables contract & security tests (ISSUE-1435)', () => {
                     data: { platform: 'meta', dailyBudget: 25, totalDays: 7 },
                 }),
             ).rejects.toThrow(/Meta ad account is not connected/);
+        });
+
+        it('marks the missing ad account so the app can say nothing was created (ISSUE-1776)', async () => {
+            mocks.getAdAccountId.mockResolvedValue(null);
+
+            await expect(
+                (createAdCampaign as any)({
+                    auth,
+                    data: { platform: 'meta', dailyBudget: 25, totalDays: 7 },
+                }),
+            ).rejects.toMatchObject({ code: 'failed-precondition', details: { code: 'META_AD_ACCOUNT_NOT_CONNECTED' } });
+            expect(mocks.createCampaign).not.toHaveBeenCalled();
         });
 
         it('rejects unsupported platform with honest error', async () => {
