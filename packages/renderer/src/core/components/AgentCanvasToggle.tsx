@@ -66,7 +66,7 @@ export const AgentCanvasToggle: React.FC<AgentCanvasToggleProps> = ({
                             : "bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10"
                 ],
                 variant === 'sidebar' && [
-                    "w-full px-3 py-2 rounded-lg border text-xs font-medium gap-2 justify-between",
+                    "w-full min-w-0 px-2 py-2 rounded-lg border text-xs font-medium gap-1.5 justify-center",
                     isCanvasOpen
                         ? "bg-blue-500/20 border-blue-500/50 text-blue-200 shadow-[0_0_12px_rgba(59,130,246,0.25)]"
                         : hasPanels
@@ -98,7 +98,9 @@ export const AgentCanvasToggle: React.FC<AgentCanvasToggleProps> = ({
             </div>
 
             {(!iconOnly && variant !== 'compact') && (
-                <span className="truncate font-medium">Agent Canvas</span>
+                // ISSUE-1809: the sidebar cell is about 110px, too narrow for "Agent Canvas";
+                // the full name stays in aria-label and the tooltip.
+                <span className="truncate font-medium">{variant === 'sidebar' ? 'Canvas' : 'Agent Canvas'}</span>
             )}
 
             {hasPanels && (
