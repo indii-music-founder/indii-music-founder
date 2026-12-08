@@ -5692,7 +5692,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1798: Publicist fails to load contacts and campaigns ("Missing or insufficient permissions") and says nothing
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/publicist-reads-1798`; not merged or deployed. Cause: the hook queried with `userProfile.uid || userProfile.id`, which is `'pending'` until the profile loads, and the rules deny that. Now the auth uid; a failed list shows an error with Try again)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/publicist-reads-1798`; not merged or deployed. Cause: the hook queried with `userProfile.uid || userProfile.id`, which is `'pending'` until the profile loads, and the rules deny that. Now the auth uid; a failed list shows an error with Try again)
 - **Severity:** 🟠 HIGH (the module's two main lists do not load)
 - **Module:** `modules/publicist` (`PublicistDashboard`), Firestore rules for publicist contacts and campaigns
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5703,7 +5703,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1799: Licensing fails on open (permission denied and a missing Firestore index) and presents the failure as empty lists
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/licensing-reads-1799`; not merged or deployed. Permission: the same `'pending'` profile id. Index: the hook's one-off "seeding" read, which wrote nothing; removed, and the two composite indexes added. A failed list shows an error instead of the empty state. Seeding confirmed to write no data)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/licensing-reads-1799`; not merged or deployed. Permission: the same `'pending'` profile id. Index: the hook's one-off "seeding" read, which wrote nothing; removed, and the two composite indexes added. A failed list shows an error instead of the empty state. Seeding confirmed to write no data)
 - **Severity:** 🟠 HIGH (a read failure is shown as "nothing here")
 - **Module:** `modules/licensing/hooks/useLicensing.ts`, `packages/firebase/firestore.indexes.json`, Firestore rules
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5736,7 +5736,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1802: History & Vault: 50 of 103 buttons have no accessible name
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/history-button-names-1802`; not merged or deployed. The 50 were each session's icon-only delete button; Delete and Resume are now named per session, and the row's actions show on keyboard focus)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/history-button-names-1802`; not merged or deployed. The 50 were each session's icon-only delete button; Delete and Resume are now named per session, and the row's actions show on keyboard focus)
 - **Severity:** 🟡 MEDIUM (screen-reader users cannot tell the row actions apart)
 - **Module:** `modules/history` (`HistoryDashboard`)
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5747,7 +5747,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1803: `npm run test:production-reality:inventory` crashes on main
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/production-reality-inventory-1803`; not merged. The script reads `MODULE_SCREENS`; the inventory exits 0 and resolves all 46 modules)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/production-reality-inventory-1803`; not merged. The script reads `MODULE_SCREENS`; the inventory exits 0 and resolves all 46 modules)
 - **Severity:** 🟡 MEDIUM (the production-reality gate cannot run)
 - **Module:** `scripts/audit-production-reality.ts`, `.github/workflows/evolas-production-reality.yml`
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5758,7 +5758,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1804: Landing page: the content security policy blocks `apis.google.com/js/api.js`
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/landing-csp-google-signin-1804`; not merged or deployed. The landing CSP now allows `https://apis.google.com` in script-src and the auth domain in frame-src, as the Studio got for ISSUE-1837. `/login-bridge` Google sign-in was likely failing for the same reason; not yet tried with a real sign-in)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/landing-csp-google-signin-1804`; not merged or deployed. The landing CSP now allows `https://apis.google.com` in script-src and the auth domain in frame-src, as the Studio got for ISSUE-1837. `/login-bridge` Google sign-in was likely failing for the same reason; not yet tried with a real sign-in)
 - **Severity:** 🟡 MEDIUM until Google sign-in from the landing site is confirmed working
 - **Module:** Landing hosting headers (`firebase.json`, `landing` target), `packages/landing/src/lib/firebase`
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5769,7 +5769,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1805: Three screens show their internal id as the page heading ("notes", "desktop", "video-popout")
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/module-names-1805`; not merged or deployed. Names added, and `MODULE_DISPLAY_NAMES` is now a full `Record<ModuleId, string>`, so a module without a name fails the type check)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/module-names-1805`; not merged or deployed. Names added, and `MODULE_DISPLAY_NAMES` is now a full `Record<ModuleId, string>`, so a module without a name fails the type check)
 - **Severity:** 🟢 LOW
 - **Module:** `core/constants.ts` (`MODULE_DISPLAY_NAMES` has no entry for `notes`, `desktop`, `video-popout`)
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5780,7 +5780,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1806: Studio has no not-found page: an unknown address silently shows the last module, and old addresses are not rewritten
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/not-found-1806`; not merged or deployed. Unknown web addresses show a not-found screen with Go to Home; alias addresses are replaced with the current one, keeping the tab. The desktop app's file path is never treated as unknown)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/not-found-1806`; not merged or deployed. Unknown web addresses show a not-found screen with Go to Home; alias addresses are replaced with the current one, keeping the tab. The desktop app's file path is never treated as unknown)
 - **Severity:** 🟢 LOW
 - **Module:** `hooks/useURLSync.ts` (`moduleForPath`, `ROUTE_ALIASES`)
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5802,7 +5802,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1808: Distribution New Release shows the browser's raw file control inside the styled drop zone
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/release-dropzone-1808`; not merged or deployed)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/release-dropzone-1808`; not merged or deployed)
 - **Severity:** 🟢 LOW (polish)
 - **Module:** `modules/distribution` New Release tab, song file preview
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5813,7 +5813,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1809: Sidebar label "Agent Canvas" is cut off
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/sidebar-label-1809`; not merged or deployed. The sidebar cell reads "Canvas"; the full name stays in its accessible name and tooltip)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/sidebar-label-1809`; not merged or deployed. The sidebar cell reads "Canvas"; the full name stays in its accessible name and tooltip)
 - **Severity:** 🟢 LOW (polish)
 - **Module:** `core/components/Sidebar.tsx`, `core/components/AgentCanvasToggle`
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5824,7 +5824,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1810: Headings inside agent replies become page-level headings (17 on one chat page)
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/reply-headings-1810`; not merged or deployed. Reply headings start at h3 in chat and Boardroom)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/reply-headings-1810`; not merged or deployed. Reply headings start at h3 in chat and Boardroom)
 - **Severity:** 🟢 LOW (document outline for assistive tech)
 - **Module:** Chat message markdown rendering
 - **Found:** 2026-12-06, full UI audit (first pass)
@@ -5892,7 +5892,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1834: The mock build starts Firestore with an empty project id
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/mock-project-id-1834`; not merged. The mock build defaults to `demo-indii-local`; on the mock dev server with no `.env`, 24 `projects//` errors on main and 0 with the fix)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/mock-project-id-1834`; not merged. The mock build defaults to `demo-indii-local`; on the mock dev server with no `.env`, 24 `projects//` errors on main and 0 with the fix)
 - **Severity:** 🟢 LOW (local and CI mock builds only; it fills the console with path errors and can trigger ISSUE-1833)
 - **Module:** Firebase initialisation in `packages/renderer/src/services/firebase*`, Vite mock mode (`VITE_FIREBASE_E2E_MOCK=true`)
 - **Found:** 2026-12-06, phone remote cleanup
@@ -6021,7 +6021,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1845: Phone emulation on a Mac is treated as an iPad, so the Remote shows the iPad prompt and the Studio sign-in
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/phone-emulation-not-ipad-1845`; not merged. A phone user agent now wins over the `MacIntel` check)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/phone-emulation-not-ipad-1845`; not merged. A phone user agent now wins over the `MacIntel` check)
 - **Severity:** 🟢 LOW (real phones are not affected; it blocks testing the Remote in Chrome DevTools device mode and the Claude browser pane on a Mac)
 - **Module:** `modules/mobile-remote/routing.ts` (`isIpadOrTabletDevice`)
 - **Found:** 2026-12-07, real-test pass on production build `4d46bd5c6`
@@ -6031,7 +6031,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1846: Licensing's empty portfolio offered two buttons that did nothing
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/licensing-empty-actions`; not merged or deployed)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/licensing-empty-actions`; not merged or deployed)
 - **Severity:** 🟡 MEDIUM (a button that claims to start work and does nothing misleads the artist)
 - **Module:** `modules/licensing/LicensingDashboard.tsx`
 - **Found:** 2026-12-07, while fixing ISSUE-1799
@@ -6041,7 +6041,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1847: Owner ids taken from the profile placeholder (`'pending'`) before the profile loads
 
-- **Status:** 🟡 PARTIAL (2026-12-07, fixed on `claude/owner-id-not-pending` for the remaining callers; Publicist and Licensing on their own branches; not merged)
+- **Status:** 🟡 PARTIAL (2026-12-07, repaired on `claude/owner-id-not-pending` for the remaining callers; Publicist and Licensing on their own branches; not merged)
 - **Severity:** 🟠 HIGH (reads are denied and look empty; a write or local key can carry the wrong owner)
 - **Module:** `core/store/slices/profileSlice.ts` (`DEFAULT_USER_PROFILE` has `id: 'pending'`, `uid: ''`), callers that use the profile as the owner
 - **Found:** 2026-12-07, root cause of ISSUE-1798 and ISSUE-1799
