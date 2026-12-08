@@ -46,6 +46,10 @@ function toJevCutState(
 ): AdMatrixCutState {
     const hookClip = variant.project.clips.find(c => c.id.endsWith('_hook'));
     const ctaClip = variant.project.clips.find(c => c.id.endsWith('_cta'));
+    const rawHookWidth = hookClip?.width;
+    const safeWidthPx = rawHookWidth !== undefined
+        ? Math.round(rawHookWidth <= 1 ? rawHookWidth * variant.project.width : rawHookWidth)
+        : Math.round(variant.project.width * 0.8);
     return {
         variantId: variant.variantId,
         shape: variant.shape,
@@ -55,7 +59,7 @@ function toJevCutState(
         hookHeadline: hookClip?.text ?? brief.hookHeadline,
         subHeadline: brief.subHeadline,
         ctaText: ctaClip?.text ?? brief.ctaText,
-        safeWidthPx: hookClip?.width ?? Math.round(variant.project.width * 0.8),
+        safeWidthPx,
         headlineFontSizePx: hookClip?.fontSize ?? variant.safeZone.baseHeadlineFontSize,
         ctaFontSizePx: ctaClip?.fontSize ?? variant.safeZone.baseCtaFontSize,
         brandVibe,
@@ -144,6 +148,11 @@ export class MultiShapeAdMatrixService {
                     return holdBack('Awaiting rendered keyframes for Gemini 4 Neon /10 visual & brand inspection.');
                 }
 
+                let cumulativePatch: AdRefinementPatch =
+                    jevImproved && jevVerdict.suggestedPatch ? { ...jevVerdict.suggestedPatch } : {};
+                let priorVariant = activeVariant;
+                let priorRenderUrl = renderUrl;
+
                 const evaluation = await VideoAdAutorater.evaluateWithAutoRedo(
                     {
                         variantId: activeVariant.variantId,
@@ -155,15 +164,23 @@ export class MultiShapeAdMatrixService {
                         tokenBudget: options.admission?.budget,
                     },
                     async (patch: AdRefinementPatch) => {
+                        priorVariant = activeVariant;
+                        priorRenderUrl = renderUrl;
+                        cumulativePatch = { ...cumulativePatch, ...patch };
                         activeVariant = compileAdMatrixVariant(
                             brief,
                             activeVariant.shape,
                             activeVariant.durationSeconds,
-                            patch,
+                            cumulativePatch,
                         );
                         return capture(activeVariant);
                     },
                 );
+
+                if (evaluation.discardedForRegression) {
+                    activeVariant = priorVariant;
+                    renderUrl = priorRenderUrl;
+                }
 
                 return { variant: activeVariant, jevVerdict, jevImproved, evaluation, ...(renderUrl ? { renderUrl } : {}) };
             } catch (error) {

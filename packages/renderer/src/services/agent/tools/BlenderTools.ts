@@ -43,6 +43,9 @@ export const BlenderTools: Record<string, AnyToolFunction> = {
                 durationSeconds: args.durationSeconds ? Number(args.durationSeconds) : 30,
                 fps: args.fps ? Number(args.fps) : 30,
                 resolution: (args.resolution as BlenderRenderRequest['resolution']) ?? '1080p',
+                downscaleTiers: Array.isArray(args.downscaleTiers)
+                    ? (args.downscaleTiers as BlenderRenderRequest['downscaleTiers'])
+                    : undefined,
                 aspectRatio: (args.aspectRatio as BlenderRenderRequest['aspectRatio']) ?? '16:9',
                 engine: (args.engine as BlenderRenderRequest['engine']) ?? 'BLENDER_EEVEE_NEXT',
                 visualTokens: args.visualTokens as BlenderRenderRequest['visualTokens']

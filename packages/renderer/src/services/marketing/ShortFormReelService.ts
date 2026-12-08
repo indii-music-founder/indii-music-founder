@@ -138,11 +138,11 @@ export class ShortFormReelService {
         const accent = input.accentColor || '#FFE135';
         const isVertical = input.aspectRatio === '9:16';
 
-        // Mobile safe-zone positioning (keeps text clear of TikTok/Reels right icons & bottom captions)
-        const headlineY = isVertical ? Math.round(height * 0.18) : Math.round(height * 0.14);
-        const ctaY = isVertical ? Math.round(height * 0.74) : Math.round(height * 0.80);
-        const headlineFontSize = isVertical ? 68 : 56;
-        const ctaFontSize = isVertical ? 36 : 32;
+        // Mobile safe-zone normalized [0..1] coordinates (clears TikTok/Reels right icons & bottom captions)
+        const headlineY = isVertical ? 0.16 : 0.14;
+        const ctaY = isVertical ? 0.66 : 0.74;
+        const headlineFontSize = isVertical ? 64 : 54;
+        const ctaFontSize = isVertical ? 34 : 30;
 
         const headlineText = (input.hookHeadline?.trim()
             || input.hook.lyricSnippet?.trim()
@@ -159,28 +159,31 @@ export class ShortFormReelService {
                 durationInFrames,
                 trackId: 'video-main',
                 name: `${input.trackTitle} Visual`,
-                width,
-                height,
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
                 hasAudio: false,
             },
             {
                 id: 'hook-reel-headline',
                 type: 'text',
                 text: headlineText,
-                startFrame: 6, // Visible well within the critical 0–2s hook window
-                durationInFrames: Math.min(durationInFrames - 6, Math.round(fps * 5.5)),
+                startFrame: 0, // Unmistakably visible within the critical 0–2s hook window
+                durationInFrames: Math.min(durationInFrames, Math.round(fps * 6)),
                 trackId: 'overlay-text',
                 name: '2s Hook Headline',
-                x: Math.round(width * 0.08),
+                x: 0.08,
                 y: headlineY,
-                width: Math.round(width * 0.84),
+                width: isVertical ? 0.76 : 0.84,
+                height: 0.28,
                 textColor: '#FFFFFF',
                 fontSize: headlineFontSize,
                 fontWeight: '900',
                 textAlign: 'center',
                 fontFamily: 'Archivo Black',
-                textShadow: { color: 'rgba(0,0,0,0.75)', blur: 18, offsetX: 0, offsetY: 4 },
-                entrance: { type: 'waterfall', staggerSeconds: 0.04 },
+                textShadow: { color: 'rgba(0,0,0,0.85)', blur: 18, offsetX: 0, offsetY: 4 },
+                entrance: { type: 'waterfall', staggerSeconds: 0.03 },
             },
             {
                 id: 'hook-reel-cta',
@@ -190,9 +193,10 @@ export class ShortFormReelService {
                 durationInFrames: Math.min(fps * 4, durationInFrames),
                 trackId: 'overlay-cta',
                 name: 'CTA End-Card',
-                x: Math.round(width * 0.12),
+                x: 0.12,
                 y: ctaY,
-                width: Math.round(width * 0.76),
+                width: 0.76,
+                height: 0.12,
                 textColor: '#0A0A0A',
                 fontSize: ctaFontSize,
                 fontWeight: '800',
@@ -221,6 +225,7 @@ export class ShortFormReelService {
             durationInFrames,
             width,
             height,
+            background: { kind: 'radial-glow', color: '#0B0D12', accent, glowOpacity: 0.24, glowPosition: 'center' },
             tracks: [
                 { id: 'video-main', name: 'Footage', type: 'video' },
                 { id: 'overlay-text', name: 'Hook Typography', type: 'text' },

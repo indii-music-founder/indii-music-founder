@@ -8,6 +8,7 @@ import path from 'path';
 import log from 'electron-log';
 import { app } from 'electron';
 import { existsSync } from 'fs';
+import ffmpegPath from 'ffmpeg-static';
 import type { RequestOptions } from '@modelcontextprotocol/sdk/shared/protocol.js';
 
 export class MCPClientService {
@@ -94,10 +95,16 @@ export class MCPClientService {
             return false;
         }
 
+        const bundledFfmpeg = ffmpegPath ? ffmpegPath.replace('app.asar', 'app.asar.unpacked') : '';
         this.localTransport = new StdioClientTransport({
             command: process.execPath,
             args: [serverPath],
-            env: { ...process.env, INDII_BLENDER_PAIRING_TOKEN: this.blenderPairingToken, ELECTRON_RUN_AS_NODE: '1' } as Record<string, string>,
+            env: {
+                ...process.env,
+                ...(bundledFfmpeg && existsSync(bundledFfmpeg) ? { INDII_FFMPEG_PATH: bundledFfmpeg } : {}),
+                INDII_BLENDER_PAIRING_TOKEN: this.blenderPairingToken,
+                ELECTRON_RUN_AS_NODE: '1',
+            } as Record<string, string>,
         });
 
         const resetLocal = () => {

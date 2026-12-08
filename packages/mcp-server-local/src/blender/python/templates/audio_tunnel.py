@@ -92,10 +92,8 @@ def build_scene(config):
     camera.location = (0, 0, -flight_distance)
     camera.keyframe_insert(data_path="location", frame=total_frames)
 
-    # Linear extrapolation for constant forward motion
-    if camera.animation_data and camera.animation_data.action:
-        for fcurve in camera.animation_data.action.fcurves:
-            for kf in fcurve.keyframe_points:
-                kf.interpolation = 'LINEAR'
+    # Linear extrapolation for constant forward motion (Blender 4.x + 5.x slotted actions)
+    from templates.anim_compat import set_action_linear_interpolation
+    set_action_linear_interpolation(camera)
 
     print("[AudioTunnel] Successfully generated procedural cyber tunnel.")

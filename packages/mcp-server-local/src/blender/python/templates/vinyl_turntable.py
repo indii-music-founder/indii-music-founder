@@ -103,10 +103,8 @@ def build_scene(config):
     vinyl_disc.rotation_euler = (0, 0, total_rot)
     vinyl_disc.keyframe_insert(data_path="rotation_euler", frame=total_frames)
 
-    if vinyl_disc.animation_data and vinyl_disc.animation_data.action:
-        for fcurve in vinyl_disc.animation_data.action.fcurves:
-            for kf in fcurve.keyframe_points:
-                kf.interpolation = 'LINEAR'
+    from templates.anim_compat import set_action_linear_interpolation
+    set_action_linear_interpolation(vinyl_disc)
 
     # 7. Studio Key & Rim Lights
     bpy.ops.object.light_add(type='AREA', radius=2.0, location=(2.5, -2.5, 3.0))

@@ -57,6 +57,7 @@ const hasCompositionEffects = (clip: IndiiVideoClip): boolean =>
         || clip.rotation !== undefined
         || clip.anchorX !== undefined
         || clip.anchorY !== undefined
+        || (clip.objectFit !== undefined && clip.objectFit !== 'cover')
         || clip.borderRadius !== undefined
     );
 

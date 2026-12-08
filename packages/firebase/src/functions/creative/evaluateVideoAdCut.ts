@@ -40,6 +40,9 @@ const refinementPatchSchema = z.object({
   extraSafeMarginPct: z.number().finite().optional(),
   headlineOverride: z.string().max(160).optional(),
   ctaOverride: z.string().max(80).optional(),
+  reframeMode: z.enum(['cover', 'contain-card']).optional(),
+  focalPointX: z.number().finite().optional(),
+  focalPointY: z.number().finite().optional(),
 }).passthrough();
 
 const rawScoreSchema = z.object({
@@ -78,6 +81,9 @@ export interface VideoAdCutEvaluationResponse {
     extraSafeMarginPct?: number;
     headlineOverride?: string;
     ctaOverride?: string;
+    reframeMode?: 'cover' | 'contain-card';
+    focalPointX?: number;
+    focalPointY?: number;
   };
 }
 
@@ -97,27 +103,21 @@ function sanitizeRefinementPatch(
   if (!rawPatch) return undefined;
   const patch: NonNullable<VideoAdCutEvaluationResponse['refinementPatch']> = {};
   if (typeof rawPatch.fontScaleMultiplier === 'number') {
-    patch.fontScaleMultiplier = Math.round(
-      Math.max(0.75, Math.min(1.25, rawPatch.fontScaleMultiplier)) * 100,
-    ) / 100;
+    patch.fontScaleMultiplier = Math.round(Math.max(0.75, Math.min(1.25, rawPatch.fontScaleMultiplier)) * 100) / 100;
   }
   if (typeof rawPatch.extraSafeMarginPct === 'number') {
-    patch.extraSafeMarginPct = Math.round(
-      Math.max(0, Math.min(0.1, rawPatch.extraSafeMarginPct)) * 1000,
-    ) / 1000;
+    patch.extraSafeMarginPct = Math.round(Math.max(0, Math.min(0.1, rawPatch.extraSafeMarginPct)) * 1000) / 1000;
   }
-  if (rawPatch.headlineOverride && rawPatch.headlineOverride.trim()) {
-    patch.headlineOverride = rawPatch.headlineOverride.trim().slice(0, 160);
-  }
-  if (rawPatch.ctaOverride && rawPatch.ctaOverride.trim()) {
-    patch.ctaOverride = rawPatch.ctaOverride.trim().slice(0, 80);
-  }
+  if (rawPatch.headlineOverride?.trim()) patch.headlineOverride = rawPatch.headlineOverride.trim().slice(0, 160);
+  if (rawPatch.ctaOverride?.trim()) patch.ctaOverride = rawPatch.ctaOverride.trim().slice(0, 80);
+  if (rawPatch.reframeMode) patch.reframeMode = rawPatch.reframeMode;
+  if (typeof rawPatch.focalPointX === 'number') patch.focalPointX = Math.round(Math.max(0, Math.min(1, rawPatch.focalPointX)) * 100) / 100;
+  if (typeof rawPatch.focalPointY === 'number') patch.focalPointY = Math.round(Math.max(0, Math.min(1, rawPatch.focalPointY)) * 100) / 100;
   return Object.keys(patch).length > 0 ? patch : undefined;
 }
 
 /**
- * Evaluate a rendered video ad cut's keyframes against the Level 5 multimodal
- * rubric using Gemini 4 Neon (`FUNCTION_INTELLIGENCE_MODELS.TEXT.PRO`).
+ * Evaluate a rendered video ad cut's keyframes against the Level 5 multimodal rubric (`FUNCTION_INTELLIGENCE_MODELS.TEXT.PRO`).
  */
 export async function evaluateVideoAdCutRequest(
   request: CallableRequest<unknown>,
@@ -136,7 +136,7 @@ export async function evaluateVideoAdCutRequest(
         config: {
           responseMimeType: 'application/json',
           temperature: 1.0,
-          maxOutputTokens: 1024,
+          maxOutputTokens: 4096,
         },
       });
       return response.text ?? '';
@@ -193,8 +193,8 @@ export async function evaluateVideoAdCutRequest(
     `You are a strict Performance Creative Director evaluating a ${parsed.data.durationSeconds}s ${parsed.data.shape} video ad cut (${parsed.data.variantId}).`,
     `CAMPAIGN BRIEF: ${parsed.data.briefSummary}`,
     'Inspect the attached keyframes (0-2s hook, mid-body, CTA end-card) and return strict JSON matching:',
-    '{"firstTwoSecondHook":number,"mobileLegibility":number,"safeZoneIntegrity":number,"audioVisualPacing":number,"brandAlignment":number,"overallScore":number,"overallPass":boolean,"gapsFound":string,"refinementPatch":{"fontScaleMultiplier"?:number,"extraSafeMarginPct"?:number,"headlineOverride"?:string,"ctaOverride"?:string}}.',
-    `Score each dimension 0-10. Set overallPass=true ONLY if overallScore >= ${VIDEO_AD_PASS_THRESHOLD.toFixed(1)} with zero clipping or legibility defects.`,
+    '{"firstTwoSecondHook":number,"mobileLegibility":number,"safeZoneIntegrity":number,"audioVisualPacing":number,"brandAlignment":number,"overallScore":number,"overallPass":boolean,"gapsFound":string,"refinementPatch":{"fontScaleMultiplier"?:number,"extraSafeMarginPct"?:number,"headlineOverride"?:string,"ctaOverride"?:string,"reframeMode"?:"cover"|"contain-card","focalPointX"?:number,"focalPointY"?:number}}.',
+    `Score each dimension 0-10. Set overallPass=true ONLY if overallScore >= ${VIDEO_AD_PASS_THRESHOLD.toFixed(1)} with zero clipping or legibility defects. Keep gapsFound concise (<200 chars).`,
   ].join('\n');
 
   const keyframes = parsed.data.keyframeBase64List.map((frame) => ({
@@ -207,7 +207,7 @@ export async function evaluateVideoAdCutRequest(
     const rawText = await dependencies.evaluate({ model, prompt, keyframes });
     let decoded: unknown;
     try {
-      decoded = JSON.parse(rawText);
+      decoded = JSON.parse(rawText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim());
     } catch {
       throw new HttpsError('failed-precondition', 'Gemini 4 Neon could not return a valid video ad evaluation.');
     }
