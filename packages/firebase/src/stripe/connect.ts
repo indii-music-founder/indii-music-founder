@@ -26,7 +26,8 @@ export const STRIPE_CONNECT_RETURN_URLS = {
 type StripeConnectReturnTo = keyof typeof STRIPE_CONNECT_RETURN_URLS;
 
 /**
- * Triggered by the client to onboard a collaborator to Stripe Connect.
+ * Creates or reuses the signed-in caller's own Stripe payout account and returns
+ * Stripe's onboarding link. It never sets up an account for anyone else.
  * Moved from createStripeConnectAccount.ts to connect.ts to consolidate duplicates.
  */
 export const createStripeConnectAccount = onCall(
