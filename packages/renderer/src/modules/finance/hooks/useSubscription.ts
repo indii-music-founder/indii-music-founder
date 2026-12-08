@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '@/core/context/ToastContext';
 import { subscriptionService } from '@/services/subscription/SubscriptionService';
 import type { Subscription, UsageStats, SubscriptionTier } from '@/services/subscription/types';
+import type { BillingPeriod } from '@/services/subscription/SubscriptionTier';
 import { logger } from '@/utils/logger';
 
 export function useSubscription() {
@@ -91,13 +92,14 @@ export function useSubscription() {
         fetchSubscriptionData();
     }, [fetchSubscriptionData]);
 
-    const createCheckoutSession = useCallback(async (tier: SubscriptionTier) => {
+    const createCheckoutSession = useCallback(async (tier: SubscriptionTier, billingPeriod: BillingPeriod = 'monthly') => {
         if (!user?.uid) return;
 
         try {
             const result = await subscriptionService.createCheckoutSession({
                 userId: user.uid,
                 tier: tier,
+                billingPeriod,
                 successUrl: window.location.origin + '/finance?session_id={CHECKOUT_SESSION_ID}',
                 cancelUrl: window.location.origin + '/finance'
             });

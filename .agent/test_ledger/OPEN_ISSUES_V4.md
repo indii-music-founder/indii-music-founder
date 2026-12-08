@@ -6069,3 +6069,13 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Fix (on branch):** both checkouts copy the cleaned tags (five `utm_*` keys, plain characters, 100 characters max, spread before the seat and tier fields so they cannot overwrite them) into the Stripe session metadata; a subscription's prepaid term also carries them on the subscription. A paid Founding Owner seat records them as `acquisition` on `founder_fulfillment_queue/{sessionId}`. A failed read never blocks a sale. 123 subscription tests pass; two mutation checks fail as they should.
 - **Remaining:** accounts created in the Studio sign-in (not the landing site) save no tags; creator links should point at the landing site until that is added. A report of sales by source for paying creators.
 - **Unrelated, seen while testing:** `src/stripe/redirectAndSsrfSecurity.test.ts` fails to load locally on `main` too ("The default Firebase app does not exist").
+
+### ISSUE-1850: Plans can only be bought monthly in the app; Free and Founder cards call a checkout the server refuses
+
+- **Status:** 🟡 PARTIAL (2026-12-08, fixed in code on `claude/busy-brown-k3j59j`; not merged, not seen on production)
+- **Severity:** 🟠 HIGH (annual prepay is the cash-forward plan in `docs/plans/revenue-90-day-plan-2026-12-08.md` §2; the server supports it but no screen asked for it)
+- **Module:** `packages/renderer/src/modules/finance/components/SubscriptionTab.tsx`, `modules/finance/hooks/useSubscription.ts`
+- **Found:** 2026-12-08, revenue plan §3c slice 5
+- **Evidence:** `useSubscription.createCheckoutSession` sent no `billingPeriod`, so every purchase was monthly; the plan grid listed Free ("Switch to Basic") and Founder, both of which `createCheckoutSession` rejects.
+- **Fix (on branch):** a Monthly / Yearly switch, yearly selected by default. Yearly shows the first-year price from `calculateBillingTotal` (Start $132, Build $330, Scale $660) and "Renews at $264 / $660 / $1,320 a year until you cancel"; monthly says it renews monthly until cancelled. The chosen period goes to checkout. Only Start, Build and Scale are offered here. `SubscriptionTab.test.tsx` (3 tests; a mutation that drops the period fails 2), 153 finance and subscription tests, typecheck, lint, on-screen copy check pass.
+- **Remaining:** deploy; set the `STRIPE_COUPON_<TIER>_ANNUAL_INTRO` coupons and annual prices in live Stripe (the server refuses prepaid checkout without them); one genuine yearly purchase. Not checked visually in a browser.

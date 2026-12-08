@@ -1,13 +1,24 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { CreditCard, Rocket, Shield, CheckCircle2, AlertCircle, ExternalLink, Zap, Package, RefreshCw } from 'lucide-react';
 import { useSubscription } from '@/modules/finance/hooks/useSubscription';
-import { SubscriptionTier, getTierConfig, getTierOrder } from '@/services/subscription/SubscriptionTier';
+import { SubscriptionTier, getTierConfig, getTierOrder, calculateBillingTotal } from '@/services/subscription/SubscriptionTier';
 import { Progress } from '@/components/ui/progress';
 import { LatestInvoiceCard } from '@/modules/finance/components/LatestInvoiceCard';
 
+type PurchasablePeriod = 'monthly' | 'annual';
+
+/** Only these plans can be bought here; Free needs no checkout and the Founding seat has its own screen. */
+const PURCHASABLE_TIERS: ReadonlySet<SubscriptionTier> = new Set([
+    SubscriptionTier.START,
+    SubscriptionTier.BUILD,
+    SubscriptionTier.SCALE,
+]);
+
 export const SubscriptionTab = () => {
     const { subscription, usage, loading, error, createCheckoutSession, getPortalUrl, refresh } = useSubscription();
+    // Annual prepay is the default: the first year costs half, paid up front.
+    const [billingPeriod, setBillingPeriod] = useState<PurchasablePeriod>('annual');
 
     if (loading) {
         return (
@@ -155,10 +166,28 @@ export const SubscriptionTab = () => {
             </div>
 
             {/* Plan Comparison Integration */}
-            <h3 className="text-base font-black text-white mt-6 mb-6 ml-1 tracking-tight">Available Systems</h3>
+            <div className="flex flex-wrap items-center justify-between gap-4 mt-6 mb-6 ml-1">
+                <h3 className="text-base font-black text-white tracking-tight">Available Systems</h3>
+                <div role="radiogroup" aria-label="Billing" className="flex rounded-xl border border-white/10 bg-black/40 p-1">
+                    {(['annual', 'monthly'] as const).map((period) => (
+                        <button
+                            key={period}
+                            type="button"
+                            role="radio"
+                            aria-checked={billingPeriod === period}
+                            data-testid={`billing-period-${period}`}
+                            onClick={() => setBillingPeriod(period)}
+                            className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${billingPeriod === period ? 'bg-dept-royalties text-black' : 'text-gray-400 hover:text-white'}`}
+                        >
+                            {period === 'annual' ? 'Yearly, half off the first year' : 'Monthly'}
+                        </button>
+                    ))}
+                </div>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {getTierOrder().map((tierId, index) => {
+                {getTierOrder().filter((tierId) => PURCHASABLE_TIERS.has(tierId)).map((tierId, index) => {
                     const config = getTierConfig(tierId);
+                    const annualQuote = calculateBillingTotal(config.price, 'annual');
                     const isCurrent = tierId === currentTier;
                     const isStudio = tierId === SubscriptionTier.STUDIO;
 
@@ -185,10 +214,25 @@ export const SubscriptionTab = () => {
                                     {isStudio ? <Rocket size={24} /> : (tierId === SubscriptionTier.FREE ? <Package size={24} /> : <Shield size={24} />)}
                                 </div>
                                 <h4 className="text-base font-black text-white mb-2">{config.name}</h4>
-                                <div className="flex items-baseline gap-1">
-                                    <span className="text-xl font-black text-white">${config.price}</span>
-                                    <span className="text-gray-500 text-sm font-medium">/{config.billingPeriod}</span>
-                                </div>
+                                {billingPeriod === 'annual' ? (
+                                    <div data-testid={`tier-price-${tierId}`}>
+                                        <div className="flex items-baseline gap-1">
+                                            <span className="text-xl font-black text-white">${annualQuote.total}</span>
+                                            <span className="text-gray-500 text-sm font-medium">first year</span>
+                                        </div>
+                                        <p className="text-xs text-gray-400 mt-1">
+                                            Paid today. Renews at ${annualQuote.renewalTotal} a year until you cancel.
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div data-testid={`tier-price-${tierId}`}>
+                                        <div className="flex items-baseline gap-1">
+                                            <span className="text-xl font-black text-white">${config.price}</span>
+                                            <span className="text-gray-500 text-sm font-medium">/month</span>
+                                        </div>
+                                        <p className="text-xs text-gray-400 mt-1">Renews monthly until you cancel.</p>
+                                    </div>
+                                )}
                                 <p className="text-sm text-gray-400 mt-4 leading-relaxed line-clamp-2">{config.description}</p>
                             </div>
 
@@ -214,7 +258,7 @@ export const SubscriptionTab = () => {
                             <button
                                 data-testid={`tier-upgrade-${tierId}`}
                                 disabled={isCurrent || loading}
-                                onClick={() => createCheckoutSession(tierId)}
+                                onClick={() => createCheckoutSession(tierId, billingPeriod)}
                                 className={`
                   w-full py-4 rounded-2xl font-black text-sm uppercase tracking-widest transition-all
                   flex items-center justify-center gap-2
@@ -226,7 +270,7 @@ export const SubscriptionTab = () => {
                                     }
                 `}
                             >
-                                {isCurrent ? 'Current' : (tierId === SubscriptionTier.FREE ? 'Switch to Basic' : 'Initialize Upgrade')}
+                                {isCurrent ? 'Current' : 'Initialize Upgrade'}
                                 {!isCurrent && <ExternalLink size={14} />}
                             </button>
                         </motion.div>
