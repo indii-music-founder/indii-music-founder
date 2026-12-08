@@ -74,7 +74,9 @@ export function isValidModule(module: string): module is ModuleId {
  * page-level heading and shipped with no `<h1>` at all. Lives here so both the
  * mobile header and the desktop shell's `<h1>` name a module identically.
  */
-export const MODULE_DISPLAY_NAMES: Partial<Record<ModuleId, string>> = {
+// ISSUE-1805: a full Record, not Partial, so a module added without a name
+// fails the type check instead of showing its raw id as the page heading.
+export const MODULE_DISPLAY_NAMES: Record<ModuleId, string> = {
     'dashboard': 'Home',
     'creative': 'Creative Director',
     'legal': 'Legal',
@@ -120,6 +122,9 @@ export const MODULE_DISPLAY_NAMES: Partial<Record<ModuleId, string>> = {
     'sign': 'Sign Split Sheet',
     'collaborations': 'Your Split Sheets',
     'founders-recognition': 'Founders',
+    'notes': 'Notes',
+    'desktop': 'Desktop',
+    'video-popout': 'Video Player',
 };
 
 // ============================================================================
