@@ -31,15 +31,19 @@ interface RuntimeEvidence {
 
 const root = process.cwd();
 const inventoryOnly = process.argv.includes("--inventory");
-const appShellPath = path.join(root, "packages/renderer/src/core/AppShell.tsx");
-const appShell = fs.readFileSync(appShellPath, "utf8");
-const sourceRoot = path.dirname(appShellPath);
+// The routed module map: each entry is `'<id>': screen(() => import('<path>'))`.
+const moduleScreensPath = path.join(
+  root,
+  "packages/renderer/src/core/moduleScreens.ts",
+);
+const moduleScreens = fs.readFileSync(moduleScreensPath, "utf8");
+const sourceRoot = path.dirname(moduleScreensPath);
 const sourceFile = ts.createSourceFile(
-  appShellPath,
-  appShell,
+  moduleScreensPath,
+  moduleScreens,
   ts.ScriptTarget.Latest,
   true,
-  ts.ScriptKind.TSX,
+  ts.ScriptKind.TS,
 );
 const deployedSha = process.env.PRODUCTION_SHA?.trim();
 const evidenceFile = process.env.PRODUCTION_REALITY_EVIDENCE_FILE?.trim();
@@ -105,37 +109,27 @@ function resolveSource(importPath: string): string | undefined {
   ].find((candidate) => fs.existsSync(candidate));
 }
 
-const componentImports = new Map<string, string>();
-sourceFile.forEachChild((node) => {
-  if (!ts.isVariableStatement(node)) return;
-  for (const declaration of node.declarationList.declarations) {
-    if (!ts.isIdentifier(declaration.name)) continue;
-    const importPath = findDynamicImport(declaration.initializer);
-    if (importPath) componentImports.set(declaration.name.text, importPath);
-  }
-});
-
-const moduleDeclaration = findVariable("MODULE_COMPONENTS");
+const moduleDeclaration = findVariable("MODULE_SCREENS");
 if (
   !moduleDeclaration?.initializer ||
   !ts.isObjectLiteralExpression(moduleDeclaration.initializer)
 ) {
   throw new Error(
-    "Could not find the MODULE_COMPONENTS object in AppShell.tsx.",
+    "Could not find the MODULE_SCREENS object in core/moduleScreens.ts.",
   );
 }
-const routedComponents = new Map<string, string>();
+const routedImports = new Map<string, string>();
 for (const property of moduleDeclaration.initializer.properties) {
-  if (
-    !ts.isPropertyAssignment(property) ||
-    !ts.isIdentifier(property.initializer)
-  )
-    continue;
+  if (!ts.isPropertyAssignment(property)) continue;
   const id =
     ts.isStringLiteral(property.name) || ts.isIdentifier(property.name)
       ? property.name.text
       : undefined;
-  if (id) routedComponents.set(id, property.initializer.text);
+  const importPath = findDynamicImport(property.initializer);
+  if (id && importPath) routedImports.set(id, importPath);
+}
+if (routedImports.size === 0) {
+  throw new Error("MODULE_SCREENS in core/moduleScreens.ts has no routed imports.");
 }
 
 const testFiles = [
@@ -258,8 +252,9 @@ const malformedEvidence = evidenceCandidates.filter(
 const evidence = evidenceCandidates.filter(hasFullRuntimeChain);
 
 const audit = MODULE_IDS.map((feature) => {
-  const component = routedComponents.get(feature);
-  const importPath = component ? componentImports.get(component) : undefined;
+  const importPath = routedImports.get(feature);
+  // The screen's component name is the file name it imports, e.g. "CreativeStudio".
+  const component = importPath ? path.posix.basename(importPath) : undefined;
   const entrypoint = importPath ? resolveSource(importPath) : undefined;
   const terms = [feature.toLowerCase(), component?.toLowerCase()].filter(
     Boolean,
