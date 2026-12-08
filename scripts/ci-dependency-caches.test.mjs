@@ -66,9 +66,6 @@ test('the native binaries are out of node_modules while that cache is saved, and
     assert.ok(folders(out.run).includes('node_modules/electron/dist'));
     assert.match(back.if, /always\(\)/, 'put back even when the save fails');
     assert.equal(out.if, save.if);
-    const kept = restored.path.split('\n').filter((line) => !line.startsWith('!'));
-    assert.deepEqual(kept, full.path.split('\n'), 'same folders as the full cache, minus the excluded binaries');
-    assert.ok(restored.path.includes('!node_modules/electron/dist'));
 });
 
 test('main saves the cache without native binaries', () => {

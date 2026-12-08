@@ -40,11 +40,6 @@ runs:
           packages/video-compiler/dist
           packages/video-compiler/tsconfig.tsbuildinfo
         key: node-modules-no-native-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', '!**/node_modules/**', 'packages/renderer/vite.config.ts') }}
-          !node_modules/electron/dist
-          !node_modules/ffprobe-static/bin
-          !node_modules/ffmpeg-static/ffmpeg
-          !node_modules/onnxruntime-node/bin
-        key: node-modules-lean-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', 'packages/renderer/vite.config.ts') }}
 
     - name: Restore node_modules cache
       id: cache
