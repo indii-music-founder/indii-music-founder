@@ -35,11 +35,6 @@
       "args": ["-y", "@anthropics/gcp-observability-mcp@latest"],
       "description": "GCP monitoring, logging, and observability tools (Cloud Logging, Cloud Monitoring)"
     },
-    "sentry": {
-      "command": "npx",
-      "args": ["-y", "@anthropics/sentry-mcp@latest"],
-      "description": "Sentry error tracking and monitoring integration"
-    },
     "google-drive": {
       "command": "npx",
       "args": ["-y", "@anthropics/google-drive-mcp@latest"],
