@@ -169,7 +169,6 @@ import {
   getInstagramMediaCommentsCallable,
 } from './instagramMessaging';
 import { instagramWebhook } from './instagramWebhook';
-import { getSocialConnectionStatus } from '../functions/social-connections';
 import { syncPlatformStats } from '../functions/social-stats-sync';
 import { agentStreamResponse, agentStreamHealth } from '../streaming/agentStream';
 
@@ -208,13 +207,6 @@ const callables: CallableConfig[] = [
     handler: getInstagramMediaCommentsCallable as unknown as CallableHandler,
     defaultData: {
       mediaId: 'media-123',
-    },
-  },
-  {
-    name: 'getSocialConnectionStatus',
-    handler: getSocialConnectionStatus as unknown as CallableHandler,
-    defaultData: {
-      platform: 'instagram',
     },
   },
   {

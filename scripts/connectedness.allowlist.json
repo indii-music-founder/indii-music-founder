@@ -95,7 +95,6 @@
     "packages/firebase/src/functions/ingestion/index.ts",
     "packages/firebase/src/functions/knowledge/evaluation/TypeSafeEvidenceProvider.ts",
     "packages/firebase/src/functions/openapi.ts",
-    "packages/firebase/src/functions/social-connections.ts",
     "packages/firebase/src/lib/PersonaCacheManager.ts",
     "packages/firebase/src/lib/aiProviderTelemetry.ts",
     "packages/firebase/src/middleware/gdf.ts",
@@ -106,6 +105,7 @@
     "packages/firebase/src/shared/sonic_profile.ts",
     "packages/firebase/src/test-express.ts"
   ],
+  "undeployedTriggers": [],
   "eventTypesWithoutProducer": [
     "catalog.migration.completed",
     "catalog.migration.started",

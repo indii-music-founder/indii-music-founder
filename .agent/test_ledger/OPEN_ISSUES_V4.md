@@ -5619,13 +5619,16 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1826: Server code that is never deployed
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/retire-undeployed-callable-1826`: the callable is retired and a check keeps any trigger from sitting undeployed; the stale second index still awaits the owner)
 - **Severity:** 🟢 LOW
 - **Module:** `packages/firebase/src/functions/social-connections.ts`, `packages/firebase/src/functions/index.ts`
 - **Evidence:** `getSocialConnectionStatus` is exported only from `functions/index.ts`, which the deployed entry `src/index.ts` does not import. 14 server files are unreachable from the deployed entry.
 - **Impact:** The callable does not exist in production.
 - **Fix:** Export it or retire it; remove the stale second index with the owner's approval.
 - **Acceptance:** Every callable in source is either deployed or gone.
+- **Change (2026-12-07):** retired, not deployed. Nothing in the app calls it, and it would have misled: it reported a platform "connected" whenever a `platformStats` cache document existed, even after the token was revoked. The real check, `analyticsGetConnectionStatus`, reads the token record and is deployed and used. `functions/social-connections.ts` is deleted, with its export and its case in `socialStreamingAdmission.test.ts`. `scripts/check-connectedness.mjs` gains the category `undeployedTriggers`: any file the deployed entry never imports that declares a Cloud Functions trigger (`onCall`, `onRequest`, `onSchedule`, Firestore, Storage, Pub/Sub, task, event and auth triggers) fails `npm run check:connected`, with an empty allowlist.
+- **Evidence (2026-12-07):** the new check reported `functions/social-connections.ts` before the deletion and is clean after; `check-connectedness.test.mjs` 26/26 (one new case: a callable and a Firestore trigger in orphan files are reported, a helper that only names `onCall(` in a comment or string is not); `socialStreamingAdmission.test.ts` 24/24; typecheck clean. None of the other 13 unreachable server files declares a trigger.
+- **Remaining:** the owner's call on deleting the stale `functions/index.ts` and the other 13 unreachable files listed under `unreachableFunctions` in `scripts/connectedness.allowlist.json`.
 
 ### ISSUE-1827: Decisions the owner must make before these can be accepted
 

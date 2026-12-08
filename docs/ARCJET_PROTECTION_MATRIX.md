@@ -4,8 +4,8 @@ Generated from current source with `npm run inventory:arcjet`. Check freshness w
 
 This replaces the earlier blanket compliance claim. **No row is a runtime protection certification.**
 
-- Trigger declarations: **237** across **117** source files.
-- Declarations with both a local guard-call reference and an ARCJET_KEY option reference: **237**.
+- Trigger declarations: **236** across **116** source files.
+- Declarations with both a local guard-call reference and an ARCJET_KEY option reference: **236**.
 - Declarations missing at least one of those local references: **0**. These require review; absence of local evidence does not prove the absence of imported middleware.
 
 Scope: non-test TypeScript under `packages/firebase/src`; `onCall`, `onRequest` (including namespace/v1 chains) and imported `defineCallable` / `defineHttps` wrappers. Factory declarations are included and labeled. Event triggers are outside this HTTP inventory; that exclusion makes no IAM or caller-authentication guarantee. This is a source inventory, not a deployed export list.
@@ -119,7 +119,6 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `functions/security/persistFraudAlert.ts:89` | `persistFraudAlert` | `onCall` | Present | Present |
 | `functions/security/writeSharedOperationalData.ts:76` | `registerAiContextCache` | `onCall` | Present | Present |
 | `functions/security/writeSharedOperationalData.ts:134` | `recordInstrumentUsage` | `onCall` | Present | Present |
-| `functions/social-connections.ts:26` | `getSocialConnectionStatus` | `onCall` | Present | Present |
 | `functions/social-stats-sync.ts:349` | `syncPlatformStats` | `onCall` | Present | Present |
 | `functions/storage/fetchStorageAssetForCanvas.ts:15` | `fetchStorageAssetForCanvas` | `onCall` | Present | Present |
 | `functions/trash/trashFunctions.ts:153` | `createPurgeIntent` | `onCall` | Present | Present |
