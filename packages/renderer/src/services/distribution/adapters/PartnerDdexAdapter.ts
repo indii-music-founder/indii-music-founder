@@ -76,6 +76,11 @@ export abstract class PartnerDdexAdapter extends BaseDistributorAdapter {
     /** Where the artist uploads by hand, e.g. "the UnitedMasters app". */
     protected abstract readonly manualUploadPlace: string;
 
+    /** Whether there is anything to authorize: SFTP access the distributor can issue. */
+    get offersDeliveryConnection(): boolean {
+        return this.deliveryRoute === 'sftp_or_manual';
+    }
+
     /** True when this account can deliver by SFTP from here. */
     protected canDeliverBySftp(): boolean {
         return this.deliveryRoute === 'sftp_or_manual'

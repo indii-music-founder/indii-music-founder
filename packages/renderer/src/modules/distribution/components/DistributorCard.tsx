@@ -19,6 +19,9 @@ const getDistributorColor = (id: string) => {
 };
 
 export const DistributorCard: React.FC<DistributorCardProps> = ({ connection, onConnect, isConnecting }) => {
+    const name = connection.distributorName ?? connection.distributorId;
+    // ISSUE-1772: DistroKid, TuneCore, CD Baby and UnitedMasters offer indii nothing to authorize.
+    const uploadOnly = connection.features.canConnect === false && !connection.isConnected;
     return (
         <Card
             data-testid={`distributor-card-${connection.distributorId}`}
@@ -36,13 +39,13 @@ export const DistributorCard: React.FC<DistributorCardProps> = ({ connection, on
                             </span>
                         </div>
                         <div>
-                            <h3 className="font-bold text-white capitalize leading-none mb-1">
-                                {connection.distributorId}
+                            <h3 className="font-bold text-white leading-none mb-1">
+                                {name}
                             </h3>
                             <div className="flex items-center gap-1.5">
                                 <div className={`w-1.5 h-1.5 rounded-full ${connection.isConnected ? 'bg-dept-publishing animate-pulse' : 'bg-gray-600'}`} />
                                 <span className={`text-[10px] font-bold tracking-tighter uppercase ${connection.isConnected ? 'text-dept-publishing' : 'text-gray-500'}`}>
-                                    {connection.isConnected ? 'Registered' : 'Disconnected'}
+                                    {connection.isConnected ? 'Registered' : uploadOnly ? 'Upload in their app' : 'Disconnected'}
                                 </span>
                             </div>
                         </div>
@@ -62,14 +65,18 @@ export const DistributorCard: React.FC<DistributorCardProps> = ({ connection, on
                                     <span className="text-gray-300 font-medium">{connection.lastSyncedAt ? new Date(connection.lastSyncedAt).toLocaleDateString('en-US') : 'Never'}</span>
                                 </p>
                             </div>
+                        ) : uploadOnly ? (
+                            <p data-testid={`upload-only-${connection.distributorId}`} className="text-[11px] text-gray-500 leading-relaxed">
+                                {name} has no delivery connection for indii. indii checks your release against {name}&apos;s rules; you upload it in your {name} account.
+                            </p>
                         ) : (
                             <p className="text-[11px] text-gray-500 leading-relaxed">
-                                Connect your {connection.distributorId} account to automate your distribution workflow.
+                                Add the SFTP access {name} gave your account so indii can send releases from the desktop app.
                             </p>
                         )}
                     </div>
 
-                    <button
+                    {!uploadOnly && <button
                         data-testid={`connect-button-${connection.distributorId}`}
                         onClick={() => !connection.isConnected && onConnect(connection.distributorId)}
                         disabled={connection.isConnected || isConnecting}
@@ -90,7 +97,7 @@ export const DistributorCard: React.FC<DistributorCardProps> = ({ connection, on
                         ) : (
                             'Authorize'
                         )}
-                    </button>
+                    </button>}
 
                 </div>
             </div>

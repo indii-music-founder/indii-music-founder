@@ -52,8 +52,9 @@ test.describe('Distribution Module Hardened Suite', () => {
         const grid = page.getByTestId('distributors-grid');
         await expect(grid).toBeVisible({ timeout: 15_000 });
 
-        // Authorize DistroKid
-        const distBtn = page.getByTestId('connect-button-distrokid');
+        // ISSUE-1772: DistroKid has nothing to authorize; Symphonic takes the SFTP access it issued.
+        await expect(page.getByTestId('upload-only-distrokid')).toBeVisible({ timeout: 10_000 });
+        const distBtn = page.getByTestId('connect-button-symphonic');
         await expect(distBtn).toBeVisible({ timeout: 10_000 });
         await distBtn.click();
 
@@ -61,9 +62,11 @@ test.describe('Distribution Module Hardened Suite', () => {
         const modal = page.getByTestId('connect-distributor-modal');
         await expect(modal).toBeVisible({ timeout: 15_000 });
 
-        // Fill credentials
-        await modal.getByTestId('distro-auth-username').fill('e2e-test-user');
-        await modal.getByTestId('distro-auth-password').fill('e2e-password');
+        // Fill the SFTP access Symphonic issued
+        await modal.getByTestId('distro-config-tab-technical').click();
+        await modal.getByTestId('distro-sftp-host').fill('sftp.partner.example');
+        await modal.getByTestId('distro-sftp-username').fill('e2e-test-label');
+        await modal.getByTestId('distro-sftp-password').fill('e2e-password');
 
         // Finalize
         const finalizeBtn = modal.getByTestId('distro-finalize-connection');

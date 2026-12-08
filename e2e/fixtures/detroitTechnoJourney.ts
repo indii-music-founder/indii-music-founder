@@ -802,22 +802,18 @@ export async function runDetroitTechnoJourney(page: Page, personaId: string): Pr
     await page.locator('[data-testid="distro-tab-catalogue"]').click();
     await expect(page.locator('[data-testid="distributors-grid"]')).toBeVisible({ timeout: 10000 });
 
-    const connectBtn = page.locator('[data-testid="connect-button-distrokid"]');
+    // ISSUE-1772: Symphonic is the distributor here with a delivery connection (SFTP access it issued).
+    const connectBtn = page.locator('[data-testid="connect-button-symphonic"]');
     await expect(connectBtn).toBeVisible({ timeout: 10000 });
     await connectBtn.click({ force: true });
 
     const connectModal = page.locator('[data-testid="connect-distributor-modal"]').first(); // bypass-strict: select active panel/modal layer among stacked containers
     await expect(connectModal).toBeVisible({ timeout: 10000 });
 
-    const usernameField = page.locator('[data-testid="distro-auth-username"]');
-    if (await usernameField.isVisible()) {
-        await usernameField.fill(`${currentPersona.id}-symphonic`);
-    }
-
-    const passwordField = page.locator('[data-testid="distro-auth-password"]');
-    if (await passwordField.isVisible()) {
-        await passwordField.fill('motorcitywarehouse909');
-    }
+    await connectModal.locator('[data-testid="distro-config-tab-technical"]').click();
+    await connectModal.locator('[data-testid="distro-sftp-host"]').fill('sftp.partner.example');
+    await connectModal.locator('[data-testid="distro-sftp-username"]').fill(`${currentPersona.id}-symphonic`);
+    await connectModal.locator('[data-testid="distro-sftp-password"]').fill('motorcitywarehouse909');
     await page.waitForTimeout(1000);
 
     const finalizeBtn = page.locator('[data-testid="distro-finalize-connection"]');

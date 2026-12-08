@@ -53,24 +53,24 @@ test.describe('Distribution Module', () => {
         const grid = page.getByTestId('distributors-grid');
         await expect(grid).toBeVisible({ timeout: 15_000 });
 
-        // Click Authorize for DistroKid
-        const distBtn = page.getByTestId('connect-button-distrokid');
+        // ISSUE-1772: DistroKid offers no delivery connection, so there is nothing to authorize.
+        await expect(page.getByTestId('upload-only-distrokid')).toBeVisible({ timeout: 10_000 });
+        await expect(page.getByTestId('connect-button-distrokid')).toHaveCount(0);
+
+        // Symphonic delivers by SFTP for access it issued: authorize with that host.
+        const distBtn = page.getByTestId('connect-button-symphonic');
         await expect(distBtn).toBeVisible({ timeout: 10_000 });
         await distBtn.click();
 
         // Connect modal opens
         const modal = page.getByTestId('connect-distributor-modal');
         await expect(modal).toBeVisible({ timeout: 15_000 });
-        await expect(modal.getByTestId('distro-config-tab-identity')).toBeVisible({ timeout: 10_000 });
+        await modal.getByTestId('distro-config-tab-technical').click();
 
-        // Fill credentials
-        const userField = modal.getByTestId('distro-auth-username');
-        await expect(userField).toBeVisible();
-        await userField.fill('e2e-user');
-
-        const passField = modal.getByTestId('distro-auth-password');
-        await expect(passField).toBeVisible();
-        await passField.fill('mock-password');
+        // Fill the SFTP access Symphonic issued
+        await modal.getByTestId('distro-sftp-host').fill('sftp.partner.example');
+        await modal.getByTestId('distro-sftp-username').fill('e2e-label');
+        await modal.getByTestId('distro-sftp-password').fill('mock-password');
 
         // Finalize connection
         const submitBtn = modal.getByTestId('distro-finalize-connection');

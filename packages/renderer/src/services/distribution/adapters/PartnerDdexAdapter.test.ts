@@ -217,6 +217,15 @@ describe('Partner DDEX adapters (ISSUE-1772)', () => {
             expect(sftp.connectDistributor).not.toHaveBeenCalled();
         });
 
+        it('offer nothing to authorize, unlike the distributors that issue SFTP access', () => {
+            for (const adapter of [new DistroKidAdapter(), new TuneCoreAdapter(), new CDBabyAdapter(), new UnitedMastersAdapter()]) {
+                expect(adapter.offersDeliveryConnection).toBe(false);
+            }
+            for (const adapter of [new SymphonicAdapter(), new OnerpmAdapter(), new BelieveAdapter()]) {
+                expect(adapter.offersDeliveryConnection).toBe(true);
+            }
+        });
+
         it('call no web address: a TuneCore release is checked and handed off', async () => {
             const fetchSpy = vi.fn();
             vi.stubGlobal('fetch', fetchSpy);

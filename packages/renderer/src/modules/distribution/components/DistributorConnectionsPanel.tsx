@@ -57,7 +57,7 @@ export const DistributorConnectionsPanel: React.FC = () => {
                 <div>
                     <h2 className="text-lg font-black tracking-tighter text-white mb-1 uppercase italic">Management Console</h2>
                     <p className="text-gray-500 font-medium text-xs max-w-2xl">
-                        Bridge your existing distribution accounts with indii. Real-time sync for metadata, deliveries, and high-fidelity reporting.
+                        indii checks each release against your distributor&apos;s rules. Symphonic, ONErpm and Believe accounts with SFTP access can send from the desktop app; the rest are uploaded in the distributor&apos;s own app.
                     </p>
                 </div>
                 <button
@@ -95,22 +95,6 @@ export const DistributorConnectionsPanel: React.FC = () => {
                     <DistributorCredentialsPanel />
                 </div>
             )}
-
-            {/* Recommendations Section */}
-            <div className="mt-8 p-6 border border-white/10 rounded-2xl bg-white/5 backdrop-blur-md relative overflow-hidden group">
-                <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-5">
-                    <div>
-                        <h3 className="text-base font-black text-white mb-3 uppercase italic">Scale Up Your Reach</h3>
-                        <p className="text-gray-500 mb-0 font-medium max-w-xl">
-                            Looking for better metadata handling or higher royalty splits? indii power partners offer exclusive terms for our users.
-                        </p>
-                    </div>
-                </div>
-
-                {/* Background Decoration */}
-                <div className="absolute -right-20 -top-20 w-64 h-64 bg-white/5 rounded-full blur-[100px] pointer-events-none" />
-                <div className="absolute -left-20 -bottom-20 w-64 h-64 bg-dept-distribution/5 rounded-full blur-[100px] pointer-events-none" />
-            </div>
 
         </div>
     );

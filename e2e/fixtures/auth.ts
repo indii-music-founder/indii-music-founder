@@ -1156,10 +1156,10 @@ export async function setupE2EPage(page: Page): Promise<void> {
         // Pre-populate distributor connections so fetchDistributors() skips real network calls.
         // This prevents the 60s+ timeout from 4 distributors × 3 retry attempts.
         localStorage.setItem("E2E_DISTRIBUTOR_CONNECTIONS", JSON.stringify([
-          { distributorId: "distrokid", isConnected: false, features: { canCreateRelease: true, canUpdateRelease: true, canTakedown: true, canFetchEarnings: true, canFetchAnalytics: true } },
-          { distributorId: "tunecore", isConnected: true, features: { canCreateRelease: true, canUpdateRelease: true, canTakedown: true, canFetchEarnings: true, canFetchAnalytics: true } },
-          { distributorId: "cdbaby", isConnected: true, features: { canCreateRelease: true, canUpdateRelease: true, canTakedown: true, canFetchEarnings: true, canFetchAnalytics: true } },
-          { distributorId: "symphonic", isConnected: true, features: { canCreateRelease: true, canUpdateRelease: true, canTakedown: true, canFetchEarnings: true, canFetchAnalytics: true } },
+          { distributorId: "distrokid", isConnected: false, features: { canConnect: false, canCreateRelease: true, canUpdateRelease: false, canTakedown: false, canFetchEarnings: true, canFetchAnalytics: false } },
+          { distributorId: "tunecore", isConnected: false, features: { canConnect: false, canCreateRelease: true, canUpdateRelease: false, canTakedown: false, canFetchEarnings: true, canFetchAnalytics: false } },
+          { distributorId: "cdbaby", isConnected: false, features: { canConnect: false, canCreateRelease: true, canUpdateRelease: false, canTakedown: false, canFetchEarnings: true, canFetchAnalytics: false } },
+          { distributorId: "symphonic", isConnected: false, features: { canConnect: true, canCreateRelease: true, canUpdateRelease: false, canTakedown: false, canFetchEarnings: true, canFetchAnalytics: false } },
         ]));
       } catch (e) {
         // Ignore if localStorage is unavailable
