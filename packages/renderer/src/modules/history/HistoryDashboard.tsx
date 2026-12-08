@@ -190,13 +190,14 @@ export default function HistoryDashboard() {
                                                         </div>
                                                     </div>
 
-                                                    <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
                                                         {item.type === 'agent' && (
                                                             <>
                                                                 <button
                                                                     onClick={() => {
                                                                         setActiveSession(item.id);
                                                                     }}
+                                                                    aria-label={`Resume session ${item.title}`}
                                                                     className="px-3 py-1.5 bg-green-500/20 hover:bg-green-500/40 text-green-300 text-xs font-bold rounded transition-colors"
                                                                 >
                                                                     Resume
@@ -212,9 +213,11 @@ export default function HistoryDashboard() {
                                                                         });
                                                                         if (ok) deleteSession(item.id);
                                                                     }}
+                                                                    aria-label={`Delete session ${item.title}`}
+                                                                    title="Delete session"
                                                                     className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors"
                                                                 >
-                                                                    <Trash2 size={14} />
+                                                                    <Trash2 size={14} aria-hidden="true" />
                                                                 </button>
                                                             </>
                                                         )}
