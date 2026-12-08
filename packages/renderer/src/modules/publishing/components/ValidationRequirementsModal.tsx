@@ -114,7 +114,7 @@ export const ValidationRequirementsModal: React.FC<ValidationRequirementsModalPr
                                         )}
                                         {cat.id === 'pricing' && (
                                             <>
-                                                <Row label="Payout Rate" distributors={distributors} getValue={d => `${d.requirements.pricing.payoutPercentage}%`} highlighted />
+                                                <Row label="Payout Rate" distributors={distributors} getValue={d => d.requirements.pricing.payoutPercentage === null ? 'Set by contract' : `${d.requirements.pricing.payoutPercentage}%`} highlighted />
                                                 <Row label="Model" distributors={distributors} getValue={d => d.requirements.pricing.model.replace('_', ' ')} />
                                             </>
                                         )}

@@ -5389,13 +5389,19 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1772: Seven distributor adapters are claimed; four are registered
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/register-distributors-1772`: the three are rebuilt and registered, seven load; not merged or deployed; no partner SFTP delivery has been tried with a real account)
 - **Severity:** 🟡 MEDIUM (truth of a published claim)
 - **Module:** `packages/renderer/src/services/distribution/DistributorService.ts`, `.agent-os/product/roadmap.md`, `.agent-os/product/mission.md`
 - **Evidence:** `DistributorService.ts:55-58` registers DistroKid, TuneCore, CD Baby and Symphonic. `adapters/BelieveAdapter.ts`, `OnerpmAdapter.ts` and `UnitedMastersAdapter.ts` are imported by nothing. Roadmap and mission say seven.
 - **Impact:** Product documents overstate what loads.
 - **Fix:** Owner decision: verify and register the three, or correct the documents to four.
 - **Acceptance:** The number in the documents equals the number the app registers.
+- **Owner decision (2026-12-07):** "verify and register the three … yes we need these too".
+- **Verified first:** the three files had been deleted in pull request 1127 and, before that, posted to HTTP release endpoints none of these distributors publishes. Public sources show no self-serve delivery API for any of the three: Believe and ONErpm take DDEX packages by SFTP only for label and partner accounts they set up; UnitedMasters takes uploads only in its own app. The app already offered them and failed: the credentials panel listed ONErpm and Believe with invented hosts (`api.onerpm.com`, `sftp.believe.fr`) and guides, and the release wizard listed UnitedMasters, so choosing any of them ended in "Unknown distributor".
+- **Change:** new `adapters/PartnerDdexAdapter.ts` shared by `BelieveAdapter`, `OnerpmAdapter` and `UnitedMastersAdapter`, all registered in `DistributorService`. It checks the release against the distributor's requirements, builds the DDEX release message, and delivers it by SFTP only when the account has SFTP access the distributor issued and the desktop app is running; otherwise it returns "ready for manual submission" saying nothing was sent and where to upload. UnitedMasters refuses a connection outright. No invented endpoints; release status throws (there is no feed) and earnings come only from imported statements, never a made-up zero. Believe's payout is `null` ("Set by contract") instead of a guessed percentage (`types/distributor.ts`, `EarningsReportService`, `ValidationRequirementsModal`). `onerpm` and `believe` are added to `DistributorIdSchema` and the release wizard. The credentials panel asks for the SFTP host the distributor issues for ONErpm and Believe, with honest guides.
+- **Also fixed:** `DistributorService.connect` saved credentials only after a successful connection, but the desktop SFTP login (`sftp:connect-distributor`) reads them from the keychain, so a first SFTP connection to any distributor could not succeed. Credentials are now stored first; a failed attempt restores the earlier ones or removes the new ones.
+- **Evidence:** `PartnerDdexAdapter.test.ts` 17/17 (connect refusals, SFTP upload, failed upload, manual handoff on desktop and web, ERN failure, no status feed, no fabricated earnings, validation); `DistributorService.test.ts` 11/11 with new cases for registration of all seven and the credential order and restore; all distribution and publishing tests 268/268; typecheck clean; full lint chain passes.
+- **Remaining:** merge and record its CI run; one real Believe or ONErpm partner account delivers by SFTP. Follow-up: the other four adapters still return zero earnings or a default status when they have nothing to read, and `TuneCoreAdapter` probes `api.tunecore.com`; the same honesty pass belongs to them.
 
 ### ISSUE-1773: Agent cards advertise 21 capabilities that have no code
 

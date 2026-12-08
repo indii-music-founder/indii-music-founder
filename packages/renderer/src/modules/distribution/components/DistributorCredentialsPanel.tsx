@@ -65,32 +65,40 @@ const SFTP_DISTRIBUTORS: DistributorEntry[] = [
             'Copy your API Key and SFTP credentials',
         ],
     },
+    // ISSUE-1772: neither publishes a self-serve delivery API. SFTP delivery exists
+    // only for accounts they set up, so the host comes from the distributor.
     {
         id: 'onerpm',
         name: 'ONErpm',
-        sftpHost: 'api.onerpm.com',
-        sftpPath: '/v1/releases',
-        docsUrl: 'https://developers.onerpm.com',
-        requiresApiKey: true,
+        sftpHost: '',
+        sftpPath: '/{upc}',
+        docsUrl: 'https://onerpm.com',
+        requiresApiKey: false,
         sftpGuide: [
-            'Log into ONErpm at onerpm.com',
-            'Go to Settings → API Access',
-            'Request API access from your label manager if not enabled',
-            'Copy your API key from the Developer section',
+            'SFTP delivery is for label and partner accounts ONErpm has set up for it',
+            'Ask your ONErpm account manager for the SFTP host, username and password',
+            'Without SFTP access, upload releases in your ONErpm dashboard; indii still checks them first',
         ],
     },
     {
         id: 'believe',
-        name: 'Believe Digital',
-        sftpHost: 'sftp.believe.fr',
-        sftpPath: '/deliveries/{releaseId}',
+        name: 'Believe',
+        sftpHost: '',
+        sftpPath: '/{upc}',
         docsUrl: 'https://www.believe.com',
-        requiresApiKey: true,
+        requiresApiKey: false,
+        sftpGuide: [
+            'SFTP delivery is for label and artist accounts under a Believe contract',
+            'Ask your Believe contact for the SFTP host, username and password',
+            'Without SFTP access, upload releases through your Believe account; indii still checks them first',
+        ],
     },
 ];
 
 interface CredentialFormState {
     apiKey: string;
+    /** Only used when the distributor issues the host per account (sftpHost is ''). */
+    sftpHost: string;
     sftpUsername: string;
     sftpPassword: string;
     sftpPort: string;
@@ -106,25 +114,31 @@ export default function DistributorCredentialsPanel() {
     useEffect(() => {
         const initial: Record<string, CredentialFormState> = {};
         SFTP_DISTRIBUTORS.forEach(d => {
-            initial[d.id] = { apiKey: '', sftpUsername: '', sftpPassword: '', sftpPort: '22' };
+            initial[d.id] = { apiKey: '', sftpHost: '', sftpUsername: '', sftpPassword: '', sftpPort: '22' };
         });
         setForms(initial);
     }, []);
 
     const updateForm = (id: string, field: keyof CredentialFormState, value: string) => {
-        setForms(prev => ({ ...prev, [id]: { apiKey: '', sftpUsername: '', sftpPassword: '', sftpPort: '22', ...prev[id], [field]: value } }));
+        setForms(prev => ({ ...prev, [id]: { apiKey: '', sftpHost: '', sftpUsername: '', sftpPassword: '', sftpPort: '22', ...prev[id], [field]: value } }));
     };
 
     const handleSave = async (dist: DistributorEntry) => {
         const form = forms[dist.id];
         if (!form) return;
 
+        const sftpHost = dist.sftpHost || form.sftpHost.trim();
+        if (!sftpHost) {
+            setErrors(prev => ({ ...prev, [dist.id]: `Enter the SFTP host ${dist.name} gave you.` }));
+            return;
+        }
+
         setSaving(dist.id);
         setErrors(prev => ({ ...prev, [dist.id]: '' }));
 
         try {
             const credentials: Record<string, string | undefined> = {
-                sftpHost: dist.sftpHost,
+                sftpHost,
                 sftpPort: form.sftpPort || '22',
                 sftpUsername: form.sftpUsername || undefined,
                 sftpPassword: form.sftpPassword || undefined,
@@ -160,7 +174,7 @@ export default function DistributorCredentialsPanel() {
                 const isSaved = saved.has(dist.id);
                 const isSaving = saving === dist.id;
                 const error = errors[dist.id];
-                const form = forms[dist.id] || { apiKey: '', sftpUsername: '', sftpPassword: '', sftpPort: '22' };
+                const form = forms[dist.id] || { apiKey: '', sftpHost: '', sftpUsername: '', sftpPassword: '', sftpPort: '22' };
 
                 return (
                     <div
@@ -220,9 +234,20 @@ export default function DistributorCredentialsPanel() {
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
                                         <label className="text-[10px] font-bold uppercase tracking-widest text-gray-600 ml-1 block mb-1">Host</label>
-                                        <div className="px-4 py-3 bg-white/[0.02] border border-white/5 rounded-xl text-[11px] text-gray-500 font-mono">
-                                            {dist.sftpHost}
-                                        </div>
+                                        {dist.sftpHost ? (
+                                            <div className="px-4 py-3 bg-white/[0.02] border border-white/5 rounded-xl text-[11px] text-gray-500 font-mono">
+                                                {dist.sftpHost}
+                                            </div>
+                                        ) : (
+                                            <input
+                                                data-testid={`distro-cred-host-${dist.id}`}
+                                                type="text"
+                                                value={form.sftpHost}
+                                                onChange={e => updateForm(dist.id, 'sftpHost', e.target.value)}
+                                                placeholder={`Host from ${dist.name}`}
+                                                className="w-full px-4 py-3 bg-white/[0.03] border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500/50 transition-all font-mono placeholder:text-gray-700"
+                                            />
+                                        )}
                                     </div>
                                     <div>
                                         <label className="text-[10px] font-bold uppercase tracking-widest text-gray-600 ml-1 block mb-1">Port</label>

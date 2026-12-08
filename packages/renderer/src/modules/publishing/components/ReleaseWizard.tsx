@@ -55,7 +55,9 @@ const DISTRIBUTORS: { id: DistributorId; name: string; logo?: string }[] = [
   { id: 'unitedmasters', name: 'UnitedMasters' },
   { id: 'amuse', name: 'Amuse' },
   { id: 'awal', name: 'AWAL' },
-  { id: 'symphonic', name: 'Symphonic' }
+  { id: 'symphonic', name: 'Symphonic' },
+  { id: 'onerpm', name: 'ONErpm' },
+  { id: 'believe', name: 'Believe' }
 ];
 
 // Common territories

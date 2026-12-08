@@ -22,7 +22,9 @@ export const DistributorIdSchema = z.enum([
     'awal',
     'unitedmasters',
     'amuse',
-    'symphonic'
+    'symphonic',
+    'onerpm',
+    'believe'
 ]);
 
 export const TerritoryCodeSchema = z.string().length(2).or(z.literal('Worldwide'));

@@ -1,0 +1,223 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { BelieveAdapter } from '@/services/distribution/adapters/BelieveAdapter';
+import { OnerpmAdapter } from '@/services/distribution/adapters/OnerpmAdapter';
+import { UnitedMastersAdapter } from '@/services/distribution/adapters/UnitedMastersAdapter';
+import type { ExtendedGoldenMetadata, ReleaseAssets } from '@/services/distribution/types/distributor';
+
+/**
+ * ISSUE-1772: Believe, ONErpm and UnitedMasters publish no self-serve delivery
+ * API. These adapters deliver a DDEX package by SFTP only for accounts the
+ * distributor set up, and otherwise say plainly that nothing was sent.
+ */
+
+const { generateERN, getEarnings, getAllEarnings } = vi.hoisted(() => ({
+    generateERN: vi.fn(),
+    getEarnings: vi.fn(),
+    getAllEarnings: vi.fn(),
+}));
+
+vi.mock('@/services/distribution/proprietary-ingestion/IngestionNotificationService', () => ({
+    ingestionNotificationService: { generateERN },
+}));
+
+vi.mock('@/core/config/ingestion', () => ({
+    INGESTION_CONFIG: { SYSTEM_IDENTIFIER: 'INDII-TEST' },
+}));
+
+vi.mock('@/services/distribution/EarningsService', () => ({
+    earningsService: { getEarnings, getAllEarnings },
+}));
+
+const metadata = {
+    id: 'rel-1',
+    upc: '123456789012',
+    trackTitle: 'Night Drive',
+    artistName: 'Test Artist',
+    genre: 'Electronic',
+    labelName: 'Test Label',
+    isrc: 'USABC2600001',
+    releaseDate: '2027-01-15',
+    language: 'eng',
+} as unknown as ExtendedGoldenMetadata;
+
+const assets = {
+    coverArt: { url: 'https://cdn.example/cover.jpeg', mimeType: 'image/jpeg', width: 3000, height: 3000, sizeBytes: 4_000_000 },
+    audioFiles: [{ url: 'https://cdn.example/track.wav', mimeType: 'audio/wav', sizeBytes: 50_000_000, format: 'wav', sampleRate: 44100, bitDepth: 24 }],
+} as unknown as ReleaseAssets;
+
+const sftp = {
+    connectDistributor: vi.fn(),
+    uploadDirectory: vi.fn(),
+    isConnected: vi.fn(),
+    disconnect: vi.fn(),
+};
+const stageRelease = vi.fn();
+
+function installDesktopBridge() {
+    (window as unknown as { electronAPI: unknown }).electronAPI = {
+        sftp,
+        distribution: { stageRelease },
+    };
+}
+
+describe('Partner DDEX adapters (ISSUE-1772)', () => {
+    beforeEach(() => {
+        generateERN.mockResolvedValue({ success: true, xml: '<ern/>' });
+        sftp.connectDistributor.mockResolvedValue({ success: true });
+        sftp.uploadDirectory.mockResolvedValue({ success: true });
+        sftp.isConnected.mockResolvedValue(true);
+        stageRelease.mockResolvedValue({ success: true, packagePath: '/tmp/pkg/123456789012' });
+    });
+
+    afterEach(() => {
+        delete (window as unknown as { electronAPI?: unknown }).electronAPI;
+    });
+
+    describe('connect', () => {
+        it('refuses UnitedMasters, which offers indii no delivery connection', async () => {
+            const adapter = new UnitedMastersAdapter();
+            await expect(adapter.connect({ sftpHost: 'h', sftpUsername: 'u' })).rejects.toThrow(/Upload the release in the UnitedMasters app/);
+            await expect(adapter.isConnected()).resolves.toBe(false);
+        });
+
+        it('refuses ONErpm without the SFTP host and username ONErpm issued', async () => {
+            const adapter = new OnerpmAdapter();
+            await expect(adapter.connect({ apiKey: 'key' })).rejects.toThrow(/Enter the SFTP host and username ONErpm gave you/);
+            await expect(adapter.isConnected()).resolves.toBe(false);
+        });
+
+        it('connects Believe through the desktop SFTP bridge', async () => {
+            installDesktopBridge();
+            const adapter = new BelieveAdapter();
+            await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
+            expect(sftp.connectDistributor).toHaveBeenCalledWith('believe');
+            await expect(adapter.isConnected()).resolves.toBe(true);
+        });
+
+        it('stays disconnected when the SFTP login fails', async () => {
+            installDesktopBridge();
+            sftp.connectDistributor.mockResolvedValue({ success: false, error: 'auth' });
+            const adapter = new BelieveAdapter();
+            await expect(adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label' })).rejects.toThrow(/Failed to establish SFTP connection/);
+            await expect(adapter.isConnected()).resolves.toBe(false);
+        });
+    });
+
+    describe('createRelease', () => {
+        it('uploads the DDEX package by SFTP when the account has SFTP access', async () => {
+            installDesktopBridge();
+            const adapter = new OnerpmAdapter();
+            await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
+
+            const result = await adapter.createRelease(metadata, assets);
+
+            expect(generateERN).toHaveBeenCalledWith(metadata, 'INDII-TEST', 'onerpm', assets);
+            expect(stageRelease).toHaveBeenCalledWith('123456789012', [{ type: 'content', data: '<ern/>', name: 'batch.xml' }]);
+            expect(sftp.uploadDirectory).toHaveBeenCalledWith('/tmp/pkg/123456789012', '/123456789012');
+            expect(result).toMatchObject({ success: true, status: 'processing', distributorReleaseId: '123456789012' });
+        });
+
+        it('reports a failed upload instead of claiming delivery', async () => {
+            installDesktopBridge();
+            sftp.uploadDirectory.mockResolvedValue({ success: false, error: 'disk full' });
+            const adapter = new BelieveAdapter();
+            await adapter.connect({ sftpHost: 'sftp.partner.example', sftpUsername: 'label', sftpPassword: 'pw' });
+
+            const result = await adapter.createRelease(metadata, assets);
+
+            expect(result.success).toBe(false);
+            expect(result.status).toBe('failed');
+            expect(result.errors?.[0]?.code).toBe('DELIVERY_FAILED');
+        });
+
+        it('says nothing was sent and where to upload when there is no SFTP access', async () => {
+            installDesktopBridge();
+            const adapter = new UnitedMastersAdapter();
+
+            const result = await adapter.createRelease(metadata, assets);
+
+            expect(sftp.uploadDirectory).not.toHaveBeenCalled();
+            expect(result.success).toBe(false);
+            expect(result.status).toBe('ready_for_manual_submission');
+            expect(result.errors?.[0]?.code).toBe('MANUAL_DELIVERY_REQUIRED');
+            expect(result.errors?.[0]?.message).toMatch(/Nothing was sent to UnitedMasters.*the UnitedMasters app/);
+            expect(result.metadata?.packagePath).toBe('/tmp/pkg/123456789012');
+        });
+
+        it('hands off for manual upload in the web app, where nothing can be staged', async () => {
+            const adapter = new BelieveAdapter();
+
+            const result = await adapter.createRelease(metadata, assets);
+
+            expect(result.status).toBe('ready_for_manual_submission');
+            expect(result.metadata?.packagePath).toBeUndefined();
+        });
+
+        it('fails without sending when the release message cannot be built', async () => {
+            installDesktopBridge();
+            generateERN.mockResolvedValue({ success: false, error: 'Missing ISRC' });
+            const adapter = new OnerpmAdapter();
+
+            const result = await adapter.createRelease(metadata, assets);
+
+            expect(stageRelease).not.toHaveBeenCalled();
+            expect(result).toMatchObject({ success: false, status: 'failed' });
+            expect(result.errors?.[0]).toMatchObject({ code: 'ERN_FAILED', message: 'Missing ISRC' });
+        });
+    });
+
+    describe('status and earnings', () => {
+        it('has no status feed to read, so it throws instead of inventing one', async () => {
+            await expect(new BelieveAdapter().getReleaseStatus('rel-1')).rejects.toThrow(/no status feed/);
+        });
+
+        it('throws when no statement was imported instead of returning zero', async () => {
+            getEarnings.mockResolvedValue(null);
+            await expect(new OnerpmAdapter().getEarnings('rel-1', { startDate: '2027-01-01', endDate: '2027-01-31' }))
+                .rejects.toThrow(/No ONErpm statement has been imported/);
+        });
+
+        it('returns earnings from an imported statement', async () => {
+            const statement = { distributorId: 'onerpm', releaseId: 'rel-1', grossRevenue: 12.5 };
+            getEarnings.mockResolvedValue(statement);
+            await expect(new OnerpmAdapter().getEarnings('rel-1', { startDate: '2027-01-01', endDate: '2027-01-31' }))
+                .resolves.toBe(statement);
+            expect(getEarnings).toHaveBeenCalledWith('onerpm', 'rel-1', { startDate: '2027-01-01', endDate: '2027-01-31' });
+        });
+
+        it('sends updates and takedowns to the distributor\'s own app', async () => {
+            const adapter = new UnitedMastersAdapter();
+            await expect(adapter.updateRelease('rel-1')).resolves.toMatchObject({ status: 'ready_for_manual_submission' });
+            await expect(adapter.takedownRelease('rel-1')).resolves.toMatchObject({ status: 'ready_for_manual_submission' });
+        });
+    });
+
+    describe('validation', () => {
+        it('accepts a release that meets Believe\'s requirements, with .jpeg cover art', async () => {
+            const adapter = new BelieveAdapter();
+            await expect(adapter.validateMetadata(metadata)).resolves.toMatchObject({ isValid: true });
+            await expect(adapter.validateAssets(assets)).resolves.toMatchObject({ isValid: true });
+        });
+
+        it('requires the UPC Believe asks for', async () => {
+            const result = await new BelieveAdapter().validateMetadata({ ...metadata, upc: undefined } as ExtendedGoldenMetadata);
+            expect(result.isValid).toBe(false);
+            expect(result.errors.map(e => e.code)).toContain('MISSING_UPC');
+        });
+
+        it('rejects FLAC and oversized cover art for UnitedMasters', async () => {
+            const result = await new UnitedMastersAdapter().validateAssets({
+                ...assets,
+                coverArt: { ...assets.coverArt, width: 4000, height: 4000 },
+                audioFiles: [{ ...assets.audioFiles[0], format: 'flac' }],
+            } as ReleaseAssets);
+            const codes = result.errors.map(e => e.code);
+            expect(codes).toContain('COVER_TOO_LARGE');
+            expect(codes).toContain('AUDIO_FORMAT_INVALID');
+        });
+
+        it('leaves Believe\'s payout to the contract instead of guessing a percentage', () => {
+            expect(new BelieveAdapter().requirements.pricing).toMatchObject({ model: 'negotiated', payoutPercentage: null });
+        });
+    });
+});
