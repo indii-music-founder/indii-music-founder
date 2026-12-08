@@ -23,12 +23,18 @@ import { SubscriptionTier } from '../shared/subscription/types';
 import { writeFounderEntitlementGrant } from '../functions/auth/entitlements';
 import { FOUNDING_ARTIST_WAITLIST_COLLECTION } from '../foundingArtist/waitlist';
 import { readCheckoutAttribution, sanitizeAttribution } from './checkoutAttribution';
+import {
+  FOUNDER_AGREEMENT_VERSION,
+  cleanFounderName,
+  founderSeatsFull,
+  founderVerificationHash,
+  nextFounderSeat,
+  publicFounderList,
+} from './founderSeat';
 
 export const FOUNDING_OWNER_PRICE_CENTS = 250_000; // $2,500.00 one-time
 export const FOUNDING_OWNER_INCLUDED_USAGE_DAYS = 365;
 export const FOUNDING_OWNER_LICENSE_VERSION = 'founding-owner-license.v1' as const;
-
-const ELIGIBLE_WAITLIST_STATUSES = new Set(['invited', 'accepted']);
 
 const CheckoutInputSchema = z.object({
   successUrl: z.string().url(),
@@ -39,8 +45,10 @@ const CheckoutInputSchema = z.object({
 export interface FoundingOwnerEligibility {
   uid: string;
   email: string;
+  /** 0 when the buyer never joined the waitlist. */
   queuePosition: number;
-  waitlistStatus: 'invited' | 'accepted';
+  /** The buyer's waitlist status, or 'none'. No invitation is required (owner decision, 2026-12-08). */
+  waitlistStatus: string;
 }
 
 export interface FoundingOwnerFulfillmentResult {
@@ -49,16 +57,21 @@ export interface FoundingOwnerFulfillmentResult {
   stripeSessionId: string;
   grantId?: string;
   firstYearIncludedUntil?: string;
+  seat?: number;
+  verificationHash?: string;
 }
 
 /**
- * Verifies server-side that the caller is an email-verified, invited/accepted
- * member of the Founding Artist Beta waitlist and does not already hold a
- * Founding Owner license. Never trusts client-supplied eligibility claims.
+ * Verifies server-side that the caller has a verified email and does not
+ * already hold a Founding Owner license. Anyone signed in may buy: the
+ * waitlist invitation step was removed on the owner's decision (2026-12-08).
+ * A waitlist entry, if any, is still read for its email and queue position.
+ * Never trusts client-supplied eligibility claims.
  */
 export async function verifyFoundingOwnerEligibility(
   uid: string,
   firestore: Firestore = getFirestore(),
+  verifiedAuthEmail?: string,
 ): Promise<FoundingOwnerEligibility> {
   const [waitlistSnap, founderSnap] = await Promise.all([
     firestore.collection(FOUNDING_ARTIST_WAITLIST_COLLECTION).doc(uid).get(),
@@ -69,33 +82,21 @@ export async function verifyFoundingOwnerEligibility(
     throw new HttpsError('already-exists', 'This account already holds a permanent Founding Owner license.');
   }
 
-  if (!waitlistSnap.exists) {
-    throw new HttpsError('failed-precondition', 'Join the Founding Artist Beta waitlist and receive an invitation before purchasing Founding Owner access.');
-  }
+  const waitlist = waitlistSnap.exists
+    ? (waitlistSnap.data() as { email?: unknown; emailVerified?: unknown; status?: unknown; queuePosition?: unknown })
+    : undefined;
+  const waitlistEmail = waitlist?.emailVerified === true && typeof waitlist.email === 'string' ? waitlist.email.trim() : '';
+  const email = (verifiedAuthEmail?.trim() || waitlistEmail).toLowerCase();
 
-  const data = waitlistSnap.data() as {
-    email?: unknown;
-    emailVerified?: unknown;
-    status?: unknown;
-    queuePosition?: unknown;
-  };
-
-  if (data.emailVerified !== true || typeof data.email !== 'string' || !data.email.trim()) {
-    throw new HttpsError('failed-precondition', 'Your waitlist email must be verified before purchasing Founding Owner access.');
-  }
-
-  if (typeof data.status !== 'string' || !ELIGIBLE_WAITLIST_STATUSES.has(data.status)) {
-    throw new HttpsError(
-      'failed-precondition',
-      'Founding Owner access is available once your waitlist invitation is issued.',
-    );
+  if (!email) {
+    throw new HttpsError('failed-precondition', 'Verify your email address before purchasing Founding Owner access.');
   }
 
   return {
     uid,
-    email: data.email.trim().toLowerCase(),
-    queuePosition: typeof data.queuePosition === 'number' && Number.isFinite(data.queuePosition) ? data.queuePosition : 0,
-    waitlistStatus: data.status as 'invited' | 'accepted',
+    email,
+    queuePosition: typeof waitlist?.queuePosition === 'number' && Number.isFinite(waitlist.queuePosition) ? waitlist.queuePosition : 0,
+    waitlistStatus: typeof waitlist?.status === 'string' ? waitlist.status : 'none',
   };
 }
 
@@ -140,7 +141,15 @@ export const createFoundingOwnerCheckout = onCall(
     const validatedCancelUrl = assertAllowedStripeRedirectUrl(parsed.data.cancelUrl, 'cancelUrl');
 
     const db = getFirestore();
-    const eligibility = await verifyFoundingOwnerEligibility(uid, db);
+    const authEmail = typeof request.auth?.token?.email === 'string' ? request.auth.token.email : undefined;
+    const eligibility = await verifyFoundingOwnerEligibility(uid, db, authEmail);
+
+    // The owner's seat limit (FOUNDER_SEAT_LIMIT; unset means none). Checked
+    // before payment so nobody pays for a seat that cannot be issued.
+    const foundersSnap = await db.collection('founders').get();
+    if (founderSeatsFull(foundersSnap.docs.map((founderDoc) => founderDoc.data()))) {
+      throw new HttpsError('resource-exhausted', 'Every Founding Owner seat is taken right now.');
+    }
 
     const priceId = getPriceId(SubscriptionTier.FOUNDER);
     if (!priceId) {
@@ -170,6 +179,17 @@ export const createFoundingOwnerCheckout = onCall(
       // Checkout collects it and saves it to the customer.
       automatic_tax: { enabled: true },
       customer_update: { address: 'auto' },
+      // All sales are final (owner decision, 2026-12-08). The buyer must tick
+      // agreement to the Terms, with the no-refund line beside the box, before
+      // paying; that record is the evidence if a payment is disputed. Needs the
+      // Terms URL set in the Stripe Dashboard (Settings, Public details).
+      consent_collection: { terms_of_service: 'required' },
+      custom_text: {
+        terms_of_service_acceptance: {
+          message: 'I agree to the [indii Terms of Service](https://indii.music/terms). All sales are final: the Founding Owner license is not refundable once purchased.',
+        },
+        submit: { message: 'All sales are final. Your seat number and receipt are issued as soon as payment completes.' },
+      },
       metadata: {
         ...attribution,
         type: 'founder_seat',
@@ -246,12 +266,16 @@ export async function fulfillFoundingOwnerCheckout(
   const founderRef = firestore.collection('founders').doc(userId);
   const userRef = firestore.collection('users').doc(userId);
   const waitlistRef = firestore.collection(FOUNDING_ARTIST_WAITLIST_COLLECTION).doc(userId);
+  const foundersRef = firestore.collection('founders');
+  const metaRef = firestore.collection('founders_meta').doc('summary');
 
   return firestore.runTransaction(async (tx) => {
-    const [queueSnap, founderSnap, waitlistSnap] = await Promise.all([
+    const [queueSnap, founderSnap, waitlistSnap, foundersSnap, metaSnap] = await Promise.all([
       tx.get(queueRef),
       tx.get(founderRef),
       tx.get(waitlistRef),
+      tx.get(foundersRef),
+      tx.get(metaRef),
     ]);
 
     if (queueSnap.exists && queueSnap.data()?.status === 'fulfilled') {
@@ -266,17 +290,43 @@ export async function fulfillFoundingOwnerCheckout(
     }
 
     const existingFounderData = founderSnap.exists ? (founderSnap.data() as Record<string, unknown>) : undefined;
-    const seatNumber = typeof existingFounderData?.seat === 'number' ? existingFounderData.seat : undefined;
+    const otherFounders = foundersSnap.docs
+      .filter((founderDoc) => founderDoc.id !== userId)
+      .map((founderDoc) => founderDoc.data() as Record<string, unknown>);
+
+    // The same seat, receipt and public entry a manual activation gives.
+    // A seat already on the record is kept, so a repeated delivery never renumbers.
+    const seatNumber = typeof existingFounderData?.seat === 'number' ? existingFounderData.seat : nextFounderSeat(otherFounders);
+    if (founderSeatsFull(otherFounders) && typeof existingFounderData?.seat !== 'number') {
+      // Paid after the last seat in the limit went: the payment is honoured.
+      logger.warn('[fulfillFoundingOwnerCheckout] Seat issued beyond FOUNDER_SEAT_LIMIT after payment', { sessionId: session.id, seatNumber });
+    }
+    const publicName = cleanFounderName(existingFounderData?.name)
+      ?? cleanFounderName(recognitionName)
+      ?? cleanFounderName(session.customer_details?.name)
+      ?? `Founder ${seatNumber}`;
+    const joinedAt = typeof existingFounderData?.joinedAt === 'string' ? existingFounderData.joinedAt : grantedAt;
+    const agreementVersion = typeof existingFounderData?.agreementVersion === 'string'
+      ? existingFounderData.agreementVersion
+      : FOUNDER_AGREEMENT_VERSION;
+    const verificationHash = typeof existingFounderData?.verificationHash === 'string'
+      ? existingFounderData.verificationHash
+      : founderVerificationHash(publicName, joinedAt, agreementVersion);
 
     const grant = writeFounderEntitlementGrant(tx, firestore, userId, `${founderRef.path}#${session.id}`, {
       firstYearIncludedUntil,
       seatNumber,
-      displayName: recognitionName,
+      displayName: publicName,
       grantedAt,
     });
 
     tx.set(founderRef, {
       uid: userId,
+      seat: seatNumber,
+      name: publicName,
+      joinedAt,
+      verificationHash,
+      agreementVersion,
       licenseVersion: FOUNDING_OWNER_LICENSE_VERSION,
       softwareAccess: 'permanent',
       postBetaMigrationProtected: true,
@@ -317,7 +367,34 @@ export async function fulfillFoundingOwnerCheckout(
       createdAt: FieldValue.serverTimestamp(),
     }, { merge: true });
 
+    // Founder status where the app's download and feature gates read it,
+    // matching manual activation.
+    tx.set(firestore.collection('subscriptions').doc(userId), {
+      tier: SubscriptionTier.FOUNDER,
+      status: 'active',
+      currentPeriodStart: now.getTime(),
+      currentPeriodEnd: new Date('2099-01-01').getTime(),
+      cancelAtPeriodEnd: false,
+      updatedAt: now.getTime(),
+    }, { merge: true });
+
+    const metaCount: unknown = metaSnap.exists ? metaSnap.data()?.count : undefined;
+    tx.set(metaRef, {
+      count: Math.max((typeof metaCount === 'number' ? metaCount : 0) + (existingFounderData ? 0 : 1), seatNumber),
+      founders: publicFounderList(otherFounders, {
+        seat: seatNumber,
+        name: publicName,
+        joinedAt,
+        verificationHash,
+        agreementVersion,
+      }),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+
     tx.set(userRef, {
+      isFounder: true,
+      tier: SubscriptionTier.FOUNDER,
+      subscriptionTier: SubscriptionTier.FOUNDER,
       founderPaymentStatus: 'fulfilled',
       founderPaymentSessionId: session.id,
       founderPaidAt: FieldValue.serverTimestamp(),
@@ -344,6 +421,8 @@ export async function fulfillFoundingOwnerCheckout(
       stripeSessionId: session.id,
       grantId: grant.grantId,
       firstYearIncludedUntil,
+      seat: seatNumber,
+      verificationHash,
     };
   });
 }

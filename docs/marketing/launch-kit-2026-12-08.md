@@ -52,6 +52,6 @@ Each ad is a 20–30 second screen recording with voice. It goes to the royalty 
 5. **14:00** — release package checked; distributor step shown honestly (checked release the artist uploads, or SFTP where the distributor issued access).
 6. **18:00** — artwork and a short video from the same song.
 7. **21:00** — campaign plan and royalty statement read.
-8. **24:00** — offer: Founding seat ($2,500, 10 total, first release done with me after you pay, 14-day refund) or annual plan. Link on screen.
+8. **24:00** — offer: Founding seat ($2,500 one-time, first release done with me after you pay, all sales final) or annual plan. Link on screen.
 
 Only show what works for a real signed-in account on the day (`.agent/REAL_USER_AUTHENTICITY.md`). Rehearse it once on production before the first session.

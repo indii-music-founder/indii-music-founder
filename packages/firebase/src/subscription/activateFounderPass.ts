@@ -4,7 +4,7 @@
  * Called manually by an Admin after receiving alternative payments (Cash App, Wire).
  * This function:
  *   1. Verifies the caller is an Admin
- *   2. Checks that fewer than 11 founder seats have been occupied
+ *   2. Checks the owner's seat limit (FOUNDER_SEAT_LIMIT; unset means no limit)
  *   3. Checks if targetUid is already a founder to avoid duplicates
  *   4. Sanitizes displayName input (whitelist characters, enforce length)
  *   5. Generates a SHA-256 agreement hash as the founder's receipt
@@ -24,18 +24,21 @@
 
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { createHash, randomUUID } from 'crypto';
+import { randomUUID } from 'crypto';
 import { arcjetKey } from '../config/secrets';
-import { parsePublicFounders, type PublicFounderRecord } from '@indii/shared';
+import type { PublicFounderRecord } from '@indii/shared';
 import { SubscriptionTier } from '../shared/subscription/types';
 import { writeFounderEntitlementGrant } from '../functions/auth/entitlements';
 import { protectAuthenticatedApiRequest } from '../functions/security/arcjet';
 import { validateAppCheckV2 } from '../middleware/appCheck';
 
-// 11 seats: the builder's i-i Founder seat + 10 paid Founder buy-in seats (#2-#11).
-const MAX_FOUNDER_SEATS = 11;
-const RESERVED_INTERNAL_FOUNDER_SEATS = 1;
-const AGREEMENT_VERSION = '1.0.0';
+import {
+    FOUNDER_AGREEMENT_VERSION as AGREEMENT_VERSION,
+    founderSeatsFull,
+    founderVerificationHash,
+    nextFounderSeat,
+    publicFounderList,
+} from './founderSeat';
 
 /** Maximum allowed length for founder display names */
 const MAX_DISPLAY_NAME_LENGTH = 64;
@@ -86,15 +89,6 @@ function sanitizeDisplayName(raw: string): string {
     return trimmed;
 }
 
-/**
- * Generate SHA-256 agreement hash: SHA-256("{name}|{AGREEMENT_VERSION}|{joinedAt}")
- */
-function generateAgreementHash(name: string, joinedAt: string): string {
-    return createHash('sha256')
-        .update(`${name}|${AGREEMENT_VERSION}|${joinedAt}`)
-        .digest('hex');
-}
-
 export const activateFounderPass = onCall({
     secrets: [arcjetKey],
     timeoutSeconds: 120,
@@ -138,7 +132,7 @@ export const activateFounderPass = onCall({
     const db = getFirestore();
 
     const joinedAt = new Date().toISOString();
-    const verificationHash = generateAgreementHash(name, joinedAt);
+    const verificationHash = founderVerificationHash(name, joinedAt);
 
     // 2. Check seat count + write records in a transaction (no double-seating)
     let seat: number;
@@ -148,11 +142,10 @@ export const activateFounderPass = onCall({
             
             // 1. Count existing founders
             const foundersSnap = await tx.get(db.collection('founders'));
-            const hasInternalSeatInFirestore = foundersSnap.docs.some((doc) => doc.get('seat') === 1);
-            const occupiedSeatCount = foundersSnap.size + (hasInternalSeatInFirestore ? 0 : RESERVED_INTERNAL_FOUNDER_SEATS);
+            const founderRecords = foundersSnap.docs.map((founderDoc) => founderDoc.data());
 
-            if (occupiedSeatCount >= MAX_FOUNDER_SEATS) {
-                throw new HttpsError('resource-exhausted', 'All 11 founder seats have been claimed.');
+            if (founderSeatsFull(founderRecords)) {
+                throw new HttpsError('resource-exhausted', 'Every founder seat in the current limit is taken. Raise FOUNDER_SEAT_LIMIT to add seats.');
             }
 
             // 2. Check this user hasn't already activated a founder pass
@@ -167,7 +160,7 @@ export const activateFounderPass = onCall({
             const metaSnap = await tx.get(metaRef);
 
             // === ALL WRITES MUST GO AFTER READS ===
-            const seatNumber = occupiedSeatCount + 1;
+            const seatNumber = nextFounderSeat(founderRecords);
 
             // Write founder record to Firestore
             tx.set(existingRef, {
@@ -217,9 +210,7 @@ export const activateFounderPass = onCall({
                 verificationHash,
                 agreementVersion: AGREEMENT_VERSION,
             };
-            const publicFounders = parsePublicFounders({
-                founders: [...foundersSnap.docs.map((founderDoc) => founderDoc.data()), added],
-            });
+            const publicFounders = publicFounderList(founderRecords, added);
 
             tx.set(metaRef, {
                 count: Math.max(currentMetaCount + 1, seatNumber),

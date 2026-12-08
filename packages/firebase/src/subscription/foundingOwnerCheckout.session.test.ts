@@ -20,7 +20,13 @@ function makeDocRef(path: string) {
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: { serverTimestamp: () => '__SERVER_TS__' },
   getFirestore: () => ({
-    collection: (name: string) => ({ doc: (id: string) => makeDocRef(`${name}/${id}`) }),
+    collection: (name: string) => ({
+      doc: (id: string) => makeDocRef(`${name}/${id}`),
+      get: async () => {
+        const children = [...mocks.docs.entries()].filter(([key]) => key.startsWith(`${name}/`));
+        return { size: children.length, docs: children.map(([, data]) => ({ data: () => data })) };
+      },
+    }),
   }),
 }));
 
@@ -95,8 +101,34 @@ describe('createFoundingOwnerCheckout session parameters', () => {
         customer: 'cus_founder_1',
         automatic_tax: { enabled: true },
         customer_update: { address: 'auto' },
+        consent_collection: { terms_of_service: 'required' },
+        custom_text: expect.objectContaining({
+          terms_of_service_acceptance: { message: expect.stringContaining('All sales are final') },
+        }),
       }),
     );
+  });
+
+  it('sells to a verified account that was never invited', async () => {
+    mocks.docs.clear();
+    const result = await (createFoundingOwnerCheckout as unknown as Handler)({
+      auth: { uid: 'stranger-uid', token: { email: 'stranger@example.com', email_verified: true } },
+      data: { successUrl: 'https://app.indii.music/finance', cancelUrl: 'https://app.indii.music/founders-checkout' },
+    });
+    expect(result.sessionId).toBe('cs_founder_1');
+    expect(mocks.customersCreate).toHaveBeenCalledWith(expect.objectContaining({ email: 'stranger@example.com' }), expect.anything());
+  });
+
+  it('refuses before payment when the owner has set a seat limit and it is full', async () => {
+    vi.stubEnv('FOUNDER_SEAT_LIMIT', '2');
+    mocks.docs.set('founders/owner-uid', { seat: 1 });
+    mocks.docs.set('founders/other-uid', { seat: 2 });
+    await expect((createFoundingOwnerCheckout as unknown as Handler)({
+      auth: { uid: 'founder-uid', token: { email: 'artist@example.com', email_verified: true } },
+      data: { successUrl: 'https://app.indii.music/finance', cancelUrl: 'https://app.indii.music/founders-checkout' },
+    })).rejects.toMatchObject({ code: 'resource-exhausted' });
+    expect(mocks.sessionsCreate).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 
   it('carries the utm tags saved at sign-up into the payment, and never lets them overwrite the seat fields', async () => {

@@ -7,7 +7,8 @@ Docs only, one commit, cut from `main` c5b3286. Adds `docs/plans/revenue-90-day-
 - **Code (ISSUE-1848):** `fdab088` makes both card checkouts collect the buyer address so Stripe Tax accepts the session. 115 subscription tests pass, mutation check fails 3 of them as it should, typecheck 12/12, lint clean. Not run against Stripe.
 - **Code (ISSUE-1849):** checkouts attach the buyer's `utm_*` tags to the Stripe payment; founder sales record them for creator commissions. Slice 2 (seat number for card buyers) is held on the owner's seat-cap answer.
 - **Code (ISSUE-1850):** the app's plan screen sells yearly prepay (default) or monthly, and no longer offers Free or Founder there. Needs live yearly coupons and prices in Stripe.
-- **Legal flag:** `packages/renderer/src/config/founders.ts:52-54` (investment rollover) and "Tax-deductible" on the founder checkout should go before any seat is sold.
+- **Code (ISSUE-1851), owner decisions 2026-12-08:** no invitation needed for the seat; no seat limit unless `FOUNDER_SEAT_LIMIT` is set; card buyers get seat, hash, public entry and founder status on payment; seat checkout requires the Terms checkbox with "All sales are final". Owner step: Terms URL in Stripe public details.
+- **Legal flag:** `packages/renderer/src/config/founders.ts` investment-rollover wording is still open with the owner ("Tax-deductible" stays, owner decision).
 
 ---
 

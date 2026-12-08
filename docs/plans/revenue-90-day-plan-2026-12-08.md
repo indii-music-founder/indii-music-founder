@@ -42,7 +42,7 @@ Every price here is already decided in code (`SubscriptionTier.ts`, `founders.ts
 
 | Offer | Price | Net after card fees | Role |
 |---|---|---|---|
-| **Founding seat** | $2,500 one-time | $2,427 | The main path to the goal. Capped at 10 paid seats ($25,000 gross) by `activateFounderPass.ts:35-36`. |
+| **Founding seat** | $2,500 one-time | $2,427 | The main path to the goal. No seat limit unless the owner sets one (`FOUNDER_SEAT_LIMIT`; owner decision 2026-12-08). |
 | **Scale, annual prepay** | $660 first year (50% off the $110 × 12 list price, existing rule) | $640 | Second line, for managers and micro-labels |
 | **Build, annual prepay** | $330 first year | $320 | For buyers who say no to the seat |
 | Start, monthly or annual | $22/month or $132/year | — | Entry level; small dollars in the window |
@@ -81,13 +81,13 @@ The 90-day clock starts only when you deposit. If the list is thin, wait. Januar
 The research flagged these as blockers to fix before any seat is sold:
 
 - **Investment language:** `founders.ts:52-54` says the $2,500 "acts as a credited basis for any future investment rounds". An older plan calls the fee "this investment". These are signs of an unregistered security, and could give every buyer a right to their money back. **Remove them before selling.** If supporters want to invest, raise money separately and properly.
-- **"Tax-deductible software license"** on the checkout screen (`FoundersCheckout.tsx:133-134`). Remove it.
-- **Refunds:** `FOUNDERS_PROGRAM.md` says "non-refundable under all circumstances". That won't beat a card dispute for something not delivered, and card networks expect a refund policy the buyer sees at checkout. Replace it with a short, clear refund window (for example 14 days) that the buyer accepts at checkout.
+- **"Tax-deductible software license":** stays (owner decision 2026-12-08: business software bought for business use is a deductible business expense).
+- **Refunds: all sales final** (owner decision 2026-12-08). The seat checkout states it beside a required Terms checkbox, which is the evidence if a card payment is disputed. A dispute for something not delivered can still succeed, so deliver what the offer promises.
 - **One offer, stated the same everywhere.** Today `founders.ts`, the landing section and the checkout screen disagree on:
-  - the seat cap: 10, or no cap
+  - the seat cap (decided: no limit unless the owner sets one)
   - AI usage: bring your own keys, or a first year included
   - desktop installers: promised in some places, not in others
-  - refunds: none, 14 days, or non-refundable
+  - refunds (decided: all sales final)
   - what "lifetime" means
 - **Desktop installers** are unsigned (Apple enrollment needs the LLC and a D-U-N-S number). Leave them out of the offer until they ship signed. Sell the seat as web-first.
 - **Sales tax:** Michigan doesn't tax browser-only SaaS. It does tax downloaded software at 6%, and the seat promises installers. Ask the lawyer or an accountant.
@@ -101,7 +101,7 @@ Ordered. Each item gets a ledger entry in `.agent/test_ledger/OPEN_ISSUES_V4.md`
 | 1 | Fix `automatic_tax` on an existing customer with no address (`createCheckoutSession.ts:87-139`, `foundingOwnerCheckout.ts:165`) | Likely to fail on **every** live checkout. It has never been run against Stripe. | S |
 | 2 | A card-paid founder gets the full record (seat number, receipt hash, badge, public entry) | A $2,500 buyer today sees a regular account, and manual activation then refuses them (`foundingOwnerCheckout.ts:194-337`) | M |
 | 3 | Founder terms rewrite across `founders.ts`, `FounderAccessSection.tsx` and `FoundersCheckout.tsx`, per §3b | Legal, and the three screens must agree | S, after the owner and lawyer decide |
-| 4 | Remove the manual invitation step from the seat purchase, or send invitations automatically, so anyone signed in can buy | A creator's audience can't buy without you acting on each person (`foundingOwnerCheckout.ts:86-91`). Owner decision, plan §9.13 | S |
+| 4 | Remove the manual invitation step from the seat purchase, so anyone signed in can buy | Done 2026-12-08 (ISSUE-1851), on the owner's decision | S |
 | 5 | Public buy buttons: the landing pricing goes to sign-up and then checkout, not "checkout is closed" (`PricingSection.tsx:43-104`). Annual prepay as the default choice in the app (`useSubscription.ts:94-112`; the server already supports it) | There is no public page where a visitor can pay | M |
 | 6 | Tracking: save the `utm_*` and `ref` parameters from the landing page through sign-up into checkout metadata; promotion codes on subscriptions; an affiliate tool (PromoteKit or Rewardful, about $50/month). Rewardful's Checkout method conflicts with our `client_reference_id`, so pick the integration that avoids that. | Without it we can't tell which creator or ad produced a sale, and the stop rules in §5 can't work | M |
 | 7 | Refund policy page plus acceptance at checkout. Refunds and disputes remove access (`webhookHandler/part2.ts:239-372`). | Lowers dispute and reserve risk | S |
@@ -129,7 +129,7 @@ The week-by-week schedule runs from deposit day ("D").
 
 ### Days 1–30: launch to the list, test paid channels small
 
-- **D1:** email the list: indii is open. The first cohort of 5 founding seats comes with onboarding. Annual prepay is the main checkout. The 10-seat cap is the real scarcity, so no fake deadlines (`docs/business-decisions/07` rules out fake scarcity).
+- **D1:** email the list: indii is open. The first founding seats come with onboarding. Annual prepay is the main checkout. No fake deadlines or invented scarcity (`docs/business-decisions/07` rules them out); if the owner sets a seat limit, say the real number.
 - **Weekly live session, about 45 minutes ("Your 2027 release plan, done live").** You run a real release through indii on screen, answer questions, and point to the seat and annual plans at the end. **It never depends on your own channel's followers.** People arrive three ways:
   1. **Guest spots (first month):** you are the guest on a small music-business creator's live stream, podcast or video, and their audience watches. This is what the creator budget below pays for.
   2. **A sign-up page filled by ads:** the session link is a Zoom or unlisted-stream sign-up page, not a channel. Meta ads aimed at musicians and producers send people to it. At $2–$8 per sign-up (research figure), $300 brings about 40–150 sign-ups. If about a third attend (agent's estimate, not measured), that is roughly 15–50 people live; everyone gets the replay.
@@ -233,12 +233,12 @@ The week-by-week schedule runs from deposit day ("D").
    - **B:** a fixed date (for example 2027-01-12).
    - **Recommended:** A, aiming for mid-January. Deposit whenever the bank opens.
 3. **Seat terms.**
-   - a. Keep the 10-seat cap? **Recommended: yes.** It is real scarcity and limits onboarding hours.
-   - b. Remove the investment wording (`founders.ts:52-54`) and "Tax-deductible"? **Recommended: yes.** A lawyer checks the final text.
-   - c. Refunds? **Recommended:** 14-day full refund, no questions, shown and accepted at checkout.
+   - a. Seat cap: **decided 2026-12-08: as many seats as the owner wants.** `FOUNDER_SEAT_LIMIT` sets a limit if ever wanted; unset means none.
+   - b. Remove the investment wording (`founders.ts:52-54`)? **Still open; recommended yes, with a lawyer.** "Tax-deductible" stays (decided 2026-12-08).
+   - c. Refunds: **decided 2026-12-08: all sales final**, shown and agreed at checkout.
    - d. AI costs? **Recommended:** first year included up to the Scale plan's limits, then at cost.
    - e. Desktop app? **Recommended:** "web app now; desktop app when the signed version ships."
-4. **Invitation gate.** Today a buyer needs an invitation sent by you from the admin dashboard, first in line only. **Recommended:** remove it so any verified account can buy; the 10-seat cap still applies.
+4. **Invitation gate.** **Decided 2026-12-08: removed.** Any verified account can buy.
 5. **Which company sells.** The live Terms name New Detroit Music LLC. The planned new company is The Walking Agency LLC (chosen 2026-12-03, not yet formed; see `.agent/FOUNDER_BLOCKERS.md` C1). Stripe, the bank, the Terms and Apple signing must all use the same name. **Recommended:** sell under the new LLC from day one, unless New Detroit Music LLC is in good standing with an EIN and can open a bank account sooner.
 6. **Onboarding time.** OK to give each seat buyer their first release and rights clean-up with you, scheduled after payment? Estimated 3–6 hours each, so 24–48 hours for 8 buyers. **Recommended:** yes, capped at 4 hours per buyer.
 7. **Creator deal.** $300–$400 flat, 30% of first-year subscription revenue, and $500 per seat sold through their link. **Recommended:** yes.
@@ -267,5 +267,5 @@ The week-by-week schedule runs from deposit day ("D").
 - **2026-12-08 (slice 1, ISSUE-1848):** both card checkouts now collect and save the buyer's address (`customer_update.address = auto`), which Stripe Tax requires. Commit `fdab088`. Evidence: 115 subscription tests pass; a mutation check (fix removed) fails 3 of them; typecheck clean across 12 projects; lint clean. Not run against Stripe yet: that needs live keys and the Stripe Tax origin address. Next: slice 2 (a card-paid founder gets the full record) and slice 4 (invitation gate, waiting on the owner's yes).
 - **2026-12-08 (slice 6, ISSUE-1849, server half):** both checkouts attach the buyer's saved `utm_*` tags to the Stripe payment; a founder seat sale records them for the creator's commission. Creator links must go to the landing site (`indii.music/?utm_source=<creator>&utm_medium=youtube&utm_campaign=wave1`); Studio sign-ups don't save tags yet. 123 tests, mutation checks, typecheck, lint pass.
 - **2026-12-08 (slice 5, in-app half, ISSUE-1850):** Finance → Subscription now sells Start, Build and Scale yearly (default, half off the first year, renewal stated) or monthly. Landing-page buy buttons stay closed until Stripe is live. Needs the yearly coupons and prices in live Stripe.
-- **2026-12-08 (slice 2, held):** giving card buyers a seat number needs the owner's answer on the seat cap (§9.3a), because card sales would then have to stop at the cap.
+- **2026-12-08 (slices 2, 4, 7-part, ISSUE-1851), on the owner's decisions:** no invitation needed to buy a seat; no seat limit unless `FOUNDER_SEAT_LIMIT` is set (checked before payment); a card buyer gets seat number, receipt hash, public entry and founder status on payment, the same as manual activation; the seat checkout says all sales are final beside a required Terms checkbox. Remaining from slice 7: refunds and disputes do not yet remove access.
 - **2026-12-08:** plan written. Nothing in the product has changed yet. Waiting on the owner decisions in §9; after that, §3c slice 1 (the tax fix) can start without waiting for anything else.
