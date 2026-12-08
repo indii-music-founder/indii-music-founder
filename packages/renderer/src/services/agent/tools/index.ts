@@ -205,8 +205,8 @@ AVAILABLE TOOLS:
 39. analyze_audience(platform: string) - Analyze target audience.
 40. schedule_content(posts: any[]) - Create content schedule.
 41. plan_tour_route(locations?: string[], start_location?: string, end_location?: string, stops?: string[], timeframe?: string) - Plan tour route.
-42. calculate_tour_budget(days?: number, crew?: number, crew_size?: number, duration_days?: number, accommodation_level?: string) - Calculate tour budget.
-43. generate_itinerary(route?: any, city?: string, date?: string, venue?: string, show_time?: string) - Generate daily itinerary.
+42. estimate_tour_budget(duration_days: number, crew_size: number, accommodation_level?: string) - Planning estimate from disclosed fixed defaults; not a quote.
+43. draft_tour_itinerary(tour_name: string, start_date: string, end_date: string, cities: string[]) - Save a route draft from entered cities and dates.
 44. audit_permissions(project_id?: string) - Audit security permissions.
 45. scan_for_vulnerabilities(scope: string) - Scan for vulnerabilities.
 46. track_performance(campaignId: string) - Track campaign performance.

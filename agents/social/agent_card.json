@@ -5,13 +5,6 @@
   "description": "Manages social media presence, trends, and community engagement.",
   "capabilities": [
     {
-      "name": "create_social_calendar",
-      "description": "Generate a multi-week content calendar for a music release.",
-      "inputSchemaRef": "#/components/schemas/Empty",
-      "outputSchemaRef": "#/components/schemas/Empty",
-      "streaming": false
-    },
-    {
       "name": "schedule_post_execution",
       "description": "Schedule a post for long-term execution on a specific platform.",
       "inputSchemaRef": "#/components/schemas/Empty",

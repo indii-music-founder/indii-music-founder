@@ -5399,13 +5399,21 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1773: Agent cards advertise 21 capabilities that have no code
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/agent-cards-real-capabilities-1773`: every card now lists only tools its agent can call, enforced by a test; not merged or deployed)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `packages/renderer/src/services/agent/a2a/cards/`
 - **Evidence:** Of 25 capabilities on the `finance.royalty`, `finance.tax`, `finance.accounting`, `legal.contracts` and `legal.compliance` cards, 21 names appear nowhere else in the renderer (for example `generate_royalty_statement`, `prepare_1099`, `review_contract`); their schema references are `#/components/schemas/Empty`. All 211 tools granted to agents through `withAuthorizedTools` do have implementations.
 - **Impact:** The card registry describes work the sub-agents cannot do.
 - **Fix:** Back each capability with an existing service (statements → ISSUE-1818, recoupment → the ledger, contract review → ISSUE-1770) or remove it from the card until built.
 - **Acceptance:** Every capability on a card resolves to an implementation, checked by a test.
+- **Wider than first recorded (2026-12-07):** comparing each card with the agent the registry actually builds found 36 unbacked capabilities on 10 cards, not 21 on 5: `finance.accounting` 4, `finance.royalty` 5, `finance.tax` 5, `legal.contracts` 4, `legal.compliance` 7 (its agent has no tools, so the four names that exist as tools elsewhere were not callable by it either), `keeper` 3, `legal` 4, `road` 2 (`calculate_tour_budget`, `generate_itinerary`: described in `BASE_TOOLS` text and the risk registry, no function), `social` 1 (`create_social_calendar`), `video` 1 (`generate_video_chain`: the tool exists in `VideoTools.ts` but the video agent is not granted it).
+- **Change:** the unbacked entries are removed from the six TypeScript cards and from `agents/{legal,road,social,video}/agent_card.json`; the worker cards' descriptions say they have no tools of their own; the `legal` card now lists the three tools its agent has (`analyze_contract`, `draft_contract`, `generate_nda`). `CardRegistry.capabilities.test.ts` loads every agent through the real registry and fails on any capability the agent neither declares nor holds a function for (red before the change: 10 cards; green after: 32/32).
+- **Follow-up, same branch (2026-12-07, owner: "make them so"):**
+  - Road: the two missing names were stale labels for tools that exist and are granted, `estimate_tour_budget` and `draft_tour_itinerary`. The card and `agents/capability_registry.json` list those; the generalist prompt text in `tools/index.ts` names them; the two risk-registry rows for the stale names are removed (the real names are already in `AdditionalToolRiskCatalog.ts`). Nothing was rebuilt.
+  - Video: the video agent is granted and declares `generate_video_chain`. The tool required base64 image data, which an agent cannot carry, so it now also takes `assetId` or `recentImageIndex` and resolves the saved image the way `generate_video` does; it refuses when no starting image is named. `VideoTools.chain.test.ts` covers the four cases.
+  - `agents/capability_registry.json` matches the legal, road, social and video cards.
+- **Still not changed:** `create_social_calendar` and the keeper and worker capabilities were not built. `services/agent/definitions/LegalAgent.ts` (with `analyze_rights`, `draft_split_sheet`, `register_copyright`) is not the definition the registry loads for `legal`.
+- **Proof level:** unit tests against the real agent registry with Firebase mocked (agent suite 1,165 passed); the discovery document was not read from a running app, and no long-form video was generated.
 
 ### ISSUE-1774: A release's delivery status can be written from the client
 

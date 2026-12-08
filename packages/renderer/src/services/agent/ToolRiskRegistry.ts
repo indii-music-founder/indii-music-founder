@@ -207,8 +207,6 @@ export const TOOL_RISK_REGISTRY: Record<string, ToolRiskMetadata> = {
 
     // Road Management
     plan_tour_route: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Standard write operation' },
-    calculate_tour_budget: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Standard write operation' },
-    generate_itinerary: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Standard write operation' },
 
     // Publicist
     write_press_release: { riskTier: 'write', permissionTier: 'core', requiresApproval: false, description: 'Standard write operation' },

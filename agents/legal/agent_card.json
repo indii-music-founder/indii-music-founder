@@ -2,32 +2,25 @@
   "schemaVersion": "1.0.0",
   "agentId": "legal",
   "displayName": "Legal Director",
-  "description": "Automated copyright clearance, rights management, and contract analysis.",
+  "description": "Contract analysis, contract drafting, and NDA generation.",
   "capabilities": [
     {
-      "name": "analyze_rights",
-      "description": "Analyze the copyright status of a track based on its composition.",
+      "name": "analyze_contract",
+      "description": "Analyze a legal contract for risks and provide a summary.",
       "inputSchemaRef": "#/components/schemas/Empty",
       "outputSchemaRef": "#/components/schemas/Empty",
       "streaming": false
     },
     {
-      "name": "web_extract",
-      "description": "Read public copyright databases and legal precedent pages.",
+      "name": "draft_contract",
+      "description": "Draft a new legal contract or agreement.",
       "inputSchemaRef": "#/components/schemas/Empty",
       "outputSchemaRef": "#/components/schemas/Empty",
       "streaming": false
     },
     {
-      "name": "document_query",
-      "description": "Analyze a legal document (PDF/Text) for clauses.",
-      "inputSchemaRef": "#/components/schemas/Empty",
-      "outputSchemaRef": "#/components/schemas/Empty",
-      "streaming": false
-    },
-    {
-      "name": "draft_split_sheet",
-      "description": "Generates a standard split sheet for collaborators and initiates digital signatures through the configured signature provider.",
+      "name": "generate_nda",
+      "description": "Rapidly generate a standard NDA.",
       "inputSchemaRef": "#/components/schemas/Empty",
       "outputSchemaRef": "#/components/schemas/Empty",
       "streaming": false

@@ -387,7 +387,7 @@ export const VideoTools = {
         }, `Keyframe updated for clip ${args.clipId} on property ${args.property} at frame ${args.frame} with value ${args.value}${args.easing ? ` and easing ${args.easing}` : ''}.`);
     }),
 
-    generate_video_chain: wrapTool('generate_video_chain', async (args: { prompt: string, startImage: string, totalDuration: number, aspectRatio?: string }) => {
+    generate_video_chain: wrapTool('generate_video_chain', async (args: { prompt: string, startImage?: string, assetId?: string, recentImageIndex?: number, totalDuration: number, aspectRatio?: string }) => {
         // FIX #10: Comprehensive input validation
         if (!args.prompt || args.prompt.trim().length === 0) {
             return toolError("Prompt cannot be empty.", 'INVALID_INPUT');
@@ -407,9 +407,24 @@ export const VideoTools = {
             return toolError(aspectRatioError, 'INVALID_INPUT');
         }
 
-        const imgMatch = args.startImage.match(/^data:(.+);base64,(.+)$/);
-        if (!imgMatch) {
+        // The first frame is either image data the caller already holds, or one
+        // of the artist's saved images named by id or position (ISSUE-1773: an
+        // agent cannot carry base64 image data, so it names a saved image).
+        if (args.startImage !== undefined && !/^data:(.+);base64,(.+)$/.test(args.startImage)) {
             return toolError("Invalid startImage data. Must be a base64 data URI.", 'INVALID_INPUT');
+        }
+        const resolvedFrame = await resolveFirstFrame({
+            prompt: args.prompt,
+            image: args.startImage,
+            assetId: args.assetId,
+            recentImageIndex: args.recentImageIndex,
+        });
+        if ('error' in resolvedFrame) return resolvedFrame.error;
+        if (!resolvedFrame.firstFrame) {
+            return toolError(
+                'A starting image is required. Pass assetId or recentImageIndex for one of the saved images, or ask the user to choose one.',
+                'INVALID_INPUT',
+            );
         }
 
         const { useStore } = await importWithRetry(() => import('@/core/store'));
@@ -446,7 +461,7 @@ export const VideoTools = {
         const results = await VideoGeneration.generateLongFormVideo({
             prompt: finalPrompt,
             totalDuration: finalDuration,
-            firstFrame: args.startImage,
+            firstFrame: resolvedFrame.firstFrame,
             aspectRatio: finalAspectRatio,
             userProfile
         });

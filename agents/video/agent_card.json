@@ -13,9 +13,9 @@
     },
     {
       "name": "generate_video_chain",
-      "description": "Generate an end-to-end multi-segment frame-chained video sequence with dramatic beat snapping and seamless xfade transitions.",
-      "inputSchemaRef": "#/components/schemas/GenerateVideoChainInput",
-      "outputSchemaRef": "#/components/schemas/GenerateVideoChainOutput",
+      "description": "Start a long-form video as a background job that continues from a saved image.",
+      "inputSchemaRef": "#/components/schemas/Empty",
+      "outputSchemaRef": "#/components/schemas/Empty",
       "streaming": false
     },
     {
