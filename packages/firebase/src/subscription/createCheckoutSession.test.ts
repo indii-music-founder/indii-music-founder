@@ -135,6 +135,9 @@ describe('createCheckoutSession', () => {
         customer: 'cus_new_customer',
         client_reference_id: 'user-123',
         line_items: [{ price: 'price_test_pro_monthly', quantity: 1 }],
+        // Stripe Tax refuses an address-less customer unless Checkout saves the address.
+        automatic_tax: { enabled: true },
+        customer_update: { address: 'auto' },
       })
     );
   });
@@ -154,7 +157,7 @@ describe('createCheckoutSession', () => {
 
     expect(mocks.mockCustomersCreate).not.toHaveBeenCalled();
     expect(mocks.mockSessionsCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ customer: 'cus_existing_customer' })
+      expect.objectContaining({ customer: 'cus_existing_customer', customer_update: { address: 'auto' } })
     );
   });
 

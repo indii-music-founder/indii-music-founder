@@ -6048,3 +6048,13 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 - **Evidence:** `userProfile.uid || userProfile.id` evaluates to `'pending'` until the profile loads; Firestore rules check `request.auth.uid`. Callers on `main` `4d46bd5c6`: `usePublicist`, `useLicensing`, `LicensingService.getCatalogTracksForSync` and `getSyncBriefs`, `SubmitReleaseModal`, `UniversalTools` (credential fallback), `DomainTools` (`list_records`). `DashboardService.getCurrentUserId` read a global store handle nothing sets and had no callers.
 - **Fix (on branches):** Each owner id comes from the signed-in uid (`state.user.uid` or `auth.currentUser.uid`); the dead method is removed. Callers that already skip `'pending'` (touring, marketing, publishing harness, subscription) are unchanged.
 - **Acceptance:** `grep -rnE "uid \|\| userProfile\??\.id|userProfile\?\.id \|\| (auth|useStore)" packages/renderer/src` finds no owner lookups; Publicist and Licensing open on production with no permission error.
+
+### ISSUE-1848: Live checkout refused by Stripe Tax: address-less customer with automatic tax on
+
+- **Status:** 🟡 PARTIAL (2026-12-08, fixed in code on `claude/busy-brown-k3j59j`; not merged, never run against Stripe)
+- **Severity:** 🔴 CRITICAL (blocks every subscription and Founding Owner card purchase once live)
+- **Module:** `packages/firebase/src/subscription/createCheckoutSession.ts`, `packages/firebase/src/subscription/foundingOwnerCheckout.ts`
+- **Found:** 2026-12-08, read-only payments audit for the 90-day revenue plan (`docs/plans/revenue-90-day-plan-2026-12-08.md` §3c slice 1)
+- **Evidence:** both functions pass `customer` (created with email and metadata only, no address) together with `automatic_tax: { enabled: true }`. Stripe Checkout refuses that combination unless the customer has a valid address or the session sets `customer_update[address]` (or `[shipping]`) to `auto`. Neither did. `createOneTimeCheckout.ts` passes `customer_email` instead of a customer, so Checkout creates the customer with the collected address and is not affected.
+- **Fix (on branch):** both sessions set `customer_update: { address: 'auto' }`, so Checkout collects the billing address and saves it to the customer. Tests: `createCheckoutSession.test.ts` (new and returning customer) and the new `foundingOwnerCheckout.session.test.ts`.
+- **Acceptance:** one genuine test-mode, then live, subscription purchase and one Founding Owner purchase complete with tax calculated (ISSUE-1372, ISSUE-1424); Stripe Tax origin address is set in the Dashboard first.

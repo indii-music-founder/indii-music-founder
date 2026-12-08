@@ -134,7 +134,11 @@ export const createCheckoutSession = onCall({
         discounts: [{ coupon: introductoryCoupon }],
         subscription_data: { metadata: { userId, tier, billingPeriod: cadence, introductoryOffer: 'first_prepaid_term_v1' } },
       } : { allow_promotion_codes: true }),
+      // Stripe Tax needs the buyer's address. The customer above is created
+      // without one, so Checkout must collect it and save it to the customer;
+      // otherwise Stripe refuses the session in live mode.
       automatic_tax: { enabled: true },
+      customer_update: { address: 'auto' },
       client_reference_id: userId
     };
 

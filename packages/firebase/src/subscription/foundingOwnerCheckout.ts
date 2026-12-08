@@ -162,7 +162,10 @@ export const createFoundingOwnerCheckout = onCall(
       success_url: validatedSuccessUrl,
       cancel_url: validatedCancelUrl,
       client_reference_id: uid,
+      // Stripe Tax needs the buyer's address; the customer above has none, so
+      // Checkout collects it and saves it to the customer.
       automatic_tax: { enabled: true },
+      customer_update: { address: 'auto' },
       metadata: {
         type: 'founder_seat',
         userId: uid,
