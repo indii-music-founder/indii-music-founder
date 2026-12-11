@@ -5,6 +5,7 @@ import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { CREDIT_FUNDED_HOURLY_OPERATION_LIMIT, creditBalanceFrom, creditShortfallReason, creditWalletRefs, creditsForCost, readCreditRefundSnapshots, writeCreditCharge, writeCreditRefund } from './creditFunding';
 import { planMediaAdjustmentForReservation } from './planMediaLimits';
+import { FREE_PLAN_INBOX_COLLECTION, FREE_PLAN_INBOX_TAKEN_REASON, resolveFreePlanInbox } from './freePlanInbox';
 import { type AgentStreamLifecycleState, BOARDROOM_DISPATCH_LEASE_TTL_MS, BUDGET_LIMITS, type CheckOperationBudgetParams, type CostEnforcementResponse, type OperationType, RUNAWAY_LIMIT, TEST_CONFIRMATION_THRESHOLD, TEST_MODE_DAILY_LIMIT, USER_CONFIRMATION_THRESHOLD, hourlyOperationLimitForTier, tierAllowsVideo, userLedgerDocument } from './operationCostShared';
 
 /**
@@ -81,6 +82,14 @@ export async function checkOperationBudget(
       || `op-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const operationRef = db.doc(`costLedger/${operationId}`);
     const creditRefs = creditWalletRefs(db, userId);
+    // The Free allowance is one per email inbox; look the inbox up only when
+    // the Free plan would pay.
+    const freePlanInbox = entitlementTier === 'free' && estimatedCost > 0 && !payWithCredits && !isTestMode
+      ? await resolveFreePlanInbox(userId)
+      : undefined;
+    const freePlanInboxRef = freePlanInbox?.ok
+      ? db.doc(`${FREE_PLAN_INBOX_COLLECTION}/${freePlanInbox.key}`)
+      : undefined;
 
     return await db.runTransaction(async (tx) => {
       const [dailySnap, monthlySnap, hourlySnap, testSnap, operationSnap, boardroomStateSnap, walletSnap, legacyCreditSnap] = await Promise.all([
@@ -93,6 +102,7 @@ export async function checkOperationBudget(
         tx.get(creditRefs.walletRef),
         tx.get(creditRefs.legacyRef),
       ]);
+      const freePlanInboxSnap = freePlanInboxRef ? await tx.get(freePlanInboxRef) : undefined;
       const creditBalance = creditBalanceFrom(walletSnap);
 
       const dailyUsed = dailySnap.exists ? (dailySnap.data()?.totalCost || 0) : 0;
@@ -211,6 +221,10 @@ export async function checkOperationBudget(
         planBlockReason = 'Your 12 months of included AI usage as a Founding Owner have ended. Add your own Google AI key or pay with credits to keep generating.';
       } else if (operationType === 'video' && !tierAllowsVideo(userTier)) {
         planBlockReason = 'Video generation is not included in the Free plan. Pay with credits or upgrade to Start or above to make videos.';
+      } else if (freePlanInbox && !freePlanInbox.ok) {
+        planBlockReason = freePlanInbox.reason;
+      } else if (freePlanInboxSnap?.exists && freePlanInboxSnap.data()?.uid !== userId) {
+        planBlockReason = FREE_PLAN_INBOX_TAKEN_REASON;
       }
 
       if (isTestMode && testDailyUsed + estimatedCost > TEST_MODE_DAILY_LIMIT) {
@@ -502,6 +516,12 @@ export async function checkOperationBudget(
       });
 
       writeBoardroomLeaseUse();
+
+      // The first account to spend the Free allowance on an inbox keeps it.
+      // Claimed only when the plan actually pays, so a refused request claims nothing.
+      if (freePlanInboxRef && freePlanInboxSnap && !freePlanInboxSnap.exists) {
+        tx.set(freePlanInboxRef, { uid: userId, claimedAt: now });
+      }
 
       console.info('[CostControl] Operation approved and reserved (server-side)', {
         operationId,

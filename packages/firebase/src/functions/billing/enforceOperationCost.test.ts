@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   budgetTierForEntitlement: vi.fn(),
   arcjetProtect: vi.fn(),
   arcjetPolicyForEntitlement: vi.fn(),
+  getUser: vi.fn(async (uid: string) => ({ uid, email: `${uid}@example.com`, emailVerified: true })),
 }));
 
 vi.mock('firebase-functions/v2/https', () => ({
@@ -34,6 +35,7 @@ vi.mock('firebase-admin', () => ({
   firestore: Object.assign(mocks.firestore, {
     Timestamp: { fromMillis: mocks.fromMillis },
   }),
+  auth: () => ({ getUser: mocks.getUser }),
 }));
 
 vi.mock('firebase-admin/firestore', () => ({
@@ -78,6 +80,7 @@ import {
   voidAgentStreamCostReservation,
   voidVideoCostReservation,
 } from './enforceOperationCost';
+import { freePlanInboxKey } from './freePlanInbox';
 
 const callEnforceOperationCost = enforceOperationCost as unknown as (request: {
   auth?: { uid: string; token?: Record<string, unknown> };
@@ -1382,6 +1385,70 @@ describe('tier-aware confirmation and runaway guards', () => {
     expect(result.allowed).toBe(false);
     expect(result.requiresConfirmation).toBe(true);
     expect(result.reason).toContain('automatic approval threshold');
+  });
+
+  describe('Free plan: one account per email inbox', () => {
+    const inboxDocs = (documents: Map<string, Record<string, unknown>>) => [...documents.entries()]
+      .filter(([path]) => path.startsWith('freePlanInboxes/'));
+
+    it('lets the first account on an inbox use the Free allowance and records the claim', async () => {
+      const documents = new Map<string, Record<string, unknown>>([[hourlyPath, { operationCount: 0 }]]);
+      mocks.firestore.mockReturnValue(budgetHarness(documents).db);
+      mocks.getUser.mockResolvedValueOnce({ uid: 'user-1', email: 'A.Rtist+one@GoogleMail.com', emailVerified: true });
+
+      const result = await checkOperationBudget({ userId: 'user-1', entitlementTier: 'free', estimatedCost: 0.01, operationType: 'image' });
+
+      expect(result.allowed).toBe(true);
+      expect(result.creditsCharged).toBeUndefined();
+      const claims = inboxDocs(documents);
+      expect(claims).toHaveLength(1);
+      expect(claims[0]![0]).toBe(`freePlanInboxes/${freePlanInboxKey('artist@gmail.com')}`);
+      expect(claims[0]![1]).toMatchObject({ uid: 'user-1' });
+    });
+
+    it('sends a second account on the same inbox to credits instead of the Free allowance', async () => {
+      const documents = new Map<string, Record<string, unknown>>([
+        [hourlyPath, { operationCount: 0 }],
+        [`freePlanInboxes/${freePlanInboxKey('artist@gmail.com')}`, { uid: 'first-account' }],
+      ]);
+      mocks.firestore.mockReturnValue(budgetHarness(documents).db);
+      mocks.getUser.mockResolvedValueOnce({ uid: 'user-1', email: 'ar.tist+two@gmail.com', emailVerified: true });
+
+      const result = await checkOperationBudget({ userId: 'user-1', entitlementTier: 'free', estimatedCost: 0.01, operationType: 'image' });
+
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain('Another account on this email inbox already uses the Free plan');
+      expect(result.canBuyCredits).toBe(true);
+      expect(documents.get(`freePlanInboxes/${freePlanInboxKey('artist@gmail.com')}`)).toEqual({ uid: 'first-account' });
+    });
+
+    it('does not pay from the Free allowance for an unverified or unreadable account', async () => {
+      for (const lookup of [
+        () => mocks.getUser.mockResolvedValueOnce({ uid: 'user-1', email: 'new@example.com', emailVerified: false }),
+        () => mocks.getUser.mockRejectedValueOnce(new Error('auth down')),
+      ]) {
+        const documents = new Map<string, Record<string, unknown>>([[hourlyPath, { operationCount: 0 }]]);
+        mocks.firestore.mockReturnValue(budgetHarness(documents).db);
+        lookup();
+
+        const result = await checkOperationBudget({ userId: 'user-1', entitlementTier: 'free', estimatedCost: 0.01, operationType: 'image' });
+
+        expect(result.allowed).toBe(false);
+        expect(result.reason).toContain('needs a verified email address');
+        expect(inboxDocs(documents)).toHaveLength(0);
+      }
+    });
+
+    it('leaves paid plans alone', async () => {
+      const documents = new Map<string, Record<string, unknown>>([[hourlyPath, { operationCount: 0 }]]);
+      mocks.firestore.mockReturnValue(budgetHarness(documents).db);
+
+      const result = await checkOperationBudget({ userId: 'user-1', entitlementTier: 'start', estimatedCost: 0.01, operationType: 'image' });
+
+      expect(result.allowed).toBe(true);
+      expect(mocks.getUser).not.toHaveBeenCalled();
+      expect(inboxDocs(documents)).toHaveLength(0);
+    });
   });
 
   it('holds a Founding Owner to Scale\'s $44 monthly AI limit', async () => {
