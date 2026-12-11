@@ -36,8 +36,12 @@ async function waitForEntranceAnimations(page: Page): Promise<void> {
             if (running.length > 0) return false;
 
             // motion/react can drive opacity from script, which getAnimations() does not list.
+            // Only elements holding text count: that is what axe measures. Decorative layers
+            // without text, such as the Dashboard's background blobs whose opacity loops
+            // forever, would otherwise never settle.
             const w = window as unknown as { __a11yOpacity?: string };
             const snapshot = Array.from(document.querySelectorAll<HTMLElement>('[style*="opacity"]'))
+                .filter(element => (element.textContent ?? '').trim().length > 0)
                 .map(element => getComputedStyle(element).opacity)
                 .join(',');
             const settled = w.__a11yOpacity === snapshot;
