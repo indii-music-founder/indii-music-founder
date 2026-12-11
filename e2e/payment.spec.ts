@@ -131,27 +131,23 @@ test.describe('Payment Flow (Item 278)', () => {
         await page.locator('[data-testid="finance-header"]').waitFor({ state: 'visible', timeout: 30_000 });
     });
 
-    test('Strict Stripe Test Mode directive followed during E2E checkout', async ({ authedPage: page }) => {
+    // The E2E account already pays (Studio), so upgrading changes that plan on
+    // Stripe's billing page; a new checkout would start a second subscription.
+    test('Strict Stripe Test Mode directive followed when a paid account changes plans', async ({ authedPage: page }) => {
         let testModeDirectiveFound = false;
 
-        await page.route(/cloudfunctions\.net\/createCheckoutSession/, async route => {
+        await page.route(/cloudfunctions\.net\/getCustomerPortal/, async route => {
             await route.fulfill({
                 status: 200,
                 contentType: 'application/json',
-                body: JSON.stringify({
-                    result: {
-                        checkoutUrl: 'https://checkout.stripe.com/pay/cs_test_a1b2c3d4',
-                        url: 'https://checkout.stripe.com/pay/cs_test_a1b2c3d4',
-                        sessionId: 'cs_test_a1b2c3d4'
-                    }
-                })
+                body: JSON.stringify({ result: { url: 'https://billing.stripe.com/p/session/test_a1b2c3d4' } }),
             });
         });
 
-        // Intercept Stripe checkout navigation
-        await page.route('https://checkout.stripe.com/**', async route => {
-            const checkoutUrl = route.request().url();
-            if (checkoutUrl.includes('test')) {
+        // Intercept Stripe billing navigation
+        await page.route('https://billing.stripe.com/**', async route => {
+            const billingUrl = route.request().url();
+            if (billingUrl.includes('test')) {
                 testModeDirectiveFound = true;
             }
             await route.abort();
@@ -166,8 +162,7 @@ test.describe('Payment Flow (Item 278)', () => {
         await expect(upgradeBtn).toBeVisible({ timeout: 10_000 });
         await upgradeBtn.click();
 
-        await page.waitForTimeout(500);
-        expect(testModeDirectiveFound).toBe(true);
+        await expect.poll(() => testModeDirectiveFound, { timeout: 10_000 }).toBe(true);
     });
 
     test('subscription plan cards render and are interactive', async ({ authedPage: page }) => {
@@ -179,24 +174,23 @@ test.describe('Payment Flow (Item 278)', () => {
         await expect(subscriptionContent.getByText('Available Systems')).toBeVisible();
     });
 
-    test('Upgrade button triggers mocked Stripe checkout session', async ({ authedPage: page }) => {
+    test('Upgrade on a paid account opens billing, not a second checkout', async ({ authedPage: page }) => {
         let checkoutCallMade = false;
+        let portalCallMade = false;
 
         await page.route(/cloudfunctions\.net\/createCheckoutSession/, async route => {
             checkoutCallMade = true;
+            await route.abort();
+        });
+        await page.route(/cloudfunctions\.net\/getCustomerPortal/, async route => {
+            portalCallMade = true;
             await route.fulfill({
                 status: 200,
                 contentType: 'application/json',
-                body: JSON.stringify({
-                    result: {
-                        sessionId: 'cs_test_mock_001',
-                        url: 'https://checkout.stripe.com/pay/cs_test_mock_001',
-                    },
-                }),
+                body: JSON.stringify({ result: { url: 'https://billing.stripe.com/p/session/test_mock_001' } }),
             });
         });
-
-        await page.route('https://checkout.stripe.com/**', async route => {
+        await page.route('https://billing.stripe.com/**', async route => {
             await route.abort();
         });
 
@@ -207,8 +201,8 @@ test.describe('Payment Flow (Item 278)', () => {
         await expect(upgradeBtn).toBeVisible({ timeout: 10_000 });
         await upgradeBtn.click();
 
-        await page.waitForTimeout(1_000);
-        expect(checkoutCallMade).toBe(true);
+        await expect.poll(() => portalCallMade, { timeout: 10_000 }).toBe(true);
+        expect(checkoutCallMade).toBe(false);
     });
 
     test('simulated webhook activates subscription display', async ({ authedPage: page }) => {

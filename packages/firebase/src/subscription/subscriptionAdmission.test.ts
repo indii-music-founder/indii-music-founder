@@ -154,7 +154,7 @@ type CallableHandler = (request: {
   data?: unknown;
 }) => Promise<unknown>;
 
-const callables: Array<{ name: string; handler: CallableHandler; defaultData: Record<string, unknown>; requiresAdmin?: boolean }> = [
+const callables: Array<{ name: string; handler: CallableHandler; defaultData: Record<string, unknown>; requiresAdmin?: boolean; noPaidPlan?: boolean }> = [
   {
     name: 'activateFounderPass',
     handler: activateFounderPass as unknown as CallableHandler,
@@ -170,6 +170,8 @@ const callables: Array<{ name: string; handler: CallableHandler; defaultData: Re
     name: 'createCheckoutSession',
     handler: createCheckoutSession as unknown as CallableHandler,
     defaultData: { userId: 'user-123', tier: 'PRO', successUrl: 'https://example.com/success', cancelUrl: 'https://example.com/cancel' },
+    // Checkout refuses an account that already pays, so admit a free one.
+    noPaidPlan: true,
   },
   {
     name: 'createMicroTransaction',
@@ -261,7 +263,7 @@ describe('Subscription & Billing Admission Gates (ISSUE-1543 Batch 10)', () => {
     });
   });
 
-  for (const { name, handler, defaultData, requiresAdmin } of callables) {
+  for (const { name, handler, defaultData, requiresAdmin, noPaidPlan } of callables) {
     describe(name, () => {
       it('validates App Check on invocation', async () => {
         const error = new Error('App Check failed');
@@ -319,6 +321,13 @@ describe('Subscription & Billing Admission Gates (ISSUE-1543 Batch 10)', () => {
 
       it('permits valid authenticated request when Arcjet and App Check succeed', async () => {
         mocks.protectAuthenticated.mockResolvedValueOnce({ allowed: true });
+        if (noPaidPlan) {
+          mocks.firestoreDocGet.mockResolvedValue({
+            exists: true,
+            data: () => ({ stripeCustomerId: 'cus_123', tier: 'free', status: 'active' }),
+            ref: { update: mocks.firestoreDocUpdate },
+          });
+        }
 
         const result = await handler({
           auth: { uid: 'user-123', token: requiresAdmin ? { admin: true } : {} },
