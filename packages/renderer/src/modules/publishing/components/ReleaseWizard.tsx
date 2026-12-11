@@ -108,6 +108,7 @@ export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProp
     uploadProgress,
     isStepValid,
     validationErrors,
+    preflight,
     goToNextStep,
     goToPreviousStep,
     canGoNext,
@@ -796,6 +797,7 @@ export default function ReleaseWizard({ onClose, onComplete }: ReleaseWizardProp
             metadata={metadata}
             assets={assets}
             validationErrors={validationErrors}
+            preflight={preflight}
             distributorNames={selectedDistributors.map(id => DISTRIBUTORS.find(d => d.id === id)?.name).join(', ')}
           />
         );

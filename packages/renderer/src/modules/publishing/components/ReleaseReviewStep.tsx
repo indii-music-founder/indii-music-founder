@@ -1,16 +1,18 @@
-import { AlertCircle, Globe, Music, Sparkles, Upload } from 'lucide-react';
+import { AlertCircle, Globe, Music, ShieldCheck, Sparkles, Upload } from 'lucide-react';
 import type { UseDDEXReleaseReturn } from '@/modules/publishing/hooks/useDDEXRelease';
 
 interface ReleaseReviewStepProps {
   metadata: UseDDEXReleaseReturn['metadata'];
   assets: UseDDEXReleaseReturn['assets'];
   validationErrors: UseDDEXReleaseReturn['validationErrors'];
+  /** DSP pre-flight on this release (ISSUE-1815). Its blocking errors are already in `validationErrors`. */
+  preflight?: UseDDEXReleaseReturn['preflight'];
   /** The selected distributors' names, comma-separated. */
   distributorNames: string;
 }
 
 /** The Release Wizard's review step: validation errors and a summary of the release before it is submitted. */
-export function ReleaseReviewStep({ metadata, assets, validationErrors, distributorNames }: ReleaseReviewStepProps) {
+export function ReleaseReviewStep({ metadata, assets, validationErrors, preflight, distributorNames }: ReleaseReviewStepProps) {
   return (
   <div className="space-y-4">
     {/* Validation Errors */}
@@ -28,6 +30,32 @@ export function ReleaseReviewStep({ metadata, assets, validationErrors, distribu
           </div>
         </div>
       </div>
+    )}
+
+    {/* DSP pre-flight (ISSUE-1815) */}
+    {preflight && (
+      <section
+        aria-label="Release pre-flight"
+        data-testid="release-preflight"
+        className="bg-white/[0.03] border border-white/10 rounded-xl p-3"
+      >
+        <h4 className="text-xs font-black uppercase tracking-widest text-white mb-1 flex items-center gap-2">
+          <ShieldCheck size={14} /> Release pre-flight
+        </h4>
+        <p className="text-xs text-gray-400" data-testid="release-preflight-summary">
+          {preflight.checksPassed} of {preflight.totalChecks} store checks passed
+          {preflight.errors.length > 0
+            ? ` · ${preflight.errors.length} must be fixed`
+            : preflight.warnings.length > 0 ? ' · nothing blocks submission' : ''}
+        </p>
+        {preflight.warnings.length > 0 && (
+          <ul className="mt-2 text-xs text-amber-300/80 list-disc list-inside space-y-1" data-testid="release-preflight-warnings">
+            {preflight.warnings.map(item => (
+              <li key={item.id}>{item.message}</li>
+            ))}
+          </ul>
+        )}
+      </section>
     )}
 
     {/* Summary Cards */}

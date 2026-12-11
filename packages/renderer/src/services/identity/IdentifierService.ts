@@ -61,6 +61,14 @@ export class IdentifierService {
      * Validate an ISRC.
      * Rule: 12 alphanumeric characters.
      */
+    /**
+     * Compact form of an ISRC as typed: separators and spaces removed, uppercase.
+     * "US-NDM-26-00001" → "USNDM2600001" (ISSUE-1815). DDEX and the stores use the compact form.
+     */
+    static normalizeISRC(isrc: string): string {
+        return isrc.replace(/[\s-]/g, '').toUpperCase();
+    }
+
     static validateISRC(isrc: string): boolean {
         // Basic regex: 2 char country, 3 char registrant, 2 char year, 5 digit serial
         const regex = /^[A-Z]{2}[A-Z0-9]{3}\d{2}\d{5}$/;

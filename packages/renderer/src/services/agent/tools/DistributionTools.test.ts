@@ -45,7 +45,9 @@ vi.mock('@/services/identity/IdentifierService', () => ({
     IdentifierService: {
         nextISRC: vi.fn().mockResolvedValue('USIND2600001'),
         validateISRC: vi.fn().mockReturnValue(true),
-        validateUPC: vi.fn().mockReturnValue(true)
+        validateUPC: vi.fn().mockReturnValue(true),
+        // Same behaviour as the real one (ISSUE-1815): drop separators, uppercase.
+        normalizeISRC: (isrc: string) => isrc.replace(/[\s-]/g, '').toUpperCase()
     }
 }));
 
