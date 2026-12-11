@@ -18,6 +18,7 @@ import { BOARDROOM_MAX_EXECUTED_AGENTS } from '@indii/shared';
 import { isTestHarnessRuntime } from '@/utils/e2eMode';
 import { isAnonymousOrDemoUser, isDemoUserId } from '@/utils/authGuards';
 import { offerCreditTopUp } from '@/services/billing/creditTopUpOffer';
+import { aiAllowanceFrom, type AiAllowance } from '@/services/billing/aiAllowance';
 
 export type OperationType = 'video' | 'image' | 'audio' | 'agent_stream';
 export type UserTier = 'free' | 'pro' | 'enterprise';
@@ -437,6 +438,29 @@ export class CostControlService {
         settledCost: 0,
         voidedCost: 0,
       };
+    }
+  }
+
+  /**
+   * The signed-in owner's share of this month's AI allowance, or null when it
+   * can't be read (so the screen says so instead of showing 0%).
+   */
+  static async getMonthlyAiAllowance(userId: string): Promise<AiAllowance | null> {
+    try {
+      if (!functions || auth.currentUser?.uid !== userId) throw new Error('Authenticated owner is required for AI allowance');
+      const getOperationCostStatus = httpsCallable<undefined, {
+        monthlyUsed?: number; monthlyRemaining?: number; monthlyLimit?: number;
+      }>(functions, 'getOperationCostStatus');
+      const { data } = await getOperationCostStatus();
+      const used = finiteNumberOrZero(data.monthlyUsed);
+      // Older servers send no limit; used + remaining equals it until the month runs over.
+      const limit = typeof data.monthlyLimit === 'number' && Number.isFinite(data.monthlyLimit)
+        ? data.monthlyLimit
+        : used + finiteNumberOrZero(data.monthlyRemaining);
+      return aiAllowanceFrom(used, limit);
+    } catch (err) {
+      logger.warn('[CostControl] AI allowance fetch failed', err);
+      return null;
     }
   }
 

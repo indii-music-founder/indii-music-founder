@@ -99,6 +99,8 @@ export interface CostStatusResponse {
   monthlyUsed: number;
   dailyRemaining: number;
   monthlyRemaining: number;
+  /** The plan's monthly AI limit in USD; 0 means indii pays for no AI. */
+  monthlyLimit: number;
   tier: string;
   pendingHoldCost: number;
   pendingHoldCount: number;

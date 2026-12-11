@@ -16,6 +16,9 @@ vi.mock('@/modules/finance/hooks/useSubscription', () => ({
     }),
 }));
 
+const aiAllowanceState = vi.hoisted(() => ({ current: { status: 'loading' } as unknown }));
+vi.mock('@/modules/finance/hooks/useAiAllowance', () => ({ useAiAllowance: () => aiAllowanceState.current }));
+
 vi.mock('@/modules/finance/components/LatestInvoiceCard', () => ({ LatestInvoiceCard: () => null }));
 
 import { SubscriptionTab } from '@/modules/finance/components/SubscriptionTab';
@@ -56,5 +59,41 @@ describe('SubscriptionTab plan purchase', () => {
 
         fireEvent.click(screen.getByTestId('tier-upgrade-build'));
         expect(createCheckoutSession).toHaveBeenCalledWith(SubscriptionTier.BUILD, 'annual');
+    });
+
+    describe('AI allowance', () => {
+        const usage = {
+            imagesGenerated: 1, imagesPerMonth: 40, videoDurationMinutes: 0, videoTotalMinutes: 1,
+            aiChatTokensUsed: 0, aiChatTokensPerMonth: 1, storageUsedGB: 0.5, storageTotalGB: 10,
+        };
+
+        it('shows the percent of the month used and no dollar amount', async () => {
+            const hook = await import('@/modules/finance/hooks/useSubscription');
+            vi.spyOn(hook, 'useSubscription').mockReturnValue({
+                subscription: { tier: SubscriptionTier.BUILD, status: 'active' }, usage, loading: false, error: null,
+                createCheckoutSession, getPortalUrl: vi.fn(), refresh: vi.fn(),
+            } as never);
+            aiAllowanceState.current = { status: 'ready', allowance: { percentUsed: 42, included: true } };
+            render(<SubscriptionTab />);
+            const row = screen.getByTestId('ai-allowance');
+            expect(within(row).getByText('42% used')).toBeInTheDocument();
+            expect(row.textContent).not.toMatch(/\$/);
+            expect(screen.getByText('0.50 / 10GB')).toBeInTheDocument();
+        });
+
+        it('says when the plan includes no indii-paid AI, and when the read failed', async () => {
+            const hook = await import('@/modules/finance/hooks/useSubscription');
+            vi.spyOn(hook, 'useSubscription').mockReturnValue({
+                subscription: { tier: SubscriptionTier.FREE, status: 'active' }, usage, loading: false, error: null,
+                createCheckoutSession, getPortalUrl: vi.fn(), refresh: vi.fn(),
+            } as never);
+            aiAllowanceState.current = { status: 'ready', allowance: { percentUsed: 0, included: false } };
+            const { unmount } = render(<SubscriptionTab />);
+            expect(screen.getByText('Not included')).toBeInTheDocument();
+            unmount();
+            aiAllowanceState.current = { status: 'unavailable' };
+            render(<SubscriptionTab />);
+            expect(screen.getByText("We couldn't load this month's use just now.")).toBeInTheDocument();
+        });
     });
 });

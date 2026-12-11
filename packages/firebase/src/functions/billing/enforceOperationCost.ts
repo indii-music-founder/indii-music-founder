@@ -282,6 +282,7 @@ export const getOperationCostStatus = onCall(
       monthlyUsed,
       dailyRemaining: Math.max(0, limits.daily - dailyUsed),
       monthlyRemaining: Math.max(0, limits.monthly - monthlyUsed),
+      monthlyLimit: limits.monthly,
       tier,
       pendingHoldCost,
       pendingHoldCount: pendingSnap.size,
