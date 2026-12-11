@@ -27,33 +27,38 @@
  *   // hash must equal the published verificationHash for the record to be valid.
  */
 
-export const AGREEMENT_VERSION = '1.0.0';
+// 1.1.0 (2026-12-11): Scale's monthly allowance for the first 12 months, then the
+// owner's own key or credit packs; 200 GB; 25 seats; the seat is a software
+// purchase only. Seats sold under 1.0.0 keep their recorded version and hash.
+export const AGREEMENT_VERSION = '1.1.0';
 
 /**
  * The exact terms promised to every founder.
- * This object is the source of truth for founder benefits.
+ * This object is the source of truth for founder benefits; the checkout,
+ * the dashboard banner and the landing page must say the same thing.
  */
 export const AGREEMENT_TERMS = {
   price_usd: 2500,
   payment_type: 'one_time' as const,
-  // The number of seats is set by New Detroit Music LLC and can change
-  // (FOUNDER_SEAT_LIMIT on the server; unset means no limit). Seat 1 is reserved.
-  seat_limit: 'set_by_company' as const,
+  // 25 seats by default (FOUNDER_SEAT_LIMIT on the server can change it).
+  // Seat 1 is reserved.
+  seat_limit: 25,
   reserved_internal_seats: 1,
   refunds: 'all_sales_final' as const,
   access: 'lifetime' as const,
+  plan_features: 'scale' as const,
   desktop_delivery: ['macOS DMG', 'Windows EXE'] as const,
-  // API costs (Gemini, Vertex AI, etc.) are passed through at cost — no markup.
-  // Founders provide their own API keys (e.g., via settings) and are
-  // responsible for their own consumption directly with providers.
-  // See: docs/FOUNDERS_PLAN.md — "Open Questions: API cost pass-through"
-  api_costs: 'pass_through_at_cost' as const,
-  features: 'all_current_and_future' as const,
+  // Scale's monthly intelligence allowance for the first 12 months after the
+  // seat starts; after that the owner adds their own Google key or buys
+  // credit packs. Enforced in operationBudget.ts / operationCostShared.ts.
+  included_usage_months: 12,
+  usage_after_included_months: 'own_key_or_credit_packs' as const,
+  storage_gb: 200,
   name_in_code: true,
   software_lifetime: true,
-  // Investment Rollover: The initial $2,500 acts as a credited basis for any future
-  // investment rounds. (e.g. A subsequent $5,000 investment yields a $7,500 return basis).
-  investment_rollover_basis: true,
+  // A software purchase only: no equity, profit share, security or any
+  // right to a financial return.
+  is_investment: false,
   indii_music_entity: 'New Detroit Music LLC',
   covenant_established: '2026-03-17',
 } as const;

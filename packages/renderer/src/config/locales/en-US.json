@@ -38,7 +38,7 @@
     "settings": "Settings",
     "help": "Help",
     "founders-recognition": "Founders",
-    "founders-checkout": "Back the Vision",
+    "founders-checkout": "Founding Owner",
     "founders-portal": "Founder Portal",
     "sign": "Sign Split Sheet",
     "collaborations": "Your Split Sheets",
@@ -133,10 +133,10 @@
     }
   },
   "dashboard": {
-    "foundersRound": "Founders Round",
+    "foundersRound": "Founding Owner seats",
     "active": "Active",
-    "foundersBannerText": "Participate in the Founders Round to secure your equity.",
-    "backVision": "Back the Vision",
+    "foundersBannerText": "Lifetime indii Studio access for one $2,500 payment, with Scale's allowance for your first 12 months, 200 GB of storage and the desktop app. 25 seats. A software purchase, not an investment.",
+    "backVision": "See the seat",
     "dismiss": "Dismiss",
     "agentWorkspace": "Agent Workspace",
     "commandCenter": "Command Center",

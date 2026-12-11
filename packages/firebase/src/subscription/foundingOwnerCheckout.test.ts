@@ -172,19 +172,19 @@ describe('Founding Owner eligibility, fulfillment, and tier ranking (ISSUE-1424)
       metadata: { type: 'founder_seat', userId: 'buyer-3', recognitionName: 'Kai Rivers' },
     } as unknown as Stripe.Checkout.Session, db, now);
 
-    const expectedHash = createHash('sha256').update('Kai Rivers|1.0.0|2026-12-08T12:00:00.000Z').digest('hex');
+    const expectedHash = createHash('sha256').update('Kai Rivers|1.1.0|2026-12-08T12:00:00.000Z').digest('hex');
     expect(result).toMatchObject({ seat: 3, verificationHash: expectedHash });
     expect(docs.get('founders/buyer-3')).toMatchObject({
       seat: 3,
       name: 'Kai Rivers',
       joinedAt: '2026-12-08T12:00:00.000Z',
       verificationHash: expectedHash,
-      agreementVersion: '1.0.0',
+      agreementVersion: '1.1.0',
     });
     expect(docs.get('founders_meta/summary')?.founders).toEqual([
       expect.objectContaining({ seat: 1 }),
       expect.objectContaining({ seat: 2 }),
-      { seat: 3, name: 'Kai Rivers', joinedAt: '2026-12-08T12:00:00.000Z', verificationHash: expectedHash, agreementVersion: '1.0.0' },
+      { seat: 3, name: 'Kai Rivers', joinedAt: '2026-12-08T12:00:00.000Z', verificationHash: expectedHash, agreementVersion: '1.1.0' },
     ]);
     expect(docs.get('subscriptions/buyer-3')).toMatchObject({ tier: SubscriptionTier.FOUNDER, status: 'active' });
     expect(docs.get('users/buyer-3')).toMatchObject({ isFounder: true, tier: SubscriptionTier.FOUNDER });

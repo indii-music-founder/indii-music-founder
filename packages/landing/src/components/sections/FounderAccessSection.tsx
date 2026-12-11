@@ -6,14 +6,15 @@ import { ArrowRight, Check } from 'lucide-react';
 import { emitSystemPulse } from '../../three/signals';
 import { getStudioUrl } from '../../lib/auth';
 
+// Matches the Studio checkout's list and AGREEMENT_TERMS (packages/renderer/src/config/founders.ts).
 const founderIncludes = [
-  'Permanent top-tier software access',
-  'Conductor and Connected Intelligence© specialist access',
+  'Lifetime access to indii Studio with every Scale plan feature',
+  "Scale's monthly intelligence allowance for your first 12 months",
+  'After 12 months, your own Google key or credit packs for generation',
+  '200 GB of storage',
+  'The desktop app for macOS and Windows',
   'Guided Project White Glove© onboarding',
-  'First year of included usage allowances',
-  'Founding Artist Beta product updates',
-  'Permanent Founding Owner recognition',
-  'Usage available as needed after included allowances',
+  'Your seat number and permanent Founding Owner recognition',
 ];
 
 interface FounderAccessSectionProps {
@@ -38,8 +39,8 @@ export default function FounderAccessSection({ trackPreview }: FounderAccessSect
               <span className="block text-[#FFB800] [text-shadow:0_0_45px_rgba(255,184,0,0.6)]">License.</span>
             </h2>
             <p className="mt-10 max-w-2xl text-lg leading-relaxed text-white/70 md:text-xl">
-              Permanent top-tier indii.music software access for one $2,500 purchase. Ongoing metered usage and third-party services are purchased as needed.
-              This is software access—not an investment or promise of financial return.
+              Lifetime indii Studio access at the Scale level for one $2,500 payment, with Scale's allowance for your first 12 months and 200 GB of storage.
+              Only 25 seats. This is a software purchase, not an investment or a promise of any financial return.
             </p>
           </motion.div>
 
@@ -88,7 +89,7 @@ export default function FounderAccessSection({ trackPreview }: FounderAccessSect
               Log in
             </a>
             <p className="mt-5 text-xs leading-relaxed text-white/60">
-              Join the waitlist first. Founding Owner access is offered during the beta with limited availability, first come, first served. If you use indii
+              Join the waitlist first. The 25 Founding Owner seats are offered during the beta, first come, first served. If you use indii
               for your music business, the purchase may qualify as a business software expense. Tax treatment depends on your circumstances; confirm it with
               your tax professional.
             </p>
@@ -98,15 +99,15 @@ export default function FounderAccessSection({ trackPreview }: FounderAccessSect
         <div className="mt-20 grid gap-6 border-y border-amber-400/20 py-8 text-sm leading-relaxed text-white/45 md:grid-cols-3">
           <p>
             <span className="mb-2 block font-mono text-[9px] uppercase tracking-[0.2em] text-amber-400">What you are buying</span>
-            Permanent top-tier software access, guided onboarding, and the Founding Owner benefits listed above.
+            Lifetime software access, guided onboarding, and the Founding Owner benefits listed above.
           </p>
           <p>
             <span className="mb-2 block font-mono text-[9px] uppercase tracking-[0.2em] text-amber-400">What you are not buying</span>
             Equity, profit participation, a security, or any right to a financial return.
           </p>
           <p>
-            <span className="mb-2 block font-mono text-[9px] uppercase tracking-[0.2em] text-amber-400">Separate conversations</span>
-            Any future investment or strategic participation would require its own written agreement.
+            <span className="mb-2 block font-mono text-[9px] uppercase tracking-[0.2em] text-amber-400">After the first 12 months</span>
+            Your access stays. Generation then runs on your own Google key or on credit packs you buy as needed.
           </p>
         </div>
       </div>

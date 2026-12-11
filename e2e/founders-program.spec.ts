@@ -15,15 +15,15 @@ test.describe('Founders Program Flow', () => {
         await page.goto('/founders-checkout', { waitUntil: 'domcontentloaded' });
 
         // Verify the heading is visible
-        const checkoutHeading = page.locator('h1:has-text("Back The")');
+        const checkoutHeading = page.locator('h1:has-text("Founding Owner Seat")');
         await expect(checkoutHeading).toBeVisible();
+        await expect(page.getByText(/not an investment/)).toBeVisible();
 
-        // Checkout is a 3-step flow: choose path -> review agreement -> payment option.
-        await page.getByRole('button', { name: /Business Software Purchase/ }).click();
+        // Checkout is a 2-step flow: review the seat's terms -> payment option.
         await page.getByRole('button', { name: /Proceed to Payment/ }).click();
 
-        // Check for the current Founder Pass card and Stripe checkout CTA
-        await expect(page.locator('h3:has-text("indii Founder Pass")')).toBeVisible();
+        // Check for the Founding Owner seat card and Stripe checkout CTA
+        await expect(page.locator('h3:has-text("Founding Owner Seat")')).toBeVisible();
         await expect(page.locator('text=$2,500.00')).toBeVisible();
         await expect(page.locator('text=USD One-Time')).toBeVisible();
         await expect(page.locator('button:has-text("Proceed to Secure Stripe Checkout")')).toBeVisible();

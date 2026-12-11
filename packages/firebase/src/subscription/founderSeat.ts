@@ -13,7 +13,7 @@
 import { createHash } from 'crypto';
 import { founderAgreementMessage, parsePublicFounders, type PublicFounderRecord } from '@indii/shared';
 
-export const FOUNDER_AGREEMENT_VERSION = '1.0.0';
+export const FOUNDER_AGREEMENT_VERSION = '1.1.0';
 export const RESERVED_OWNER_SEAT = 1;
 const MAX_NAME_LENGTH = 64;
 const NAME_PATTERN = /^[\p{L}\p{N}\s\-_'.]+$/u;

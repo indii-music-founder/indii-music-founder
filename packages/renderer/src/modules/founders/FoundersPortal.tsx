@@ -127,7 +127,7 @@ export default function FoundersPortal() {
                         <h2 className="text-xl font-bold text-red-400 mb-4">Access Denied</h2>
                         <p className="text-gray-300 text-sm leading-relaxed mb-6">
                             Your account is not currently verified as a Founder. 
-                            The Desktop Application is strictly restricted to early backers during the Alpha phase.
+                            The Desktop Application is available only to Founding Owners during the Alpha phase.
                         </p>
                         <button
                             onClick={() => setModule('founders-checkout')}

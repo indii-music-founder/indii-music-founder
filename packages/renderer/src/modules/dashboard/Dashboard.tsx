@@ -85,7 +85,7 @@ export default function Dashboard() {
             <div className="relative flex flex-col h-full bg-[#030303]">
                 <DashboardMeshBackground />
 
-                {/* Founders Round Investment Banner */}
+                {/* Founding Owner seat banner */}
                 <AnimatePresence>
                     {!isFounderTier && !bannerDismissed && (
                         <motion.div
