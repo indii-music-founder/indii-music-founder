@@ -8,13 +8,12 @@ import { importWithRetry } from '@/utils/dynamicImport';
  * NotificationTools — Multi-Channel Notifications
  *
  * Enables agents to send notifications to users outside the app.
- * Uses Electron's native Notification API for desktop alerts and
- * Firebase Cloud Messaging for background/mobile push (future).
+ * Shows a desktop notification (Web Notification API) when the user allows it,
+ * and stores a record in `users/{uid}/notifications`. No screen reads that
+ * collection yet, so the stored record is not something the user can see
+ * (ISSUE-1738); the result says only what actually happened.
  *
- * Urgency levels:
- * - info: Local desktop notification only
- * - warning: Local + push notification
- * - critical: Local + push + email (future)
+ * Urgency is recorded with the notification. Push and email are not built.
  */
 export const NotificationTools = {
     /**
@@ -84,6 +83,7 @@ export const NotificationTools = {
             // Future: Email for critical urgency
 
             // Persist notification event for audit trail
+            let persisted = false;
             try {
                 const { db, auth } = await importWithRetry(() => import('@/services/firebase'));
                 const { collection, addDoc, serverTimestamp } = await importWithRetry(() => import('firebase/firestore'));
@@ -97,17 +97,24 @@ export const NotificationTools = {
                         timestamp: serverTimestamp(),
                         read: false,
                     });
+                    persisted = true;
                 }
             } catch (persistErr: unknown) {
                 logger.warn('[NotificationTools] Failed to persist notification:', persistErr);
             }
 
             logger.info(`[NotificationTools] Sent [${urgency}] notification: "${title}" (desktop: ${desktopDelivered})`);
+            if (!desktopDelivered && !persisted) {
+                return toolError(
+                    'The notification was neither shown nor saved. Tell the user directly in your reply.',
+                    'NOTIF_NOT_DELIVERED'
+                );
+            }
             return toolSuccess(
-                { title: title.trim(), urgency, desktopDelivered, persisted: true },
+                { title: title.trim(), urgency, desktopDelivered, persisted },
                 desktopDelivered
                     ? `Notification sent and shown to user: "${title.trim()}"`
-                    : `Notification persisted but desktop display was unavailable (permission not granted). The user will see it in their notification center.`
+                    : 'The desktop notification was not shown (notifications are not allowed on this device). It was saved to the account, but no screen shows saved notifications yet, so tell the user directly in your reply.'
             );
         } catch (error: unknown) {
             logger.error('[NotificationTools] send_notification error:', error);

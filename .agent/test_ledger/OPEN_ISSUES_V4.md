@@ -4601,7 +4601,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1738: Agent notification tool reports a "notification center" that no screen reads
 
-- **Status:** 🔴 OPEN (2026-11-29 — found while choosing the first consumer for the BOS domain event relay; no code changed.)
+- **Status:** 🟡 PARTIAL (2026-12-11, repaired on `claude/notification-tool-truth-1738`: the tool no longer mentions a notification center. When the desktop notification is blocked it says the record was saved but nothing shows it and tells the agent to tell the user directly; when nothing was shown or saved it returns `NOTIF_NOT_DELIVERED`; `persisted` is true only after the write succeeds. `NotificationTools.truth.test.ts`: 3 of 4 fail on `main`, 4 of 4 pass. Still to do: the signed-in check under Acceptance, and the owner's choice of a notification view (Fix options).)
 - **Severity:** 🟡 MEDIUM (the agent tells the artist a notification will be visible when nothing shows it)
 - **Module:** `packages/renderer/src/services/agent/tools/NotificationTools.ts`, `users/{uid}/notifications`
 - **Evidence:** `NotificationTools` writes `users/{uid}/notifications` and, when desktop display is unavailable, returns "Notification persisted but desktop display was unavailable … The user will see it in their notification center." A search of `packages/renderer/src` found no reader of that collection (only the writer and `DataExportService`), and no notification-center screen exists. Server-side mobile push exists separately (`functions/remote/mobilePushNotifications.ts`, `users/{uid}/fcm_tokens`).
