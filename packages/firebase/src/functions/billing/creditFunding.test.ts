@@ -267,6 +267,76 @@ describe('credit-funded AI operations', () => {
     expect(result).toMatchObject({ allowed: false, creditsRequired: 40, creditBalance: 3, canBuyCredits: true });
   });
 
+  it('offers credits before reserving a request the plan would cut down', async () => {
+    const documents = new Map<string, Doc>([[walletPath, { balanceCredits: 900 }]]);
+    mocks.firestore.mockReturnValue(harness(documents));
+
+    const result = await checkOperationBudget({
+      userId: 'user-1', entitlementTier: 'start', estimatedCost: 1.2, operationType: 'video',
+      operationId: 'op-offer', metadata: { offerPlanMediaChoice: true, model: 'pro', resolution: '4k' },
+    });
+
+    expect(result).toMatchObject({
+      allowed: false,
+      creditsRequired: 480,
+      creditBalance: 900,
+      planAdjustment: {
+        plan: 'Start',
+        requested: { model: 'pro', size: '4k' },
+        applied: { model: 'lite', size: '720p' },
+      },
+    });
+    expect(result.canBuyCredits).toBeUndefined();
+    expect(documents.has('costLedger/op-offer')).toBe(false);
+    expect(documents.get(hourlyPath)).toBeUndefined();
+  });
+
+  it('reserves on the plan once the user keeps the plan version', async () => {
+    const documents = new Map<string, Doc>([[walletPath, { balanceCredits: 900 }]]);
+    mocks.firestore.mockReturnValue(harness(documents));
+
+    const result = await checkOperationBudget({
+      userId: 'user-1', entitlementTier: 'build', estimatedCost: 0.24, operationType: 'image', operationId: 'op-plan',
+      metadata: { offerPlanMediaChoice: true, planMediaChoice: 'plan', model: 'pro', imageSize: '4k' },
+    });
+
+    expect(result.allowed).toBe(true);
+    expect(result.creditsCharged).toBeUndefined();
+    expect(result.planAdjustment).toBeUndefined();
+  });
+
+  it('runs as asked with credits and makes no offer', async () => {
+    const documents = new Map<string, Doc>([[walletPath, { balanceCredits: 900 }]]);
+    mocks.firestore.mockReturnValue(harness(documents));
+
+    const result = await checkOperationBudget({
+      userId: 'user-1', entitlementTier: 'build', estimatedCost: 0.24, operationType: 'image', operationId: 'op-credits',
+      metadata: { offerPlanMediaChoice: true, payWithCredits: true, model: 'pro', imageSize: '4k' },
+    });
+
+    expect(result).toMatchObject({ allowed: true, fundedBy: 'credits', creditsCharged: 96 });
+    expect(result.planAdjustment).toBeUndefined();
+  });
+
+  it('makes no offer to a caller that did not ask for one, or for a request the plan runs as asked', async () => {
+    const documents = new Map<string, Doc>([[walletPath, { balanceCredits: 900 }]]);
+    mocks.firestore.mockReturnValue(harness(documents));
+
+    const silent = await checkOperationBudget({
+      userId: 'user-1', entitlementTier: 'start', estimatedCost: 0.1, operationType: 'image', operationId: 'op-silent',
+      metadata: { model: 'pro', imageSize: '4k' },
+    });
+    const withinPlan = await checkOperationBudget({
+      userId: 'user-1', entitlementTier: 'scale', estimatedCost: 0.1, operationType: 'image', operationId: 'op-scale',
+      metadata: { offerPlanMediaChoice: true, model: 'pro', imageSize: '4k' },
+    });
+
+    expect(silent.allowed).toBe(true);
+    expect(silent.planAdjustment).toBeUndefined();
+    expect(withinPlan.allowed).toBe(true);
+    expect(withinPlan.planAdjustment).toBeUndefined();
+  });
+
   it('gives the credits back when a credit-funded operation is voided', async () => {
     const documents = new Map<string, Doc>([
       [monthlyPath, { totalCost: 8 }],

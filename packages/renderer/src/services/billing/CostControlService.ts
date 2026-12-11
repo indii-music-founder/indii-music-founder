@@ -44,6 +44,33 @@ export interface CostCheckResponse {
   canBuyCredits?: boolean;
   creditsRequired?: number;
   creditBalance?: number;
+  /**
+   * Nothing was reserved: the plan would cut this image or video down to its
+   * own model or size. Only returned to a caller that sent
+   * `offerPlanMediaChoice: true`; see fullQualityOffer.ts.
+   */
+  planAdjustment?: PlanMediaAdjustment;
+}
+
+/** What the plan would change about an image or video request. */
+export interface PlanMediaAdjustment {
+  plan: string;
+  requested: { model: string; size: string };
+  applied: { model: string; size: string };
+}
+
+function planAdjustmentFrom(value: unknown): PlanMediaAdjustment | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const candidate = value as Record<string, unknown>;
+  const side = (entry: unknown): { model: string; size: string } | undefined => {
+    if (!entry || typeof entry !== 'object') return undefined;
+    const { model, size } = entry as Record<string, unknown>;
+    return typeof model === 'string' && typeof size === 'string' ? { model, size } : undefined;
+  };
+  const requested = side(candidate.requested);
+  const applied = side(candidate.applied);
+  if (typeof candidate.plan !== 'string' || !requested || !applied) return undefined;
+  return { plan: candidate.plan, requested, applied };
 }
 
 export interface ServerBoardroomDispatchPlan {
@@ -194,6 +221,8 @@ export class CostControlService {
         operationId: data.operationId,
       });
 
+      const planAdjustment = data.allowed ? undefined : planAdjustmentFrom(data.planAdjustment);
+
       if (!data.allowed && data.canBuyCredits === true) {
         // The refusal still reaches the caller; the offer opens beside it.
         void offerCreditTopUp({
@@ -216,6 +245,7 @@ export class CostControlService {
         ...(data.canBuyCredits === true ? { canBuyCredits: true } : {}),
         ...(typeof data.creditsRequired === 'number' ? { creditsRequired: data.creditsRequired } : {}),
         ...(typeof data.creditBalance === 'number' ? { creditBalance: data.creditBalance } : {}),
+        ...(planAdjustment ? { planAdjustment } : {}),
       };
     } catch (err) {
       logger.error('[CostControl] Check failed', err);
