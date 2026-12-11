@@ -3,12 +3,12 @@ import { createHash } from 'node:crypto';
 import { cleanFounderName, founderSeatsFull, founderVerificationHash, getFounderSeatLimit, nextFounderSeat } from './founderSeat';
 
 describe('founder seat rules', () => {
-  it('has no seat limit unless the owner sets one', () => {
-    expect(getFounderSeatLimit({})).toBeNull();
-    expect(getFounderSeatLimit({ FOUNDER_SEAT_LIMIT: '' })).toBeNull();
-    expect(getFounderSeatLimit({ FOUNDER_SEAT_LIMIT: '25' })).toBe(25);
-    expect(getFounderSeatLimit({ FOUNDER_SEAT_LIMIT: 'lots' })).toBeNull();
-    expect(getFounderSeatLimit({ FOUNDER_SEAT_LIMIT: '1' })).toBeNull();
+  it('stops seat sales at 25 unless the owner sets another number', () => {
+    expect(getFounderSeatLimit({})).toBe(25);
+    expect(getFounderSeatLimit({ FOUNDER_SEAT_LIMIT: '' })).toBe(25);
+    expect(getFounderSeatLimit({ FOUNDER_SEAT_LIMIT: '40' })).toBe(40);
+    expect(getFounderSeatLimit({ FOUNDER_SEAT_LIMIT: 'lots' })).toBe(25);
+    expect(getFounderSeatLimit({ FOUNDER_SEAT_LIMIT: '1' })).toBe(25);
   });
 
   it('numbers seats one above the highest taken, keeping seat 1 for the owner', () => {

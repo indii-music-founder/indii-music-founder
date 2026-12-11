@@ -4,7 +4,7 @@
  * Called manually by an Admin after receiving alternative payments (Cash App, Wire).
  * This function:
  *   1. Verifies the caller is an Admin
- *   2. Checks the owner's seat limit (FOUNDER_SEAT_LIMIT; unset means no limit)
+ *   2. Checks the owner's seat limit (25 by default; FOUNDER_SEAT_LIMIT changes it)
  *   3. Checks if targetUid is already a founder to avoid duplicates
  *   4. Sanitizes displayName input (whitelist characters, enforce length)
  *   5. Generates a SHA-256 agreement hash as the founder's receipt

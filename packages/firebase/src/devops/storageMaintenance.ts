@@ -11,6 +11,8 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 import { ChunkedBatch } from "../lib/chunkedBatch";
+import { budgetTierForEntitlement, type AccountEntitlement } from "../functions/auth/entitlements";
+import { STORAGE_LIMIT_GB, storageLimitBytesForTier } from "../functions/billing/operationCostShared";
 
 // ============================================================================
 // Configuration
@@ -22,15 +24,55 @@ const AUDITABLE_PREFIXES = [
     "video-thumbnails/",
     "users/",
     "creative/",
+    "masters/",
+    "stems/",
 ];
 
-/** Per-tier storage limits in bytes (referenced by client-side StorageQuotaService) */
-const _STORAGE_LIMITS: Record<string, number> = {
-    free: 5 * 1024 * 1024 * 1024,          // 5 GB
-    pro: 100 * 1024 * 1024 * 1024,          // 100 GB
-    enterprise: 1024 * 1024 * 1024 * 1024,  // 1 TB
-};
-void _STORAGE_LIMITS; // Exported as documentation — used by client-side quota display
+/**
+ * How long an over-limit flag blocks uploads after a scan. Longer than the
+ * daily schedule so the block holds between scans, and short enough that a
+ * user who deletes files (and so drops out of the scan) is not blocked for
+ * more than about a day by a stale flag.
+ */
+const OVER_LIMIT_HOLD_MS = 26 * 60 * 60 * 1000;
+
+/**
+ * The storage limit fields written to `users/{userId}/usage/storage`.
+ * Storage rules refuse new uploads while `overLimitUntil` is in the future.
+ */
+export function storageQuotaFields(
+    totalBytes: number,
+    entitlement: Pick<AccountEntitlement, "tier" | "providerCapacityBoundary"> | undefined,
+    now: Date = new Date(),
+): { tier: string; limitGB: number; limitBytes: number; overLimit: boolean; overLimitUntil: Date | null } {
+    const tier = budgetTierForEntitlement(entitlement ?? { tier: "free" } as Pick<AccountEntitlement, "tier" | "providerCapacityBoundary">, now);
+    const limitBytes = storageLimitBytesForTier(tier);
+    const overLimit = totalBytes >= limitBytes;
+    return {
+        tier,
+        limitGB: STORAGE_LIMIT_GB[tier],
+        limitBytes,
+        overLimit,
+        overLimitUntil: overLimit ? new Date(now.getTime() + OVER_LIMIT_HOLD_MS) : null,
+    };
+}
+
+async function readEntitlements(userIds: string[]): Promise<Map<string, Pick<AccountEntitlement, "tier" | "providerCapacityBoundary">>> {
+    const db = admin.firestore();
+    const result = new Map<string, Pick<AccountEntitlement, "tier" | "providerCapacityBoundary">>();
+    for (let i = 0; i < userIds.length; i += 100) {
+        const chunk = userIds.slice(i, i + 100);
+        const refs = chunk.map((uid) => db.collection("users").doc(uid).collection("entitlements").doc("current"));
+        const snaps = await db.getAll(...refs);
+        snaps.forEach((snap, index) => {
+            const data = snap.exists ? snap.data() : undefined;
+            if (data && typeof data.tier === "string") {
+                result.set(chunk[index]!, data as Pick<AccountEntitlement, "tier" | "providerCapacityBoundary">);
+            }
+        });
+    }
+    return result;
+}
 
 /** Max age (in days) before a video is flagged for archival */
 const ARCHIVE_THRESHOLD_DAYS = 90;
@@ -316,6 +358,15 @@ export const trackStorageQuotas = onSchedule(
             }
         }
 
+        // Each user's plan sets their storage limit.
+        let entitlements = new Map<string, Pick<AccountEntitlement, "tier" | "providerCapacityBoundary">>();
+        try {
+            entitlements = await readEntitlements(Object.keys(userUsage));
+        } catch (err) {
+            console.error("[StorageQuota] Could not read plans; treating unread users as Free:", err);
+        }
+        const now = new Date();
+
         // Write per-user usage to Firestore safely in chunks (ISSUE-1554)
         const batch = new ChunkedBatch(admin.firestore());
         let userCount = 0;
@@ -334,6 +385,7 @@ export const trackStorageQuotas = onSchedule(
                 fileCount: usage.fileCount,
                 videoCount: usage.videoCount,
                 imageCount: usage.imageCount,
+                ...storageQuotaFields(usage.totalBytes, entitlements.get(userId), now),
                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
                 scanDate: new Date().toISOString().split("T")[0],
             }, { merge: true });

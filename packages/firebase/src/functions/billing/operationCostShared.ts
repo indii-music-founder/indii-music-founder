@@ -163,6 +163,24 @@ export function tierAllowsVideo(tier: BudgetTier): boolean {
   return tier !== 'free' && tier !== 'founder_own_key';
 }
 
+/**
+ * Storage each plan includes, in GB. Storage is billed every month for as long
+ * as files are kept, so it is capped like AI spend. A Founding Owner keeps 200 GB
+ * after their included AI year ends.
+ */
+export const STORAGE_LIMIT_GB: Record<BudgetTier, number> = {
+  free: 1,
+  start: 10,
+  build: 50,
+  scale: 200,
+  founder: 200,
+  founder_own_key: 200,
+};
+
+export function storageLimitBytesForTier(tier: BudgetTier): number {
+  return STORAGE_LIMIT_GB[tier] * 1024 * 1024 * 1024;
+}
+
 export function hourlyOperationLimitForTier(tier: BudgetTier): number {
   if (tier === 'free') return 5;
   if (tier === 'start' || tier === 'build') return 20;

@@ -817,3 +817,79 @@ describe('client asset and likeness deletion lifecycle (ISSUE-1589)', () => {
         await assertFails(deleteObject(unauthRef));
     });
 });
+
+describe('plan storage limit (usage/storage.overLimitUntil)', () => {
+    let testEnv: RulesTestEnvironment;
+    const usagePath = `users/${OWNER_ID}/usage/storage`;
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+
+    beforeAll(async () => {
+        testEnv = await initializeTestEnvironment({
+            // Cross-service Storage Rules reads are routed through the CLI's
+            // active emulator project, so this suite must use that same ID.
+            projectId: 'indii-music-founder',
+            firestore: {
+                host: FIRESTORE_EMULATOR_HOST,
+                port: FIRESTORE_EMULATOR_PORT,
+                rules: readFileSync(resolve(__dirname, '../../../firestore.rules'), 'utf8'),
+            },
+            storage: {
+                host: STORAGE_EMULATOR_HOST,
+                port: STORAGE_EMULATOR_PORT,
+                rules: readFileSync(resolve(__dirname, '../../../storage.rules'), 'utf8'),
+            },
+        });
+    });
+
+    beforeEach(async () => {
+        await testEnv.clearFirestore();
+    });
+
+    afterAll(async () => {
+        await testEnv?.cleanup();
+    });
+
+    const ownerStorage = () => testEnv.authenticatedContext(OWNER_ID, {
+        email: 'owner@example.com',
+        firebase: { sign_in_provider: 'password' },
+    }).storage();
+
+    async function setOverLimitUntil(until: Date | null) {
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), usagePath), { totalBytes: 11, limitGB: 10, overLimitUntil: until });
+        });
+    }
+
+    it('allows uploads before any storage scan has run', async () => {
+        await assertSucceeds(uploadBytes(ref(ownerStorage(), `users/${OWNER_ID}/assets/a.png`), bytes, { contentType: 'image/png' }));
+    });
+
+    it('refuses new uploads while the account is over its plan storage', async () => {
+        await setOverLimitUntil(new Date(Date.now() + 60 * 60 * 1000));
+        await assertFails(uploadBytes(ref(ownerStorage(), `users/${OWNER_ID}/assets/a.png`), bytes, { contentType: 'image/png' }));
+        await assertFails(uploadBytes(ref(ownerStorage(), `videos/${OWNER_ID}/clip.mp4`), bytes, { contentType: 'video/mp4' }));
+        await assertFails(uploadBytes(ref(ownerStorage(), `creative/${OWNER_ID}/ref.png`), bytes, { contentType: 'image/png' }));
+        await assertFails(uploadBytes(ref(ownerStorage(), `stems/${OWNER_ID}/vox.wav`), bytes, { contentType: 'audio/wav' }));
+    });
+
+    it('allows uploads again once the over-limit hold has passed', async () => {
+        await setOverLimitUntil(new Date(Date.now() - 60 * 1000));
+        await assertSucceeds(uploadBytes(ref(ownerStorage(), `users/${OWNER_ID}/assets/a.png`), bytes, { contentType: 'image/png' }));
+    });
+
+    it('still lets an over-limit owner delete files to make room', async () => {
+        const asset = ref(ownerStorage(), `users/${OWNER_ID}/assets/a.png`);
+        await assertSucceeds(uploadBytes(asset, bytes, { contentType: 'image/png' }));
+        await setOverLimitUntil(new Date(Date.now() + 60 * 60 * 1000));
+        await assertSucceeds(deleteObject(asset));
+    });
+
+    it('does not let the owner clear the over-limit flag themselves', async () => {
+        await setOverLimitUntil(new Date(Date.now() + 60 * 60 * 1000));
+        const ownerDb = testEnv.authenticatedContext(OWNER_ID, {
+            email: 'owner@example.com',
+            firebase: { sign_in_provider: 'password' },
+        }).firestore();
+        await assertFails(setDoc(doc(ownerDb, usagePath), { overLimitUntil: null }, { merge: true }));
+    });
+});

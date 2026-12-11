@@ -147,14 +147,14 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
         price: 0,
         billingPeriod: 'once',
         imageGenerations: {
-            monthly: 50,
-            generationsPerMonth: 50,
+            monthly: 5,
+            generationsPerMonth: 5,
             allowedFormats: ['png', 'jpg', 'webp']
         },
         videoGenerations: {
-            totalDurationMinutes: 5,
+            totalDurationMinutes: 0,
             maxResolution: '720p',
-            maxDurationSeconds: 15,
+            maxDurationSeconds: 0,
             allowedFormats: ['mp4']
         },
         aiChat: {
@@ -162,7 +162,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             modelTier: 'basic'
         },
         storage: {
-            totalGB: 2,
+            totalGB: 1,
             fileTypeAccess: ['jpg', 'png', 'webp', 'mp4', 'mp3', 'wav'],
             maxFileSizeMB: 100
         },
@@ -184,13 +184,13 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
         price: 22,
         billingPeriod: 'month',
         imageGenerations: {
-            monthly: 250,
-            generationsPerMonth: 250,
+            monthly: 40,
+            generationsPerMonth: 40,
             allowedFormats: ['png', 'jpg', 'webp', 'svg']
         },
         videoGenerations: {
-            totalDurationMinutes: 15,
-            maxResolution: '1080p',
+            totalDurationMinutes: 1,
+            maxResolution: '720p',
             maxDurationSeconds: 45,
             allowedFormats: ['mp4', 'mov', 'webm']
         },
@@ -199,7 +199,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             modelTier: 'basic'
         },
         storage: {
-            totalGB: 25,
+            totalGB: 10,
             fileTypeAccess: ['jpg', 'png', 'webp', 'svg', 'mp4', 'mov', 'webm', 'mp3', 'wav', 'flac', 'pdf'],
             maxFileSizeMB: 250
         },
@@ -221,12 +221,12 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
         price: 55,
         billingPeriod: 'month',
         imageGenerations: {
-            monthly: 1000,
-            generationsPerMonth: 1000,
+            monthly: 120,
+            generationsPerMonth: 120,
             allowedFormats: ['png', 'jpg', 'webp', 'svg', 'tiff', 'psd']
         },
         videoGenerations: {
-            totalDurationMinutes: 60,
+            totalDurationMinutes: 2,
             maxResolution: '1080p',
             maxDurationSeconds: 120,
             allowedFormats: ['mp4', 'mov', 'webm']
@@ -236,7 +236,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             modelTier: 'advanced'
         },
         storage: {
-            totalGB: 100,
+            totalGB: 50,
             fileTypeAccess: ['all'],
             maxFileSizeMB: 1000
         },
@@ -258,14 +258,14 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
         price: 110,
         billingPeriod: 'month',
         imageGenerations: {
-            monthly: 3000,
-            generationsPerMonth: 3000,
+            monthly: 200,
+            generationsPerMonth: 200,
             allowedFormats: ['all']
         },
         videoGenerations: {
-            totalDurationMinutes: 180,
+            totalDurationMinutes: 4,
             maxResolution: '4K',
-            maxDurationSeconds: 300,
+            maxDurationSeconds: 240,
             allowedFormats: ['all']
         },
         aiChat: {
@@ -273,7 +273,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             modelTier: 'unlimited'
         },
         storage: {
-            totalGB: 500,
+            totalGB: 200,
             fileTypeAccess: ['all'],
             maxFileSizeMB: 2000
         },
@@ -291,18 +291,18 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
 
     [SubscriptionTier.FOUNDER]: {
         name: 'indii Founder',
-        description: 'Lifetime founding access. One-time $2,500. Unlimited indii product access; provider compute billed at pass-through cost.',
+        description: "Founding Owner seat. One-time $2,500 for lifetime product access, with Scale's monthly AI limit for the first 12 months, then your own Google AI key or credit packs. 200 GB of storage.",
         price: 2500,
         billingPeriod: 'once',
         imageGenerations: {
-            monthly: 999999,
-            generationsPerMonth: 999999,
+            monthly: 200,
+            generationsPerMonth: 200,
             allowedFormats: ['png', 'jpg', 'webp', 'svg', 'tiff', 'psd']
         },
         videoGenerations: {
-            totalDurationMinutes: 999999,
+            totalDurationMinutes: 4,
             maxResolution: '4K',
-            maxDurationSeconds: 99999,
+            maxDurationSeconds: 240,
             allowedFormats: ['mp4', 'mov', 'webm', 'avi', 'mkv']
         },
         aiChat: {
@@ -310,7 +310,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             modelTier: 'unlimited'
         },
         storage: {
-            totalGB: 10000,
+            totalGB: 200,
             fileTypeAccess: ['all'],
             maxFileSizeMB: 10000
         },
@@ -323,7 +323,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             apiAccess: true
         },
         maxProjects: 999999,
-        maxTeamMembers: 100
+        maxTeamMembers: 15
     },
 
     // Legacy Tiers (Backward Compatibility)
@@ -333,14 +333,14 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
         price: 22,
         billingPeriod: 'month',
         imageGenerations: {
-            monthly: 500,
-            generationsPerMonth: 500,
+            monthly: 40,
+            generationsPerMonth: 40,
             allowedFormats: ['png', 'jpg', 'webp', 'svg']
         },
         videoGenerations: {
-            totalDurationMinutes: 30,
-            maxResolution: '1080p',
-            maxDurationSeconds: 60,
+            totalDurationMinutes: 1,
+            maxResolution: '720p',
+            maxDurationSeconds: 45,
             allowedFormats: ['mp4', 'mov', 'webm']
         },
         aiChat: {
@@ -348,7 +348,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             modelTier: 'advanced'
         },
         storage: {
-            totalGB: 50,
+            totalGB: 10,
             fileTypeAccess: ['jpg', 'png', 'webp', 'svg', 'mp4', 'mov', 'webm', 'mp3', 'wav', 'flac', 'pdf', 'zip'],
             maxFileSizeMB: 500
         },
@@ -361,7 +361,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             apiAccess: false
         },
         maxProjects: 25,
-        maxTeamMembers: 5
+        maxTeamMembers: 2
     },
 
     [SubscriptionTier.PRO_YEARLY]: {
@@ -370,14 +370,14 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
         price: 264,
         billingPeriod: 'year',
         imageGenerations: {
-            monthly: 500,
-            generationsPerMonth: 500,
+            monthly: 40,
+            generationsPerMonth: 40,
             allowedFormats: ['png', 'jpg', 'webp', 'svg']
         },
         videoGenerations: {
-            totalDurationMinutes: 30,
-            maxResolution: '1080p',
-            maxDurationSeconds: 60,
+            totalDurationMinutes: 1,
+            maxResolution: '720p',
+            maxDurationSeconds: 45,
             allowedFormats: ['mp4', 'mov', 'webm']
         },
         aiChat: {
@@ -385,7 +385,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             modelTier: 'advanced'
         },
         storage: {
-            totalGB: 50,
+            totalGB: 10,
             fileTypeAccess: ['jpg', 'png', 'webp', 'svg', 'mp4', 'mov', 'webm', 'mp3', 'wav', 'flac', 'pdf', 'zip'],
             maxFileSizeMB: 500
         },
@@ -398,7 +398,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             apiAccess: false
         },
         maxProjects: 25,
-        maxTeamMembers: 5
+        maxTeamMembers: 2
     },
 
     [SubscriptionTier.STUDIO]: {
@@ -407,14 +407,14 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
         price: 55,
         billingPeriod: 'month',
         imageGenerations: {
-            monthly: 2000,
-            generationsPerMonth: 2000,
+            monthly: 120,
+            generationsPerMonth: 120,
             allowedFormats: ['png', 'jpg', 'webp', 'svg', 'tiff', 'psd']
         },
         videoGenerations: {
-            totalDurationMinutes: 120,
-            maxResolution: '4K',
-            maxDurationSeconds: 300,
+            totalDurationMinutes: 2,
+            maxResolution: '1080p',
+            maxDurationSeconds: 120,
             allowedFormats: ['mp4', 'mov', 'webm', 'avi', 'mkv']
         },
         aiChat: {
@@ -422,7 +422,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             modelTier: 'unlimited'
         },
         storage: {
-            totalGB: 500,
+            totalGB: 50,
             fileTypeAccess: ['all'],
             maxFileSizeMB: 2000
         },
@@ -435,7 +435,7 @@ export const TIER_CONFIGS: Record<SubscriptionTier, TierLimits> = {
             apiAccess: true
         },
         maxProjects: 100,
-        maxTeamMembers: 25
+        maxTeamMembers: 5
     }
 };
 

@@ -144,7 +144,7 @@ export const createFoundingOwnerCheckout = onCall(
     const authEmail = typeof request.auth?.token?.email === 'string' ? request.auth.token.email : undefined;
     const eligibility = await verifyFoundingOwnerEligibility(uid, db, authEmail);
 
-    // The owner's seat limit (FOUNDER_SEAT_LIMIT; unset means none). Checked
+    // The owner's seat limit (25 by default; FOUNDER_SEAT_LIMIT changes it). Checked
     // before payment so nobody pays for a seat that cannot be issued.
     const foundersSnap = await db.collection('founders').get();
     if (founderSeatsFull(foundersSnap.docs.map((founderDoc) => founderDoc.data()))) {

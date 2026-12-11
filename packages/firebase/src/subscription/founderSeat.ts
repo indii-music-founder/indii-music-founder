@@ -5,9 +5,9 @@
  * Cash App) and card payment (`fulfillFoundingOwnerCheckout`), so both give a
  * founder the same seat number, receipt and public entry.
  *
- * Seat 1 is the owner's reserved seat. The number of seats is the owner's to
- * set: `FOUNDER_SEAT_LIMIT` (total seats, including seat 1). Unset or empty
- * means no limit.
+ * Seat 1 is the owner's reserved seat. Sales stop at 25 seats (including
+ * seat 1) so the offer can be looked at again before more are sold. The owner
+ * can set another number with `FOUNDER_SEAT_LIMIT`.
  */
 
 import { createHash } from 'crypto';
@@ -18,12 +18,14 @@ export const RESERVED_OWNER_SEAT = 1;
 const MAX_NAME_LENGTH = 64;
 const NAME_PATTERN = /^[\p{L}\p{N}\s\-_'.]+$/u;
 
-/** Total seats allowed, or null for no limit. Read on each call so a config change applies without a code change. */
+export const DEFAULT_FOUNDER_SEAT_LIMIT = 25;
+
+/** Total seats allowed. Read on each call so a config change applies without a code change. */
 export function getFounderSeatLimit(env: NodeJS.ProcessEnv = process.env): number | null {
     const raw = env.FOUNDER_SEAT_LIMIT?.trim();
-    if (!raw) return null;
+    if (!raw) return DEFAULT_FOUNDER_SEAT_LIMIT;
     const limit = Number(raw);
-    return Number.isInteger(limit) && limit > RESERVED_OWNER_SEAT ? limit : null;
+    return Number.isInteger(limit) && limit > RESERVED_OWNER_SEAT ? limit : DEFAULT_FOUNDER_SEAT_LIMIT;
 }
 
 /** A public name that passes the character rules, or null. */
