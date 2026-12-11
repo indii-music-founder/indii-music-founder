@@ -12,7 +12,7 @@ import { expireStaleOperationReservations, reconcileStaleClaimedAgentStreamReser
 import { buildBoardroomDispatchPlan, completeBoardroomDispatchLease } from './boardroomDispatchLease';
 export { getOperationCostHistoryPage, requireVerifiedCreativeUser, serializeCostOperationHistoryItem } from './operationCostShared';
 export type { AgentStreamLifecycleState, AgentStreamTerminalState, BoardroomDispatchPlan, CheckOperationBudgetParams, CostOperationHistoryCursor, CostOperationHistoryItem, CostOperationHistoryResponse, CostStatusResponse } from './operationCostShared';
-export { checkOperationBudget, claimOperationReservation, finalizeOperationReservation } from './operationBudget';
+export { checkOperationBudget, claimOperationReservation, finalizeOperationReservation, reduceOperationReservation } from './operationBudget';
 export { expireStaleOperationReservations, finalizeAgentStreamReservationTerminal, reconcileStaleClaimedAgentStreamReservations, reconcileStaleClaimedVideoReservations, recordAgentStreamReservationLifecycle } from './operationReservationLifecycle';
 export { buildBoardroomDispatchPlan, completeBoardroomDispatchLease } from './boardroomDispatchLease';
 

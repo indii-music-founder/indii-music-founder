@@ -3,6 +3,7 @@
  */
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { CREDIT_FUNDED_HOURLY_OPERATION_LIMIT, creditBalanceFrom, creditShortfallReason, creditWalletRefs, creditsForCost, readCreditRefundSnapshots, writeCreditCharge, writeCreditRefund } from './creditFunding';
 import { type AgentStreamLifecycleState, BOARDROOM_DISPATCH_LEASE_TTL_MS, BUDGET_LIMITS, type CheckOperationBudgetParams, type CostEnforcementResponse, type OperationType, RUNAWAY_LIMIT, TEST_CONFIRMATION_THRESHOLD, TEST_MODE_DAILY_LIMIT, USER_CONFIRMATION_THRESHOLD, hourlyOperationLimitForTier, tierAllowsVideo, userLedgerDocument } from './operationCostShared';
 
 /**
@@ -37,6 +38,9 @@ export async function checkOperationBudget(
   const month = today.slice(0, 7);
   const hour = isoString.slice(0, 13);
   const isTestMode = metadata?.isTest === true;
+  // The caller chose to pay with credits, for example to run a model or size
+  // above the plan. A plan that can't pay switches to credits on its own.
+  const payWithCredits = metadata?.payWithCredits === true;
 
   try {
     const db = admin.firestore();
@@ -75,16 +79,20 @@ export async function checkOperationBudget(
     const operationId = requestedOperationId
       || `op-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const operationRef = db.doc(`costLedger/${operationId}`);
+    const creditRefs = creditWalletRefs(db, userId);
 
     return await db.runTransaction(async (tx) => {
-      const [dailySnap, monthlySnap, hourlySnap, testSnap, operationSnap, boardroomStateSnap] = await Promise.all([
+      const [dailySnap, monthlySnap, hourlySnap, testSnap, operationSnap, boardroomStateSnap, walletSnap, legacyCreditSnap] = await Promise.all([
         tx.get(dailyRef),
         tx.get(monthlyRef),
         tx.get(hourlyRef),
         isTestMode ? tx.get(testLedgerRef) : Promise.resolve(undefined),
         tx.get(operationRef),
         boardroomStateRef ? tx.get(boardroomStateRef) : Promise.resolve(undefined),
+        tx.get(creditRefs.walletRef),
+        tx.get(creditRefs.legacyRef),
       ]);
+      const creditBalance = creditBalanceFrom(walletSnap);
 
       const dailyUsed = dailySnap.exists ? (dailySnap.data()?.totalCost || 0) : 0;
       const monthlyUsed = monthlySnap.exists ? (monthlySnap.data()?.totalCost || 0) : 0;
@@ -137,6 +145,29 @@ export async function checkOperationBudget(
         }
       }
 
+      const writeBoardroomLeaseUse = (): void => {
+        if (boardroomLeaseId && boardroomStateRef && activeLease && activeLeaseSlots && boardroomAgentId) {
+          const reservationIds = Array.isArray(activeLease.reservationIds)
+            ? activeLease.reservationIds.filter((id): id is string => typeof id === 'string')
+            : [];
+          const isBoardroomImage = operationType === 'image';
+          const remainingSlotsByAgent = { ...activeLeaseSlots };
+          if (!isBoardroomImage) {
+            remainingSlotsByAgent[boardroomAgentId] = Number(remainingSlotsByAgent[boardroomAgentId]) - 1;
+          }
+          tx.set(boardroomStateRef, {
+            activeLease: {
+              ...activeLease,
+              remainingSlotsByAgent,
+              reservationIds: isBoardroomImage ? reservationIds : [...reservationIds, operationId],
+              ...(isBoardroomImage ? { sideEffectReservationId: operationId } : {}),
+              expiresAtMs: timestamp.getTime() + BOARDROOM_DISPATCH_LEASE_TTL_MS,
+            },
+            updatedAt: FieldValue.serverTimestamp(),
+          }, { merge: true });
+        }
+      };
+
       if (operationSnap.exists) {
         const existing = operationSnap.data() || {};
         const sameReservation = existing.userId === userId
@@ -158,6 +189,8 @@ export async function checkOperationBudget(
             dailyUsed,
             monthlyUsed,
             operationId,
+            fundedBy: existing.fundedBy === 'credits' ? 'credits' : 'plan',
+            ...(existing.fundedBy === 'credits' ? { creditsCharged: Number(existing.creditsCharged) || 0, creditBalance } : {}),
           };
         }
         return {
@@ -169,24 +202,14 @@ export async function checkOperationBudget(
         };
       }
 
+      // Reasons the plan can't pay for this operation. Each one falls back to
+      // the credit wallet before anyone is refused.
+      let planBlockReason: string | undefined;
+      let runawayTriggered = false;
       if (userTier === 'founder_own_key' && estimatedCost > 0) {
-        return {
-          allowed: false,
-          reason: 'Your 12 months of included AI usage as a Founding Owner have ended. Add your own Google AI key or buy credits to keep generating.',
-          remainingBudget: 0,
-          dailyUsed,
-          monthlyUsed,
-        };
-      }
-
-      if (operationType === 'video' && !tierAllowsVideo(userTier)) {
-        return {
-          allowed: false,
-          reason: 'Video generation is not included in the Free plan. Upgrade to Start or above to make videos.',
-          remainingBudget: 0,
-          dailyUsed,
-          monthlyUsed,
-        };
+        planBlockReason = 'Your 12 months of included AI usage as a Founding Owner have ended. Add your own Google AI key or pay with credits to keep generating.';
+      } else if (operationType === 'video' && !tierAllowsVideo(userTier)) {
+        planBlockReason = 'Video generation is not included in the Free plan. Pay with credits or upgrade to Start or above to make videos.';
       }
 
       if (isTestMode && testDailyUsed + estimatedCost > TEST_MODE_DAILY_LIMIT) {
@@ -208,37 +231,10 @@ export async function checkOperationBudget(
         };
       }
 
-      if (monthlyUsed + estimatedCost > runawayLimit) {
-        const incidentRef = db.collection('incidents').doc(`runaway-${Date.now()}`);
-        tx.set(incidentRef, {
-          type: 'RUNAWAY_KILLED',
-          userId,
-          operationType,
-          projectedCost: monthlyUsed + estimatedCost,
-          limit: runawayLimit,
-          timestamp: FieldValue.serverTimestamp(),
-          action: 'BLOCKED',
-          metadata: metadata || {},
-        });
-
-        console.warn('[CostControl] RUNAWAY_KILL_SWITCH triggered', {
-          userId,
-          operationType,
-          monthlyUsed,
-          estimatedCost,
-          limit: runawayLimit,
-        });
-
-        return {
-          allowed: false,
-          reason: `RUNAWAY_PROTECTION: Monthly cost ($${monthlyUsed.toFixed(2)}) + operation ($${estimatedCost.toFixed(2)}) exceeds global limit ($${runawayLimit})`,
-          remainingBudget: 0,
-          dailyUsed,
-          monthlyUsed,
-        };
-      }
-
-      if (dailyUsed + estimatedCost > limits.daily) {
+      if (!planBlockReason && monthlyUsed + estimatedCost > runawayLimit) {
+        runawayTriggered = true;
+        planBlockReason = `RUNAWAY_PROTECTION: Monthly cost ($${monthlyUsed.toFixed(2)}) + operation ($${estimatedCost.toFixed(2)}) exceeds global limit ($${runawayLimit})`;
+      } else if (!planBlockReason && dailyUsed + estimatedCost > limits.daily) {
         console.warn('[CostControl] Daily budget exceeded', {
           userId,
           operationType,
@@ -246,17 +242,8 @@ export async function checkOperationBudget(
           estimatedCost,
           limit: limits.daily,
         });
-
-        return {
-          allowed: false,
-          reason: `Daily budget exceeded. Used: $${dailyUsed.toFixed(2)}/${limits.daily}, requested: $${estimatedCost.toFixed(2)}`,
-          remainingBudget: Math.max(0, limits.daily - dailyUsed),
-          dailyUsed,
-          monthlyUsed,
-        };
-      }
-
-      if (monthlyUsed + estimatedCost > limits.monthly) {
+        planBlockReason = `Daily budget exceeded. Used: $${dailyUsed.toFixed(2)}/${limits.daily}, requested: $${estimatedCost.toFixed(2)}.`;
+      } else if (!planBlockReason && monthlyUsed + estimatedCost > limits.monthly) {
         console.warn('[CostControl] Monthly budget exceeded', {
           userId,
           operationType,
@@ -264,17 +251,61 @@ export async function checkOperationBudget(
           estimatedCost,
           limit: limits.monthly,
         });
+        planBlockReason = `You've used your plan's AI for this month ($${monthlyUsed.toFixed(2)} of $${limits.monthly}).`;
+      }
 
+      const fundWithCredits = estimatedCost > 0 && (payWithCredits || planBlockReason !== undefined);
+      const creditsRequired = fundWithCredits ? creditsForCost(estimatedCost) : 0;
+
+      if (planBlockReason && (!fundWithCredits || creditBalance < creditsRequired)) {
+        if (runawayTriggered) {
+          const incidentRef = db.collection('incidents').doc(`runaway-${Date.now()}`);
+          tx.set(incidentRef, {
+            type: 'RUNAWAY_KILLED',
+            userId,
+            operationType,
+            projectedCost: monthlyUsed + estimatedCost,
+            limit: runawayLimit,
+            timestamp: FieldValue.serverTimestamp(),
+            action: 'BLOCKED',
+            metadata: metadata || {},
+          });
+          console.warn('[CostControl] RUNAWAY_KILL_SWITCH triggered', {
+            userId,
+            operationType,
+            monthlyUsed,
+            estimatedCost,
+            limit: runawayLimit,
+          });
+        }
         return {
           allowed: false,
-          reason: `Monthly budget exceeded. Used: $${monthlyUsed.toFixed(2)}/${limits.monthly}, requested: $${estimatedCost.toFixed(2)}`,
-          remainingBudget: Math.max(0, limits.monthly - monthlyUsed),
+          reason: creditShortfallReason(planBlockReason, creditsRequired, creditBalance),
+          remainingBudget: 0,
           dailyUsed,
           monthlyUsed,
+          creditsRequired,
+          creditBalance,
+          canBuyCredits: true,
         };
       }
 
-      const hourlyLimit = hourlyOperationLimitForTier(userTier);
+      if (fundWithCredits && creditBalance < creditsRequired) {
+        return {
+          allowed: false,
+          reason: creditShortfallReason(undefined, creditsRequired, creditBalance),
+          remainingBudget: Math.max(0, limits.daily - dailyUsed),
+          dailyUsed,
+          monthlyUsed,
+          creditsRequired,
+          creditBalance,
+          canBuyCredits: true,
+        };
+      }
+
+      const hourlyLimit = fundWithCredits
+        ? Math.max(hourlyOperationLimitForTier(userTier), CREDIT_FUNDED_HOURLY_OPERATION_LIMIT)
+        : hourlyOperationLimitForTier(userTier);
       if (hourlyOps >= hourlyLimit) {
         console.warn('[CostControl] Hourly rate limit exceeded', {
           userId,
@@ -289,6 +320,65 @@ export async function checkOperationBudget(
           remainingBudget: Math.max(0, limits.daily - dailyUsed),
           dailyUsed,
           monthlyUsed,
+        };
+      }
+
+      if (fundWithCredits) {
+        const charge = writeCreditCharge({
+          tx,
+          db,
+          userId,
+          operationId,
+          operationType,
+          credits: creditsRequired,
+          refs: creditRefs,
+          walletSnap,
+          legacySnap: legacyCreditSnap,
+        });
+        const now = FieldValue.serverTimestamp();
+        tx.set(hourlyRef, {
+          userId,
+          hour,
+          totalCost: FieldValue.increment(estimatedCost),
+          operationCount: FieldValue.increment(1),
+          lastUpdated: now,
+        }, { merge: true });
+        // Credit-funded work never counts against the plan's daily or monthly
+        // AI, so only the hourly rate ledger is held and released.
+        tx.set(operationRef, {
+          operationId,
+          type: operationType,
+          userId,
+          userTier,
+          estimatedCost,
+          status: 'APPROVED',
+          isTest: isTestMode,
+          timestamp: now,
+          metadata: metadata || {},
+          fundedBy: 'credits',
+          creditsCharged: creditsRequired,
+          creditTransactionId: charge.transactionId,
+          ledgerDocumentIds: { hourly: `hourly-${hour}` },
+          ledgerDocumentPaths: { hourly: hourlyRef.path },
+        });
+        writeBoardroomLeaseUse();
+        console.info('[CostControl] Operation approved and paid with credits', {
+          operationId,
+          userId,
+          operationType,
+          estimatedCost,
+          creditsCharged: creditsRequired,
+          planBlocked: planBlockReason !== undefined,
+        });
+        return {
+          allowed: true,
+          remainingBudget: Math.max(0, limits.daily - dailyUsed),
+          dailyUsed,
+          monthlyUsed,
+          operationId,
+          fundedBy: 'credits',
+          creditsCharged: creditsRequired,
+          creditBalance: charge.balanceAfter,
         };
       }
 
@@ -376,26 +466,7 @@ export async function checkOperationBudget(
         },
       });
 
-      if (boardroomLeaseId && boardroomStateRef && activeLease && activeLeaseSlots && boardroomAgentId) {
-        const reservationIds = Array.isArray(activeLease.reservationIds)
-          ? activeLease.reservationIds.filter((id): id is string => typeof id === 'string')
-          : [];
-        const isBoardroomImage = operationType === 'image';
-        const remainingSlotsByAgent = { ...activeLeaseSlots };
-        if (!isBoardroomImage) {
-          remainingSlotsByAgent[boardroomAgentId] = Number(remainingSlotsByAgent[boardroomAgentId]) - 1;
-        }
-        tx.set(boardroomStateRef, {
-          activeLease: {
-            ...activeLease,
-            remainingSlotsByAgent,
-            reservationIds: isBoardroomImage ? reservationIds : [...reservationIds, operationId],
-            ...(isBoardroomImage ? { sideEffectReservationId: operationId } : {}),
-            expiresAtMs: timestamp.getTime() + BOARDROOM_DISPATCH_LEASE_TTL_MS,
-          },
-          updatedAt: now,
-        }, { merge: true });
-      }
+      writeBoardroomLeaseUse();
 
       console.info('[CostControl] Operation approved and reserved (server-side)', {
         operationId,
@@ -468,6 +539,9 @@ export async function finalizeOperationReservation(params: {
       ? db.doc(`users/${params.userId}/boardroomDispatchState/current`)
       : undefined;
     const boardroomStateSnapshot = boardroomStateRef ? await tx.get(boardroomStateRef) : undefined;
+    const creditRefundSnapshots = params.outcome === 'VOIDED'
+      ? await readCreditRefundSnapshots(tx, db, params.userId, data)
+      : undefined;
 
     tx.update(operationRef, {
       status: params.outcome,
@@ -491,6 +565,14 @@ export async function finalizeOperationReservation(params: {
           lastUpdated: FieldValue.serverTimestamp(),
         }, { merge: true });
       }
+      writeCreditRefund({
+        tx,
+        db,
+        userId: params.userId,
+        operationId: params.operationId,
+        reservation: data,
+        snapshots: creditRefundSnapshots,
+      });
     }
     if (boardroomStateRef && boardroomStateSnapshot?.exists && leaseId && boardroomAgentId) {
       const state = boardroomStateSnapshot.data() || {};
@@ -547,5 +629,54 @@ export async function claimOperationReservation(params: {
         agentStreamLifecycleUpdatedAt: FieldValue.serverTimestamp(),
       } : {}),
     });
+  });
+}
+
+/**
+ * Lower an approved, plan-funded reservation to the price of what will
+ * actually run, releasing the difference from every plan ledger it holds.
+ * Used when a request above the plan runs at the plan's best model or size,
+ * so the plan's AI allowance is charged for what was made, not what was asked.
+ * Credit-funded reservations are never lowered here: credits run the request
+ * as asked.
+ */
+export async function reduceOperationReservation(params: {
+  userId: string;
+  operationId: string;
+  expectedType: OperationType;
+  newCost: number;
+}): Promise<number> {
+  if (!Number.isFinite(params.newCost) || params.newCost < 0) {
+    throw new Error('Reduced reservation cost is invalid');
+  }
+  const db = admin.firestore();
+  const operationRef = db.doc(`costLedger/${params.operationId}`);
+  return db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(operationRef);
+    if (!snapshot.exists) throw new Error(`Missing cost reservation ${params.operationId}`);
+    const data = snapshot.data() || {};
+    if (data.userId !== params.userId) throw new Error('Cost reservation owner mismatch');
+    if (data.type !== params.expectedType) throw new Error(`Cost reservation type mismatch: expected ${params.expectedType}`);
+    if (data.status !== 'APPROVED') throw new Error(`Cost reservation is already ${String(data.status || 'invalid')}`);
+    const currentCost = Number(data.estimatedCost);
+    if (!Number.isFinite(currentCost) || data.fundedBy === 'credits' || params.newCost >= currentCost) {
+      return Number.isFinite(currentCost) ? currentCost : params.newCost;
+    }
+    const ledgerPaths = data.ledgerDocumentPaths as Record<string, string> | undefined;
+    const paths = ledgerPaths ? Object.values(ledgerPaths) : [];
+    if (paths.length === 0) throw new Error('Cost reservation cannot be safely reduced');
+    const release = currentCost - params.newCost;
+    for (const path of paths) {
+      tx.set(db.doc(path), {
+        totalCost: FieldValue.increment(-release),
+        lastUpdated: FieldValue.serverTimestamp(),
+      }, { merge: true });
+    }
+    tx.update(operationRef, {
+      estimatedCost: params.newCost,
+      reservedCostBeforePlanLimit: currentCost,
+      reducedAt: FieldValue.serverTimestamp(),
+    });
+    return params.newCost;
   });
 }

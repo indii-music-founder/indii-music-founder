@@ -17,6 +17,7 @@ const mockCreate = vi.fn();
 const mockAudioAssetSet = vi.fn();
 const mockUpdate = vi.fn();
 let mockReservedCost = 0.8;
+let mockReservationFundedBy: 'plan' | 'credits' | undefined;
 const mockJobGet = vi.fn();
 const mockSave = vi.fn();
 const mockDelete = vi.fn();
@@ -25,6 +26,7 @@ const mockBatchSet = vi.fn();
 const mockBatchUpdate = vi.fn();
 const mockBatchCommit = vi.fn();
 const mockFinalizeReservation = vi.hoisted(() => vi.fn());
+const mockReduceReservation = vi.hoisted(() => vi.fn());
 const mockCheckOperationBudget = vi.hoisted(() => vi.fn());
 const mockRequireVerifiedServerEntitlement = vi.hoisted(() => vi.fn());
 const mockEntitlementTierToBudgetTier = vi.hoisted(() => vi.fn());
@@ -100,6 +102,7 @@ vi.mock('firebase-admin', () => ({
               type: 'video',
               status: 'APPROVED',
               estimatedCost: mockReservedCost,
+              ...(mockReservationFundedBy ? { fundedBy: mockReservationFundedBy } : {}),
             }),
           }
         : { exists: false, data: () => undefined }),
@@ -131,6 +134,7 @@ vi.mock('firebase-admin', () => ({
                   type: id?.startsWith('image-') ? 'image' : id?.startsWith('audio-') ? 'audio' : 'video',
                   status: 'APPROVED',
                   estimatedCost: mockReservedCost,
+                  ...(mockReservationFundedBy ? { fundedBy: mockReservationFundedBy } : {}),
                 }),
               })
             : ({
@@ -166,6 +170,7 @@ vi.mock('../security/arcjet', () => ({
 
 vi.mock('../billing/enforceOperationCost', () => ({
   finalizeOperationReservation: mockFinalizeReservation,
+  reduceOperationReservation: mockReduceReservation,
   checkOperationBudget: mockCheckOperationBudget,
   requireVerifiedCreativeUser: vi.fn((auth: { uid?: string; token?: Record<string, unknown> } | undefined) => {
     if (!auth?.uid) {
@@ -189,6 +194,9 @@ vi.mock('./getMediaDuration', () => ({
   probeDurationSeconds: mockProbeDurationSeconds,
 }));
 
+import { estimateVideoCost, resolveVideoModel } from './gatewayShared';
+import { resolveVideoJobMode } from './gatewayMediaIO';
+import { normalizeVideoDuration, normalizeVideoResolution } from '../../shared/creativeNormalizers';
 import {
   classifyMediaFinishFailure,
   extractInteractionVideo,
@@ -263,8 +271,11 @@ const callGenerateAudio = (request: GatewayRequest): Promise<unknown> =>
 
 beforeEach(() => {
   mockReservedCost = 0.8;
+  mockReservationFundedBy = undefined;
   mockRequireVerifiedServerEntitlement.mockResolvedValue({ tier: 'free' });
-  mockEntitlementTierToBudgetTier.mockReturnValue('free');
+  // Model and size coverage runs on a plan that includes every model; the
+  // plan limits describe below covers what each lower plan may run.
+  mockEntitlementTierToBudgetTier.mockReturnValue('scale');
   mockArcjetPolicyForEntitlement.mockReturnValue('verified-free');
   mockArcjetProtect.mockResolvedValue({ allowed: true });
 });
@@ -1976,3 +1987,157 @@ describe('creative gateway generateOmniRemixV3', () => {
     });
   });
 });
+
+describe('creative gateway plan model limits and credit funding', () => {
+  // The price the server charges for a video, as the gateway computes it.
+  const priceVideo = (model: string, resolution: '720p' | '1080p' | '4k', durationSeconds: number): number => {
+    const normalizedResolution = normalizeVideoResolution(resolution, model);
+    const normalizedDuration = normalizeVideoDuration(durationSeconds, normalizedResolution, false);
+    return estimateVideoCost(normalizedDuration, resolveVideoModel(model), resolveVideoJobMode(undefined), normalizedResolution);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Lowering a reservation lowers what the job claim later reads.
+    mockReduceReservation.mockImplementation(async (input: { newCost: number }) => {
+      mockReservedCost = input.newCost;
+      return input.newCost;
+    });
+    mockInteractionsCreate.mockReset();
+    mockCollectionNames.length = 0;
+    mockGetMetadata.mockReset();
+    mockGetMetadata.mockResolvedValue([{ contentType: 'image/png', size: '15' }]);
+    mockCreate.mockResolvedValue(undefined);
+    mockUpdate.mockResolvedValue(undefined);
+    mockSet.mockResolvedValue(undefined);
+  });
+
+  const videoRequest = (overrides: Record<string, unknown> = {}) => ({
+    auth: { uid: 'user-123' },
+    data: {
+      prompt: 'A cinematic social clip',
+      aspectRatio: '16:9',
+      model: 'pro',
+      resolution: '4k',
+      durationSeconds: 6,
+      costReservationId: 'op-123',
+      ...overrides,
+    },
+  });
+
+  it('runs a Start plan video at Veo Lite 720p and says what changed', async () => {
+    mockEntitlementTierToBudgetTier.mockReturnValue('start');
+    mockReservedCost = priceVideo('pro', '4k', 6);
+    const result = await callGenerateVideo(videoRequest()) as { jobId: string; planAdjustment?: Record<string, unknown> };
+
+    expect(result.planAdjustment).toEqual({
+      plan: 'Start',
+      requested: { model: 'pro', size: '4k' },
+      applied: { model: 'lite', size: '720p' },
+      canPayWithCredits: true,
+    });
+    expect(mockCreate.mock.calls[0]?.[1]).toEqual(expect.objectContaining({
+      model: resolveVideoModel('lite'),
+      resolution: '720p',
+    }));
+    // The plan is charged for the Lite 720p video it gets, not the Pro 4K asked for.
+    expect(mockReduceReservation).toHaveBeenCalledWith(expect.objectContaining({
+      operationId: 'op-123',
+      expectedType: 'video',
+      newCost: expect.any(Number),
+    }));
+    expect(mockReduceReservation.mock.calls[0]?.[0].newCost).toBeCloseTo(priceVideo('lite', '720p', 6), 4);
+  });
+
+  it('runs a Start plan video exactly as asked when credits pay for it', async () => {
+    mockEntitlementTierToBudgetTier.mockReturnValue('start');
+    mockReservationFundedBy = 'credits';
+    mockReservedCost = priceVideo('pro', '4k', 6);
+    const result = await callGenerateVideo(videoRequest()) as { jobId: string; planAdjustment?: unknown };
+
+    expect(result).toEqual({ jobId: 'job-123' });
+    expect(mockCreate.mock.calls[0]?.[1]).toEqual(expect.objectContaining({
+      model: resolveVideoModel('pro'),
+      resolution: '4k',
+    }));
+    expect(mockReduceReservation).not.toHaveBeenCalled();
+  });
+
+  it('refuses Free plan video paid from the plan and points to credits', async () => {
+    mockEntitlementTierToBudgetTier.mockReturnValue('free');
+    await expect(callGenerateVideo(videoRequest({ model: 'lite', resolution: '720p' }))).rejects.toMatchObject({
+      code: 'permission-denied',
+      message: expect.stringContaining('Pay with credits'),
+    });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('lets a Free plan account make a video it paid for with credits', async () => {
+    mockEntitlementTierToBudgetTier.mockReturnValue('free');
+    mockReservationFundedBy = 'credits';
+    mockReservedCost = priceVideo('lite', '720p', 6);
+    const result = await callGenerateVideo(videoRequest({ model: 'lite', resolution: '720p' }));
+    expect(result).toEqual({ jobId: 'job-123' });
+  });
+
+  it('does not read the reservation early for a request the plan runs as asked', async () => {
+    mockEntitlementTierToBudgetTier.mockReturnValue('start');
+    await expect(callGenerateVideo(videoRequest({
+      model: 'lite',
+      resolution: '720p',
+      mode: 'temporal_inpaint',
+      sourceVideoUri: 'gs://test-bucket/source.mp4',
+      maskFrameUri: 'gs://test-bucket/mask.png',
+      frameRange: { startFrame: 0, endFrame: 10 },
+    }))).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(mockCollectionNames).not.toContain('costLedger');
+  });
+
+  it('runs a Build plan image at 2K and a Start plan image at 1K on Flash', async () => {
+    mockInteractionsCreate.mockResolvedValue({
+      output_image: { data: Buffer.from('image-bytes').toString('base64'), mime_type: 'image/png' },
+    });
+    mockReservedCost = 1;
+
+    mockEntitlementTierToBudgetTier.mockReturnValue('build');
+    const build = await callGenerateImage({
+      auth: { uid: 'user-123' },
+      data: { prompt: 'Cover art', model: 'pro', imageSize: '4K', costReservationId: 'image-op-build' },
+    }) as { planAdjustment?: { applied: unknown } };
+    expect(build.planAdjustment?.applied).toEqual({ model: 'pro', size: '2K' });
+
+    mockEntitlementTierToBudgetTier.mockReturnValue('start');
+    const start = await callGenerateImage({
+      auth: { uid: 'user-123' },
+      data: { prompt: 'Cover art', model: 'pro', imageSize: '4K', costReservationId: 'image-op-start' },
+    }) as { planAdjustment?: { applied: unknown } };
+    expect(start.planAdjustment?.applied).toEqual({ model: 'fast', size: '1K' });
+    expect(mockInteractionsCreate).toHaveBeenLastCalledWith(expect.objectContaining({
+      model: 'gemini-3.1-flash-image',
+      generation_config: expect.objectContaining({
+        image_config: expect.objectContaining({ image_size: '1K' }),
+      }),
+    }));
+  });
+
+  it('runs a 4K Pro image on the Start plan when credits pay for it', async () => {
+    mockInteractionsCreate.mockResolvedValue({
+      output_image: { data: Buffer.from('image-bytes').toString('base64'), mime_type: 'image/png' },
+    });
+    mockReservedCost = 1;
+    mockReservationFundedBy = 'credits';
+    mockEntitlementTierToBudgetTier.mockReturnValue('start');
+    const result = await callGenerateImage({
+      auth: { uid: 'user-123' },
+      data: { prompt: 'Cover art', model: 'pro', imageSize: '4K', costReservationId: 'image-op-credits' },
+    }) as { planAdjustment?: unknown };
+    expect(result.planAdjustment).toBeUndefined();
+    expect(mockInteractionsCreate).toHaveBeenLastCalledWith(expect.objectContaining({
+      model: 'gemini-3-pro-image',
+      generation_config: expect.objectContaining({
+        image_config: expect.objectContaining({ image_size: '4K' }),
+      }),
+    }));
+  });
+});
+

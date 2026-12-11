@@ -87,7 +87,8 @@ vi.mock('../functions/auth/entitlements.js', () => ({
         subscriptionTier: 'pro',
         featureFlags: {}
     }),
-    checkRateLimit: vi.fn().mockResolvedValue(true)
+    checkRateLimit: vi.fn().mockResolvedValue(true),
+    budgetTierForEntitlement: vi.fn(() => 'scale')
 }));
 
 vi.mock('../functions/security/arcjet.js', async (importOriginal) => {
