@@ -32,11 +32,20 @@ describe('agent-stream cost admission', () => {
         expect(reservationCoversTextStreamCost(cost, cost)).toBe(true);
     });
 
-    it('uses the pro rate for approved specialist endpoints', () => {
+    it('prices approved specialist endpoints above Flash and below 3.1 Pro', () => {
         const contents = [{ role: 'user', parts: [{ text: 'prompt' }] }];
         const config = { maxOutputTokens: 8_192 };
-        expect(minimumTextStreamReservationCost(contents, config, 'projects/p/locations/l/endpoints/e'))
-            .toBe(minimumTextStreamReservationCost(contents, config, 'gemini-3.1-pro-preview'));
+        const endpoint = minimumTextStreamReservationCost(contents, config, 'projects/p/locations/l/endpoints/e');
+        expect(endpoint).toBeGreaterThan(minimumTextStreamReservationCost(contents, config, 'gemini-3.8-flash'));
+        expect(endpoint).toBeLessThan(minimumTextStreamReservationCost(contents, config, 'gemini-3.1-pro-preview'));
+    });
+
+    it('prices Gemini 3.1 Flash-Lite at its January 1, 2027 non-global rate', () => {
+        const contents = [{ role: 'user', parts: [{ text: 'prompt' }] }];
+        // 8,192 output tokens at $1.65 per million is $0.0135; input adds a few millionths.
+        const cost = minimumTextStreamReservationCost(contents, { maxOutputTokens: 8_192 }, 'gemini-3.1-flash-lite');
+        expect(cost).toBeGreaterThanOrEqual(0.01352);
+        expect(cost).toBeLessThan(0.0136);
     });
 
     it('reserves against the conservative Gemini 3.8 Flash standard rates', () => {

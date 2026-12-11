@@ -1,3 +1,4 @@
+import { estimateImageGenerationCost } from '@indii/shared';
 import { logger } from '@/utils/logger';
 import { withServiceError } from '@/lib/errors';
 import { functionsWest1 as functions, auth, storage } from '@/services/firebase';
@@ -359,7 +360,16 @@ export class ImageGenerationService {
         }
 
         // Cost Control: Enforce budget limits before expensive API call
-        const estimatedCost = count * 0.04; // $0.04 per image
+        // Price at the server's rates for this model and output size; the
+        // server refuses a reservation that does not cover the request.
+        const pricedImageSize = options.imageSize
+            || this.normalizeImageResolution(options.resolution)
+            || (options.isCoverArt ? '4k' : undefined);
+        const estimatedCost = estimateImageGenerationCost({
+            model: normalizeImageModelTier(options.model),
+            imageSize: pricedImageSize,
+            count,
+        });
         const uid = userId || auth.currentUser.uid;
         const costCheck = await CostControlService.checkAndReserve({
             operationType: 'image',

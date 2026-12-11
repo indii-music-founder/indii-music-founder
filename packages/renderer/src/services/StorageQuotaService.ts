@@ -48,12 +48,19 @@ export interface StorageQuotaWithLimits extends StorageQuota {
     isOverLimit: boolean;
 }
 
-/** Per-tier storage limits in GB */
+/**
+ * Per-plan storage limits in GB, used until the daily server scan has written
+ * the account's own `limitGB`. Matches STORAGE_LIMIT_GB on the server.
+ */
 const TIER_LIMITS_GB: Record<string, number> = {
-    free: 5,
-    pro: 100,
-    founder: 10_240,   // 10 TB — lifetime founding members
-    enterprise: 1024,
+    free: 1,
+    start: 10,
+    pro_monthly: 10,
+    pro_yearly: 10,
+    build: 50,
+    studio: 50,
+    scale: 200,
+    founder: 200,
 };
 
 export class StorageQuotaService {
@@ -189,7 +196,9 @@ export class StorageQuotaService {
     private static enrichQuota(data: Record<string, unknown>, tier = 'free'): StorageQuotaWithLimits {
         const totalGB = (data.totalGB as number) || 0;
         const resolvedTier = TIER_LIMITS_GB[tier] !== undefined ? tier : 'free';
-        const limitGB = (TIER_LIMITS_GB[resolvedTier] ?? TIER_LIMITS_GB.free)!;
+        // The server scan writes the limit it enforces; prefer it over the local table.
+        const serverLimitGB = typeof data.limitGB === 'number' && data.limitGB > 0 ? data.limitGB : undefined;
+        const limitGB = serverLimitGB ?? (TIER_LIMITS_GB[resolvedTier] ?? TIER_LIMITS_GB.free)!;
         const usedPercent = limitGB > 0 ? Math.min(100, Math.round((totalGB / limitGB) * 100)) : 0;
 
         return {

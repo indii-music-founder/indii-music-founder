@@ -729,7 +729,7 @@ export default function VideoWorkflow() {
         }
     }, [jobId, setJobId, setJobProgress, setJobStatus, toast]);
 
-    const estimatedCost = VideoGeneration.estimateVideoCost(studioControls.duration || 6, studioControls.model);
+    const estimatedCost = VideoGeneration.estimateVideoCost(studioControls.duration || 6, studioControls.model, undefined, studioControls.resolution);
 
     const openSessionProxy = useCallback(async (session: import('@indii/shared').VideoSession) => {
         const proxy = session.proxyManifest?.proxy;

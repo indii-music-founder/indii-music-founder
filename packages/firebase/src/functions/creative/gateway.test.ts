@@ -16,6 +16,7 @@ const mockSet = vi.fn();
 const mockCreate = vi.fn();
 const mockAudioAssetSet = vi.fn();
 const mockUpdate = vi.fn();
+let mockReservedCost = 0.8;
 const mockJobGet = vi.fn();
 const mockSave = vi.fn();
 const mockDelete = vi.fn();
@@ -98,7 +99,7 @@ vi.mock('firebase-admin', () => ({
               userId: 'user-123',
               type: 'video',
               status: 'APPROVED',
-              estimatedCost: 0.8,
+              estimatedCost: mockReservedCost,
             }),
           }
         : { exists: false, data: () => undefined }),
@@ -129,7 +130,7 @@ vi.mock('firebase-admin', () => ({
                   userId: 'user-123',
                   type: id?.startsWith('image-') ? 'image' : id?.startsWith('audio-') ? 'audio' : 'video',
                   status: 'APPROVED',
-                  estimatedCost: 0.8,
+                  estimatedCost: mockReservedCost,
                 }),
               })
             : ({
@@ -181,7 +182,7 @@ vi.mock('../billing/enforceOperationCost', () => ({
 
 vi.mock('../auth/entitlements', () => ({
   requireVerifiedServerEntitlement: mockRequireVerifiedServerEntitlement,
-  entitlementTierToBudgetTier: mockEntitlementTierToBudgetTier,
+  budgetTierForEntitlement: mockEntitlementTierToBudgetTier,
 }));
 
 vi.mock('./getMediaDuration', () => ({
@@ -261,6 +262,7 @@ const callGenerateAudio = (request: GatewayRequest): Promise<unknown> =>
   (generateAudioV3 as unknown as (input: GatewayRequest) => Promise<unknown>)(withVerifiedEmail(request));
 
 beforeEach(() => {
+  mockReservedCost = 0.8;
   mockRequireVerifiedServerEntitlement.mockResolvedValue({ tier: 'free' });
   mockEntitlementTierToBudgetTier.mockReturnValue('free');
   mockArcjetPolicyForEntitlement.mockReturnValue('verified-free');
@@ -481,6 +483,22 @@ describe('creative gateway generateImageV3', () => {
       operationId: 'image-op-1',
       outcome: 'SETTLED',
     });
+  });
+
+  it('prices images on the server by model, size and count before generating', async () => {
+    // Four 4K Pro images cost $0.96 at January 1, 2027 rates; $0.80 is not enough.
+    await expect(callGenerateImage({
+      auth: { uid: 'user-123' },
+      data: {
+        prompt: 'Four 4K cover options',
+        aspectRatio: '1:1',
+        model: 'pro',
+        imageSize: '4K',
+        count: 4,
+        costReservationId: 'image-op-underpriced',
+      },
+    })).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(mockInteractionsCreate).not.toHaveBeenCalled();
   });
 
   it('passes 4K through to the model config for print-eligible generation (issues #319/#320)', async () => {
@@ -1123,6 +1141,7 @@ describe('creative gateway generateAudioV3', () => {
 describe('creative gateway generateVideoV3', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockReservedCost = 0.96;
     mockInteractionsCreate.mockReset();
     mockCollectionNames.length = 0;
     mockGetMetadata.mockResolvedValue([{
@@ -1136,6 +1155,23 @@ describe('creative gateway generateVideoV3', () => {
     mockCreate.mockResolvedValue(undefined);
     mockUpdate.mockResolvedValue(undefined);
     mockSet.mockResolvedValue(undefined);
+  });
+
+  it('refuses a video whose reservation is below the server price instead of only warning', async () => {
+    // 6s of Veo 3.1 Fast at 1080p with sound is $0.72 at January 1, 2027 rates.
+    mockReservedCost = 0.6;
+    await expect(callGenerateVideo({
+      auth: { uid: 'user-123' },
+      data: {
+        prompt: 'A cinematic social clip',
+        aspectRatio: '9:16',
+        model: 'fast',
+        resolution: '1080p',
+        durationSeconds: 6,
+        costReservationId: 'op-123',
+      },
+    })).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it('queues a video job and returns quickly from the callable', async () => {

@@ -4,7 +4,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { GenerateImageSchema } from '../../shared/creative';
 import { finalizeOperationReservation } from '../billing/enforceOperationCost';
-import { type GeminiContentResponse, deleteStorageOutputs, getAiClient, getDb, getMediaProvider, loadCostReservation, normalizeImageSize, normalizeThinkingLevel, recordUsage, resolveImageModel, safeDbSet, safeDbUpdate, uploadToStorage } from './gatewayShared';
+import { type GeminiContentResponse, deleteStorageOutputs, estimateImageCost, getAiClient, getDb, getMediaProvider, loadCostReservation, normalizeImageSize, normalizeThinkingLevel, recordUsage, resolveImageModel, safeDbSet, safeDbUpdate, uploadToStorage } from './gatewayShared';
 import { extensionForMime, extractInteractionImage, extractInteractionMetadata, loadReferenceImages, recordGatewayFailure } from './gatewayMediaIO';
 
 /** The image job for an admitted caller: validate, check the cost reservation, generate, store and record usage. */
@@ -37,11 +37,13 @@ export async function generateImageForUser(userId: string, data: unknown) {
   } = parsed.data;
   const jobId = getDb().collection('creative_jobs').doc().id;
   const reservation = await loadCostReservation(userId, costReservationId, 'image');
-  const minimumReservedCost = count * 0.04;
+  // Price the request on the server from the model, output size and count;
+  // a 4K Pro image costs over three times a 1K Flash one.
+  const minimumReservedCost = estimateImageCost(resolveImageModel(model), normalizeImageSize(imageSize), count);
   if (reservation.estimatedCost + 0.0001 < minimumReservedCost) {
     throw new HttpsError(
       'failed-precondition',
-      `Cost reservation covers fewer than ${count} requested images.`,
+      `Cost reservation ($${reservation.estimatedCost.toFixed(2)}) does not cover ${count} requested images ($${minimumReservedCost.toFixed(2)}).`,
     );
   }
   let outputCompleted = false;

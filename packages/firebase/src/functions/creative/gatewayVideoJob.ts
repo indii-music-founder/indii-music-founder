@@ -123,7 +123,7 @@ export async function executeVideoJob(jobId: string, job: VideoGenerationJobReco
     ...(job.referenceUris ?? []),
     ...maskUris,
   ].filter((uri): uri is string => !!uri);
-  const serverEstimatedCost = estimateVideoCost(normalizedDuration, modelId, effectiveMode);
+  const serverEstimatedCost = estimateVideoCost(normalizedDuration, modelId, effectiveMode, normalizedResolution);
 
   await syncVideoJobUpdate(jobId, {
     id: jobId,

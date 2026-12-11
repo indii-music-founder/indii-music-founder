@@ -171,7 +171,7 @@ vi.mock('../functions/video/getVideoRenderReceipt', () => ({
 
 vi.mock('../functions/auth/entitlements', () => ({
     requireVerifiedServerEntitlement: mocks.entitlement,
-    entitlementTierToBudgetTier: vi.fn(() => 'free'),
+    budgetTierForEntitlement: vi.fn(() => 'free'),
 }));
 
 vi.mock('../functions/security/arcjet', () => ({

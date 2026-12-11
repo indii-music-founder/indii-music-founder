@@ -1225,9 +1225,11 @@ service cloud.firestore {
       // ── Usage Tracking (MembershipService daily quota / budget) ──────
       match /usage/{dateKey} {
         allow read: if isOwner(userId);
-        allow create: if isOwner(userId);
+        // usage/storage holds the plan's storage limit and over-limit flag that
+        // Storage rules read, so only the daily server scan may write it.
+        allow create: if isOwner(userId) && dateKey != 'storage';
         // Allow atomic counter increments (increment() uses updateDoc / setDoc merge)
-        allow update: if isOwner(userId);
+        allow update: if isOwner(userId) && dateKey != 'storage';
         // Usage records are retained for billing audit — no client-side deletion
         allow delete: if false;
       }

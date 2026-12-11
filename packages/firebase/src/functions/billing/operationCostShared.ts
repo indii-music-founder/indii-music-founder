@@ -141,19 +141,57 @@ export const BOARDROOM_MAX_ITERATIONS_PER_AGENT = 2;
 
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export const BUDGET_LIMITS: Record<string, { daily: number; monthly: number; hourly: number }> = {
-  free: { daily: 5, monthly: 50, hourly: 1 },
-  pro: { daily: 25, monthly: 250, hourly: 5 },
-  enterprise: { daily: 100, monthly: 1000, hourly: 20 },
-  founder: { daily: 1000, monthly: 10000, hourly: Number.POSITIVE_INFINITY },
+/**
+ * Hard AI-cost limits per plan, in US dollars of provider cost (Jan 1 2027
+ * Vertex AI rates). These are what keep each plan profitable:
+ * Start $22/month → $8 AI, Build $55 → $22, Scale $110 → $44, Free $0.50.
+ * A Founding Owner gets Scale's $44/month for their first 12 months, then
+ * `founder_own_key` (no indii-paid AI). The daily limit equals the monthly
+ * one so a customer can use their month's allowance on any day.
+ */
+export const BUDGET_LIMITS: Record<BudgetTier, { daily: number; monthly: number; hourly: number }> = {
+  free: { daily: 0.5, monthly: 0.5, hourly: 1 },
+  start: { daily: 8, monthly: 8, hourly: 5 },
+  build: { daily: 22, monthly: 22, hourly: 5 },
+  scale: { daily: 44, monthly: 44, hourly: 20 },
+  founder: { daily: 44, monthly: 44, hourly: 20 },
+  founder_own_key: { daily: 0, monthly: 0, hourly: 0 },
 };
 
+/** Plans whose AI allowance includes video generation. Free has none. */
+export function tierAllowsVideo(tier: BudgetTier): boolean {
+  return tier !== 'free' && tier !== 'founder_own_key';
+}
+
+/**
+ * Storage each plan includes, in GB. Storage is billed every month for as long
+ * as files are kept, so it is capped like AI spend. A Founding Owner keeps 200 GB
+ * after their included AI year ends.
+ */
+export const STORAGE_LIMIT_GB: Record<BudgetTier, number> = {
+  free: 1,
+  start: 10,
+  build: 50,
+  scale: 200,
+  founder: 200,
+  founder_own_key: 200,
+};
+
+export function storageLimitBytesForTier(tier: BudgetTier): number {
+  return STORAGE_LIMIT_GB[tier] * 1024 * 1024 * 1024;
+}
+
 export function hourlyOperationLimitForTier(tier: BudgetTier): number {
-  return tier === 'free' ? 5 : tier === 'pro' ? 20 : Number.POSITIVE_INFINITY;
+  if (tier === 'free') return 5;
+  if (tier === 'start' || tier === 'build') return 20;
+  if (tier === 'founder_own_key') return 0;
+  return Number.POSITIVE_INFINITY;
 }
 
 export function boardroomContinuationReserveForTier(tier: BudgetTier): number {
-  return tier === 'free' ? 1 : tier === 'pro' ? 2 : 0;
+  if (tier === 'free') return 1;
+  if (tier === 'start' || tier === 'build') return 2;
+  return 0;
 }
 
 function timestampMillis(value: unknown): number | null {

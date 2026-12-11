@@ -147,7 +147,7 @@ vi.mock('../billing/enforceOperationCost', () => ({
 
 vi.mock('../auth/entitlements', () => ({
   requireVerifiedServerEntitlement: mocks.requireVerifiedServerEntitlement,
-  entitlementTierToBudgetTier: vi.fn(() => 'pro'),
+  budgetTierForEntitlement: vi.fn(() => 'start'),
 }));
 
 import { alignSessionMaster } from './alignSessionMaster';

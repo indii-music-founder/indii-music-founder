@@ -42,6 +42,7 @@ vi.mock('../../config/secrets', () => ({
 
 import {
   admitVerifiedEntitlementProvisioning,
+  budgetTierForEntitlement,
   entitlementTierToBudgetTier,
   requireVerifiedAccountEntitlement,
   requireVerifiedServerEntitlement,
@@ -98,10 +99,27 @@ describe('verified account entitlements', () => {
 
   it('maps only server-recognized entitlement tiers into spend policy tiers', () => {
     expect(entitlementTierToBudgetTier(SubscriptionTier.FREE)).toBe('free');
-    expect(entitlementTierToBudgetTier(SubscriptionTier.PRO_MONTHLY)).toBe('pro');
-    expect(entitlementTierToBudgetTier(SubscriptionTier.PRO_YEARLY)).toBe('pro');
-    expect(entitlementTierToBudgetTier(SubscriptionTier.STUDIO)).toBe('enterprise');
+    expect(entitlementTierToBudgetTier(SubscriptionTier.PRO_MONTHLY)).toBe('start');
+    expect(entitlementTierToBudgetTier(SubscriptionTier.PRO_YEARLY)).toBe('start');
+    expect(entitlementTierToBudgetTier(SubscriptionTier.STUDIO)).toBe('build');
     expect(entitlementTierToBudgetTier(SubscriptionTier.FOUNDER)).toBe('founder');
+  });
+
+  it('gives each public plan its own spend tier', () => {
+    expect(entitlementTierToBudgetTier(SubscriptionTier.START)).toBe('start');
+    expect(entitlementTierToBudgetTier(SubscriptionTier.BUILD)).toBe('build');
+    expect(entitlementTierToBudgetTier(SubscriptionTier.SCALE)).toBe('scale');
+  });
+
+  it('ends indii-paid AI for a Founding Owner after their included first year', () => {
+    const founder = {
+      tier: SubscriptionTier.FOUNDER,
+      providerCapacityBoundary: { firstYearIncludedUntil: '2027-12-01T00:00:00.000Z', meteredAfterFirstYear: true },
+    };
+    expect(budgetTierForEntitlement(founder, new Date('2027-11-30T23:59:59Z'))).toBe('founder');
+    expect(budgetTierForEntitlement(founder, new Date('2027-12-01T00:00:00Z'))).toBe('founder_own_key');
+    expect(budgetTierForEntitlement({ tier: SubscriptionTier.FOUNDER }, new Date('2030-01-01T00:00:00Z'))).toBe('founder');
+    expect(budgetTierForEntitlement({ tier: SubscriptionTier.SCALE }, new Date('2030-01-01T00:00:00Z'))).toBe('scale');
   });
 
   it('requires App Check before resolving an entitlement or consuming an Arcjet decision', async () => {

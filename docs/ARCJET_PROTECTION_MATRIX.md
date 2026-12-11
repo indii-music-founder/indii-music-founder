@@ -48,7 +48,7 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `functions/api/router.ts:213` | `sdkApi` | `onRequest` | Present | Present |
 | `functions/api/router.ts:247` | `getProfile` | `onRequest` | Present | Present |
 | `functions/api/router.ts:277` | `health` | `onRequest` | Present | Present |
-| `functions/auth/entitlements.ts:466` | `provisionVerifiedFreeEntitlement` | `onCall` | Present | Present |
+| `functions/auth/entitlements.ts:490` | `provisionVerifiedFreeEntitlement` | `onCall` | Present | Present |
 | `functions/auth/handoff.ts:174` | `createHandoffCode` | `onRequest` | Present | Present |
 | `functions/auth/handoff.ts:245` | `redeemHandoffCode` | `onRequest` | Present | Present |
 | `functions/auth/mintElectronAppCheckToken.ts:17` | `mintElectronAppCheckToken` | `onCall` | Present | Present |
@@ -65,9 +65,9 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `functions/creative/evaluateVideoAdCut.ts:270` | `evaluateVideoAdCut` | `onCall` | Present | Present |
 | `functions/creative/gateway.ts:79` | `generateImageV3` | `onCall` | Present | Present |
 | `functions/creative/gateway.ts:93` | `generateVideoV3` | `onCall` | Present | Present |
-| `functions/creative/gateway.ts:334` | `cancelVideoJob` | `onCall` | Present | Present |
-| `functions/creative/gateway.ts:354` | `generateOmniRemixV3` | `onCall` | Present | Present |
-| `functions/creative/gateway.ts:591` | `generateAudioV3` | `onCall` | Present | Present |
+| `functions/creative/gateway.ts:340` | `cancelVideoJob` | `onCall` | Present | Present |
+| `functions/creative/gateway.ts:360` | `generateOmniRemixV3` | `onCall` | Present | Present |
+| `functions/creative/gateway.ts:597` | `generateAudioV3` | `onCall` | Present | Present |
 | `functions/creative/getMediaDuration.ts:51` | `getMediaDuration` | `onCall` | Present | Present |
 | `functions/distribution/distributionRecords.ts:253` | `assignDistributionIdentifier` | `onCall` | Present | Present |
 | `functions/distribution/distributionRecords.ts:284` | `recordDistributionIdentifier` | `onCall` | Present | Present |
@@ -227,8 +227,8 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `social/instagramMessaging.ts:146` | `replyInstagramCommentCallable` | `onCall` | Present | Present |
 | `social/instagramMessaging.ts:211` | `getInstagramMediaCommentsCallable` | `onCall` | Present | Present |
 | `social/instagramWebhook.ts:27` | `instagramWebhook` | `onRequest` | Present | Present |
-| `streaming/agentStream.ts:85` | `agentStreamResponse` | `onRequest` | Present | Present |
-| `streaming/agentStream.ts:319` | `agentStreamHealth` | `onRequest` | Present | Present |
+| `streaming/agentStream.ts:98` | `agentStreamResponse` | `onRequest` | Present | Present |
+| `streaming/agentStream.ts:368` | `agentStreamHealth` | `onRequest` | Present | Present |
 | `stripe/connect.ts:33` | `createStripeConnectAccount` | `onCall` | Present | Present |
 | `stripe/connect.ts:147` | `createTransfer` | `onCall` | Present | Present |
 | `stripe/escrow.ts:10` | `handleEscrowWebhook` | `onRequest` | Present | Present |

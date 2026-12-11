@@ -6,7 +6,7 @@ import { validateAppCheckV2 } from '../../middleware/appCheck';
 import { getVertexAIClient } from '../../lib/vertexClient';
 import { arcjetKey } from '../../config/secrets';
 import { protectAuthenticatedApiRequest, policyClassForServerEntitlement } from '../security/arcjet';
-import { entitlementTierToBudgetTier, requireVerifiedServerEntitlement } from '../auth/entitlements';
+import { budgetTierForEntitlement, requireVerifiedServerEntitlement } from '../auth/entitlements';
 import {
   checkOperationBudget,
   finalizeOperationReservation,
@@ -170,7 +170,7 @@ export async function evaluateVideoAdCutRequest(
   const model = FUNCTION_INTELLIGENCE_MODELS.TEXT.PRO;
   const reservation = await checkOperationBudget({
     userId,
-    entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+    entitlementTier: budgetTierForEntitlement(entitlement),
     operationType: 'video',
     estimatedCost: VIDEO_AD_EVALUATION_RESERVATION_USD,
     operationId: `video-ad-eval-${userId}-${randomUUID()}`,

@@ -230,8 +230,8 @@ describe('SubscriptionService', () => {
                 data: {
                     tier: SubscriptionTier.FREE,
                     resetDate: 123456789,
-                    imagesGenerated: 5,
-                    imagesRemaining: 45, // 10% used
+                    imagesGenerated: 0,
+                    imagesRemaining: 5, // none used
                     imagesPerMonth: 50,
                     videoDurationSeconds: 0,
                     videoDurationMinutes: 0,
@@ -258,8 +258,8 @@ describe('SubscriptionService', () => {
         });
 
         it('should return CRITICAL warning when 85% image quota used', async () => {
-            const mockSub = { tier: SubscriptionTier.FREE, id: 'sub_123', userId: 'test-user-id', status: 'active', currentPeriodStart: 1000, currentPeriodEnd: 2000, cancelAtPeriodEnd: false, createdAt: 1000, updatedAt: 1000 };
-            const config = TIER_CONFIGS[SubscriptionTier.FREE];
+            const mockSub = { tier: SubscriptionTier.START, id: 'sub_123', userId: 'test-user-id', status: 'active', currentPeriodStart: 1000, currentPeriodEnd: 2000, cancelAtPeriodEnd: false, createdAt: 1000, updatedAt: 1000 };
+            const config = TIER_CONFIGS[SubscriptionTier.START];
             const limit = config.imageGenerations.monthly;
             const used = Math.floor(limit * 0.9); // 90%
 
@@ -268,7 +268,7 @@ describe('SubscriptionService', () => {
 
             mockFunctions.getUsageStats.mockResolvedValue({
                 data: {
-                    tier: SubscriptionTier.FREE,
+                    tier: SubscriptionTier.START,
                     resetDate: 123456789,
                     imagesGenerated: used,
                     imagesRemaining: limit - used,

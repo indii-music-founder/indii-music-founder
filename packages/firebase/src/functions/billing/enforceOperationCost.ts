@@ -2,7 +2,7 @@ import { isVerifiedOwnerContinuityCaller } from '../security/ownerQuotaContinuit
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { entitlementTierToBudgetTier, requireVerifiedServerEntitlement } from '../auth/entitlements';
+import { budgetTierForEntitlement, requireVerifiedServerEntitlement } from '../auth/entitlements';
 import { validateAppCheckV2 } from '../../middleware/appCheck';
 import { arcjetKey } from '../../config/secrets';
 import { policyClassForServerEntitlement, protectAuthenticatedApiRequest } from '../security/arcjet';
@@ -166,7 +166,7 @@ export const enforceOperationCost = onCall(
     const req = parseCostEnforcementRequest(request.data);
     return checkOperationBudget({
       userId,
-      entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+      entitlementTier: budgetTierForEntitlement(entitlement),
       estimatedCost: req.estimatedCost,
       operationType: req.operationType,
       metadata: req.metadata,
@@ -187,7 +187,7 @@ export const planBoardroomAgentStreamDispatch = onCall(
     const agentIds = parseBoardroomDispatchAgentIds(request.data);
     return buildBoardroomDispatchPlan({
       userId,
-      entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+      entitlementTier: budgetTierForEntitlement(entitlement),
       agentIds,
     });
   },
@@ -265,7 +265,7 @@ export const getOperationCostStatus = onCall(
       db.collection('costLedger').where('userId', '==', userId).where('status', '==', 'SETTLED').limit(100).get(),
       db.collection('costLedger').where('userId', '==', userId).where('status', '==', 'VOIDED').limit(100).get(),
     ]);
-    const tier = entitlementTierToBudgetTier(entitlement.tier);
+    const tier = budgetTierForEntitlement(entitlement);
     const limits = BUDGET_LIMITS[tier];
     const dailyUsed = Number(dailySnap.data()?.totalCost || 0);
     const monthlyUsed = Number(monthlySnap.data()?.totalCost || 0);

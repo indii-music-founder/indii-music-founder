@@ -1,3 +1,4 @@
+import { estimateVeoVideoCost } from '@indii/shared';
 import { INTELLIGENCE_CONFIG } from '@/core/config/intelligence-models';
 import { db, auth } from '@/services/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -82,13 +83,13 @@ export class VideoGenerationService {
     }
 
 
-    public estimateVideoCost(durationSeconds: number, model?: string, mode?: string): number {
-        const actualModel = model || 'fast';
-        const isPro = actualModel === 'pro' || actualModel.includes('pro') || /veo-3\.1-generate-(001|preview)/.test(actualModel);
-        const isLite = actualModel === 'lite' || actualModel.includes('lite');
-        const rate = isPro ? 0.40 : isLite ? 0.05 : 0.10;
-        const modeMultiplier = mode === 'temporal_inpaint' ? 1.35 : mode === 'long_form' ? 1.2 : 1;
-        return Math.round(Math.max(1, durationSeconds) * rate * modeMultiplier * 100) / 100;
+    /**
+     * Price of a Veo generation at the server's January 1, 2027 rates. The
+     * server refuses a reservation smaller than this, so both sides price from
+     * the same table in @indii/shared.
+     */
+    public estimateVideoCost(durationSeconds: number, model?: string, mode?: string, resolution?: string): number {
+        return estimateVeoVideoCost({ model: model || 'fast', durationSeconds, mode, resolution, generateAudio: true });
     }
 
     private enrichPrompt(basePrompt: string, settings: { camera?: string, motion?: number, fps?: number, thinkingLevel?: 'none' | 'minimal' | 'low' | 'medium' | 'high' }, userProfile?: UserProfile): string {
@@ -175,7 +176,7 @@ export class VideoGenerationService {
             throw new QuotaExceededError('video_duration', tierInfo.tier as any, quotaCheck.reason || 'Limit reached', 1, 1);
         }
 
-        const estimatedCost = this.estimateVideoCost(normalizedDuration, modelTier, options.mode);
+        const estimatedCost = this.estimateVideoCost(normalizedDuration, modelTier, options.mode, normalizedResolution);
         let costReservationId: string | undefined;
         if (!options.costReservationId) {
             const costCheck = await CostControlService.checkAndReserve({

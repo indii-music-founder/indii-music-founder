@@ -1,5 +1,5 @@
 import { SubscriptionTier } from '../../shared/subscription/types';
-import { GEMINI_38_FLASH_STANDARD_NON_GLOBAL_PRICING } from '@indii/shared';
+import { vertexTextRatesPerMillion } from '@indii/shared';
 
 const FREE_MAX_OUTPUT_TOKENS = 1_024;
 const PAID_MAX_OUTPUT_TOKENS = 8_192;
@@ -46,19 +46,16 @@ export function sanitizeTextStreamThinkingConfig(model: string, value: unknown):
     return { ...preferences, ...(supportedLevel ? { thinkingLevel: supportedLevel } : {}) };
 }
 
+/** January 1, 2027 per-million-token rates for a text model (see @indii/shared). */
+export function textStreamRatesPerMillion(model: string): readonly [number, number] {
+    return vertexTextRatesPerMillion(model);
+}
+
 /** Lower bound that a claimed reservation must cover before provider submission. */
 export function minimumTextStreamReservationCost(contents: unknown, config: Record<string, unknown>, model: string): number {
     const serialized = JSON.stringify({ contents, systemInstruction: config.systemInstruction, tools: config.tools });
     if (typeof serialized !== 'string') throw new Error('Invalid stream request for cost estimation');
-    const neon = model === 'gemini-4-neon';
-    const argon = model === 'gemini-4-argon';
-    const flashLite = model === 'gemini-3.1-flash-lite';
-    const flash38 = model === 'gemini-3.8-flash';
-    const flash = model === 'gemini-3-flash-preview' || model === 'gemini-2.5-flash';
-    // Non-global regional Standard list prices; do not assume promotional credits.
-    // Neon: $3.30/$16.50 regional ($3.00/$15.00 global); Argon: $4.40/$22.00.
-    const inputRate = neon ? 3.30 : argon ? 4.40 : flash38 ? GEMINI_38_FLASH_STANDARD_NON_GLOBAL_PRICING.inputPerMillion : flashLite ? 0.04 : flash ? 0.15 : 1.25;
-    const outputRate = neon ? 16.50 : argon ? 22 : flash38 ? GEMINI_38_FLASH_STANDARD_NON_GLOBAL_PRICING.outputPerMillion : flashLite ? 0.20 : flash ? 0.60 : 10;
+    const [inputRate, outputRate] = textStreamRatesPerMillion(model);
     const outputTokens = config.maxOutputTokens;
     if (typeof outputTokens !== 'number' || !Number.isSafeInteger(outputTokens) || outputTokens < 1) {
         throw new Error('Invalid bounded stream output limit');

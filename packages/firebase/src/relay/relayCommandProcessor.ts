@@ -27,7 +27,7 @@ import { telegramBotToken } from "../config/secrets";
 import { enforceRateLimit, RATE_LIMITS } from "../lib/rateLimit";
 import { FUNCTION_INTELLIGENCE_MODELS } from "../config/models";
 import { checkOperationBudget, finalizeOperationReservation } from "../functions/billing/enforceOperationCost";
-import { entitlementTierToBudgetTier, requireVerifiedServerEntitlement } from "../functions/auth/entitlements";
+import { budgetTierForEntitlement, requireVerifiedServerEntitlement } from "../functions/auth/entitlements";
 import { getVertexAIClient } from "../lib/vertexClient";
 
 // ---------------------------------------------------------------------------
@@ -188,7 +188,7 @@ export const processRelayCommand = onDocumentCreated(
             const entitlement = await requireVerifiedServerEntitlement(userId);
             budget = await checkOperationBudget({
                 userId,
-                entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+                entitlementTier: budgetTierForEntitlement(entitlement),
                 estimatedCost: RELAY_COMMAND_COST_ESTIMATE_USD,
                 operationType: "agent_stream",
                 metadata: { commandId },

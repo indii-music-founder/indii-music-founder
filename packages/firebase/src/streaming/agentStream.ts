@@ -36,7 +36,9 @@ import { validateAppCheckHttp } from "../middleware/appCheck";
 import { arcjetKey } from "../config/secrets";
 import { protectAuthenticatedApiRequest, protectAnonymousSignupRequest } from "../functions/security/arcjet";
 import { enforceRateLimit, RATE_LIMITS } from "../lib/rateLimit";
-import { claimOperationReservation, finalizeOperationReservation } from "../functions/billing/enforceOperationCost";
+import { budgetTierForEntitlement, requireVerifiedServerEntitlement, type BudgetTier } from "../functions/auth/entitlements";
+import { checkOperationBudget, claimOperationReservation, finalizeOperationReservation } from "../functions/billing/enforceOperationCost";
+import { clampTextStreamOutputTokens, minimumTextStreamReservationCost, reservationCoversTextStreamCost } from "../functions/creative/textStreamAdmission";
 import { recordUsage } from "../functions/creative/gateway";
 
 interface StreamToken {
@@ -54,6 +56,17 @@ export const AgentStreamRequestSchema = z.object({
 });
 
 export type AgentStreamRequest = z.infer<typeof AgentStreamRequestSchema>;
+
+/**
+ * Chat model per plan: Free and Start chat on Gemini 3.1 Flash-Lite, Build and
+ * above on the fast Flash model. Lite costs about a sixth as much per reply,
+ * which is what makes the lower plans' AI limits last the month.
+ */
+export function agentStreamModelForTier(tier: BudgetTier): string {
+  return tier === "free" || tier === "start"
+    ? FUNCTION_INTELLIGENCE_MODELS.TEXT.LITE
+    : FUNCTION_INTELLIGENCE_MODELS.TEXT.FAST;
+}
 
 function mapHttpsErrorCodeToHttpStatus(code: string): number {
   switch (code) {
@@ -180,7 +193,50 @@ export const agentStreamResponse = onRequest(
       // Rate limit check
       await enforceRateLimit(userId, "agentStreamResponse", RATE_LIMITS.generation);
 
-      // Claim cost reservation if provided
+      // Price this reply on the server before answering, and charge it to the
+      // plan's monthly AI limit. A browser-supplied reservation must cover the
+      // server's price; without one the server reserves the price itself.
+      const entitlement = await requireVerifiedServerEntitlement(userId);
+      const budgetTier = budgetTierForEntitlement(entitlement);
+      const modelId = agentStreamModelForTier(budgetTier);
+      const contents = [{ role: "user", parts: [{ text: input }] }];
+      const generationConfig: Record<string, unknown> = {
+        temperature: 1.0,
+        maxOutputTokens: clampTextStreamOutputTokens(undefined, entitlement.tier),
+      };
+      const requiredCost = minimumTextStreamReservationCost(contents, generationConfig, modelId);
+
+      if (activeReservationId) {
+        const reservation = await admin.firestore().collection("costLedger").doc(activeReservationId).get();
+        const reservationData = reservation.exists ? reservation.data() : undefined;
+        if (
+          !reservationData
+          || reservationData.userId !== userId
+          || !reservationCoversTextStreamCost(reservationData.estimatedCost, requiredCost)
+        ) {
+          throw new HttpsError(
+            "failed-precondition",
+            "Agent-stream cost reservation is too small for this request. Reserve the full estimated cost and retry.",
+          );
+        }
+      } else {
+        const budget = await checkOperationBudget({
+          userId,
+          entitlementTier: budgetTier,
+          estimatedCost: requiredCost,
+          operationType: "agent_stream",
+          metadata: { source: "agentStreamResponse", agentId, model: modelId },
+        });
+        if (!budget.allowed || !budget.operationId) {
+          throw new HttpsError(
+            "resource-exhausted",
+            budget.reason || "You've used this month's AI allowance for your plan.",
+          );
+        }
+        activeReservationId = budget.operationId;
+      }
+
+      // Claim the cost reservation before calling the model
       if (activeReservationId) {
         await claimOperationReservation({
           userId,
@@ -209,16 +265,9 @@ export const agentStreamResponse = onRequest(
       try {
         // Stream agent response from Gemini API
         const stream = await genai.models.generateContentStream({
-          model: FUNCTION_INTELLIGENCE_MODELS.TEXT.FAST,
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: input }]
-            }
-          ],
-          config: {
-            temperature: 1.0,
-          },
+          model: modelId,
+          contents,
+          config: generationConfig,
         });
 
         // Stream tokens to client

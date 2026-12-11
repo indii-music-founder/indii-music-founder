@@ -30,7 +30,7 @@ vi.mock('../functions/billing/enforceOperationCost', () => ({
     finalizeOperationReservation: mockFinalizeOperationReservation,
 }));
 vi.mock('../functions/auth/entitlements', () => ({
-    entitlementTierToBudgetTier: vi.fn(() => 'free'),
+    budgetTierForEntitlement: vi.fn(() => 'free'),
 }));
 
 vi.mock('google-auth-library', () => ({

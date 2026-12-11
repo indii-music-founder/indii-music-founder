@@ -129,7 +129,7 @@ vi.mock('../stripe/config', () => ({
 
 vi.mock('../functions/auth/entitlements', () => ({
     requireVerifiedServerEntitlement: vi.fn().mockResolvedValue({ tier: 'free' }),
-    entitlementTierToBudgetTier: vi.fn(() => 'free'),
+    budgetTierForEntitlement: vi.fn(() => 'free'),
 }));
 vi.mock('../functions/security/arcjet', () => ({
     protectAuthenticatedApiRequest: vi.fn().mockResolvedValue({ allowed: true }),
@@ -207,8 +207,8 @@ describe('Image and Content Generation Functions', () => {
                         type: 'image',
                         status: 'APPROVED',
                         // The request asks for two outputs, so the reservation
-                        // must cover the same batch count enforced by the gateway.
-                        estimatedCost: 0.08,
+                        // must cover two images at the server's Jan 1 2027 price.
+                        estimatedCost: 0.14,
                     }),
                 }),
             };

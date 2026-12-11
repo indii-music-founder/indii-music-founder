@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { arcjetKey } from '../../config/secrets';
 import { validateAppCheckV2 } from '../../middleware/appCheck';
 import { checkOperationBudget, requireVerifiedCreativeUser } from '../billing/enforceOperationCost';
-import { entitlementTierToBudgetTier, requireVerifiedServerEntitlement } from '../auth/entitlements';
+import { budgetTierForEntitlement, requireVerifiedServerEntitlement } from '../auth/entitlements';
 import { protectAuthenticatedApiRequest } from '../security/arcjet';
 
 const MAX_SESSION_BYTES = 20 * 1024 * 1024 * 1024;
@@ -588,7 +588,7 @@ export const createVideoSession = onCall(
             reserveCost: async ({ ownerUid, sessionId, organizationId, projectId, estimate }) => {
                 const reservation = await checkOperationBudget({
                     userId: ownerUid,
-                    entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+                    entitlementTier: budgetTierForEntitlement(entitlement),
                     operationType: 'video',
                     estimatedCost: estimate.amountMinor / 100,
                     operationId: `video-session-${sessionId}`,
