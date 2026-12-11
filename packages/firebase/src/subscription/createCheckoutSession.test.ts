@@ -156,6 +156,33 @@ describe('createCheckoutSession', () => {
     );
   });
 
+  it('refuses a second subscription for an account that already pays', async () => {
+    mocks.mockDocGet.mockResolvedValue({
+      exists: true,
+      data: () => ({ stripeCustomerId: 'cus_existing_customer', stripeSubscriptionId: 'sub_live', status: 'active', tier: 'pro_monthly' }),
+      ref: { update: mocks.mockDocUpdate },
+    });
+
+    const { createCheckoutSession } = await import('./createCheckoutSession');
+    await expect((createCheckoutSession as unknown as (req: unknown) => Promise<unknown>)(makeRequest({ tier: 'pro_monthly' })))
+      .rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(mocks.mockSessionsCreate).not.toHaveBeenCalled();
+  });
+
+  it('lets an account whose old subscription ended buy again', async () => {
+    mocks.mockDocGet.mockResolvedValue({
+      exists: true,
+      data: () => ({ stripeCustomerId: 'cus_existing_customer', stripeSubscriptionId: 'sub_old', status: 'canceled' }),
+      ref: { update: mocks.mockDocUpdate },
+    });
+    mocks.mockSessionsCreate.mockResolvedValue({ id: 'cs_again', url: 'https://checkout.stripe.com/cs_again' });
+
+    const { createCheckoutSession } = await import('./createCheckoutSession');
+    await (createCheckoutSession as unknown as (req: unknown) => Promise<unknown>)(makeRequest({ tier: 'pro_monthly' }));
+
+    expect(mocks.mockSessionsCreate).toHaveBeenCalledTimes(1);
+  });
+
   it('carries the utm tags saved at sign-up into the session metadata', async () => {
     mocks.mockDocGet.mockResolvedValue({
       exists: true,

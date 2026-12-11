@@ -19,6 +19,9 @@ import { protectAuthenticatedApiRequest } from '../functions/security/arcjet';
 import { validateAppCheckV2 } from '../middleware/appCheck';
 import { readCheckoutAttribution } from './checkoutAttribution';
 
+/** Stripe states in which an existing subscription still bills the buyer. */
+const LIVE_SUBSCRIPTION_STATUSES = new Set<Subscription['status']>(['active', 'trialing', 'past_due', 'incomplete']);
+
 export const createCheckoutSession = onCall({
   secrets: [stripeSecretKey, arcjetKey],
   timeoutSeconds: 60,
@@ -86,6 +89,15 @@ export const createCheckoutSession = onCall({
 
     if (subscriptionDoc.exists) {
       const subscription = subscriptionDoc.data() as Subscription;
+      // A new Checkout always starts a new subscription, and the webhook would
+      // then point the account at it while the old one keeps billing. An
+      // account that already pays changes its plan on the billing page.
+      if (subscription.stripeSubscriptionId && LIVE_SUBSCRIPTION_STATUSES.has(subscription.status)) {
+        throw new HttpsError(
+          'failed-precondition',
+          'This account already has a paid plan. Change it from Manage billing so you are not billed twice.',
+        );
+      }
       if (subscription.stripeCustomerId) {
         stripeCustomerId = subscription.stripeCustomerId;
       } else {

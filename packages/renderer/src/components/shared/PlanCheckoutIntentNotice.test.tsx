@@ -1,18 +1,33 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
     getCurrentSubscription: vi.fn(),
     createCheckoutSession: vi.fn(),
+    getCustomerPortalUrl: vi.fn(),
     assign: vi.fn(),
 }));
 
-let mockStore: Record<string, unknown> = {};
-vi.mock('@/core/store', () => ({ useStore: (selector: (state: Record<string, unknown>) => unknown) => selector(mockStore) }));
+// Sign-in comes from Firebase itself, as on the phone surface.
+let authUser: { uid: string } | null = null;
+const authListeners = new Set<(user: { uid: string } | null) => void>();
+function signIn(user: { uid: string } | null) {
+    authUser = user;
+    act(() => { authListeners.forEach(listener => listener(user)); });
+}
+vi.mock('@/services/remote/RemoteAuthService', () => ({
+    subscribeRemoteAuthState: (listener: (user: { uid: string } | null) => void) => {
+        authListeners.add(listener);
+        listener(authUser);
+        return () => { authListeners.delete(listener); };
+    },
+}));
 vi.mock('@/services/subscription/SubscriptionService', () => ({
     subscriptionService: {
         getCurrentSubscription: mocks.getCurrentSubscription,
         createCheckoutSession: mocks.createCheckoutSession,
+        getCustomerPortalUrl: mocks.getCustomerPortalUrl,
     },
 }));
 
@@ -27,9 +42,11 @@ describe('PlanCheckoutIntentNotice', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         window.sessionStorage.clear();
-        mockStore = { user: { uid: 'buyer-uid' } };
+        authListeners.clear();
+        authUser = { uid: 'buyer-uid' };
         mocks.getCurrentSubscription.mockResolvedValue({ tier: 'free' });
         mocks.createCheckoutSession.mockResolvedValue({ checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_1' });
+        mocks.getCustomerPortalUrl.mockResolvedValue({ url: 'https://billing.stripe.com/p/session/test_1' });
     });
 
     afterEach(() => {
@@ -61,15 +78,14 @@ describe('PlanCheckoutIntentNotice', () => {
     });
 
     it('waits for sign-in, keeping the choice for this tab', async () => {
-        mockStore = { user: null };
+        authUser = null;
         visit('/?plan=start');
-        const { rerender } = render(<PlanCheckoutIntentNotice openCheckout={mocks.assign} />);
+        render(<PlanCheckoutIntentNotice openCheckout={mocks.assign} />);
 
         expect(mocks.createCheckoutSession).not.toHaveBeenCalled();
         expect(window.sessionStorage.getItem(PLAN_CHECKOUT_INTENT_KEY)).toContain('start');
 
-        mockStore = { user: { uid: 'buyer-uid' } };
-        rerender(<PlanCheckoutIntentNotice openCheckout={mocks.assign} />);
+        signIn({ uid: 'buyer-uid' });
 
         await waitFor(() => expect(mocks.createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({
             tier: 'start',
@@ -84,6 +100,24 @@ describe('PlanCheckoutIntentNotice', () => {
 
         expect(await screen.findByText('Your account already has Build or a higher plan')).toBeInTheDocument();
         expect(mocks.createCheckoutSession).not.toHaveBeenCalled();
+    });
+
+    it('sends an account that already pays to billing instead of starting a second subscription', async () => {
+        mocks.getCurrentSubscription.mockResolvedValue({ tier: 'start' });
+        visit('/?plan=scale');
+        render(<PlanCheckoutIntentNotice openCheckout={mocks.assign} />);
+
+        await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('https://billing.stripe.com/p/session/test_1'));
+        expect(mocks.createCheckoutSession).not.toHaveBeenCalled();
+        expect(screen.getByTestId('plan-checkout-intent-notice')).toHaveTextContent('Opening billing to change your plan to Scale');
+    });
+
+    it('still opens checkout under React StrictMode, once', async () => {
+        visit('/?plan=build');
+        render(<StrictMode><PlanCheckoutIntentNotice openCheckout={mocks.assign} /></StrictMode>);
+
+        await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_1'));
+        expect(mocks.createCheckoutSession).toHaveBeenCalledTimes(1);
     });
 
     it('says nothing was charged when checkout cannot open', async () => {
