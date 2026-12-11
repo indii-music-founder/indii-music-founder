@@ -79,7 +79,7 @@ export const HIDDEN_MODULE_REASONS: Partial<Record<ModuleId, string>> = {
     'founders-portal': 'post-checkout deep link',
     'sign': 'single-use signing link (/sign#t=…)',
     'collaborations': 'collaborator page, reached after signing (/collaborations)',
-    // Deliberate, prominent dedicated entry ("Back the Vision") — avoid a duplicate.
+    // Deliberate, prominent dedicated entry ("Founding Owner") — avoid a duplicate.
     'founders-checkout': 'dedicated founders CTA',
 };
 
@@ -121,7 +121,7 @@ const REGISTRY: Record<ModuleId, ModuleRegistryEntry> = {
     'debug': { id: 'debug', label: 'Debug', group: 'Tools', icon: Terminal },
     // Founders
     'founders-recognition': { id: 'founders-recognition', label: 'Founders', group: 'Founders', icon: Star },
-    'founders-checkout': { id: 'founders-checkout', label: 'Back the Vision', group: 'Founders', icon: Gem },
+    'founders-checkout': { id: 'founders-checkout', label: 'Founding Owner', group: 'Founders', icon: Gem },
     'founders-portal': { id: 'founders-portal', label: 'Founder Portal', group: 'Founders', icon: Gem },
     'sign': { id: 'sign', label: 'Sign Split Sheet', group: 'Tools', icon: FileText },
     'collaborations': { id: 'collaborations', label: 'Your Split Sheets', group: 'Tools', icon: FileText },

@@ -437,7 +437,7 @@ export default function Sidebar() {
 
             </div>
 
-            {/* Founders Round — Sleek Status Pill above bottom rail */}
+            {/* Founding Owner seat — status pill above bottom rail */}
             <div className={`px-3 pb-2 pt-1 border-t border-white/5 ${!isSidebarOpen ? 'flex flex-col items-center' : ''}`}>
                 <div className={cn("flex items-center gap-1.5", !isSidebarOpen ? "flex-col" : "")}>
                     <button
@@ -454,8 +454,8 @@ export default function Sidebar() {
                                 ? '0 0 16px var(--color-dept-royalties-glow, rgba(255, 193, 7, 0.3))'
                                 : undefined
                         }}
-                        aria-label="Back the Vision — Invest"
-                        title={!isSidebarOpen ? "Back the Vision" : undefined}
+                        aria-label="Founding Owner seat"
+                        title={!isSidebarOpen ? "Founding Owner" : undefined}
                     >
                         <Gem size={14} className={cn(
                             "transition-all relative z-10 shrink-0",
@@ -468,7 +468,7 @@ export default function Sidebar() {
                                 "font-bold tracking-wide transition-colors relative z-10 truncate",
                                 currentModule === 'founders-checkout' ? "text-amber-200" : "text-amber-300/90 group-hover:text-amber-200"
                             )}>
-                                Back the Vision
+                                Founding Owner
                             </span>
                         )}
                         <div className="absolute inset-0 rounded-lg bg-linear-to-r from-transparent via-amber-400/10 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700 pointer-events-none" />

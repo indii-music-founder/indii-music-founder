@@ -117,7 +117,7 @@ export const MODULE_DISPLAY_NAMES: Record<ModuleId, string> = {
     'settings': 'Settings',
     'onboarding': 'Onboarding',
     'select-org': 'Select Organization',
-    'founders-checkout': 'Back the Vision',
+    'founders-checkout': 'Founding Owner',
     'founders-portal': 'Founder Portal',
     'sign': 'Sign Split Sheet',
     'collaborations': 'Your Split Sheets',

@@ -22,21 +22,37 @@ import {
 import { logger } from '@/utils/logger';
 import { flushFounderFunnelQueue, trackFounderFunnelEvent } from '@/services/founders/founderFunnel';
 
+// One list of what the seat includes, matching AGREEMENT_TERMS in
+// @/config/founders and the landing page's Founding Owner section.
+const FOUNDING_OWNER_INCLUDES = [
+    'Lifetime access to indii Studio with every Scale plan feature',
+    "Scale's monthly intelligence allowance for your first 12 months",
+    'After 12 months, your own Google key or credit packs for generation',
+    '200 GB of storage',
+    'The desktop app for macOS and Windows',
+    'Your seat number and permanent Founding Owner recognition',
+] as const;
+
+const FOUNDING_OWNER_HIGHLIGHTS = [
+    'Lifetime access, every Scale feature',
+    'Scale allowance for 12 months',
+    '200 GB of storage',
+    'Desktop app for macOS and Windows',
+] as const;
+
 export default function FoundersCheckout() {
     const setModule = useStore(state => state.setModule);
     const user = useStore(state => state.user);
 
-    // Checkout Flow States:
-    // 'path-select' | 'agreement-review' | 'payment-option' | 'initiating'
-    const [checkoutState, setCheckoutState] = useState<'path-select' | 'agreement-review' | 'payment-option' | 'initiating'>('path-select');
-    const [selectedPath, setSelectedPath] = useState<'software-purchase' | 'founding-support' | null>(null);
+    // Checkout flow: review the seat's terms, then pay.
+    const [checkoutState, setCheckoutState] = useState<'agreement-review' | 'payment-option' | 'initiating'>('agreement-review');
     const [recognitionMessage, setRecognitionMessage] = useState('');
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const hasTrackedCheckoutView = useRef(false);
 
     useEffect(() => {
         flushFounderFunnelQueue();
-        if (checkoutState === 'path-select' && !hasTrackedCheckoutView.current) {
+        if (checkoutState === 'agreement-review' && !hasTrackedCheckoutView.current) {
             hasTrackedCheckoutView.current = true;
             void trackFounderFunnelEvent('founder_checkout_viewed', {
                 surface: 'founders_checkout',
@@ -46,17 +62,16 @@ export default function FoundersCheckout() {
                 email: user?.email ?? null,
             });
         }
-        if (checkoutState === 'agreement-review' && selectedPath) {
+        if (checkoutState === 'agreement-review') {
             void trackFounderFunnelEvent('founder_agreement_reviewed', {
                 surface: 'founders_checkout',
                 price: 2500,
-                path: selectedPath,
             }, {
                 userId: user?.uid ?? null,
                 email: user?.email ?? null,
             });
         }
-    }, [checkoutState, user, selectedPath]);
+    }, [checkoutState, user]);
 
     // Trigger Checkout
     const handleStartCheckout = async () => {
@@ -101,7 +116,7 @@ export default function FoundersCheckout() {
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-amber-500/5 via-background to-background pointer-events-none" />
 
             {/* Top Navigation */}
-            {(checkoutState === 'path-select' || checkoutState === 'agreement-review' || checkoutState === 'payment-option') && (
+            {(checkoutState === 'agreement-review' || checkoutState === 'payment-option') && (
                 <button
                     onClick={() => setModule('dashboard')}
                     className="fixed top-6 left-6 z-20 flex items-center gap-2 text-sm text-gray-500 hover:text-gray-200 transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black rounded-lg px-1"
@@ -112,40 +127,6 @@ export default function FoundersCheckout() {
             )}
 
             <AnimatePresence mode="wait">
-                {/* PATH SELECT VIEW: Choose software vs support */}
-                {checkoutState === 'path-select' && (
-                    <motion.div
-                        key="path-select-view"
-                        initial={{ opacity: 0, y: 15 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -15 }}
-                        className="z-10 max-w-3xl w-full text-center mt-12 mb-12 flex flex-col items-center"
-                    >
-                        <h1 className="text-3xl font-black tracking-tighter text-white mb-4">Secure Founder Access</h1>
-                        <p className="text-gray-400 mb-12 max-w-xl">Choose how you'd like to participate in indii's launch:</p>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full mb-8">
-                            <button
-                                onClick={() => { setSelectedPath('software-purchase'); setCheckoutState('agreement-review'); }}
-                                className="p-6 rounded-2xl border-2 border-amber-500/20 hover:border-amber-500/60 bg-white/[0.02] hover:bg-amber-500/5 transition-all text-left group"
-                            >
-                                <h3 className="text-lg font-bold text-white mb-2 group-hover:text-amber-300">Business Software Purchase</h3>
-                                <p className="text-sm text-gray-400 mb-4">Acquire lifetime platform access as a business software expense.</p>
-                                <div className="text-xs text-amber-300 font-mono">Tax-deductible software license</div>
-                            </button>
-
-                            <button
-                                onClick={() => { setSelectedPath('founding-support'); setCheckoutState('agreement-review'); }}
-                                className="p-6 rounded-2xl border-2 border-cyan-500/20 hover:border-cyan-500/60 bg-white/[0.02] hover:bg-cyan-500/5 transition-all text-left group"
-                            >
-                                <h3 className="text-lg font-bold text-white mb-2 group-hover:text-cyan-300">Founding Support</h3>
-                                <p className="text-sm text-gray-400 mb-4">Support indii's mission and receive full platform access and founder benefits.</p>
-                                <div className="text-xs text-cyan-300 font-mono">Founder commitment & support</div>
-                            </button>
-                        </div>
-                    </motion.div>
-                )}
-
                 {/* AGREEMENT REVIEW VIEW */}
                 {checkoutState === 'agreement-review' && (
                     <motion.div
@@ -155,30 +136,19 @@ export default function FoundersCheckout() {
                         exit={{ opacity: 0, y: -15 }}
                         className="z-10 max-w-3xl w-full text-center mt-8 mb-12 flex flex-col items-center"
                     >
-                        <button onClick={() => setCheckoutState('path-select')} className="mb-4 text-sm text-gray-400 hover:text-white flex items-center gap-1">
-                            <ArrowLeft size={14} /> Change Path
-                        </button>
-                        <h2 className="text-xl font-bold text-white mb-2">
-                            {selectedPath === 'software-purchase' ? 'Founder Software Access Agreement' : 'Founding Support Agreement'}
-                        </h2>
-                        <p className="text-xs text-gray-500 mb-6">{selectedPath === 'software-purchase' ? 'Software Purchase Agreement' : 'Founding Support Agreement'}</p>
+                        <h1 className="text-3xl font-black tracking-tighter text-white mb-2">Founding Owner Seat</h1>
+                        <p className="text-gray-400 mb-6 max-w-xl">One $2,500 payment for lifetime access to indii Studio. Read what the seat includes before you pay.</p>
 
                         <div className="bg-white/[0.02] border border-white/10 rounded-xl p-6 max-h-96 overflow-y-auto mb-6 text-left text-sm text-gray-300 w-full">
-                            <p className="mb-4 font-semibold">AGREEMENT TERMS</p>
-                            <p className="mb-3">This agreement grants you:</p>
+                            <p className="mb-4 font-semibold">What the seat includes</p>
                             <ul className="list-disc list-inside space-y-2 mb-4 text-xs">
-                                <li>Lifetime full-platform access to indii Studio</li>
-                                <li>All current and future founder-level modules and features</li>
-                                <li>Boardroom and Conductor access for agent orchestration</li>
-                                <li>Guided onboarding and beta participation status</li>
-                                <li>Permanent founder recognition in the indii platform</li>
-                                <li>Desktop application installers (macOS DMG, Windows EXE)</li>
-                                <li>Future founder-level updates and priority feature voting</li>
+                                {FOUNDING_OWNER_INCLUDES.map((item) => <li key={item}>{item}</li>)}
                             </ul>
+                            <p className="text-xs text-gray-400 mb-2">
+                                This is a software purchase. It is not an investment and gives you no equity, profit share or right to a financial return. All sales are final.
+                            </p>
                             <p className="text-xs text-gray-500">
-                                {selectedPath === 'software-purchase'
-                                    ? 'Tax Disclaimer: If you use indii for your music business, this purchase may qualify as a deductible software expense. Please confirm with your tax professional.'
-                                    : 'This commitment supports indii\'s development and launch.'}
+                                If you use indii for your music business, this purchase may qualify as a business software expense. Please confirm with your tax professional.
                             </p>
                         </div>
 
@@ -205,7 +175,7 @@ export default function FoundersCheckout() {
                             </button>
                             <button
                                 onClick={() => {
-                                    void trackFounderFunnelEvent('founder_talk_first_selected', { path: selectedPath });
+                                    void trackFounderFunnelEvent('founder_talk_first_selected', {});
                                     window.location.href = 'mailto:wiil@indii.music?subject=indii%20Founder%20Access%20-%20Talk%20First';
                                 }}
                                 className="flex-1 bg-white/10 hover:bg-white/20 text-white font-bold py-3 px-6 rounded-lg transition-all border border-white/20"
@@ -239,9 +209,7 @@ export default function FoundersCheckout() {
                         </h1>
 
                         <p className="text-gray-400 text-base md:text-lg max-w-2xl mx-auto leading-relaxed mb-10">
-                            {selectedPath === 'software-purchase'
-                                ? 'Pay securely via Stripe. Your Founder seat number and permanent agreement hash are issued as soon as payment completes. All sales are final.'
-                                : 'Support indii\'s launch and receive full platform access.'}
+                            Pay securely via Stripe. Your seat number and permanent agreement hash are issued as soon as payment completes. All sales are final.
                         </p>
 
                         {errorMsg && (
@@ -259,9 +227,9 @@ export default function FoundersCheckout() {
 
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8 pb-6 border-b border-white/5">
                                 <div className="text-left">
-                                    <span className="text-xs font-mono uppercase tracking-wider text-amber-400">Lifetime Seat Membership</span>
-                                    <h3 className="text-base font-bold text-white mt-1">indii Founder Pass</h3>
-                                    <p className="text-gray-400 text-sm mt-1">Single payment. Infinite utility.</p>
+                                    <span className="text-xs font-mono uppercase tracking-wider text-amber-400">One-time software purchase</span>
+                                    <h3 className="text-base font-bold text-white mt-1">Founding Owner Seat</h3>
+                                    <p className="text-gray-400 text-sm mt-1">One of 25 seats. Lifetime access to indii Studio.</p>
                                 </div>
                                 <div className="text-left md:text-right">
                                     <div className="text-2xl font-extrabold text-white font-mono">$2,500.00</div>
@@ -271,22 +239,12 @@ export default function FoundersCheckout() {
 
                             {/* Bullet points */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left mb-8">
-                                <div className="flex items-start gap-3">
-                                    <Check className="text-amber-500 mt-1 shrink-0" size={16} />
-                                    <span className="text-gray-300 text-sm">Lifetime Pro Studio membership</span>
-                                </div>
-                                <div className="flex items-start gap-3">
-                                    <Check className="text-amber-500 mt-1 shrink-0" size={16} />
-                                    <span className="text-gray-300 text-sm">Cryptographic agreement verification</span>
-                                </div>
-                                <div className="flex items-start gap-3">
-                                    <Check className="text-amber-500 mt-1 shrink-0" size={16} />
-                                    <span className="text-gray-300 text-sm">Priority VIP agent dispatch quotas</span>
-                                </div>
-                                <div className="flex items-start gap-3">
-                                    <Check className="text-amber-500 mt-1 shrink-0" size={16} />
-                                    <span className="text-gray-300 text-sm">Custom Mac / Windows distribution builds</span>
-                                </div>
+                                {FOUNDING_OWNER_HIGHLIGHTS.map((item) => (
+                                    <div key={item} className="flex items-start gap-3">
+                                        <Check className="text-amber-500 mt-1 shrink-0" size={16} />
+                                        <span className="text-gray-300 text-sm">{item}</span>
+                                    </div>
+                                ))}
                             </div>
 
                             {/* Secure Checkout Button */}

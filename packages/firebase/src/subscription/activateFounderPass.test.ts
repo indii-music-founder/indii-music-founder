@@ -48,7 +48,7 @@ describe('activateFounderPass', () => {
         const result = await activate(adminRequest('u-ada', '  Ada Lovelace '));
 
         expect(result.seat).toBe(2);
-        expect(result.verificationHash).toBe(sha(`Ada Lovelace|1.0.0|${result.joinedAt}`));
+        expect(result.verificationHash).toBe(sha(`Ada Lovelace|1.1.0|${result.joinedAt}`));
         expect(result.message).toContain('indii.music/founders');
         expect(fetchSpy).not.toHaveBeenCalled();
 
@@ -56,7 +56,7 @@ describe('activateFounderPass', () => {
         expect(summary.count).toBe(2);
         expect(summary.founders).toEqual([
             { seat: 1, name: 'wiil', joinedAt: '2026-08-20T00:00:00.000Z', verificationHash: 'c'.repeat(64), agreementVersion: '1.0.0' },
-            { seat: 2, name: 'Ada Lovelace', joinedAt: result.joinedAt, verificationHash: result.verificationHash, agreementVersion: '1.0.0' },
+            { seat: 2, name: 'Ada Lovelace', joinedAt: result.joinedAt, verificationHash: result.verificationHash, agreementVersion: '1.1.0' },
         ]);
         expect(JSON.stringify(summary.founders)).not.toContain('u-');
         expect(docs.get('founders/u-ada')).toMatchObject({ seat: 2, uid: 'u-ada', verificationHash: result.verificationHash });

@@ -34,7 +34,7 @@ describe('founder seat rules', () => {
   });
 
   it('hashes "{name}|{version}|{joinedAt}" so anyone can recompute the receipt', () => {
-    const expected = createHash('sha256').update('Nova|1.0.0|2026-12-08T00:00:00.000Z').digest('hex');
+    const expected = createHash('sha256').update('Nova|1.1.0|2026-12-08T00:00:00.000Z').digest('hex');
     expect(founderVerificationHash('Nova', '2026-12-08T00:00:00.000Z')).toBe(expected);
   });
 });
