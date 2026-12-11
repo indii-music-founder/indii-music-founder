@@ -17,11 +17,6 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
     
-    // Check if user is authenticated with email (not anonymous)
-    function isEmailAuthenticated() {
-      return isAuthenticated() && request.auth.token.email != null;
-    }
-    
     // Check if user is admin
     function isAdmin() {
       return isAuthenticated() && request.auth.token.get('admin', false) == true;
@@ -56,21 +51,6 @@ service cloud.firestore {
         'members',
         'parties'
       ]);
-    }
-
-    // ISSUE-1774: delivery state on a release is written only by the server
-    // (the DSP acknowledgement trigger and the delivery status poller). An
-    // owner may edit their release, but may not mark it delivered or live.
-    function releaseDeliveryFields() {
-      return ['deliveryStatus', 'deliveredAt', 'lastStatusCheck', 'statusHistory', 'lastDSPAck'];
-    }
-
-    function releaseDeliveryFieldsUnchanged() {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(releaseDeliveryFields());
-    }
-
-    function releaseDeliveryFieldsAbsent() {
-      return !request.resource.data.keys().hasAny(releaseDeliveryFields());
     }
 
     function clientIdentityFieldsMatchCaller() {
@@ -135,26 +115,6 @@ service cloud.firestore {
         );
     }
 
-    function profileAuthorityFieldsUnchanged() {
-      return authorityFieldsUnchanged() &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'uid',
-          'role',
-          'roles',
-          'isAdmin',
-          'permissions',
-          'tier',
-          'subscriptionTier',
-          'plan',
-          'isFounder',
-          'entitlements',
-          'credits',
-          'creditBalance',
-          'billing',
-          'stripeCustomerId'
-        ]);
-    }
-
     // Check if user is member of organization
     function isOrgMember(orgId) {
       return isAuthenticated() && 
@@ -207,192 +167,6 @@ service cloud.firestore {
     // Validate string field
     function isValidString(field, minLen, maxLen) {
       return field is string && field.size() >= minLen && field.size() <= maxLen;
-    }
-
-    function isValidSplitPayee(payee) {
-      return payee is map &&
-        payee.keys().hasOnly(['walletAddress', 'percentage', 'role']) &&
-        payee.walletAddress is string &&
-        payee.walletAddress.matches('^0x[0-9a-fA-F]{40}$') &&
-        payee.percentage is number &&
-        payee.percentage >= 0 &&
-        payee.percentage <= 100 &&
-        isValidString(payee.role, 1, 80);
-    }
-
-    function isValidSplitPayees(payees) {
-      return payees is list && payees.size() >= 2 && payees.size() <= 6 &&
-        isValidSplitPayee(payees[0]) &&
-        isValidSplitPayee(payees[1]) &&
-        (payees.size() < 3 || isValidSplitPayee(payees[2])) &&
-        (payees.size() < 4 || isValidSplitPayee(payees[3])) &&
-        (payees.size() < 5 || isValidSplitPayee(payees[4])) &&
-        (payees.size() < 6 || isValidSplitPayee(payees[5])) &&
-        (
-          (payees.size() == 2 && payees[0].percentage + payees[1].percentage == 100) ||
-          (payees.size() == 3 && payees[0].percentage + payees[1].percentage + payees[2].percentage == 100) ||
-          (payees.size() == 4 && payees[0].percentage + payees[1].percentage + payees[2].percentage + payees[3].percentage == 100) ||
-          (payees.size() == 5 && payees[0].percentage + payees[1].percentage + payees[2].percentage + payees[3].percentage + payees[4].percentage == 100) ||
-          (payees.size() == 6 && payees[0].percentage + payees[1].percentage + payees[2].percentage + payees[3].percentage + payees[4].percentage + payees[5].percentage == 100)
-        );
-    }
-
-    function isValidPreSaveLinks(links) {
-      return links is map &&
-        links.keys().hasOnly(['spotify', 'appleMusic', 'amazonMusic']) &&
-        (
-          links.get('spotify', '') != '' ||
-          links.get('appleMusic', '') != '' ||
-          links.get('amazonMusic', '') != ''
-        ) &&
-        (
-          links.get('spotify', '') == '' ||
-          (
-            isValidString(links.spotify, 1, 2048) &&
-            links.spotify.matches('^https://([A-Za-z0-9-]+[.])?spotify[.]com(/.*)?$')
-          )
-        ) &&
-        (
-          links.get('appleMusic', '') == '' ||
-          (
-            isValidString(links.appleMusic, 1, 2048) &&
-            links.appleMusic.matches('^https://music[.]apple[.]com(/.*)?$')
-          )
-        ) &&
-        (
-          links.get('amazonMusic', '') == '' ||
-          (
-            isValidString(links.amazonMusic, 1, 2048) &&
-            links.amazonMusic.matches('^https://([A-Za-z0-9-]+[.])?music[.]amazon[.]com(/.*)?$')
-          )
-        );
-    }
-
-    function isValidPreSaveCampaign(data) {
-      return data is map &&
-        data.keys().hasOnly([
-          'ownerId',
-          'title',
-          'releaseDate',
-          'coverArtUrl',
-          'links',
-          'captureEmails',
-          'capturePhones',
-          'themeColor',
-          'status',
-          'leadCount',
-          'createdAt',
-          'updatedAt'
-        ]) &&
-        data.keys().hasAll([
-          'ownerId',
-          'title',
-          'releaseDate',
-          'coverArtUrl',
-          'links',
-          'captureEmails',
-          'capturePhones',
-          'themeColor',
-          'status',
-          'leadCount',
-          'createdAt',
-          'updatedAt'
-        ]) &&
-        isValidString(data.ownerId, 1, 128) &&
-        isValidString(data.title, 1, 160) &&
-        data.releaseDate is timestamp &&
-        data.coverArtUrl is string && data.coverArtUrl.size() <= 2048 &&
-        (data.coverArtUrl == '' || data.coverArtUrl.matches('^https://.+$')) &&
-        isValidPreSaveLinks(data.links) &&
-        data.captureEmails is bool &&
-        data.capturePhones is bool &&
-        data.themeColor is string && data.themeColor.matches('^#[0-9A-Fa-f]{6}$') &&
-        data.status in ['active', 'expired'] &&
-        data.leadCount is int && data.leadCount >= 0 &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidPreSaveLead(data, campaignId, leadId) {
-      return data is map &&
-        data.keys().hasOnly([
-          'leadId',
-          'campaignId',
-          'ownerId',
-          'dsp',
-          'email',
-          'phone',
-          'optInMarketing',
-          'fbclid',
-          'collectedAt'
-        ]) &&
-        data.keys().hasAll([
-          'leadId',
-          'campaignId',
-          'ownerId',
-          'dsp',
-          'optInMarketing',
-          'collectedAt'
-        ]) &&
-        data.leadId == leadId &&
-        data.campaignId == campaignId &&
-        isValidString(data.ownerId, 1, 128) &&
-        data.dsp in ['spotify', 'appleMusic', 'amazonMusic'] &&
-        (!('email' in data) || isValidString(data.email, 3, 320)) &&
-        (!('phone' in data) || isValidString(data.phone, 5, 32)) &&
-        (!('fbclid' in data) || isValidString(data.fbclid, 1, 512)) &&
-        data.optInMarketing is bool &&
-        (
-          (!('email' in data) && !('phone' in data)) ||
-          data.optInMarketing == true
-        ) &&
-        data.collectedAt is timestamp;
-    }
-
-    function isValidRemoteRelayMetadata(metadata) {
-      return metadata is map &&
-        metadata.keys().hasOnly(['aspectRatio', 'type', 'entryCommandId', 'source', 'conversationMode']) &&
-        (!('aspectRatio' in metadata) || isValidString(metadata.aspectRatio, 1, 16)) &&
-        (!('type' in metadata) || isValidString(metadata.type, 1, 64)) &&
-        (!('entryCommandId' in metadata) || isValidString(metadata.entryCommandId, 1, 80)) &&
-        (!('source' in metadata) || isValidString(metadata.source, 1, 40)) &&
-        (!('conversationMode' in metadata) || metadata.conversationMode in ['boardroom', 'department', 'direct']);
-    }
-
-    function isValidRemoteRelayCommand(data) {
-      return data.keys().hasOnly([
-          'text',
-          'targetAgentId',
-          'metadata',
-          'executionTarget',
-          'timestamp',
-          'status',
-          'createdAt',
-          'executorId',
-          'executorDeviceId',
-          'claimedAt',
-          'completedAt'
-        ]) &&
-        data.keys().hasAll(['text', 'executionTarget', 'timestamp', 'status', 'createdAt']) &&
-        isValidString(data.text, 1, 20000) &&
-        data.executionTarget in ['cloud', 'studio'] &&
-        data.status in ['pending', 'processing', 'completed', 'cancelled'] &&
-        data.timestamp is timestamp &&
-        data.createdAt is timestamp &&
-        (!('targetAgentId' in data) || isValidString(data.targetAgentId, 1, 100)) &&
-        (!('metadata' in data) || isValidRemoteRelayMetadata(data.metadata)) &&
-        (!('executorId' in data) || isValidString(data.executorId, 16, 128)) &&
-        (!('executorDeviceId' in data) || isValidString(data.executorDeviceId, 16, 128)) &&
-        (!('claimedAt' in data) || data.claimedAt is timestamp) &&
-        (!('completedAt' in data) || data.completedAt is timestamp);
-    }
-
-    function isValidRemoteSleepSettings(data) {
-      return data.keys().hasOnly(['sleepEnabled', 'autoSleepMinutes', 'updatedAt']) &&
-        data.keys().hasAll(['sleepEnabled', 'autoSleepMinutes', 'updatedAt']) &&
-        data.sleepEnabled is bool &&
-        data.autoSleepMinutes in [0, 15, 30, 60] &&
-        data.updatedAt is timestamp;
     }
 
     function isValidEntryCommand(data, ownerId, scope) {
@@ -500,6 +274,72 @@ service cloud.firestore {
     // User Profiles
     // =========================================================================
     match /users/{userId} {
+      function profileAuthorityFieldsUnchanged() {
+        return authorityFieldsUnchanged() &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'uid',
+            'role',
+            'roles',
+            'isAdmin',
+            'permissions',
+            'tier',
+            'subscriptionTier',
+            'plan',
+            'isFounder',
+            'entitlements',
+            'credits',
+            'creditBalance',
+            'billing',
+            'stripeCustomerId'
+          ]);
+      }
+
+      function isValidRemoteRelayMetadata(metadata) {
+        return metadata is map &&
+          metadata.keys().hasOnly(['aspectRatio', 'type', 'entryCommandId', 'source', 'conversationMode']) &&
+          (!('aspectRatio' in metadata) || isValidString(metadata.aspectRatio, 1, 16)) &&
+          (!('type' in metadata) || isValidString(metadata.type, 1, 64)) &&
+          (!('entryCommandId' in metadata) || isValidString(metadata.entryCommandId, 1, 80)) &&
+          (!('source' in metadata) || isValidString(metadata.source, 1, 40)) &&
+          (!('conversationMode' in metadata) || metadata.conversationMode in ['boardroom', 'department', 'direct']);
+      }
+
+      function isValidRemoteRelayCommand(data) {
+        return data.keys().hasOnly([
+            'text',
+            'targetAgentId',
+            'metadata',
+            'executionTarget',
+            'timestamp',
+            'status',
+            'createdAt',
+            'executorId',
+            'executorDeviceId',
+            'claimedAt',
+            'completedAt'
+          ]) &&
+          data.keys().hasAll(['text', 'executionTarget', 'timestamp', 'status', 'createdAt']) &&
+          isValidString(data.text, 1, 20000) &&
+          data.executionTarget in ['cloud', 'studio'] &&
+          data.status in ['pending', 'processing', 'completed', 'cancelled'] &&
+          data.timestamp is timestamp &&
+          data.createdAt is timestamp &&
+          (!('targetAgentId' in data) || isValidString(data.targetAgentId, 1, 100)) &&
+          (!('metadata' in data) || isValidRemoteRelayMetadata(data.metadata)) &&
+          (!('executorId' in data) || isValidString(data.executorId, 16, 128)) &&
+          (!('executorDeviceId' in data) || isValidString(data.executorDeviceId, 16, 128)) &&
+          (!('claimedAt' in data) || data.claimedAt is timestamp) &&
+          (!('completedAt' in data) || data.completedAt is timestamp);
+      }
+
+      function isValidRemoteSleepSettings(data) {
+        return data.keys().hasOnly(['sleepEnabled', 'autoSleepMinutes', 'updatedAt']) &&
+          data.keys().hasAll(['sleepEnabled', 'autoSleepMinutes', 'updatedAt']) &&
+          data.sleepEnabled is bool &&
+          data.autoSleepMinutes in [0, 15, 30, 60] &&
+          data.updatedAt is timestamp;
+      }
+
       // Editable canvas drafts are private working data, not execution receipts.
       match /canvas_states/{canvasId} {
         function validCanvasDraft() {
@@ -1376,6 +1216,11 @@ service cloud.firestore {
     // Organizations
     // =========================================================================
     match /organizations/{orgId} {
+      // Check if user is authenticated with email (not anonymous)
+      function isEmailAuthenticated() {
+        return isAuthenticated() && request.auth.token.email != null;
+      }
+
       // Members can read org data. Do NOT use get() here to allow query execution.
       allow read: if (isAuthenticated() && request.auth.uid in resource.data.members) || isGuest();
       
@@ -1835,6 +1680,34 @@ service cloud.firestore {
     }
 
     match /smart_contracts/{contractId} {
+      function isValidSplitPayee(payee) {
+        return payee is map &&
+          payee.keys().hasOnly(['walletAddress', 'percentage', 'role']) &&
+          payee.walletAddress is string &&
+          payee.walletAddress.matches('^0x[0-9a-fA-F]{40}$') &&
+          payee.percentage is number &&
+          payee.percentage >= 0 &&
+          payee.percentage <= 100 &&
+          isValidString(payee.role, 1, 80);
+      }
+
+      function isValidSplitPayees(payees) {
+        return payees is list && payees.size() >= 2 && payees.size() <= 6 &&
+          isValidSplitPayee(payees[0]) &&
+          isValidSplitPayee(payees[1]) &&
+          (payees.size() < 3 || isValidSplitPayee(payees[2])) &&
+          (payees.size() < 4 || isValidSplitPayee(payees[3])) &&
+          (payees.size() < 5 || isValidSplitPayee(payees[4])) &&
+          (payees.size() < 6 || isValidSplitPayee(payees[5])) &&
+          (
+            (payees.size() == 2 && payees[0].percentage + payees[1].percentage == 100) ||
+            (payees.size() == 3 && payees[0].percentage + payees[1].percentage + payees[2].percentage == 100) ||
+            (payees.size() == 4 && payees[0].percentage + payees[1].percentage + payees[2].percentage + payees[3].percentage == 100) ||
+            (payees.size() == 5 && payees[0].percentage + payees[1].percentage + payees[2].percentage + payees[3].percentage + payees[4].percentage == 100) ||
+            (payees.size() == 6 && payees[0].percentage + payees[1].percentage + payees[2].percentage + payees[3].percentage + payees[4].percentage + payees[5].percentage == 100)
+          );
+      }
+
       allow read, delete: if isVerifiedUser() && resource.data.userId == request.auth.uid;
       allow create: if isVerifiedUser() && ownerCreateIsValid('userId') &&
         request.resource.data.keys().hasOnly([
@@ -2624,6 +2497,21 @@ service cloud.firestore {
     }
 
     match /releases/{releaseId} {
+      // ISSUE-1774: delivery state on a release is written only by the server
+      // (the DSP acknowledgement trigger and the delivery status poller). An
+      // owner may edit their release, but may not mark it delivered or live.
+      function releaseDeliveryFields() {
+        return ['deliveryStatus', 'deliveredAt', 'lastStatusCheck', 'statusHistory', 'lastDSPAck'];
+      }
+
+      function releaseDeliveryFieldsUnchanged() {
+        return !request.resource.data.diff(resource.data).affectedKeys().hasAny(releaseDeliveryFields());
+      }
+
+      function releaseDeliveryFieldsAbsent() {
+        return !request.resource.data.keys().hasAny(releaseDeliveryFields());
+      }
+
       allow read: if (isAuthenticated() && (resource.data.get('userId', null) == request.auth.uid || resource.data.get('ownerId', null) == request.auth.uid || (('orgId' in resource.data) && (resource.data.orgId == request.auth.uid || (resource.data.orgId != null && isOrgMember(resource.data.orgId)))))) || (isGuest() && (resource.data.get('userId', null) == 'founder-demo-uid' || (('orgId' in resource.data) && resource.data.orgId == 'founder-demo-uid')));
       allow create: if isVerifiedUser() && ownerOrOrgCreateIsValid() && releaseDeliveryFieldsAbsent();
       allow update: if isVerifiedUser() &&
@@ -3086,6 +2974,118 @@ service cloud.firestore {
     // through callable functions so the returned campaign is a safe projection
     // and every lead submission receives App Check and Arcjet protection.
     match /presaveCampaigns/{campaignId} {
+      function isValidPreSaveLinks(links) {
+        return links is map &&
+          links.keys().hasOnly(['spotify', 'appleMusic', 'amazonMusic']) &&
+          (
+            links.get('spotify', '') != '' ||
+            links.get('appleMusic', '') != '' ||
+            links.get('amazonMusic', '') != ''
+          ) &&
+          (
+            links.get('spotify', '') == '' ||
+            (
+              isValidString(links.spotify, 1, 2048) &&
+              links.spotify.matches('^https://([A-Za-z0-9-]+[.])?spotify[.]com(/.*)?$')
+            )
+          ) &&
+          (
+            links.get('appleMusic', '') == '' ||
+            (
+              isValidString(links.appleMusic, 1, 2048) &&
+              links.appleMusic.matches('^https://music[.]apple[.]com(/.*)?$')
+            )
+          ) &&
+          (
+            links.get('amazonMusic', '') == '' ||
+            (
+              isValidString(links.amazonMusic, 1, 2048) &&
+              links.amazonMusic.matches('^https://([A-Za-z0-9-]+[.])?music[.]amazon[.]com(/.*)?$')
+            )
+          );
+      }
+
+      function isValidPreSaveCampaign(data) {
+        return data is map &&
+          data.keys().hasOnly([
+            'ownerId',
+            'title',
+            'releaseDate',
+            'coverArtUrl',
+            'links',
+            'captureEmails',
+            'capturePhones',
+            'themeColor',
+            'status',
+            'leadCount',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          data.keys().hasAll([
+            'ownerId',
+            'title',
+            'releaseDate',
+            'coverArtUrl',
+            'links',
+            'captureEmails',
+            'capturePhones',
+            'themeColor',
+            'status',
+            'leadCount',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          isValidString(data.ownerId, 1, 128) &&
+          isValidString(data.title, 1, 160) &&
+          data.releaseDate is timestamp &&
+          data.coverArtUrl is string && data.coverArtUrl.size() <= 2048 &&
+          (data.coverArtUrl == '' || data.coverArtUrl.matches('^https://.+$')) &&
+          isValidPreSaveLinks(data.links) &&
+          data.captureEmails is bool &&
+          data.capturePhones is bool &&
+          data.themeColor is string && data.themeColor.matches('^#[0-9A-Fa-f]{6}$') &&
+          data.status in ['active', 'expired'] &&
+          data.leadCount is int && data.leadCount >= 0 &&
+          data.createdAt is timestamp &&
+          data.updatedAt is timestamp;
+      }
+
+      function isValidPreSaveLead(data, campaignId, leadId) {
+        return data is map &&
+          data.keys().hasOnly([
+            'leadId',
+            'campaignId',
+            'ownerId',
+            'dsp',
+            'email',
+            'phone',
+            'optInMarketing',
+            'fbclid',
+            'collectedAt'
+          ]) &&
+          data.keys().hasAll([
+            'leadId',
+            'campaignId',
+            'ownerId',
+            'dsp',
+            'optInMarketing',
+            'collectedAt'
+          ]) &&
+          data.leadId == leadId &&
+          data.campaignId == campaignId &&
+          isValidString(data.ownerId, 1, 128) &&
+          data.dsp in ['spotify', 'appleMusic', 'amazonMusic'] &&
+          (!('email' in data) || isValidString(data.email, 3, 320)) &&
+          (!('phone' in data) || isValidString(data.phone, 5, 32)) &&
+          (!('fbclid' in data) || isValidString(data.fbclid, 1, 512)) &&
+          data.optInMarketing is bool &&
+          (
+            (!('email' in data) && !('phone' in data)) ||
+            data.optInMarketing == true
+          ) &&
+          data.collectedAt is timestamp;
+      }
+
       allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
       allow create: if isValidPreSaveCampaign(request.resource.data) && false;
       allow update: if isValidPreSaveCampaign(request.resource.data) &&
