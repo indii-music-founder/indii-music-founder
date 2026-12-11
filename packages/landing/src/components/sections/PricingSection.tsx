@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, Check } from 'lucide-react';
 import { getStudioUrl } from '../../lib/auth';
+import { campaignQuery } from '../../lib/nowWhatCampaign';
+import { planSignupHref, type BuyablePlan } from '../../lib/planCheckout';
 
 interface PricingSectionProps {
   onPlanSelect: (plan: string) => void;
@@ -22,7 +24,17 @@ const billingCycles: Array<{
   { id: 'annual', label: 'Yearly', months: 12, billedMonths: 10 },
 ];
 
-const plans = [
+const plans: Array<{
+  name: string;
+  monthlyPrice: number;
+  accentHex: string;
+  audience: string;
+  includes: string[];
+  cta: string;
+  href?: string;
+  buyPlan?: BuyablePlan;
+  featured?: boolean;
+}> = [
   {
     name: 'Free',
     monthlyPrice: 0,
@@ -39,7 +51,7 @@ const plans = [
     audience: 'For an artist beginning to organize and operate the business behind the music.',
     includes: ['Core release workspace', 'Planning and project records', 'Capacity for an emerging artist'],
     cta: 'Choose Start',
-    href: '#waitlist',
+    buyPlan: 'start',
   },
   {
     name: 'Build',
@@ -48,7 +60,7 @@ const plans = [
     audience: 'For an artist actively releasing music and building repeatable operations.',
     includes: ['Everything needed for active releases', 'Connected Intelligence© workflows', 'More working capacity'],
     cta: 'Choose Build',
-    href: '#waitlist',
+    buyPlan: 'build',
     featured: true,
   },
   {
@@ -58,7 +70,7 @@ const plans = [
     audience: 'For an artist with an active career, larger workload, and music income.',
     includes: ['Broader operating capability', 'Higher working capacity', 'Support for a larger release load'],
     cta: 'Choose Scale',
-    href: '#waitlist',
+    buyPlan: 'scale',
   },
 ];
 
@@ -100,7 +112,7 @@ export default function PricingSection({ onPlanSelect }: PricingSectionProps) {
             Start with a complete plan for where you are. Add capacity when a project needs it, or move up when your career consistently needs more.
           </p>
           <p className="mx-auto mt-4 max-w-2xl font-mono text-[9px] uppercase leading-relaxed tracking-[0.16em] text-amber-300/90">
-            Beta access is invitation-based. These cards describe the intended beta packaging; checkout remains closed until plan entitlements are verified.
+            Paid plans are open now: pick one, create your account or log in, and pay on Stripe's secure checkout. Free beta invitations still go out from the waitlist.
           </p>
           <a
             href={getStudioUrl()}
@@ -154,6 +166,9 @@ export default function PricingSection({ onPlanSelect }: PricingSectionProps) {
         <div className="mt-16 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {plans.map((plan, index) => {
             const displayedPrice = getDisplayedPrice(plan.monthlyPrice);
+            const planHref = plan.buyPlan
+              ? planSignupHref(plan.buyPlan, billingCycle, campaignQuery(typeof window !== 'undefined' ? window.location.search : '').replace(/^\?/, ''))
+              : plan.href;
             return (
             <motion.article
               key={plan.name}
@@ -198,7 +213,8 @@ export default function PricingSection({ onPlanSelect }: PricingSectionProps) {
                 ))}
               </div>
               <a
-                href={plan.href}
+                href={planHref}
+                data-plan-cta={plan.buyPlan ?? 'free'}
                 onClick={() => onPlanSelect(plan.name)}
                 className={`group mt-7 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3.5 text-xs font-black transition-all hover:scale-[1.02] ${
                   plan.featured

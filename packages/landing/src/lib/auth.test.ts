@@ -23,7 +23,7 @@ vi.mock('./firebase', () => ({
   db: undefined,
 }));
 
-import { logOut, resetPassword, signInWithEmail, signUpWithEmail } from './auth';
+import { getStudioUrl, logOut, resetPassword, signInWithEmail, signUpWithEmail } from './auth';
 
 describe('landing authentication fail-closed behavior', () => {
   beforeEach(() => {
@@ -51,5 +51,22 @@ describe('landing authentication fail-closed behavior', () => {
     expect(mocks.createUserWithEmailAndPassword).not.toHaveBeenCalled();
     expect(mocks.signOut).not.toHaveBeenCalled();
     expect(mocks.sendPasswordResetEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('getStudioUrl', () => {
+  it('carries a paid plan choice to Studio so checkout can open there', () => {
+    window.history.replaceState(null, '', '/signup?plan=build&billing=annual&utm_source=ig');
+    const url = new URL(getStudioUrl());
+    expect(url.searchParams.get('plan')).toBe('build');
+    expect(url.searchParams.get('billing')).toBe('annual');
+    expect(url.searchParams.get('utm_source')).toBe('ig');
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('drops a plan that cannot be bought', () => {
+    window.history.replaceState(null, '', '/signup?plan=founder');
+    expect(new URL(getStudioUrl()).searchParams.has('plan')).toBe(false);
+    window.history.replaceState(null, '', '/');
   });
 });

@@ -46,6 +46,7 @@ import { PrintSpecDialog } from '@/components/ui/PrintSpecDialog';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { CelebrationMoment } from '@/components/share/CelebrationMoment';
 import { PaymentReturnNotice } from '@/components/shared/PaymentReturnNotice';
+import { PlanCheckoutIntentNotice } from '@/components/shared/PlanCheckoutIntentNotice';
 import { usePresentMode } from '@/core/presentMode';
 import { FirstScreenMarker } from '@/core/startup/FirstScreenMarker';
 import { warmSignedInSurface } from '@/core/startup/resumeWarmup';
@@ -349,6 +350,7 @@ export default function App() {
         <>
             {surface}
             {isAccountSurface && <PaymentReturnNotice />}
+            {isAccountSurface && <PlanCheckoutIntentNotice />}
             {import.meta.env.DEV && shouldUseRemoteSurface && <DevPortWarning />}
         </>
     );

@@ -1,3 +1,4 @@
+import { carryPlanCheckout } from './planCheckout';
 import { NOW_WHAT_HOOKS } from '@shared/share/nowWhat';
 
 export const NOW_WHAT_CAMPAIGNS = NOW_WHAT_HOOKS;
@@ -25,5 +26,6 @@ export function campaignQuery(search: string): string {
     const value = incoming.get(key);
     if (value) params.set(key, value);
   }
+  carryPlanCheckout(search, params);
   return params.size ? `?${params.toString()}` : '';
 }

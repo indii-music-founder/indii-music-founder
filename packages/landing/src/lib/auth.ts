@@ -15,6 +15,7 @@ import { auth, db } from './firebase';
 
 import { trackPassportEvent } from './passportAnalytics';
 import { readCampaignAttribution } from './nowWhatCampaign';
+import { carryPlanCheckout } from './planCheckout';
 import { claimProspectAssessment } from './passportService';
 
 // Studio app URL for refunds after auth
@@ -200,6 +201,7 @@ export function getStudioUrl() {
   if (assessmentId) {
     params.set('assessmentId', assessmentId);
   }
+  carryPlanCheckout(typeof window !== 'undefined' ? window.location.search : '', params);
 
   const query = params.toString();
   return query ? `${baseStudioUrl}?${query}` : baseStudioUrl;
