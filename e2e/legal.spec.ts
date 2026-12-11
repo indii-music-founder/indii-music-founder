@@ -30,40 +30,17 @@ test.describe('Legal Module', () => {
     });
 
     test('should switch between Legal tabs', async ({ authedPage: page }) => {
-        // Try clicking the first available tab-like element
-        const tabs = page.locator('[role="tab"], [data-testid*="legal-tab"], button:has-text("DMCA"), button:has-text("Counsel"), button:has-text("Analyzer")');
-        const count = await tabs.count();
+        await page.getByTestId('legal-tab-dmca').click();
+        await expect(page.getByRole('heading', { name: 'DMCA Takedown Generator' })).toBeVisible();
 
-        if (count > 0) {
-            await tabs.first().click(); // bypass-strict: navigation element rendered across desktop and mobile layouts
-            // Verify the app didn't crash
-            const appContainer = page.locator('[data-testid="app-container"], main');
-            await expect(appContainer.first()).toBeVisible(); // bypass-strict: target first visible element in DOM matching selector
-        } else {
-            // No tabs found — legal module may render differently, just check it didn't crash
-            const noError = await page.locator('text=/Something went wrong|Application Error/').isVisible({ timeout: 2_000 }).catch(() => false);
-            expect(noError).toBeFalsy();
-        }
+        await page.getByTestId('legal-tab-counsel').click();
+        await expect(page.getByTestId('find-counsel-panel')).toBeVisible();
+
+        await expect(page.locator('text=/Something went wrong|Application Error/')).toHaveCount(0);
     });
 
     test('should show file drop area in Analyzer mode', async ({ authedPage: page }) => {
-        // Try to click the Analyzer tab if it exists
-        const analyzerTab = page.locator('[data-testid="legal-tab-analyzer"], button:has-text("Analyzer"), [role="tab"]:has-text("Analyzer")');
-        if (await analyzerTab.isVisible({ timeout: 3_000 }).catch(() => false)) {
-            await analyzerTab.click();
-            await page.waitForTimeout(500);
-        }
-
-        // Check for any drop area or file upload related element
-        const dropArea = page.locator('[class*="drop"], [data-testid*="drop"], text=/Drop|Upload|drag/i').first(); // bypass-strict: text appears in multiple DOM containers or preview cards
-        const hasDropArea = await dropArea.isVisible({ timeout: 5_000 }).catch(() => false);
-
-        // This is a soft assertion — if no drop area exists, just verify no crash
-        if (!hasDropArea) {
-            const appContainer = page.locator('[data-testid="app-container"], main');
-            await expect(appContainer.first()).toBeVisible(); // bypass-strict: target first visible element in DOM matching selector
-        } else {
-            expect(hasDropArea).toBeTruthy();
-        }
+        await page.getByTestId('legal-tab-analyzer').click();
+        await expect(page.getByText('Drop contract here')).toBeVisible();
     });
 });

@@ -30,32 +30,14 @@ test.describe('Mobile Layout', () => {
     });
 
     test('desktop sidebar is hidden on mobile viewport', async ({ authedPage: page }) => {
-        // The desktop sidebar toggle should not be visible
-        const sidebarToggle = page.locator('[data-testid="sidebar-toggle"]');
-        const toggleVisible = await sidebarToggle.isVisible().catch(() => false);
-
-        // On mobile, sidebar toggle is typically hidden in favor of MobileNav
-        // This may vary by implementation — just confirm no crash
+        // The desktop sidebar is `hidden md:flex`, so its toggle is hidden on a phone.
         await expect(page.locator('#root')).toBeVisible();
-        console.log(`Sidebar toggle visible on mobile: ${toggleVisible}`);
+        await expect(page.getByTestId('sidebar-toggle')).toBeHidden();
     });
 
     test('mobile navigation renders on small viewport', async ({ authedPage: page }) => {
-        // MobileNav uses fixed bottom bar or hamburger menu
-        const mobileNav = page.locator(
-            '[class*="mobile-nav"], [class*="MobileNav"], [aria-label*="mobile"], nav'
-        ).first(); // bypass-strict: target first visible element in DOM matching selector
-
-        const navVisible = await mobileNav.isVisible().catch(() => false);
-
-        if (!navVisible) {
-            // May use a different mobile nav pattern
-            const bottomNav = page.locator('nav, [role="navigation"]').last(); // bypass-strict: select navigation bar in current viewport orientation
-            const bottomVisible = await bottomNav.isVisible().catch(() => false);
-            console.log(`Bottom nav visible: ${bottomVisible}`);
-        }
-
-        await expect(page.locator('#root')).toBeVisible();
+        // MobileTabBar renders on phone widths as <nav role="tablist" aria-label="Main navigation">.
+        await expect(page.getByRole('tablist', { name: 'Main navigation' })).toBeVisible();
     });
 
     test('module navigation works on mobile', async ({ authedPage: page }) => {
@@ -75,16 +57,13 @@ test.describe('Mobile Layout', () => {
         await page.waitForTimeout(2_000);
 
         // Attempt touch scroll
-        const contentArea = page.locator('main, [class*="content"], [class*="panel"]').first(); // bypass-strict: select active panel/modal layer among stacked containers
-        const contentVisible = await contentArea.isVisible().catch(() => false);
-
-        if (contentVisible) {
-            // Simulate touch scroll
-            await contentArea.evaluate(el => {
-                el.scrollTop = 100;
-            });
-            await page.waitForTimeout(300);
-        }
+        const contentArea = page.locator('main').first(); // bypass-strict: select active panel/modal layer among stacked containers
+        await expect(contentArea).toBeVisible();
+        // Simulate touch scroll
+        await contentArea.evaluate(el => {
+            el.scrollTop = 100;
+        });
+        await page.waitForTimeout(300);
 
         await expect(page.locator('#root')).toBeVisible();
     });
@@ -99,9 +78,6 @@ test.describe('Desktop Layout', () => {
 
         // Desktop shows sidebar + main + optional right panel
         const sidebar = page.locator('[data-testid^="nav-item-"]').first(); // bypass-strict: navigation element rendered across desktop and mobile layouts
-        const sidebarVisible = await sidebar.isVisible().catch(() => false);
-
-        console.log(`Desktop sidebar visible: ${sidebarVisible}`);
-        await expect(page.locator('#root')).toBeVisible();
+        await expect(sidebar).toBeVisible();
     });
 });

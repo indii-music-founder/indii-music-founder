@@ -64,17 +64,15 @@ test.describe('Chaos — Rapid Navigation', () => {
 
     // Each test starts on '/' with the Studio shell showing: the authedPage fixture opens it and waits.
     test('navigating rapidly between 5 modules does not cause white-screen', async ({ authedPage: page }) => {
-        const moduleIds = ['dashboard', 'finance', 'distribution', 'creative', 'publishing'];
+        // Home is the sidebar's "Return to HQ" button; it has no nav-item (ISSUE-1844).
+        const targets = ['return-hq-btn', 'nav-item-finance', 'nav-item-distribution', 'nav-item-creative', 'nav-item-publishing'];
 
-        for (const moduleId of moduleIds) {
-            const nav = page.locator(`[data-testid="nav-item-${moduleId}"]`);
-            const visible = await nav.isVisible().catch(() => false);
-
-            if (visible) {
-                await nav.click();
-                // Intentionally short delay to stress lazy-loading
-                await page.waitForTimeout(300);
-            }
+        for (const testId of targets) {
+            const nav = page.getByTestId(testId);
+            await expect(nav, `${testId} must be on the sidebar`).toBeVisible();
+            await nav.click();
+            // Intentionally short delay to stress lazy-loading
+            await page.waitForTimeout(300);
         }
 
         // Final state: app must still be alive

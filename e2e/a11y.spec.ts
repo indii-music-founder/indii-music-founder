@@ -138,22 +138,21 @@ test.describe('Accessibility Compliance', () => {
     });
 
     test('Sidebar navigation should have no a11y violations', async ({ authedPage }) => {
-        // Ensure sidebar is visible
-        const sidebar = authedPage.locator('[data-testid="sidebar"], nav[role="navigation"]');
-        const isSidebarVisible = await sidebar.isVisible().catch(() => false);
+        // The desktop sidebar is <nav aria-label="Main navigation"> (Sidebar.tsx). The old selector
+        // ([data-testid="sidebar"], nav[role="navigation"]) matched nothing, so this scan never ran (ISSUE-1844).
+        const sidebar = authedPage.getByRole('navigation', { name: 'Main navigation' });
+        await expect(sidebar).toBeVisible();
 
-        if (isSidebarVisible) {
-            const results = await new AxeBuilder({ page: authedPage })
-                .include('[data-testid="sidebar"], nav[role="navigation"]')
-                .withTags(['wcag2a', 'wcag2aa'])
-                .analyze();
+        const results = await new AxeBuilder({ page: authedPage })
+            .include('nav[aria-label="Main navigation"]')
+            .withTags(['wcag2a', 'wcag2aa'])
+            .analyze();
 
-            const criticalViolations = results.violations.filter(
-                v => v.impact === 'critical' || v.impact === 'serious'
-            );
+        const criticalViolations = results.violations.filter(
+            v => v.impact === 'critical' || v.impact === 'serious'
+        );
 
-            expect(criticalViolations).toHaveLength(0);
-        }
+        expect(criticalViolations).toHaveLength(0);
     });
 
     test('Studio shell should have a single visible h1 (ISSUE-1189)', async ({ authedPage }) => {

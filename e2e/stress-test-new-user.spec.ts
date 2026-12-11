@@ -181,22 +181,9 @@ test.describe('The Gauntlet: Live Production Stress Test', () => {
         await expect(page.getByTestId('canvas-mode-picker')).toBeVisible({ timeout: 5000 });
         console.log('[Gauntlet] Creative Director workspace controls verified (navbar, canvas mode picker).');
 
-        // F. Verify Chat Input is Ready
-        // The chat input can be in the right panel (Messages tab) OR the bottom bar (textbox)
-        const creativeChatInput = page.getByPlaceholder(/describe your creative task|message creative|ask anything/i).first(); // bypass-strict: form input may coexist with background modal or duplicate field
-        const isInputVisible = await creativeChatInput.isVisible({ timeout: 5000 }).catch(() => false);
-        if (isInputVisible) {
-            console.log('[Gauntlet] Chat input ready. Creative Director integration verified.');
-        } else {
-            // Fallback: check for the textbox by role (bottom bar layout)
-            const bottomBarInput = page.getByRole('textbox', { name: /message creative/i }).first(); // bypass-strict: form input may coexist with background modal or duplicate field
-            const isBottomBar = await bottomBarInput.isVisible({ timeout: 3000 }).catch(() => false);
-            if (isBottomBar) {
-                console.log('[Gauntlet] Chat input (bottom bar) ready. Creative Director integration verified.');
-            } else {
-                console.log('[Gauntlet] Warning: Chat input not found, but module loaded successfully.');
-            }
-        }
+        // F. No chat-input check here: the composer (`main-prompt-input`) lives in Boardroom mode,
+        // not in Creative Director, so this step never found one and used to pass with a warning
+        // (ISSUE-1844). The composer is covered by e2e/chat-interaction.spec.ts.
 
         console.log('[Gauntlet] Scenario 1 complete — Onboarding → Dashboard → Creative Director flow verified.');
     });
@@ -219,21 +206,21 @@ test.describe('The Gauntlet: Live Production Stress Test', () => {
 
         console.log('[Gauntlet] Starting Scenario 2: Chaos Check');
 
-        const navItems = [/My Dashboard/i, /Agent Workspace/i, /Image Studio/i, /Video Studio/i];
+        // None of the old names ("My Dashboard", "Agent Workspace", "Image Studio", "Video Studio")
+        // exist any more, so every step used to be skipped (ISSUE-1844). Use the sidebar's real targets.
+        const navTestIds = ['return-hq-btn', 'nav-item-creative', 'nav-item-finance', 'nav-item-distribution'];
 
         for (let i = 0; i < 5; i++) {
-            const randomNav = navItems[Math.floor(Math.random() * navItems.length)];
-            console.log(`[Gauntlet] Chaos Step ${i + 1}: Clicking ${randomNav}`);
+            const testId = navTestIds[Math.floor(Math.random() * navTestIds.length)]!;
+            console.log(`[Gauntlet] Chaos Step ${i + 1}: Clicking ${testId}`);
 
-            const navLocator = page.getByRole('button', { name: randomNav }).first(); // bypass-strict: navigation element rendered across desktop and mobile layouts
-            const isVisible = await navLocator.isVisible({ timeout: 2000 }).catch(() => false);
-            if (isVisible) {
-                await navLocator.click();
-                await page.waitForTimeout(500);
-            } else {
-                console.log(`[Gauntlet] Nav item ${randomNav} not found or not visible, skipping.`);
-            }
+            const navLocator = page.getByTestId(testId);
+            await expect(navLocator, `${testId} must be on the sidebar`).toBeVisible();
+            await navLocator.click();
+            await page.waitForTimeout(500);
         }
+
+        await expect(page.locator('#root')).toBeVisible();
     });
 
     test('Scenario 3: Membership Limits Gauntlet', async ({ authedPage: page }) => {
@@ -397,11 +384,21 @@ test.describe('The Gauntlet: Live Production Stress Test', () => {
 
         console.log('[Gauntlet] Tier Transition Stress Test completed. No crashes detected.');
     });
+});
 
-    // New test: Authenticated flow using env credentials
-    test('Scenario 5: Real Auth Flow (requires credentials)', async ({ authedPage: page }) => {
-        // Skip if no credentials configured
+// Real sign-in through the form. It sits outside the Gauntlet block, whose beforeEach requests
+// `authedPage` and so injects mocked auth into the same page; with that mock the form never
+// showed and the test passed without signing in (ISSUE-1844). Here `page` is not mocked.
+test.describe('The Gauntlet: real sign-in', () => {
+    test.setTimeout(60000);
+
+    test('Scenario 5: Real Auth Flow (requires credentials)', async ({ page }) => {
+        // Real sign-in needs real credentials and a real deployment. The local test server is built
+        // with VITE_FIREBASE_E2E_MOCK=true (playwright.config.ts), so it starts signed in and has no
+        // form to sign in through.
         test.skip(!TEST_EMAIL || !TEST_PASSWORD, 'E2E credentials not configured in environment');
+        test.skip(/^http:\/\/(localhost|127\.0\.0\.1)/.test(BASE_URL),
+            'Set E2E_STUDIO_URL to a real deployment: the local test server mocks Firebase auth and starts signed in');
 
         console.log('[Gauntlet] Starting Scenario 5: Real Auth Flow');
 
@@ -412,18 +409,15 @@ test.describe('The Gauntlet: Live Production Stress Test', () => {
         const emailInput = page.getByLabel(/email/i).first(); // bypass-strict: form input may coexist with background modal or duplicate field
         const passwordInput = page.getByLabel(/password/i).first(); // bypass-strict: form input may coexist with background modal or duplicate field
 
-        if (await emailInput.isVisible({ timeout: 5000 })) {
-            console.log('[Gauntlet] Login form found, authenticating...');
-            await emailInput.fill(TEST_EMAIL!);
-            await passwordInput.fill(TEST_PASSWORD!);
-            // Use form submit button — NOT the "Sign In" tab toggle at the top
-            await page.locator('form button[type="submit"]').first().click(); // bypass-strict: action button may appear in multiple responsive viewports or action bars
+        await expect(emailInput).toBeVisible({ timeout: 5000 });
+        console.log('[Gauntlet] Login form found, authenticating...');
+        await emailInput.fill(TEST_EMAIL!);
+        await passwordInput.fill(TEST_PASSWORD!);
+        // Use form submit button — NOT the "Sign In" tab toggle at the top
+        await page.locator('form button[type="submit"]').first().click(); // bypass-strict: action button may appear in multiple responsive viewports or action bars
 
-            // Wait for successful auth
-            await expect(page.getByRole('button', { name: /(Agent Workspace|My Dashboard)/i }).first()).toBeVisible({ timeout: 30000 }); // bypass-strict: action button may appear in multiple responsive viewports or action bars
-            console.log('[Gauntlet] Real auth successful!');
-        } else {
-            console.log('[Gauntlet] No login form visible, may already be authenticated');
-        }
+        // Signed in: the Studio's sidebar appears
+        await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible({ timeout: 30000 });
+        console.log('[Gauntlet] Real auth successful!');
     });
 });
