@@ -193,7 +193,9 @@ export class MetadataValidationService {
                     seenTitles.add(normTitle);
 
                     // DSP Hygiene: Featuring formatting
-                    if (/\b(feat\.|featuring|ft\.)\b/i.test(track.title) && (!track.artists || track.artists.length <= 1)) {
+                    // The word boundary goes before the marker only: after "feat." the next character is
+                    // usually a space, so a trailing \b never matched "feat." or "ft." (ISSUE-1815).
+                    if (/\b(?:feat\.|ft\.|featuring\b)/i.test(track.title) && (!track.artists || track.artists.length <= 1)) {
                         recordWarning({
                             id: `track-${idx}-feat-formatting`,
                             category: 'dsp-hygiene',

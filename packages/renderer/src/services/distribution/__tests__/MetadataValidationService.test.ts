@@ -78,6 +78,20 @@ describe('MetadataValidationService', () => {
         expect(result.errors.some(e => e.id.includes('isrc-invalid'))).toBe(true);
     });
 
+    it('warns about featured-artist markers in a title, including "feat." and "ft." before a space (ISSUE-1815)', () => {
+        const flagged = (title: string) => MetadataValidationService.validateRelease({
+            ...validRelease,
+            tracks: [{ ...validRelease.tracks[0]!, title }],
+        }).warnings.some(item => item.id === 'track-0-feat-formatting');
+
+        expect(flagged('Starlight (feat. Nova)')).toBe(true);
+        expect(flagged('Starlight ft. Nova')).toBe(true);
+        expect(flagged('Starlight featuring Nova')).toBe(true);
+        // Not a marker: the letters sit inside a word
+        expect(flagged('Defeat. Again')).toBe(false);
+        expect(flagged('Aft. Noon')).toBe(false);
+    });
+
     it('flags missing artwork', () => {
         const releaseNoArt: IngestionMetadata = {
             ...validRelease,

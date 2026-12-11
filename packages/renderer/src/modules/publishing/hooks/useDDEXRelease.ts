@@ -24,6 +24,8 @@ import { DEFAULT_PROJECT_ID } from '@/core/constants';
 import { validateImageForDistributor } from '@/services/onboarding/DistributorContext';
 import { measureReleaseAudio, sha256Hex, validateReleaseAudio } from '@/modules/publishing/hooks/releaseAssetValidation';
 import { sendReleaseToDistributors, type DistributorSendOutcome } from '@/modules/publishing/services/sendReleaseToDistributors';
+import { preflightBlockingErrors, runReleasePreflight } from '@/modules/publishing/hooks/releasePreflight';
+import type { PreFlightValidationResult } from '@/services/distribution/MetadataValidationService';
 
 // Map display names from onboarding to DistributorId
 const DISTRIBUTOR_NAME_MAP: Record<string, DistributorId> = {
@@ -115,6 +117,8 @@ export interface UseDDEXReleaseReturn {
   // Validation
   isStepValid: (step: WizardStep) => boolean;
   validationErrors: string[];
+  /** DSP pre-flight on the release being built (ISSUE-1815); its errors are in the review step's errors. */
+  preflight: PreFlightValidationResult;
 
   // Navigation
   goToNextStep: () => void;
@@ -410,6 +414,9 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
     return coverAsset.download_url;
   }, [userProfile, updateAssets]);
 
+  // DSP pre-flight on the release being built (ISSUE-1815)
+  const preflight = useMemo(() => runReleasePreflight(metadata, assets), [metadata, assets]);
+
   // Validation errors
   const getValidationErrors = useCallback((step: WizardStep): string[] => {
     const errors: string[] = [];
@@ -455,12 +462,13 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
           ...getValidationErrors('metadata'),
           ...getValidationErrors('distribution'),
           ...getValidationErrors('ai_disclosure'),
-          ...getValidationErrors('assets')
+          ...getValidationErrors('assets'),
+          ...preflightBlockingErrors(preflight).map(item => `Pre-flight: ${item.message}`)
         ];
     }
 
     return errors;
-  }, [metadata, selectedDistributors, assets, userProfile]);
+  }, [metadata, selectedDistributors, assets, userProfile, preflight]);
 
   const validationErrors = getValidationErrors(currentStep);
 
@@ -504,6 +512,11 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
     const assetErrors = getValidationErrors('assets');
     if (assetErrors.length > 0) {
       throw new Error(`Release assets are not ready: ${assetErrors.join('; ')}`);
+    }
+    // ISSUE-1815: a malformed ISRC or UPC never reaches packaging, even when submit is called directly.
+    const preflightErrors = preflightBlockingErrors(preflight);
+    if (preflightErrors.length > 0) {
+      throw new Error(`Release pre-flight failed: ${preflightErrors.map(item => item.message).join('; ')}`);
     }
 
     setIsSubmitting(true);
@@ -677,7 +690,7 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
       setIsSubmitting(false);
       setSubmitStage(null);
     }
-  }, [workspace, activeProjectId, userProfile, metadata, assets, selectedDistributors, releaseId, getValidationErrors]);
+  }, [workspace, activeProjectId, userProfile, metadata, assets, selectedDistributors, releaseId, getValidationErrors, preflight]);
 
   // Reset wizard
   const resetWizard = useCallback(() => {
@@ -705,6 +718,7 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
     uploadProgress,
     isStepValid,
     validationErrors,
+    preflight,
     goToNextStep,
     goToPreviousStep,
     canGoNext,
