@@ -6076,7 +6076,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1849: No sale can be traced to the creator or ad that brought the buyer
 
-- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1166 (`1e461ce0d7`, 2026-12-08), server half; live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: slice 2 (seat number for card buyers) waits on the owner's seat-cap answer.)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1166 (`1e461ce0d7`, 2026-12-08), server half; live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: save tags for accounts created in the Studio sign-in, and a sales-by-source report for paying creators (see Remaining).)
 - **Severity:** 🟠 HIGH (creator commissions and the ad stop rules in `docs/plans/revenue-90-day-plan-2026-12-08.md` §5 cannot work without it)
 - **Module:** `packages/firebase/src/subscription/` (`checkoutAttribution.ts`, `createCheckoutSession.ts`, `foundingOwnerCheckout.ts`)
 - **Found:** 2026-12-08, revenue plan §3c slice 6
