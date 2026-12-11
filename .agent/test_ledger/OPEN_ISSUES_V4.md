@@ -5994,7 +5994,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1842: The Dashboard accessibility check sometimes scans a button while it is still fading in
 
-- **Status:** 🔴 OPEN — seen twice (2026-12-07, 2026-12-08); not fixed
+- **Status:** 🟡 PARTIAL (2026-12-11, repaired on `claude/a11y-wait-for-fade-1842`: the dimming is the widget cards' entrance fade in `CustomDashboard.tsx` (opacity 0 → 1 over 0.4 s), not a loading state. The spec now waits until no finite animation is running and no inline opacity is still changing before axe scans. Still to do: twenty consecutive CI runs without a retry, per Acceptance.)
 - **Severity:** 🟢 LOW (a retry passes; each occurrence costs a CI shard about 16 s and can hide a real contrast failure behind "flaky")
 - **Module:** `e2e/a11y.spec.ts` ("Dashboard should have no critical a11y violations"); the Dashboard's "Aggregate" toggle (`bg-emerald-500 text-black`, 8 px) and a neighbouring emerald button
 - **Evidence:** Build and Test run 47896284830, shard 14, first attempt: axe `color-contrast`, ratio 2.58, foreground `#002d1e` on background `#01744d` for both buttons. Black on emerald-500 (`#10b981`) is about 8:1; both measured colours are the button at roughly 45% opacity over the dark page, so the scan ran during a fade-in (or a dimmed loading state). The retry passed. The spec waits a fixed 2 s after the shell appears; this branch did not change it. Second occurrence: run 47955495907 (b57370b), shard 14, same test, same `color-contrast` finding on the first attempt; the retry passed.

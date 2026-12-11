@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './fixtures/auth';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -18,6 +18,37 @@ import AxeBuilder from '@axe-core/playwright';
  * Run: npx playwright test e2e/a11y.spec.ts
  */
 
+/**
+ * ISSUE-1842: Dashboard widget cards fade in from opacity 0 (`CustomDashboard.tsx`).
+ * A card that mounts late can still be part-transparent when axe runs, and axe
+ * then measures its text against the blend (2.58:1 instead of about 8:1). Wait
+ * until no finite animation is running and no element's opacity is still
+ * changing, then scan. Endless animations (pulse, spinners) are ignored.
+ */
+async function waitForEntranceAnimations(page: Page): Promise<void> {
+    await page.waitForFunction(
+        () => {
+            const running = document.getAnimations().filter(animation => {
+                if (animation.playState !== 'running') return false;
+                const end = animation.effect?.getComputedTiming().endTime;
+                return typeof end === 'number' && Number.isFinite(end);
+            });
+            if (running.length > 0) return false;
+
+            // motion/react can drive opacity from script, which getAnimations() does not list.
+            const w = window as unknown as { __a11yOpacity?: string };
+            const snapshot = Array.from(document.querySelectorAll<HTMLElement>('[style*="opacity"]'))
+                .map(element => getComputedStyle(element).opacity)
+                .join(',');
+            const settled = w.__a11yOpacity === snapshot;
+            w.__a11yOpacity = snapshot;
+            return settled;
+        },
+        undefined,
+        { polling: 150, timeout: 10_000 },
+    );
+}
+
 test.describe('Accessibility Compliance', () => {
     test.beforeEach(async ({ authedPage }) => {
         // Wait for the main app container to be present
@@ -26,6 +57,7 @@ test.describe('Accessibility Compliance', () => {
         });
         // Allow lazy-loaded modules time to settle
         await authedPage.waitForTimeout(2_000);
+        await waitForEntranceAnimations(authedPage);
     });
 
     test('Dashboard should have no critical a11y violations', async ({ authedPage }) => {
