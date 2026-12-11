@@ -5,6 +5,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
 import { type BudgetTier } from '../auth/entitlements';
+import type { PlanMediaAdjustment } from './planMediaLimits';
 
 export type OperationType = 'video' | 'image' | 'audio' | 'agent_stream';
 
@@ -61,6 +62,12 @@ export interface CostEnforcementResponse {
   creditBalance?: number;
   /** A refusal that buying a credit pack (or upgrading) resolves. */
   canBuyCredits?: boolean;
+  /**
+   * Nothing reserved yet: the plan would cut this image or video down to its
+   * own model or size. Reserve again with `payWithCredits` to run it as asked,
+   * or with `planMediaChoice: 'plan'` to run it on the plan.
+   */
+  planAdjustment?: PlanMediaAdjustment;
 }
 
 type CallableAuth = {

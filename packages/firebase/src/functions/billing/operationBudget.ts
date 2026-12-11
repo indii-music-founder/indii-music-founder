@@ -4,6 +4,7 @@
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { CREDIT_FUNDED_HOURLY_OPERATION_LIMIT, creditBalanceFrom, creditShortfallReason, creditWalletRefs, creditsForCost, readCreditRefundSnapshots, writeCreditCharge, writeCreditRefund } from './creditFunding';
+import { planMediaAdjustmentForReservation } from './planMediaLimits';
 import { type AgentStreamLifecycleState, BOARDROOM_DISPATCH_LEASE_TTL_MS, BUDGET_LIMITS, type CheckOperationBudgetParams, type CostEnforcementResponse, type OperationType, RUNAWAY_LIMIT, TEST_CONFIRMATION_THRESHOLD, TEST_MODE_DAILY_LIMIT, USER_CONFIRMATION_THRESHOLD, hourlyOperationLimitForTier, tierAllowsVideo, userLedgerDocument } from './operationCostShared';
 
 /**
@@ -300,6 +301,40 @@ export async function checkOperationBudget(
           creditsRequired,
           creditBalance,
           canBuyCredits: true,
+        };
+      }
+
+      // The user chose the plan's version over paying with credits. If the
+      // plan can no longer pay (another request used it up meanwhile), refuse
+      // rather than fall back to the wallet they declined.
+      if (planBlockReason && !payWithCredits && metadata?.planMediaChoice === 'plan') {
+        return {
+          allowed: false,
+          reason: `${planBlockReason} You chose your plan, so no credits were used. Try again to pay with credits.`,
+          remainingBudget: 0,
+          dailyUsed,
+          monthlyUsed,
+          creditsRequired,
+          creditBalance,
+        };
+      }
+
+      // A request the plan would cut down to its own model or size is not
+      // reserved yet when the caller can ask: the Studio offers to run it as
+      // asked with credits, then reserves again with the answer.
+      const planAdjustment = fundWithCredits || metadata?.planMediaChoice === 'plan'
+        ? null
+        : planMediaAdjustmentForReservation(userTier, operationType, metadata);
+      if (planAdjustment) {
+        return {
+          allowed: false,
+          reason: `The ${planAdjustment.plan} plan makes this with ${planAdjustment.applied.model} at ${planAdjustment.applied.size}. Credits can make it as asked.`,
+          remainingBudget: Math.max(0, limits.daily - dailyUsed),
+          dailyUsed,
+          monthlyUsed,
+          creditsRequired: creditsForCost(estimatedCost),
+          creditBalance,
+          planAdjustment,
         };
       }
 

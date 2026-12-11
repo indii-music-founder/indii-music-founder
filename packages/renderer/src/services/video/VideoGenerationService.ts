@@ -6,6 +6,7 @@ import { subscriptionService } from '@/services/subscription/SubscriptionService
 import { QuotaExceededError } from '@/shared/types/errors';
  
 import { CostControlService } from '@/services/billing/CostControlService';
+import { reserveWithFullQualityOffer } from '@/services/billing/fullQualityOffer';
 import { UserProfile } from '@/modules/workflow/types';
 import { getVideoConstraints } from '@/services/onboarding/DistributorContext';
 import {
@@ -179,7 +180,9 @@ export class VideoGenerationService {
         const estimatedCost = this.estimateVideoCost(normalizedDuration, modelTier, options.mode, normalizedResolution);
         let costReservationId: string | undefined;
         if (!options.costReservationId) {
-            const costCheck = await CostControlService.checkAndReserve({
+            // When the plan would cut the model or resolution down, the user
+            // is asked first whether to use credits for the full version.
+            const costCheck = await reserveWithFullQualityOffer({
                 operationType: 'video',
                 estimatedCost,
                 userId,
@@ -193,7 +196,7 @@ export class VideoGenerationService {
                     maskFrameUri: options.maskFrameUri,
                     maskTrackUri: options.maskTrackUri,
                 },
-            });
+            }, 'video');
 
             if (!costCheck.allowed) {
                 if (costCheck.requiresConfirmation) {

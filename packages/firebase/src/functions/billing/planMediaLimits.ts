@@ -186,3 +186,42 @@ export async function resolvePlanVideoLimits(
   const fundedBy = await loadFunding();
   return applyPlanVideoLimits(tier, requestedModel, requestedResolution, fundedBy);
 }
+
+function reservationImageSize(size: unknown): PlanImageSize | undefined {
+  if (typeof size !== 'string') return undefined;
+  const key = size.trim().toLowerCase();
+  if (key === '512' || key === '0.5k') return '512';
+  if (key === '1k') return '1K';
+  if (key === '2k') return '2K';
+  if (key === '4k') return '4K';
+  return undefined;
+}
+
+function metadataString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+/**
+ * What the plan would change about an image or video request, read from the
+ * reservation's metadata before anything is reserved, so the Studio can offer
+ * to run the request as asked with credits. Only a caller that says it can
+ * show that offer (`offerPlanMediaChoice`) gets it, and a request the plan
+ * can't run at all (video on Free) is left to the credit-funding path.
+ */
+export function planMediaAdjustmentForReservation(
+  tier: BudgetTier,
+  operationType: string,
+  metadata: Record<string, unknown> | undefined,
+): PlanMediaAdjustment | null {
+  if (metadata?.offerPlanMediaChoice !== true) return null;
+  const model = metadataString(metadata.model);
+  if (operationType === 'image') {
+    return applyPlanImageLimits(tier, model, reservationImageSize(metadata.imageSize)).adjustment;
+  }
+  if (operationType === 'video') {
+    const limits = PLAN_MEDIA_LIMITS[tier];
+    if (limits.videoModels.length === 0 || !limits.maxVideoResolution) return null;
+    return applyPlanVideoLimits(tier, model, metadataString(metadata.resolution)).adjustment;
+  }
+  return null;
+}

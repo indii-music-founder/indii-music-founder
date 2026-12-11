@@ -14,7 +14,7 @@ import { usageTracker } from '@/services/subscription/UsageTracker';
 import { QuotaExceededError } from '@/shared/types/errors';
 import { metadataPersistenceService } from '@/services/persistence/MetadataPersistenceService';
 import { CreativeStorageService } from '@/services/creative/CreativeStorageService';
-import { CostControlService } from '@/services/billing/CostControlService';
+import { reserveWithFullQualityOffer } from '@/services/billing/fullQualityOffer';
 import { normalizeEditImageResult } from '@/services/image/editResponse';
 import { fetchAsBase64 } from '@/services/storage/safeStorageFetch';
 // ============================================================================
@@ -371,12 +371,16 @@ export class ImageGenerationService {
             count,
         });
         const uid = userId || auth.currentUser.uid;
-        const costCheck = await CostControlService.checkAndReserve({
+        // When the plan would cut the model or size down, the user is asked
+        // first whether to use credits for the full-quality version.
+        const costCheck = await reserveWithFullQualityOffer({
             operationType: 'image',
             estimatedCost,
             userId: uid,
             metadata: {
                 imageCount: count,
+                model: normalizeImageModelTier(options.model),
+                ...(pricedImageSize ? { imageSize: pricedImageSize } : {}),
                 prompt: options.prompt.substring(0, 100),
                 style: options.style,
                 ...(options.boardroomDispatchLeaseId && options.boardroomAgentId ? {
@@ -384,7 +388,7 @@ export class ImageGenerationService {
                     boardroomAgentId: options.boardroomAgentId,
                 } : {}),
             },
-        });
+        }, 'image');
 
         if (!costCheck.allowed) {
             const isInfraFailure = costCheck.reason?.includes('unavailable') || costCheck.reason?.includes('permission/auth check failed');
