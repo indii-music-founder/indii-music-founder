@@ -58,20 +58,21 @@ export function fullQualityOfferMessage(
   return lines.join(' ');
 }
 
-/** An answer covers only the same request at the same credit cost. */
-function answerKey(kind: PlanMediaKind, adjustment: PlanMediaAdjustment, creditsRequired?: number): string {
-  return [kind, adjustment.plan, adjustment.requested.model, adjustment.requested.size,
+/** An answer covers only the same user, request and credit cost. */
+function answerKey(userId: string, kind: PlanMediaKind, adjustment: PlanMediaAdjustment, creditsRequired?: number): string {
+  return [userId, kind, adjustment.plan, adjustment.requested.model, adjustment.requested.size,
     adjustment.applied.model, adjustment.applied.size, creditsRequired ?? 'unknown'].join('|');
 }
 
 async function askOnce(
+  userId: string,
   kind: PlanMediaKind,
   adjustment: PlanMediaAdjustment,
   creditsRequired?: number,
   creditBalance?: number,
 ): Promise<boolean> {
   if (typeof document === 'undefined') return false;
-  const key = answerKey(kind, adjustment, creditsRequired);
+  const key = answerKey(userId, kind, adjustment, creditsRequired);
   const recent = recentAnswers.get(key);
   if (recent && Date.now() - recent.at < ANSWER_REMEMBERED_MS) return recent.useCredits;
   const pending = pendingAnswers.get(key);
@@ -114,7 +115,7 @@ export async function reserveWithFullQualityOffer(
   const first = await CostControlService.checkAndReserve({ ...request, metadata });
   if (first.allowed || !first.planAdjustment) return first;
 
-  const useCredits = await askOnce(kind, first.planAdjustment, first.creditsRequired, first.creditBalance);
+  const useCredits = await askOnce(request.userId, kind, first.planAdjustment, first.creditsRequired, first.creditBalance);
   return CostControlService.checkAndReserve({
     ...request,
     metadata: useCredits

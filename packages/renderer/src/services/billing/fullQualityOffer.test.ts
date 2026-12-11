@@ -126,6 +126,18 @@ describe('reserveWithFullQualityOffer', () => {
     expect(mocks.confirm.mock.calls[1]![0].message).toContain('1,440 credits');
   });
 
+  it('asks another signed-in user again', async () => {
+    mocks.checkAndReserve.mockImplementation(async (req: { metadata: Record<string, unknown> }) => (
+      req.metadata.payWithCredits ? { allowed: true, operationId: 'op' } : offer
+    ));
+    mocks.confirm.mockResolvedValue(true);
+
+    await reserveWithFullQualityOffer(request, 'video');
+    await reserveWithFullQualityOffer({ ...request, userId: 'user-2' }, 'video');
+
+    expect(mocks.confirm).toHaveBeenCalledTimes(2);
+  });
+
   it('does not offer again after a refusal that is not a plan cut', async () => {
     mocks.checkAndReserve.mockResolvedValueOnce({ allowed: false, reason: 'Hourly limit', remainingBudget: 0, dailyUsed: 0, monthlyUsed: 0 });
 
