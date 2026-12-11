@@ -134,6 +134,36 @@ describe('VideoAdAutorater server callable bridge (evaluateVideoAdCut)', () => {
         expect(mocks.generateStructuredData).toHaveBeenCalledTimes(2);
         expect(mocks.generateStructuredData.mock.calls[1]?.[4]).toBe('gemini-4-neon');
     });
+
+    it('preserves and clamps reframeMode and focalPoint fields in refinementPatch', async () => {
+        mocks.callableFn.mockResolvedValueOnce({
+            data: {
+                firstTwoSecondHook: 8.6,
+                mobileLegibility: 8.8,
+                safeZoneIntegrity: 8.4,
+                audioVisualPacing: 8.7,
+                brandAlignment: 8.9,
+                overallScore: 8.6,
+                overallPass: false,
+                gapsFound: 'Subject cropped on right edge.',
+                refinementPatch: {
+                    fontScaleMultiplier: 0.92,
+                    reframeMode: 'contain-card',
+                    focalPointX: 1.4,
+                    focalPointY: -0.2,
+                },
+            },
+        });
+
+        const result = await VideoAdAutorater.evaluateCut(BASE_INPUT);
+        expect(result.score?.overallPass).toBe(false);
+        expect(result.score?.refinementPatch).toEqual({
+            fontScaleMultiplier: 0.92,
+            reframeMode: 'contain-card',
+            focalPointX: 1,
+            focalPointY: 0,
+        });
+    });
 });
 
 describe('VideoAdAutorater client spend inside an agent execution (ISSUE-1830 M3)', () => {

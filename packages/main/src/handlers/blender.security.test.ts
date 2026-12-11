@@ -80,6 +80,16 @@ describe('Blender Handlers Security & Validation', () => {
         const result = await handler(fakeEvent, validRequest);
         expect(result.success).toBe(true);
         expect(blenderService.renderMusicVideo).toHaveBeenCalledWith(validRequest);
+
+        const valid8kRequest = { ...validRequest, resolution: '8k', downscaleTiers: ['4k', '1080p'] };
+        const res8k = await handler(fakeEvent, valid8kRequest);
+        expect(res8k.success).toBe(true);
+        expect(blenderService.renderMusicVideo).toHaveBeenCalledWith(valid8kRequest);
+
+        const invalidDownscaleRequest = { ...validRequest, resolution: '8k', downscaleTiers: ['16k'] };
+        const resInvalid = await handler(fakeEvent, invalidDownscaleRequest);
+        expect(resInvalid.success).toBe(false);
+        expect(resInvalid.error).toContain('Validation Error');
     });
 
     it('validates live command actions strictly', async () => {

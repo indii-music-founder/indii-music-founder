@@ -11,14 +11,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { compileAdMatrixVariant, compileProjectToHyperFrames } from '../packages/video-compiler/dist/index.js';
+import { EMBEDDED_FONT_FACE_ASSETS } from '../packages/video-compiler/dist/fontAssets.generated.js';
+import { copyGsapSidecar, factoryDir, hydrateBriefMediaUrls } from './lib/factoryPaths.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const campaignId = process.argv[2] || 'indii-launch-01';
-const outDir = path.join(__dirname, 'out', campaignId);
+const outDir = path.join(factoryDir, 'out', campaignId);
 const manifestPath = path.join(outDir, 'scorecard-manifest.json');
-const briefPath = path.join(__dirname, 'campaigns', `${campaignId}.json`);
+const briefPath = path.join(factoryDir, 'campaigns', `${campaignId}.json`);
 
 if (!fs.existsSync(manifestPath)) {
     console.error(`Manifest not found: ${manifestPath}. Run run-ad-factory.mjs first.`);
@@ -26,7 +26,7 @@ if (!fs.existsSync(manifestPath)) {
 }
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-const brief = fs.existsSync(briefPath)
+const rawBrief = fs.existsSync(briefPath)
     ? JSON.parse(fs.readFileSync(briefPath, 'utf8'))
     : {
         campaignId: manifest.campaignId,
@@ -36,6 +36,7 @@ const brief = fs.existsSync(briefPath)
         ctaText: 'Learn more',
         verticalFootageUrl: '',
     };
+const brief = hydrateBriefMediaUrls(rawBrief);
 
 const ACTION_CRITERIA = {
     none: 'Copy length, hook punch, safe-zone fit, and CTA are already strong for this shape and duration.',
@@ -215,7 +216,10 @@ function readCutStateFromProject(project, variantMeta) {
     const ctaClip = project.clips.find(c => c.id.endsWith('_cta'));
     const hookHeadline = hookClip?.text ?? brief.hookHeadline;
     const ctaText = ctaClip?.text ?? brief.ctaText;
-    const safeWidthPx = hookClip?.width ?? Math.round(project.width * 0.8);
+    const rawHookWidth = hookClip?.width;
+    const safeWidthPx = rawHookWidth !== undefined
+        ? Math.round(rawHookWidth <= 1 ? rawHookWidth * project.width : rawHookWidth)
+        : Math.round(project.width * 0.8);
     const headlineFontSizePx = hookClip?.fontSize ?? variantMeta.safeZone.baseHeadlineFontSize;
     const ctaFontSizePx = ctaClip?.fontSize ?? variantMeta.safeZone.baseCtaFontSize;
     const headlineCharCount = hookHeadline.trim().length;
@@ -285,9 +289,12 @@ for (const variantMeta of manifest.variants) {
             candidateVerdict.safeZoneOverflowRisk <= initialVerdict.safeZoneOverflowRisk + 0.05;
 
         if (nonRegressing) {
-            const compiled = compileProjectToHyperFrames(refinedVariant.project);
+            const compiled = compileProjectToHyperFrames(refinedVariant.project, {
+                fontAssets: EMBEDDED_FONT_FACE_ASSETS,
+            });
             fs.writeFileSync(variantMeta.htmlPath, compiled.html, 'utf8');
             fs.writeFileSync(variantMeta.projectPath, JSON.stringify(refinedVariant.project, null, 2), 'utf8');
+            copyGsapSidecar(variantMeta.htmlPath);
             appliedPatch = candidatePatch;
             finalVerdict = candidateVerdict;
             improved = true;

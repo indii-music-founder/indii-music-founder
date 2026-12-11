@@ -19,7 +19,8 @@ const RenderRequestSchema = z.object({
     bpm: z.number().positive().optional(),
     durationSeconds: z.number().positive().max(600).optional(),
     fps: z.number().int().min(15).max(120).optional(),
-    resolution: z.enum(['720p', '1080p', '4k']).optional(),
+    resolution: z.enum(['720p', '1080p', '4k', '8k']).optional(),
+    downscaleTiers: z.array(z.enum(['4k', '1080p', '720p'])).max(3).optional(),
     aspectRatio: z.enum(['16:9', '9:16', '1:1']).optional(),
     engine: z.enum(['BLENDER_EEVEE_NEXT', 'CYCLES']).optional(),
     visualTokens: z.record(z.unknown()).optional()

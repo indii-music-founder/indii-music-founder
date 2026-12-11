@@ -9,11 +9,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { compileAdMatrixProjects, compileProjectToHyperFrames } from '../packages/video-compiler/dist/index.js';
+import { EMBEDDED_FONT_FACE_ASSETS } from '../packages/video-compiler/dist/fontAssets.generated.js';
+import { copyGsapSidecar, factoryDir, hydrateBriefMediaUrls } from './lib/factoryPaths.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const briefArg = process.argv[2] || path.join(__dirname, 'campaigns', 'indii-launch-01.json');
+const briefArg = process.argv[2] || path.join(factoryDir, 'campaigns', 'indii-launch-01.json');
 const briefPath = path.resolve(briefArg);
 
 if (!fs.existsSync(briefPath)) {
@@ -21,8 +21,9 @@ if (!fs.existsSync(briefPath)) {
     process.exit(1);
 }
 
-const brief = JSON.parse(fs.readFileSync(briefPath, 'utf8'));
-const outDir = path.join(__dirname, 'out', brief.campaignId);
+const rawBrief = JSON.parse(fs.readFileSync(briefPath, 'utf8'));
+const brief = hydrateBriefMediaUrls(rawBrief);
+const outDir = path.join(factoryDir, 'out', brief.campaignId);
 fs.mkdirSync(outDir, { recursive: true });
 
 const variants = compileAdMatrixProjects(brief);
@@ -32,12 +33,13 @@ for (const variant of variants) {
     const variantDir = path.join(outDir, variant.variantId);
     fs.mkdirSync(variantDir, { recursive: true });
 
-    const compiled = compileProjectToHyperFrames(variant.project);
+    const compiled = compileProjectToHyperFrames(variant.project, { fontAssets: EMBEDDED_FONT_FACE_ASSETS });
     const htmlPath = path.join(variantDir, 'index.html');
     const projectPath = path.join(variantDir, 'project.json');
 
     fs.writeFileSync(htmlPath, compiled.html, 'utf8');
     fs.writeFileSync(projectPath, JSON.stringify(variant.project, null, 2), 'utf8');
+    copyGsapSidecar(htmlPath);
 
     manifestVariants.push({
         variantId: variant.variantId,

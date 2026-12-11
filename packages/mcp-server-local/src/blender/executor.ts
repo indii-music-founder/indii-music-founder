@@ -3,8 +3,41 @@ import path from 'path';
 import os from 'os';
 import { spawn } from 'child_process';
 import { randomUUID } from 'crypto';
+import { createRequire } from 'module';
 import { findBlenderExecutable } from './discovery.js';
 import type { BlenderRenderOptions, BlenderRenderProgress } from './types.js';
+
+export function resolveFfmpegExecutable(): string | null {
+    const candidates: string[] = [];
+    for (const envKey of ['INDII_FFMPEG_PATH', 'FFMPEG_PATH'] as const) {
+        const raw = process.env[envKey]?.trim();
+        if (raw) candidates.push(raw.replace('app.asar', 'app.asar.unpacked'));
+    }
+    try {
+        const req = createRequire(__filename);
+        const staticBin = req('ffmpeg-static') as unknown;
+        if (typeof staticBin === 'string' && staticBin) {
+            candidates.push(staticBin.replace('app.asar', 'app.asar.unpacked'));
+        }
+    } catch {
+        // Optional when running outside monorepo/bundled root
+    }
+    const binName = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+    for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+        if (dir) candidates.push(path.join(dir, binName));
+    }
+    for (const candidate of candidates) {
+        try {
+            if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+                fs.accessSync(candidate, fs.constants.X_OK);
+                return candidate;
+            }
+        } catch {
+            // Try next candidate
+        }
+    }
+    return null;
+}
 
 export function parseBlenderFrameProgress(
     stdoutLine: string,
@@ -38,7 +71,7 @@ export async function executeBlenderRender(
     options: BlenderRenderOptions,
     onProgress?: (progress: BlenderRenderProgress) => void,
     signal?: AbortSignal
-): Promise<{ success: boolean; outputPath: string; error?: string }> {
+): Promise<{ success: boolean; outputPath: string; derivativePaths?: string[]; error?: string }> {
     if ('customScriptPath' in options) throw new Error('Custom Python scripts are not supported. Choose a procedural template.');
     if (!['audio_reactive_tunnel', 'vinyl_turntable', 'chrome_text', 'spectrum_bars', 'concert_stage'].includes(options.templateId)) {
         throw new Error('Unknown procedural template.');
@@ -62,12 +95,44 @@ export async function executeBlenderRender(
     const jobId = `blender_render_${randomUUID()}`;
     const startTimeMs = Date.now();
 
+    const activeResolution = options.resolution ?? '1080p';
+    const parsedExt = path.extname(options.outputVideoPath);
+    const outputStem = parsedExt
+        ? options.outputVideoPath.slice(0, -parsedExt.length)
+        : options.outputVideoPath;
+    const uniqueDownscaleTiers = Array.from(new Set(options.downscaleTiers ?? [])).filter(
+        tier => tier !== activeResolution
+    );
+    const ffmpegExecutablePath = uniqueDownscaleTiers.length > 0 ? resolveFfmpegExecutable() : null;
+    if (uniqueDownscaleTiers.length > 0 && !ffmpegExecutablePath) {
+        throw new Error('FFmpeg executable not found; cannot export downscale derivatives.');
+    }
+    const derivedOutputPaths = uniqueDownscaleTiers.map(
+        tier => `${outputStem}_${tier}${parsedExt || '.mp4'}`
+    );
+    for (const derivedPath of derivedOutputPaths) {
+        if (fs.existsSync(derivedPath)) {
+            throw new Error(`Choose a new output filename; existing derivative file will not be overwritten: ${derivedPath}`);
+        }
+    }
+
     // Prepare temp config JSON
     const tempConfigDir = fs.mkdtempSync(path.join(os.tmpdir(), 'indii_blender_'));
     fs.chmodSync(tempConfigDir, 0o700);
     const tempConfigFile = path.join(tempConfigDir, `render_config_${jobId}.json`);
 
-    fs.writeFileSync(tempConfigFile, JSON.stringify(options, null, 2), { encoding: 'utf-8', mode: 0o600 });
+    fs.writeFileSync(
+        tempConfigFile,
+        JSON.stringify(
+            {
+                ...options,
+                ...(ffmpegExecutablePath ? { ffmpegExecutablePath } : {}),
+            },
+            null,
+            2
+        ),
+        { encoding: 'utf-8', mode: 0o600 }
+    );
 
     const runnerScriptPath = path.resolve(__dirname, 'python', 'runner.py');
     if (!fs.existsSync(runnerScriptPath)) {
@@ -83,7 +148,9 @@ export async function executeBlenderRender(
         throw error;
     }
     const deletePartialOutput = () => {
-        try { fs.unlinkSync(options.outputVideoPath); } catch { /* Already absent. */ }
+        for (const target of [options.outputVideoPath, ...derivedOutputPaths]) {
+            try { fs.unlinkSync(target); } catch { /* Already absent. */ }
+        }
     };
 
     const args = [
@@ -187,7 +254,10 @@ export async function executeBlenderRender(
                 return;
             }
             const fileExists = fs.existsSync(options.outputVideoPath) && fs.statSync(options.outputVideoPath).size > 0;
-            if (code === 0 && fileExists) {
+            const derivativesExist = derivedOutputPaths.every(
+                derivedPath => fs.existsSync(derivedPath) && fs.statSync(derivedPath).size > 0
+            );
+            if (code === 0 && fileExists && derivativesExist) {
                 if (onProgress) {
                     onProgress({
                         jobId,
@@ -200,7 +270,11 @@ export async function executeBlenderRender(
                         message: 'Render finished successfully.'
                     });
                 }
-                resolve({ success: true, outputPath: options.outputVideoPath });
+                resolve({
+                    success: true,
+                    outputPath: options.outputVideoPath,
+                    ...(derivedOutputPaths.length > 0 ? { derivativePaths: derivedOutputPaths } : {})
+                });
             } else {
                 const errMsg = fileExists
                     ? `Blender exited with code ${code}: ${stderrBuffer.slice(-500)}`

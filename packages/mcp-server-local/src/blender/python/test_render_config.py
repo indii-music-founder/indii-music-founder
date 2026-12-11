@@ -14,6 +14,14 @@ class RenderConfigContract(unittest.TestCase):
     def test_known_templates(self):
         for template in ('audio_reactive_tunnel', 'vinyl_turntable', 'chrome_text', 'spectrum_bars', 'concert_stage'):
             validate({'templateId': template})
+        for res in ('720p', '1080p', '4k', '8k'):
+            validate({'templateId': 'vinyl_turntable', 'resolution': res, 'downscaleTiers': ['4k', '1080p'], 'ffmpegExecutablePath': '/usr/local/bin/ffmpeg'})
+        with self.assertRaises(ValueError):
+            validate({'templateId': 'vinyl_turntable', 'resolution': '16k'})
+        with self.assertRaises(ValueError):
+            validate({'templateId': 'vinyl_turntable', 'downscaleTiers': ['16k']})
+        with self.assertRaises(ValueError):
+            validate({'templateId': 'vinyl_turntable', 'ffmpegExecutablePath': '   '})
 
     def test_executable_configuration_rejected(self):
         for value in ('/not-read.py', '', None):

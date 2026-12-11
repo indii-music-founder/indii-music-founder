@@ -6,7 +6,8 @@ export type BlenderTemplateId =
     | 'concert_stage';
 
 export type BlenderAspectRatio = '16:9' | '9:16' | '1:1';
-export type BlenderResolution = '720p' | '1080p' | '4k';
+export type BlenderResolution = '720p' | '1080p' | '4k' | '8k';
+export type BlenderDownscaleTier = '4k' | '1080p' | '720p';
 export type BlenderRenderEngine = 'BLENDER_EEVEE_NEXT' | 'CYCLES' | 'WORKBENCH';
 
 export interface BlenderStatus {
@@ -39,6 +40,7 @@ export interface BlenderRenderOptions {
     durationSeconds?: number;
     fps?: number; // Default 30 or 60
     resolution?: BlenderResolution; // Default '1080p'
+    downscaleTiers?: BlenderDownscaleTier[]; // Optional Lanczos derivative tiers e.g. ['4k', '1080p']
     aspectRatio?: BlenderAspectRatio; // Default '16:9'
     engine?: BlenderRenderEngine; // Default 'BLENDER_EEVEE_NEXT'
     samples?: number; // Render sample count e.g. 64
