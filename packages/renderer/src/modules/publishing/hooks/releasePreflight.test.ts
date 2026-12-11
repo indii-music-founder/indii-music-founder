@@ -37,6 +37,11 @@ describe('release pre-flight at the wizard ready gate (ISSUE-1815)', () => {
         expect(ids(preflightBlockingErrors(result))).toEqual(['track-0-isrc-invalid']);
     });
 
+    it('accepts the hyphenated ISRC form the wizard suggests', () => {
+        const result = runReleasePreflight({ ...READY, isrc: 'US-NDM-26-00001' }, { coverArt: COVER });
+        expect(result.errors).toEqual([]);
+    });
+
     it('blocks a UPC with a wrong check digit', () => {
         const result = runReleasePreflight({ ...READY, upc: '036000291453' }, { coverArt: COVER });
         expect(ids(preflightBlockingErrors(result))).toEqual(['rel-upc-invalid']);

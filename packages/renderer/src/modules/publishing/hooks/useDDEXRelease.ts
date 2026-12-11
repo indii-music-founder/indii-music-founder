@@ -25,6 +25,7 @@ import { validateImageForDistributor } from '@/services/onboarding/DistributorCo
 import { measureReleaseAudio, sha256Hex, validateReleaseAudio } from '@/modules/publishing/hooks/releaseAssetValidation';
 import { sendReleaseToDistributors, type DistributorSendOutcome } from '@/modules/publishing/services/sendReleaseToDistributors';
 import { preflightBlockingErrors, runReleasePreflight } from '@/modules/publishing/hooks/releasePreflight';
+import { IdentifierService } from '@/services/identity/IdentifierService';
 import type { PreFlightValidationResult } from '@/services/distribution/MetadataValidationService';
 
 // Map display names from onboarding to DistributorId
@@ -555,7 +556,8 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
             ...(assets.audioFile?.storagePath ? { audioStoragePath: assets.audioFile.storagePath } : {}),
             ...(assets.audioFile?.contentHash ? { audioContentHash: assets.audioFile.contentHash } : {}),
             ...(assets.audioFile?.masterFingerprint ? { masterFingerprint: assets.audioFile.masterFingerprint } : {}),
-            ...(metadata.isrc?.trim() ? { isrc: metadata.isrc.trim() } : {}),
+            // Compact form for DDEX: "US-NDM-26-00001" is stored as "USNDM2600001" (ISSUE-1815).
+            ...(metadata.isrc?.trim() ? { isrc: IdentifierService.normalizeISRC(metadata.isrc) } : {}),
             coverArtUrl: assets.coverArt?.url || '',
             coverArtWidth: assets.coverArt?.width || 3000,
             coverArtHeight: assets.coverArt?.height || 3000,
@@ -618,7 +620,7 @@ export function useDDEXRelease(): UseDDEXReleaseReturn {
           Audio URL: ${assets.audioFile?.url}
           Canonical audio storage path: ${assets.audioFile?.storagePath || 'unavailable'}
           Master fingerprint: ${assets.audioFile?.masterFingerprint || metadata.masterFingerprint || 'unavailable'}
-          ISRC: ${metadata.isrc || 'not assigned'}
+          ISRC: ${metadata.isrc?.trim() ? IdentifierService.normalizeISRC(metadata.isrc) : 'not assigned'}
           Cover Art URL: ${assets.coverArt?.url}`
         ));
       } catch (agentError: unknown) {

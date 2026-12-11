@@ -239,7 +239,8 @@ export class MetadataValidationService {
                         });
                     }
                 } else {
-                    const cleanIsrc = track.isrc.trim().toUpperCase();
+                    // Accept the hyphenated form the wizard and this message suggest (ISSUE-1815).
+                    const cleanIsrc = IdentifierService.normalizeISRC(track.isrc);
                     if (IdentifierService.validateISRC(cleanIsrc)) {
                         recordPass();
                         if (seenIsrcs.has(cleanIsrc)) {

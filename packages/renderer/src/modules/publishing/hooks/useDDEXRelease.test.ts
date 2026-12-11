@@ -210,6 +210,49 @@ describe('useDDEXRelease.submitRelease (ISSUE-964)', () => {
         );
     });
 
+
+    it('stores a hyphenated ISRC in compact form in the DDEX packaging record (ISSUE-1815)', async () => {
+        mockRunAgent.mockResolvedValue({ text: 'Packaged successfully' });
+        const { result } = renderHook(() => useDDEXRelease());
+        act(() => result.current.updateMetadata({ aiGeneratedContent: { isFullyAIGenerated: false, isPartiallyAIGenerated: false } }));
+        act(() => {
+            result.current.updateMetadata({ isrc: 'US-ABC-26-00001' });
+            result.current.updateAssets({
+                audioFile: {
+                    ...VALID_AUDIO_FILE,
+                    storagePath: 'masters/user-1/content-hash/original.wav',
+                    contentHash: 'content-hash',
+                    masterFingerprint: 'SONIC-master',
+                },
+                coverArt: {
+                    ...VALID_COVER_ART,
+                    storagePath: 'covers/user-1/cover-hash/original.png',
+                    contentHash: 'cover-hash',
+                    generationProvenance: { source: 'uploaded' },
+                },
+            });
+        });
+
+        await act(async () => {
+            await result.current.submitRelease();
+        });
+
+        expect(mockAddDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+            assets: expect.objectContaining({
+                audioStoragePath: 'masters/user-1/content-hash/original.wav',
+                audioContentHash: 'content-hash',
+                masterFingerprint: 'SONIC-master',
+                isrc: 'USABC2600001',
+                coverArtStoragePath: 'covers/user-1/cover-hash/original.png',
+                coverArtContentHash: 'cover-hash',
+                coverArtGenerationProvenance: { source: 'uploaded' },
+            }),
+        }));
+        expect(mockRunAgent).toHaveBeenCalledWith(
+            'publishing',
+            expect.stringContaining('Canonical audio storage path: masters/user-1/content-hash/original.wav')
+        );
+    });
     it('marks packaging_failed with the real error instead of silently advancing to complete', async () => {
         mockRunAgent.mockRejectedValue(new Error('Publishing agent unavailable'));
         const { result } = renderHook(() => useDDEXRelease());
@@ -301,10 +344,10 @@ describe('useDDEXRelease.submitRelease (ISSUE-964)', () => {
 
         expect(result.current.preflight.errors.map(item => item.id)).toContain('track-0-isrc-invalid');
         act(() => result.current.setCurrentStep('review'));
-        expect(result.current.validationErrors.some(error => error.startsWith('Pre-flight: Invalid ISRC "US-123"'))).toBe(true);
+        expect(result.current.validationErrors.some(error => error.startsWith('Pre-flight: Invalid ISRC "US123"'))).toBe(true);
 
         await act(async () => {
-            await expect(result.current.submitRelease()).rejects.toThrow(/Release pre-flight failed: Invalid ISRC "US-123"/);
+            await expect(result.current.submitRelease()).rejects.toThrow(/Release pre-flight failed: Invalid ISRC "US123"/);
         });
         expect(mockAddDoc).not.toHaveBeenCalled();
         expect(mockRunAgent).not.toHaveBeenCalled();

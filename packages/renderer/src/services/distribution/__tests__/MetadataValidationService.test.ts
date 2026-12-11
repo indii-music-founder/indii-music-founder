@@ -92,6 +92,16 @@ describe('MetadataValidationService', () => {
         expect(flagged('Aft. Noon')).toBe(false);
     });
 
+    it('accepts an ISRC written with separators and checks it in compact form (ISSUE-1815)', () => {
+        const hyphenated = MetadataValidationService.validateRelease({
+            ...validRelease,
+            tracks: [{ ...validRelease.tracks[0]!, isrc: 'US-NDM-26-00001' }, { ...validRelease.tracks[1]!, isrc: 'us ndm 26 00001' }],
+        });
+        // Both are valid ISRCs; written the same way they are one code, so the second is a duplicate.
+        expect(hyphenated.errors.map(item => item.id)).toEqual(['track-1-isrc-duplicate']);
+        expect(hyphenated.errors[0]!.message).toContain('"USNDM2600001"');
+    });
+
     it('flags missing artwork', () => {
         const releaseNoArt: IngestionMetadata = {
             ...validRelease,
