@@ -7,7 +7,8 @@
  * The server decides whether the plan would cut the request (it alone knows
  * the plan), and only answers with the offer when the caller asks for it with
  * `offerPlanMediaChoice`. Requests made at the same time share one question,
- * and an answer holds for a minute for the same request shape, so a batch of
+ * and an answer holds for a minute for the same request at the same
+ * credit cost, so a batch of
  * images asks once.
  */
 import {
@@ -57,9 +58,10 @@ export function fullQualityOfferMessage(
   return lines.join(' ');
 }
 
-function answerKey(kind: PlanMediaKind, adjustment: PlanMediaAdjustment): string {
+/** An answer covers only the same request at the same credit cost. */
+function answerKey(kind: PlanMediaKind, adjustment: PlanMediaAdjustment, creditsRequired?: number): string {
   return [kind, adjustment.plan, adjustment.requested.model, adjustment.requested.size,
-    adjustment.applied.model, adjustment.applied.size].join('|');
+    adjustment.applied.model, adjustment.applied.size, creditsRequired ?? 'unknown'].join('|');
 }
 
 async function askOnce(
@@ -69,7 +71,7 @@ async function askOnce(
   creditBalance?: number,
 ): Promise<boolean> {
   if (typeof document === 'undefined') return false;
-  const key = answerKey(kind, adjustment);
+  const key = answerKey(kind, adjustment, creditsRequired);
   const recent = recentAnswers.get(key);
   if (recent && Date.now() - recent.at < ANSWER_REMEMBERED_MS) return recent.useCredits;
   const pending = pendingAnswers.get(key);

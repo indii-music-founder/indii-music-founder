@@ -111,6 +111,21 @@ describe('reserveWithFullQualityOffer', () => {
     expect(mocks.confirm).toHaveBeenCalledTimes(1);
   });
 
+  it('asks again when the same model and size would cost more credits', async () => {
+    mocks.checkAndReserve
+      .mockResolvedValueOnce(offer)
+      .mockResolvedValueOnce({ allowed: true, operationId: 'op-a' })
+      .mockResolvedValueOnce({ ...offer, creditsRequired: 1440 })
+      .mockResolvedValueOnce({ allowed: true, operationId: 'op-b' });
+    mocks.confirm.mockResolvedValue(true);
+
+    await reserveWithFullQualityOffer(request, 'video');
+    await reserveWithFullQualityOffer({ ...request, estimatedCost: 3.6 }, 'video');
+
+    expect(mocks.confirm).toHaveBeenCalledTimes(2);
+    expect(mocks.confirm.mock.calls[1]![0].message).toContain('1,440 credits');
+  });
+
   it('does not offer again after a refusal that is not a plan cut', async () => {
     mocks.checkAndReserve.mockResolvedValueOnce({ allowed: false, reason: 'Hourly limit', remainingBudget: 0, dailyUsed: 0, monthlyUsed: 0 });
 
