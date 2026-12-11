@@ -63,28 +63,23 @@ describe('Stripe Config Utilities', () => {
             expect(getPriceId(SubscriptionTier.PRO_MONTHLY, true)).toBe('price_pro_yr_test');
         });
 
-        it('resolves multi-period pricing across monthly, quarterly, six-month, and annual cadences', () => {
+        it('resolves monthly and yearly prices and nothing else', () => {
             process.env.STRIPE_PRICE_START_MONTHLY = 'price_start_mo';
-            process.env.STRIPE_PRICE_START_QUARTERLY = 'price_start_qtr';
-            process.env.STRIPE_PRICE_START_SIX_MONTH = 'price_start_6mo';
             process.env.STRIPE_PRICE_START_ANNUAL = 'price_start_ann';
 
             expect(getPriceId(SubscriptionTier.START, 'monthly')).toBe('price_start_mo');
-            expect(getPriceId(SubscriptionTier.START, 'quarterly')).toBe('price_start_qtr');
-            expect(getPriceId(SubscriptionTier.START, 'six_month')).toBe('price_start_6mo');
-            expect(getPriceId(SubscriptionTier.START, 'six-month')).toBe('price_start_6mo');
             expect(getPriceId(SubscriptionTier.START, 'annual')).toBe('price_start_ann');
             expect(getPriceId(SubscriptionTier.START, 'yearly')).toBe('price_start_ann');
+            expect(getPriceId(SubscriptionTier.START, 'quarterly' as never)).toBeNull();
+            expect(getPriceId(SubscriptionTier.START, 'six_month' as never)).toBeNull();
         });
 
-        it('resolves Build and Scale multi-period prices with fallbacks', () => {
+        it('resolves Build and Scale prices', () => {
             process.env.STRIPE_PRICE_BUILD_MONTHLY = 'price_build_mo';
-            process.env.STRIPE_PRICE_BUILD_QUARTERLY = 'price_build_qtr';
             process.env.STRIPE_PRICE_SCALE_MONTHLY = 'price_scale_mo';
             process.env.STRIPE_PRICE_SCALE_ANNUAL = 'price_scale_ann';
 
             expect(getPriceId(SubscriptionTier.BUILD, 'monthly')).toBe('price_build_mo');
-            expect(getPriceId(SubscriptionTier.BUILD, 'quarterly')).toBe('price_build_qtr');
             expect(getPriceId(SubscriptionTier.SCALE, 'monthly')).toBe('price_scale_mo');
             expect(getPriceId(SubscriptionTier.SCALE, 'annual')).toBe('price_scale_ann');
         });

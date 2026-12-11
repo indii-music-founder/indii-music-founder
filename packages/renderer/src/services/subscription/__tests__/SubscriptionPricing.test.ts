@@ -3,30 +3,33 @@ import {
   SubscriptionTier,
   BILLING_PERIODS,
   calculateBillingTotal,
+  isBillingPeriod,
   TIER_CONFIGS,
   getTierOrder,
 } from '@/services/subscription/SubscriptionTier';
 
 describe('Subscription Pricing & Cadence Math', () => {
-  describe.each([
-    { period: 'monthly' as const, months: 1, discount: 0, totals: [22, 55, 110] },
-    { period: 'quarterly' as const, months: 3, discount: 15, totals: [56, 140, 281] },
-    { period: 'six_month' as const, months: 6, discount: 30, totals: [92, 231, 462] },
-    { period: 'annual' as const, months: 12, discount: 50, totals: [132, 330, 660] },
-  ])('$period introductory and renewal pricing', ({ period, months, discount, totals }) => {
-    it.each([22, 55, 110])('calculates the first term and undiscounted renewal for $%s/month', (price) => {
-      const result = calculateBillingTotal(price, period);
-      expect(result.total).toBe(totals[[22, 55, 110].indexOf(price)]);
-      expect(result.monthlyEquivalent).toBe(Math.round(result.total / months));
-      expect(result.months).toBe(months);
-      expect(result.discountPercent).toBe(discount);
-      expect(result.renewalTotal).toBe(price * months);
-      expect(BILLING_PERIODS[period].discountRate).toBe(discount / 100);
-    });
+  it.each([
+    [22, 220],
+    [55, 550],
+    [110, 1100],
+  ])('charges ten months of $%s a month every year: $%s', (price, yearly) => {
+    const result = calculateBillingTotal(price, 'annual');
+    expect(result).toEqual({ total: yearly, renewalTotal: yearly, months: 12, monthlyEquivalent: Math.round(yearly / 12), discountPercent: 17 });
   });
 
-  it('preserves the six-month alias and free pricing', () => {
-    expect(calculateBillingTotal(22, 'six-month')).toEqual(calculateBillingTotal(22, 'six_month'));
+  it('charges monthly plans their monthly price', () => {
+    expect(calculateBillingTotal(55, 'monthly')).toEqual({ total: 55, renewalTotal: 55, months: 1, monthlyEquivalent: 55, discountPercent: 0 });
+  });
+
+  it('offers monthly and yearly billing only', () => {
+    expect(Object.keys(BILLING_PERIODS)).toEqual(['monthly', 'annual']);
+    expect(isBillingPeriod('quarterly')).toBe(false);
+    expect(isBillingPeriod('six_month')).toBe(false);
+    expect(isBillingPeriod('annual')).toBe(true);
+  });
+
+  it('prices free plans at zero', () => {
     expect(calculateBillingTotal(0, 'annual').total).toBe(0);
     expect(calculateBillingTotal(-10, 'monthly').renewalTotal).toBe(0);
   });

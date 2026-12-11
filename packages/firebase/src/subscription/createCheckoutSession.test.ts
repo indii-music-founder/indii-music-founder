@@ -10,7 +10,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const mockPricesRetrieve = vi.fn();
-  const mockCouponsRetrieve = vi.fn();
   const mockCustomersCreate = vi.fn();
   const mockSessionsCreate = vi.fn();
   const mockDocGet = vi.fn();
@@ -19,7 +18,7 @@ const mocks = vi.hoisted(() => {
   const mockCollection = vi.fn(() => ({ doc: mockDoc }));
   const mockDb = { collection: mockCollection };
 
-  return { mockPricesRetrieve, mockCouponsRetrieve, mockCustomersCreate, mockSessionsCreate, mockDocGet, mockDocUpdate, mockDoc, mockCollection, mockDb };
+  return { mockPricesRetrieve, mockCustomersCreate, mockSessionsCreate, mockDocGet, mockDocUpdate, mockDoc, mockCollection, mockDb };
 });
 
 vi.mock('firebase-admin/firestore', () => ({
@@ -40,7 +39,6 @@ vi.mock('firebase-functions/v2/https', () => ({
 vi.mock('../stripe/config', () => ({
   stripe: {
     prices: { retrieve: mocks.mockPricesRetrieve },
-    coupons: { retrieve: mocks.mockCouponsRetrieve },
     customers: { create: mocks.mockCustomersCreate },
     checkout: { sessions: { create: mocks.mockSessionsCreate } },
   },
@@ -76,9 +74,6 @@ describe('createCheckoutSession', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.mockDocGet.mockResolvedValue({ exists: false });
-    for (const cadence of ['START_QUARTERLY', 'BUILD_SIX_MONTH', 'SCALE_ANNUAL']) {
-      vi.stubEnv(`STRIPE_COUPON_${cadence}_INTRO`, `coupon_${cadence}`);
-    }
   });
 
   it('rejects a request whose userId does not match the authenticated caller', async () => {
@@ -194,81 +189,53 @@ describe('createCheckoutSession', () => {
     expect(params.subscription_data?.trial_period_days).toBe(14);
   });
 
-  it('creates checkout session for Start tier with quarterly billing and passes billingPeriod in metadata', async () => {
-    mocks.mockPricesRetrieve.mockResolvedValue({ active: true, currency: 'usd', unit_amount: 6600, product: 'prod_plan', billing_scheme: 'per_unit', livemode: false, recurring: { interval: 'month', interval_count: 3, usage_type: 'licensed' } });
-    mocks.mockCouponsRetrieve.mockResolvedValue({ valid: true, duration: 'once', currency: 'usd', amount_off: 1000, percent_off: null, livemode: false });
-    mocks.mockCustomersCreate.mockResolvedValue({ id: 'cus_quarterly_customer' });
-    mocks.mockSessionsCreate.mockResolvedValue({ id: 'cs_qtr_123', url: 'https://checkout.stripe.com/cs_qtr_123' });
-
+  it.each(['quarterly', 'six_month', 'six-month'])('refuses %s billing before any Stripe call', async (billingPeriod) => {
     const { createCheckoutSession } = await import('./createCheckoutSession');
-    const request = makeRequest({ tier: 'start', billingPeriod: 'quarterly' });
-
-    const result = await (createCheckoutSession as unknown as (req: unknown) => Promise<{ checkoutUrl: string; sessionId: string }>)(request);
-
-    expect(result).toEqual({ checkoutUrl: 'https://checkout.stripe.com/cs_qtr_123', sessionId: 'cs_qtr_123' });
-    expect(mocks.mockSessionsCreate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        metadata: { userId: 'user-123', tier: 'start', billingPeriod: 'quarterly' },
-      })
-    );
+    await expect((createCheckoutSession as unknown as (req: unknown) => Promise<unknown>)(
+      makeRequest({ tier: 'start', billingPeriod })
+    )).rejects.toMatchObject({ code: 'invalid-argument', message: 'Only monthly and yearly billing are offered.' });
+    expect(mocks.mockPricesRetrieve).not.toHaveBeenCalled();
+    expect(mocks.mockCustomersCreate).not.toHaveBeenCalled();
+    expect(mocks.mockSessionsCreate).not.toHaveBeenCalled();
   });
 
-  it('creates checkout session for Build tier with six-month billing', async () => {
-    mocks.mockPricesRetrieve.mockResolvedValue({ active: true, currency: 'usd', unit_amount: 33000, product: 'prod_plan', billing_scheme: 'per_unit', livemode: false, recurring: { interval: 'month', interval_count: 6, usage_type: 'licensed' } });
-    mocks.mockCouponsRetrieve.mockResolvedValue({ valid: true, duration: 'once', currency: 'usd', amount_off: 9900, percent_off: null, livemode: false });
-    mocks.mockCustomersCreate.mockResolvedValue({ id: 'cus_six_mo_customer' });
-    mocks.mockSessionsCreate.mockResolvedValue({ id: 'cs_6mo_123', url: 'https://checkout.stripe.com/cs_6mo_123' });
-
-    const { createCheckoutSession } = await import('./createCheckoutSession');
-    const request = makeRequest({ tier: 'build', billingPeriod: 'six_month' });
-
-    await (createCheckoutSession as unknown as (req: unknown) => Promise<{ checkoutUrl: string; sessionId: string }>)(request);
-
-    expect(mocks.mockSessionsCreate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        metadata: { userId: 'user-123', tier: 'build', billingPeriod: 'six_month' },
-      })
-    );
-  });
-
-  it('creates checkout session for Scale tier with annual billing', async () => {
-    mocks.mockPricesRetrieve.mockResolvedValue({ active: true, currency: 'usd', unit_amount: 132000, product: 'prod_plan', billing_scheme: 'per_unit', livemode: false, recurring: { interval: 'month', interval_count: 12, usage_type: 'licensed' } });
-    mocks.mockCouponsRetrieve.mockResolvedValue({ valid: true, duration: 'once', currency: 'usd', amount_off: 66000, percent_off: null, livemode: false });
+  it('sells Scale yearly at ten months of the monthly price, with no first-year coupon', async () => {
+    mocks.mockPricesRetrieve.mockResolvedValue({ active: true, currency: 'usd', unit_amount: 110000, product: 'prod_plan', billing_scheme: 'per_unit', livemode: false, recurring: { interval: 'year', interval_count: 1, usage_type: 'licensed' } });
     mocks.mockCustomersCreate.mockResolvedValue({ id: 'cus_annual_customer' });
     mocks.mockSessionsCreate.mockResolvedValue({ id: 'cs_ann_123', url: 'https://checkout.stripe.com/cs_ann_123' });
 
     const { createCheckoutSession } = await import('./createCheckoutSession');
-    const request = makeRequest({ tier: 'scale', billingPeriod: 'annual' });
-
-    await (createCheckoutSession as unknown as (req: unknown) => Promise<{ checkoutUrl: string; sessionId: string }>)(request);
+    await (createCheckoutSession as unknown as (req: unknown) => Promise<unknown>)(makeRequest({ tier: 'scale', billingPeriod: 'annual' }));
 
     expect(mocks.mockSessionsCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: { userId: 'user-123', tier: 'scale', billingPeriod: 'annual' },
-        discounts: [{ coupon: 'coupon_SCALE_ANNUAL' }],
-        subscription_data: { metadata: expect.objectContaining({ introductoryOffer: 'first_prepaid_term_v1' }) },
+        subscription_data: { metadata: { userId: 'user-123', tier: 'scale', billingPeriod: 'annual' } },
       })
     );
-    expect(mocks.mockSessionsCreate.mock.calls.at(-1)?.[0]).not.toHaveProperty('allow_promotion_codes');
+    const params = mocks.mockSessionsCreate.mock.calls.at(-1)?.[0];
+    expect(params).not.toHaveProperty('discounts');
+    expect(params).not.toHaveProperty('allow_promotion_codes');
   });
 
-  it('refuses checkout before customer creation when the configured offer is missing', async () => {
-    vi.stubEnv('STRIPE_COUPON_SCALE_ANNUAL_INTRO', '');
+  it('lets monthly buyers use promotion codes', async () => {
+    mocks.mockCustomersCreate.mockResolvedValue({ id: 'cus_monthly' });
+    mocks.mockSessionsCreate.mockResolvedValue({ id: 'cs_month', url: 'https://checkout.stripe.com/cs_month' });
+    const { createCheckoutSession } = await import('./createCheckoutSession');
+    await (createCheckoutSession as unknown as (req: unknown) => Promise<unknown>)(makeRequest({ tier: 'start', billingPeriod: 'monthly' }));
+    expect(mocks.mockPricesRetrieve).not.toHaveBeenCalled();
+    expect(mocks.mockSessionsCreate).toHaveBeenCalledWith(expect.objectContaining({ allow_promotion_codes: true }));
+  });
+
+  it.each([
+    ['the old full-price yearly price', 132000],
+    ['the old half-price first year', 66000],
+  ])('refuses yearly checkout while Stripe still holds %s', async (_label, unitAmount) => {
+    mocks.mockPricesRetrieve.mockResolvedValue({ active: true, currency: 'usd', unit_amount: unitAmount, product: 'prod_plan', billing_scheme: 'per_unit', livemode: false, recurring: { interval: 'year', interval_count: 1, usage_type: 'licensed' } });
     const { createCheckoutSession } = await import('./createCheckoutSession');
     await expect((createCheckoutSession as unknown as (req: unknown) => Promise<unknown>)(
       makeRequest({ tier: 'scale', billingPeriod: 'annual' })
-    )).rejects.toMatchObject({ code: 'failed-precondition' });
-    expect(mocks.mockSessionsCreate).not.toHaveBeenCalled();
-    expect(mocks.mockCustomersCreate).not.toHaveBeenCalled();
-  });
-
-  it('refuses a stale Stripe price rather than charging more than the advertised first term', async () => {
-    mocks.mockPricesRetrieve.mockResolvedValue({ active: true, currency: 'usd', unit_amount: 105600 });
-    mocks.mockCouponsRetrieve.mockResolvedValue({ valid: true, duration: 'forever', percent_off: 20 });
-    const { createCheckoutSession } = await import('./createCheckoutSession');
-    await expect((createCheckoutSession as unknown as (req: unknown) => Promise<unknown>)(
-      makeRequest({ tier: 'scale', billingPeriod: 'annual' })
-    )).rejects.toMatchObject({ code: 'failed-precondition' });
+    )).rejects.toMatchObject({ code: 'failed-precondition', message: 'Yearly billing is not set up yet. Please choose monthly billing.' });
     expect(mocks.mockSessionsCreate).not.toHaveBeenCalled();
     expect(mocks.mockCustomersCreate).not.toHaveBeenCalled();
   });

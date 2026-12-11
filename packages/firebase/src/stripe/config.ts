@@ -65,8 +65,6 @@ function resolvePriceId(envVar: string): string {
 // Stripe price IDs for each tier and billing period (lazy getters for test safety and dynamic env resolution)
 export const STRIPE_PRICES: Record<SubscriptionTier, {
   monthly?: string;
-  quarterly?: string;
-  six_month?: string;
   yearly?: string;
   annual?: string;
   oneTime?: string;
@@ -74,22 +72,16 @@ export const STRIPE_PRICES: Record<SubscriptionTier, {
   [SubscriptionTier.FREE]: {},
   [SubscriptionTier.START]: {
     get monthly() { return resolvePriceId('STRIPE_PRICE_START_MONTHLY') || resolvePriceId('STRIPE_PRICE_PRO_MONTHLY'); },
-    get quarterly() { return resolvePriceId('STRIPE_PRICE_START_QUARTERLY'); },
-    get six_month() { return resolvePriceId('STRIPE_PRICE_START_SIX_MONTH'); },
     get yearly() { return resolvePriceId('STRIPE_PRICE_START_ANNUAL') || resolvePriceId('STRIPE_PRICE_START_YEARLY') || resolvePriceId('STRIPE_PRICE_PRO_YEARLY'); },
     get annual() { return this.yearly; },
   },
   [SubscriptionTier.BUILD]: {
     get monthly() { return resolvePriceId('STRIPE_PRICE_BUILD_MONTHLY') || resolvePriceId('STRIPE_PRICE_STUDIO_MONTHLY'); },
-    get quarterly() { return resolvePriceId('STRIPE_PRICE_BUILD_QUARTERLY'); },
-    get six_month() { return resolvePriceId('STRIPE_PRICE_BUILD_SIX_MONTH'); },
     get yearly() { return resolvePriceId('STRIPE_PRICE_BUILD_ANNUAL') || resolvePriceId('STRIPE_PRICE_BUILD_YEARLY') || resolvePriceId('STRIPE_PRICE_STUDIO_YEARLY'); },
     get annual() { return this.yearly; },
   },
   [SubscriptionTier.SCALE]: {
     get monthly() { return resolvePriceId('STRIPE_PRICE_SCALE_MONTHLY') || resolvePriceId('STRIPE_PRICE_STUDIO_MONTHLY'); },
-    get quarterly() { return resolvePriceId('STRIPE_PRICE_SCALE_QUARTERLY'); },
-    get six_month() { return resolvePriceId('STRIPE_PRICE_SCALE_SIX_MONTH'); },
     get yearly() { return resolvePriceId('STRIPE_PRICE_SCALE_ANNUAL') || resolvePriceId('STRIPE_PRICE_SCALE_YEARLY') || resolvePriceId('STRIPE_PRICE_STUDIO_YEARLY'); },
     get annual() { return this.yearly; },
   },
@@ -120,7 +112,7 @@ export const STRIPE_PRICES: Record<SubscriptionTier, {
  */
 export function getPriceId(
   tier: SubscriptionTier,
-  periodOrIsYearly: boolean | BillingPeriod | 'six-month' | 'yearly' = 'monthly'
+  periodOrIsYearly: boolean | BillingPeriod | 'yearly' = 'monthly'
 ): string | null {
   const prices = STRIPE_PRICES[tier];
   if (!prices) return null;
@@ -131,20 +123,14 @@ export function getPriceId(
     return (periodOrIsYearly ? prices.yearly : prices.monthly) || null;
   }
 
-  const normalized = periodOrIsYearly === 'six-month' ? 'six_month'
-    : periodOrIsYearly === 'yearly' ? 'annual'
-    : periodOrIsYearly;
-
-  switch (normalized) {
+  switch (periodOrIsYearly) {
     case 'annual':
+    case 'yearly':
       return prices.annual || prices.yearly || null;
-    case 'quarterly':
-      return prices.quarterly || null;
-    case 'six_month':
-      return prices.six_month || null;
     case 'monthly':
-    default:
       return prices.monthly || null;
+    default:
+      return null;
   }
 }
 

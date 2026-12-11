@@ -34,21 +34,9 @@ describe('SubscriptionTab plan purchase', () => {
         expect(screen.queryByTestId('tier-upgrade-founder')).not.toBeInTheDocument();
     });
 
-    it('defaults to yearly prepay, states the first-year price and the renewal, and sends annual to checkout', () => {
+    it('defaults to monthly pricing and sends monthly to checkout', () => {
         render(<SubscriptionTab />);
-        expect(screen.getByTestId('billing-period-annual')).toHaveAttribute('aria-checked', 'true');
-
-        const buildPrice = screen.getByTestId('tier-price-build');
-        expect(within(buildPrice).getByText('$330')).toBeInTheDocument();
-        expect(within(buildPrice).getByText(/Renews at \$660 a year until you cancel/)).toBeInTheDocument();
-
-        fireEvent.click(screen.getByTestId('tier-upgrade-build'));
-        expect(createCheckoutSession).toHaveBeenCalledWith(SubscriptionTier.BUILD, 'annual');
-    });
-
-    it('switches to monthly pricing and sends monthly to checkout', () => {
-        render(<SubscriptionTab />);
-        fireEvent.click(screen.getByTestId('billing-period-monthly'));
+        expect(screen.getByTestId('billing-period-monthly')).toHaveAttribute('aria-checked', 'true');
 
         const scalePrice = screen.getByTestId('tier-price-scale');
         expect(within(scalePrice).getByText('$110')).toBeInTheDocument();
@@ -56,5 +44,17 @@ describe('SubscriptionTab plan purchase', () => {
 
         fireEvent.click(screen.getByTestId('tier-upgrade-scale'));
         expect(createCheckoutSession).toHaveBeenCalledWith(SubscriptionTier.SCALE, 'monthly');
+    });
+
+    it('prices yearly at ten months every year and sends annual to checkout', () => {
+        render(<SubscriptionTab />);
+        fireEvent.click(screen.getByTestId('billing-period-annual'));
+
+        const buildPrice = screen.getByTestId('tier-price-build');
+        expect(within(buildPrice).getByText('$550')).toBeInTheDocument();
+        expect(within(buildPrice).getByText(/Renews at \$550 a year until you cancel/)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId('tier-upgrade-build'));
+        expect(createCheckoutSession).toHaveBeenCalledWith(SubscriptionTier.BUILD, 'annual');
     });
 });
