@@ -6027,7 +6027,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1844: e2e checks that pass without asserting when the element is missing, left after ISSUE-1843
 
-- **Status:** 🔴 OPEN
+- **Status:** 🟡 PARTIAL (2026-12-11, part (a) repaired on `claude/e2e-no-silent-guards-1844`: every guarded check in the six specs now asserts its element. Three of them never ran at all: chaos clicked a `nav-item-dashboard` that does not exist (Home is `return-hq-btn`); the sidebar a11y scan used a selector that matched nothing; Gauntlet Scenario 2 looked for four nav names the app no longer has. Privacy settings now opens `/settings?section=security` and checks the whole deletion flow. Scenario 5 starts signed out, so it really signs in when credentials are set. Still to do: (b) and (c), which wait on a genuine `god_mode` account and on the owner.)
 - **Severity:** 🟢 LOW (no product effect; some structural e2e tests can pass while checking nothing)
 - **Module:** `e2e/a11y.spec.ts`, `e2e/chaos.spec.ts`, `e2e/legal.spec.ts`, `e2e/mobile-responsiveness.spec.ts`, `e2e/privacy-settings.spec.ts`, `e2e/stress-test-new-user.spec.ts`; docs `docs/flowcharts/3d-stage-builder-error-fallback.md`, `docs/flowcharts/01-grand-unified-macro.md`
 - **Evidence:** carried over from ISSUE-1843's Remaining list when it closed (2026-12-08). (a) Not examined: checks of the form `if (visible) { … }` that pass without asserting when the element is missing, in the six specs above. (b) The owner's view of Observability needs the real `god_mode` claim and has no test. (c) The two flowchart docs still describe the removed 3D Stage Builder.
