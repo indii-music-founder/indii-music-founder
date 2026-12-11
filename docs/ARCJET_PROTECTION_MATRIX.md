@@ -58,7 +58,7 @@ ISSUE-1543 remains open: endpoint admission gaps, device-bound App Check, verifi
 | `functions/billing/enforceOperationCost.ts:208` | `voidAgentStreamCostReservation` | `onCall` | Present | Present |
 | `functions/billing/enforceOperationCost.ts:226` | `voidVideoCostReservation` | `onCall` | Present | Present |
 | `functions/billing/enforceOperationCost.ts:249` | `getOperationCostStatus` | `onCall` | Present | Present |
-| `functions/billing/enforceOperationCost.ts:299` | `getOperationCostHistory` | `onCall` | Present | Present |
+| `functions/billing/enforceOperationCost.ts:300` | `getOperationCostHistory` | `onCall` | Present | Present |
 | `functions/catalog/semanticProjection.ts:142` | `setCatalogVisibility` | `onCall` | Present | Present |
 | `functions/catalog/semanticProjection.ts:220` | `catalogSemanticApi` | `onRequest` | Present | Present |
 | `functions/creative/analyzeCampaignAudio.ts:125` | `analyzeCampaignAudio` | `onCall` | Present | Present |

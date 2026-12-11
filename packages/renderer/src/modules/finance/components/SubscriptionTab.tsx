@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { CreditCard, Rocket, Shield, CheckCircle2, AlertCircle, ExternalLink, Zap, Package, RefreshCw } from 'lucide-react';
 import { useSubscription } from '@/modules/finance/hooks/useSubscription';
+import { useAiAllowance } from '@/modules/finance/hooks/useAiAllowance';
 import { SubscriptionTier, getTierConfig, getTierOrder, calculateBillingTotal } from '@/services/subscription/SubscriptionTier';
 import { Progress } from '@/components/ui/progress';
 import { LatestInvoiceCard } from '@/modules/finance/components/LatestInvoiceCard';
@@ -17,6 +18,7 @@ const PURCHASABLE_TIERS: ReadonlySet<SubscriptionTier> = new Set([
 
 export const SubscriptionTab = () => {
     const { subscription, usage, loading, error, createCheckoutSession, getPortalUrl, refresh } = useSubscription();
+    const aiAllowance = useAiAllowance(usage);
     // Monthly is the default; yearly (ten months' price) needs its Stripe price set up first.
     const [billingPeriod, setBillingPeriod] = useState<PurchasablePeriod>('monthly');
 
@@ -141,14 +143,28 @@ export const SubscriptionTab = () => {
                                 <p className="text-[10px] text-gray-500">Video generation compute</p>
                             </div>
 
-                            {/* Tokens */}
-                            <div className="space-y-2">
+                            {/* AI allowance: a dollar limit on indii's AI cost, shown as a percent */}
+                            <div className="space-y-2" data-testid="ai-allowance">
                                 <div className="flex justify-between text-xs mb-1">
                                     <span className="text-gray-400 font-medium tracking-tight uppercase">Intelligence</span>
-                                    <span className="text-white font-mono">{(usage.aiChatTokensUsed / 1000).toFixed(1)}k / {(usage.aiChatTokensPerMonth / 1000).toFixed(1)}k</span>
+                                    <span className="text-white font-mono">
+                                        {aiAllowance.status === 'ready'
+                                            ? (aiAllowance.allowance.included ? `${aiAllowance.allowance.percentUsed}% used` : 'Not included')
+                                            : aiAllowance.status === 'loading' ? 'Loading…' : 'Unavailable'}
+                                    </span>
                                 </div>
-                                <Progress value={(usage.aiChatTokensUsed / usage.aiChatTokensPerMonth) * 100} className="h-2 bg-white/5" indicatorClassName="bg-dept-marketing" />
-                                <p className="text-[10px] text-gray-500">Monthly usage allowance</p>
+                                <Progress
+                                    value={aiAllowance.status === 'ready' && aiAllowance.allowance.included ? aiAllowance.allowance.percentUsed : 0}
+                                    className="h-2 bg-white/5"
+                                    indicatorClassName={aiAllowance.status === 'ready' && aiAllowance.allowance.percentUsed >= 90 ? 'bg-red-500' : 'bg-dept-marketing'}
+                                />
+                                <p className="text-[10px] text-gray-500">
+                                    {aiAllowance.status === 'ready' && !aiAllowance.allowance.included
+                                        ? 'Your plan runs on your own key or credits.'
+                                        : aiAllowance.status === 'unavailable'
+                                            ? "We couldn't load this month's use just now."
+                                            : 'Chat, images and video this month. Resets on the 1st; credits cover more.'}
+                                </p>
                             </div>
 
                             {/* Storage */}

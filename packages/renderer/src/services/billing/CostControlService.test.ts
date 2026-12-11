@@ -311,6 +311,25 @@ describe('CostControlService', () => {
     });
   });
 
+  it('reads the month\u2019s AI allowance as a percent of the plan limit', async () => {
+    mocks.callable.mockResolvedValueOnce({ data: { monthlyUsed: 5.5, monthlyRemaining: 16.5, monthlyLimit: 22 } });
+    await expect(CostControlService.getMonthlyAiAllowance('auth-user-1')).resolves.toEqual({ percentUsed: 25, included: true });
+    expect(mocks.httpsCallable).toHaveBeenCalledWith({ region: 'us-central1' }, 'getOperationCostStatus');
+  });
+
+  it('falls back to used plus remaining when the server sends no limit', async () => {
+    mocks.callable.mockResolvedValueOnce({ data: { monthlyUsed: 2, monthlyRemaining: 6 } });
+    await expect(CostControlService.getMonthlyAiAllowance('auth-user-1')).resolves.toEqual({ percentUsed: 25, included: true });
+  });
+
+  it('reports no included AI for a zero limit and null when the read fails', async () => {
+    mocks.callable.mockResolvedValueOnce({ data: { monthlyUsed: 0, monthlyRemaining: 0, monthlyLimit: 0 } });
+    await expect(CostControlService.getMonthlyAiAllowance('auth-user-1')).resolves.toEqual({ percentUsed: 0, included: false });
+    mocks.callable.mockRejectedValueOnce(new Error('unavailable'));
+    await expect(CostControlService.getMonthlyAiAllowance('auth-user-1')).resolves.toBeNull();
+    await expect(CostControlService.getMonthlyAiAllowance('someone-else')).resolves.toBeNull();
+  });
+
   it('gets an owner-scoped cursor-paginated operation history', async () => {
     const nextCursor = { timestampMs: 1_784_240_000_000, operationId: 'op-older' };
     mocks.callable.mockResolvedValueOnce({
