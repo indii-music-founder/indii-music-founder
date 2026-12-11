@@ -5117,12 +5117,14 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1787: `npm run typecheck` took about 95 s because tsc checked 11 projects one after another
 
-- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1126 (`1323938925`, 2026-12-06); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: closure review against Acceptance.)
+- **Status:** ✅ FIXED (2026-12-11, merged in PR #1126; acceptance met in CI)
 - **Severity:** 🟢 LOW (developer and CI time)
 - **Module:** `scripts/typecheck.mjs`, `package.json` (`typecheck`, `typecheck:tsc`), package `tsconfig.json` files
 - **Change:** `npm run typecheck` checks all 12 projects in one parallel `--build` with the native TypeScript 7 compiler (`@effect/tsgo`, already a dependency), through generated configs under `node_modules/.tmp/typecheck` that extend the real ones and write nothing to `dist`. Options whose defaults changed in TypeScript 7 (`strict`, `types`, `noUncheckedSideEffectImports`) are pinned to the 5.9 defaults where a project leaves them unset; `scripts/typecheck.test.mjs` (run in lint) fails if the project list, references or pinned options drift from the real configs. `packages/firebase` is checked with `bundler` resolution (TypeScript 7 removed `node10`). Missing `@indii/shared`/`@indii/video-compiler` declarations are built first. The old run stays as `npm run typecheck:tsc`. Configs dropped `baseUrl`; ten stale `@ts-expect-error` lines were removed.
 - **Evidence (this container, 4 cores, cold):** tsc 5.9 chain 93.8 s and 98.4 s; stock TypeScript 7.0.2 run project by project 21.1–22.2 s; new run 14.2–15.4 s, 0.4–0.5 s when nothing changed. Seeded errors: 98 of 98 and 19 of 19 reported identically (file, line, column, code).
 - **Acceptance:** CI's typecheck job passes on the merged change and takes less time than before.
+- **Closure evidence:** commit 1323938925 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/48174597302 (PR #1168 run on a base containing 1323938925; typecheck job passed in 70 s)
+- **Acceptance evidence (2026-12-11):** CI's `typecheck` job passes and is faster. Before the change: 178 s, 159 s, 165 s (PRs #1119, #1122, #1125; runs 47540629682, 47555483537, 47588602260). After: 72 s, 69 s, 70 s (PRs #1138, #1150, #1168; runs 47895493957, 47958190601, 48174597302).
 
 ### ISSUE-1788: Reopening the app while signed in waited 500 ms on purpose, then loaded its code one step after another
 
@@ -5424,13 +5426,15 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1773: Agent cards advertise 21 capabilities that have no code
 
-- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1155 (`5324451f7b`, 2026-12-08); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: closure review against Acceptance.)
+- **Status:** ✅ FIXED (2026-12-11, merged in PR #1155; acceptance met in CI on `main`)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `packages/renderer/src/services/agent/a2a/cards/`
 - **Evidence:** Of 25 capabilities on the `finance.royalty`, `finance.tax`, `finance.accounting`, `legal.contracts` and `legal.compliance` cards, 21 names appear nowhere else in the renderer (for example `generate_royalty_statement`, `prepare_1099`, `review_contract`); their schema references are `#/components/schemas/Empty`. All 211 tools granted to agents through `withAuthorizedTools` do have implementations.
 - **Impact:** The card registry describes work the sub-agents cannot do.
 - **Fix:** Back each capability with an existing service (statements → ISSUE-1818, recoupment → the ledger, contract review → ISSUE-1770) or remove it from the card until built.
 - **Acceptance:** Every capability on a card resolves to an implementation, checked by a test.
+- **Closure evidence:** commit 5324451f7b CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/48819976094 (main deploy of `5251952573`, which contains 5324451f7b; production deploy passed 2026-12-11)
+- **Acceptance evidence (2026-12-11):** `CardRegistry.capabilities.test.ts` checks every card's capabilities against the tools its running agent declares or holds. It passed for every card in unit-tests shard 14 of that run.
 - **Wider than first recorded (2026-12-07):** comparing each card with the agent the registry actually builds found 36 unbacked capabilities on 10 cards, not 21 on 5: `finance.accounting` 4, `finance.royalty` 5, `finance.tax` 5, `legal.contracts` 4, `legal.compliance` 7 (its agent has no tools, so the four names that exist as tools elsewhere were not callable by it either), `keeper` 3, `legal` 4, `road` 2 (`calculate_tour_budget`, `generate_itinerary`: described in `BASE_TOOLS` text and the risk registry, no function), `social` 1 (`create_social_calendar`), `video` 1 (`generate_video_chain`: the tool exists in `VideoTools.ts` but the video agent is not granted it).
 - **Change:** the unbacked entries are removed from the six TypeScript cards and from `agents/{legal,road,social,video}/agent_card.json`; the worker cards' descriptions say they have no tools of their own; the `legal` card now lists the three tools its agent has (`analyze_contract`, `draft_contract`, `generate_nda`). `CardRegistry.capabilities.test.ts` loads every agent through the real registry and fails on any capability the agent neither declares nor holds a function for (red before the change: 10 cards; green after: 32/32).
 - **Follow-up, same branch (2026-12-07, owner: "make them so"):**
@@ -5442,13 +5446,15 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1774: A release's delivery status can be written from the client
 
-- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in merge `6e88785b` (commit `20eb70d5`, 2026-12-06); the rules went out with that deploy; live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: closure review against Acceptance.)
+- **Status:** ✅ FIXED (2026-12-11, merged in merge `6e88785b`; acceptance met in CI on `main`)
 - **Severity:** 🔴 HIGH (security: delivery state is not server-authoritative)
 - **Module:** `packages/firebase/firestore.rules`
 - **Evidence:** `authorityFieldsUnchanged()` (`firestore.rules:45-59`) does not list `deliveryStatus`, and the rules file does not name the field anywhere.
 - **Impact:** A client can mark its own release delivered or live.
 - **Fix:** Make delivery fields server-only. Check `services/agent/tools/DistributionTools.ts:643` and other client writers first.
 - **Acceptance:** Rules emulator test: an owner cannot change delivery fields; the server can.
+- **Closure evidence:** commit 20eb70d5 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/48819976094 (main deploy of `5251952573`, which contains 20eb70d5; rules deployed to production 2026-12-11)
+- **Acceptance evidence (2026-12-11):** The rules emulator test `releases/{releaseId}: delivery state is server-only (ISSUE-1774)` shows an owner cannot create or change `deliveryStatus`, `deliveredAt`, `lastStatusCheck`, `statusHistory` or `lastDSPAck`, while the server (Admin SDK) can. It passed in the `rules-tests` job of that run (486 of 486 tests, emulator running).
 - **Change (2026-12-04):** `packages/firebase/firestore.rules`: on `/releases/{releaseId}`, a client create may not contain `deliveryStatus`, `deliveredAt`, `lastStatusCheck`, `statusHistory` or `lastDSPAck`, and a client update may not change them. The owner can still edit everything else. The Admin SDK writers (`processDDEXAck`, `pollDeliveryStatus`) are unaffected.
 - **Client check:** no renderer or landing code writes any of those fields; `DistributionTools.ts:643` only returns a label in a tool result, it does not write the release.
 - **Evidence:** Firestore emulator, `firestore.rules.test.ts`: 410 of 410 pass, including the new "delivery state is server-only" case. Mutation check: with the update condition removed, that case fails.
@@ -5951,13 +5957,15 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1839: The agent's Stripe Connect tool says it onboards a collaborator, and it cannot
 
-- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1166 (`1e461ce0d7`, 2026-12-08); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: closure review against Acceptance.)
+- **Status:** ✅ FIXED (2026-12-11, merged in PR #1166; acceptance met in CI on `main`)
 - **Severity:** 🟢 LOW (the tool is in the registry and the risk catalog but is declared to no agent, so nothing can call it today)
 - **Module:** `packages/renderer/src/services/agent/tools/FinanceTools.ts` (`onboard_stripe_connect`), `packages/firebase/src/stripe/connect.ts`
 - **Evidence:** Found 2026-12-07 while fixing ISSUE-1778. The tool sends `{ email, role, splitPercentage }` for a collaborator to `createStripeConnectAccount`. That function only ever creates or reuses a payout account for the signed-in caller, ignores `role` and `splitPercentage`, and refuses an email that differs from the caller's own. So with the collaborator's email the call is refused; with the artist's own email it sets up the artist's account, and the tool reports "Stripe Connect custom account onboarding initiated for <email>" with a `status` field the server never returns.
 - **Impact:** None today. The moment the tool is declared to an agent, that agent can tell an artist a collaborator was onboarded when nothing of the kind happened. A collaborator is onboarded only by signing a split sheet and using the payout card on their own page.
 - **Fix:** Either make the tool start the caller's own payout setup and say so, or replace it with one that sends the collaborator a split sheet to sign. Update the tool's declaration to match.
 - **Acceptance:** The tool's description, arguments and result match what the server does, proven by a test on the arguments it sends.
+- **Closure evidence:** commit 1e461ce0d7 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/48819976094 (main deploy of `5251952573`, which contains 1e461ce0d7; production deploy passed 2026-12-11)
+- **Acceptance evidence (2026-12-11):** `FinanceTools.stripeConnect.test.ts` shows the tool calls `createStripeConnectAccount` with only `{ returnTo: 'finance' }`, says it starts the signed-in artist's own payout setup, points collaborators to a split sheet without calling the server, and reports a failure when no setup link returns. All of it passed in unit-tests shard 1 of that run.
 - **Change (2026-12-07):** `onboard_stripe_connect` now starts payout setup for the signed-in artist only, through `startPayoutSetup('finance')` in `services/legal/CollaboratorService.ts`, so it sends `{ returnTo: 'finance' }` and nothing else. It returns the setup link and says the account is the caller's own and that setup is not complete until Stripe confirms it. Given an email, role or split it refuses with `STRIPE_CONNECT_SELF_ONLY`, calls nothing, and points to the split sheet path. The invented `status` field and the "custom account onboarding initiated for <email>" message are gone. The server comment that called `createStripeConnectAccount` a collaborator onboarding function is corrected.
 - **Evidence:** `FinanceTools.stripeConnect.test.ts` (5): arguments sent, result shape, refusal for each collaborator field, and failure when Stripe returns no link. Red before the change (5 failed), green after. Agent tools, legal services and card suites: 359 passed. The tool is still declared to no agent; it was not run against Stripe.
 
