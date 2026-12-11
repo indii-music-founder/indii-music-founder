@@ -1,3 +1,18 @@
+# Claude handoff: 2026-12-11 afternoon — PRs #1168–#1176 merged
+
+All merged to `main` with CI green; no PRs open.
+
+- **#1168** Blender 5 / 8K HEVC (owner's PR). **#1170–#1172** ledger sync: 39 PARTIAL statuses tied to their merged PRs; ISSUE-1773, 1774, 1787, 1839 closed with CI evidence; ISSUE-1849's remaining work corrected.
+- **#1173 ISSUE-1738:** `send_notification` no longer promises a notification center (PARTIAL: signed-in check, owner's view choice).
+- **#1174, #1176 ISSUE-1842:** a11y spec waits for the Dashboard's entrance fade (PARTIAL: 20 clean CI runs).
+- **#1175 ISSUE-1844 (a):** no guarded e2e check passes without asserting; four never ran (see the entry).
+
+**Owner only (this session's GitHub access returns 403):** activate `main-branch-protection` (required check `ci-gate`, up to date before merge), turn on "Automatically delete head branches", delete merged branches: `claude/ledger-sync-2026-12-11`, `claude/ledger-close-1773-1774-1787-1839`, `claude/ledger-fix-1849-todo`, `fix/blender5-and-vertex-ad-scorer`, `claude/notification-tool-truth-1738`, `claude/a11y-wait-for-fade-1842`, `claude/a11y-wait-skip-decor-1842`, `claude/e2e-no-silent-guards-1844`, `claude/ledger-sync-1738-1842-1844`.
+
+**Duet:** still owns publishing `claude/video-parity` (renumber its entries from the next free ID, 1852 at last check).
+
+---
+
 # Claude handoff: ledger sync — branch `claude/ledger-sync-2026-12-11` (2026-12-11)
 
 Docs only, one commit on `.agent/test_ledger/OPEN_ISSUES_V4.md`. No product code changed.
