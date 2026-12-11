@@ -1400,7 +1400,8 @@ describe('tier-aware confirmation and runaway guards', () => {
     });
 
     expect(result.allowed).toBe(false);
-    expect(result.reason).toContain('budget exceeded');
+    expect(result.reason).toContain("used your plan's AI for this month");
+    expect(result.canBuyCredits).toBe(true);
   });
 
   it.each([

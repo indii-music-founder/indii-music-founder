@@ -379,7 +379,7 @@ export async function loadCostReservation(
   userId: string,
   costReservationId: string,
   expectedType: 'image' | 'video' = 'video',
-): Promise<{ estimatedCost: number }> {
+): Promise<{ estimatedCost: number; fundedBy: 'plan' | 'credits' }> {
   const snapshot = await getDb().collection('costLedger').doc(costReservationId).get();
   if (!snapshot.exists) {
     throw new HttpsError('failed-precondition', `Missing cost reservation ${costReservationId}. Reserve cost before submitting the job.`);
@@ -403,5 +403,5 @@ export async function loadCostReservation(
     throw new HttpsError('failed-precondition', 'Cost reservation contains an invalid estimated cost.');
   }
 
-  return { estimatedCost };
+  return { estimatedCost, fundedBy: data.fundedBy === 'credits' ? 'credits' : 'plan' };
 }

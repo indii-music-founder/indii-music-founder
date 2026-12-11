@@ -7,6 +7,7 @@ import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { type AgentStreamLifecycleState, type AgentStreamTerminalState, RESERVATION_TTL_MS } from './operationCostShared';
 import { finalizeOperationReservation } from './operationBudget';
+import { readCreditRefundSnapshots, writeCreditRefund } from './creditFunding';
 
 const AGENT_STREAM_TRANSITIONS: Record<AgentStreamLifecycleState, ReadonlySet<AgentStreamLifecycleState>> = {
   CLAIMED_NOT_SUBMITTED: new Set(['PROVIDER_SUBMITTING', 'PRE_SUBMISSION_FAILED', 'PRE_SUBMISSION_CANCELLED']),
@@ -102,6 +103,9 @@ export async function finalizeAgentStreamReservationTerminal(params: {
       ? db.doc(`users/${params.userId}/boardroomDispatchState/current`)
       : undefined;
     const boardroomStateSnapshot = boardroomStateRef ? await tx.get(boardroomStateRef) : undefined;
+    const creditRefundSnapshots = outcome === 'VOIDED'
+      ? await readCreditRefundSnapshots(tx, db, params.userId, data)
+      : undefined;
 
     tx.update(operationRef, {
       status: outcome,
@@ -127,6 +131,14 @@ export async function finalizeAgentStreamReservationTerminal(params: {
           lastUpdated: FieldValue.serverTimestamp(),
         }, { merge: true });
       }
+      writeCreditRefund({
+        tx,
+        db,
+        userId: params.userId,
+        operationId: params.operationId,
+        reservation: data,
+        snapshots: creditRefundSnapshots,
+      });
     }
     if (boardroomStateRef && boardroomStateSnapshot?.exists && leaseId && boardroomAgentId) {
       const state = boardroomStateSnapshot.data() || {};

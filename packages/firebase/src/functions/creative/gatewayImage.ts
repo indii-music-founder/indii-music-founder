@@ -3,12 +3,14 @@
  */
 import { HttpsError } from 'firebase-functions/v2/https';
 import { GenerateImageSchema } from '../../shared/creative';
-import { finalizeOperationReservation } from '../billing/enforceOperationCost';
+import { finalizeOperationReservation, reduceOperationReservation } from '../billing/enforceOperationCost';
 import { type GeminiContentResponse, deleteStorageOutputs, estimateImageCost, getAiClient, getDb, getMediaProvider, loadCostReservation, normalizeImageSize, normalizeThinkingLevel, recordUsage, resolveImageModel, safeDbSet, safeDbUpdate, uploadToStorage } from './gatewayShared';
+import { type BudgetTier } from '../auth/entitlements';
+import { applyPlanImageLimits } from '../billing/planMediaLimits';
 import { extensionForMime, extractInteractionImage, extractInteractionMetadata, loadReferenceImages, recordGatewayFailure } from './gatewayMediaIO';
 
 /** The image job for an admitted caller: validate, check the cost reservation, generate, store and record usage. */
-export async function generateImageForUser(userId: string, data: unknown) {
+export async function generateImageForUser(userId: string, data: unknown, tier: BudgetTier) {
   const parsed = GenerateImageSchema.safeParse(data);
   if (!parsed.success) {
     const details = parsed.error.issues
@@ -24,8 +26,8 @@ export async function generateImageForUser(userId: string, data: unknown) {
     prompt,
     sessionId,
     aspectRatio,
-    model,
-    imageSize,
+    model: requestedModel,
+    imageSize: requestedImageSize,
     count,
     thinkingLevel,
     includeThoughts,
@@ -35,8 +37,17 @@ export async function generateImageForUser(userId: string, data: unknown) {
     useImageSearch,
     costReservationId,
   } = parsed.data;
-  const jobId = getDb().collection('creative_jobs').doc().id;
   const reservation = await loadCostReservation(userId, costReservationId, 'image');
+  // Each plan runs the image models and sizes it sells (Start: Flash up to 1K,
+  // Build: Pro up to 2K, Scale and Founding Owner: everything up to 4K). A
+  // request above the plan runs at the plan's best and the response says so.
+  // A request paid with credits runs as asked on any plan.
+  const planImage = applyPlanImageLimits(tier, requestedModel, normalizeImageSize(requestedImageSize), reservation.fundedBy);
+  const model = planImage.adjustment && planImage.adjustment.requested.model !== planImage.model
+    ? planImage.model
+    : requestedModel;
+  const imageSize = planImage.imageSize;
+  const jobId = getDb().collection('creative_jobs').doc().id;
   // Price the request on the server from the model, output size and count;
   // a 4K Pro image costs over three times a 1K Flash one.
   const minimumReservedCost = estimateImageCost(resolveImageModel(model), normalizeImageSize(imageSize), count);
@@ -45,6 +56,16 @@ export async function generateImageForUser(userId: string, data: unknown) {
       'failed-precondition',
       `Cost reservation ($${reservation.estimatedCost.toFixed(2)}) does not cover ${count} requested images ($${minimumReservedCost.toFixed(2)}).`,
     );
+  }
+  // A request cut to the plan's model or size is charged at the price of what
+  // runs, so the plan's AI allowance only pays for the images it gets.
+  if (planImage.adjustment && reservation.estimatedCost > minimumReservedCost + 0.0001) {
+    await reduceOperationReservation({
+      userId,
+      operationId: costReservationId,
+      expectedType: 'image',
+      newCost: minimumReservedCost,
+    });
   }
   let outputCompleted = false;
   const outputUris: string[] = [];
@@ -295,6 +316,7 @@ export async function generateImageForUser(userId: string, data: unknown) {
       resultUris: outputUris,
       ...(narrationParts.length > 0 ? { textNarration: narrationParts.join('\n\n') } : {}),
       ...(thoughtSummaries.length > 0 ? { thoughtSummary: thoughtSummaries.join('\n\n') } : {}),
+      ...(planImage.adjustment ? { planAdjustment: planImage.adjustment } : {}),
     };
   } catch (error: unknown) {
     const gatewayError = recordGatewayFailure('Image generation', jobId, error);

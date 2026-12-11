@@ -51,6 +51,16 @@ export interface CostEnforcementResponse {
   dailyUsed?: number;
   monthlyUsed?: number;
   operationId?: string;
+  /** Who pays for an approved operation: the plan's AI allowance or the credit wallet. */
+  fundedBy?: 'plan' | 'credits';
+  /** Credits taken from the wallet for an approved credit-funded operation. */
+  creditsCharged?: number;
+  /** Credits a refused operation needs from the wallet. */
+  creditsRequired?: number;
+  /** Wallet balance in credits after the check. */
+  creditBalance?: number;
+  /** A refusal that buying a credit pack (or upgrading) resolves. */
+  canBuyCredits?: boolean;
 }
 
 type CallableAuth = {

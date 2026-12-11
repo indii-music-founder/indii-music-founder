@@ -5,7 +5,7 @@ import { FUNCTION_INTELLIGENCE_MODELS } from '../../config/models';
 import { GenerateAudioSchema, GenerateVideoSchema, GenerateOmniRemixSchema } from '../../shared/creative';
 import { normalizeVideoAspectRatio, normalizeVideoDuration, normalizePersonGeneration, normalizeVideoResolution, normalizeVideoSeed } from '../../shared/creativeNormalizers';
 import { VideoJobDocumentSchema } from '../../shared/videoJob';
-import { checkOperationBudget, finalizeOperationReservation, requireVerifiedCreativeUser } from '../billing/enforceOperationCost';
+import { checkOperationBudget, finalizeOperationReservation, reduceOperationReservation, requireVerifiedCreativeUser } from '../billing/enforceOperationCost';
 import { budgetTierForEntitlement, requireVerifiedServerEntitlement } from '../auth/entitlements';
 import { arcjetKey } from '../../config/secrets';
 import { policyClassForServerEntitlement, protectAuthenticatedApiRequest } from '../security/arcjet';
@@ -22,6 +22,7 @@ import { VIDEO_MODEL_IDS, deleteStorageOutputs, estimateOmniVideoCost, estimateV
 import { assertOmniContextBudget, buildOmniPrompt, extensionForMime, loadReferenceImages, recordGatewayFailure, resolveOmniTask, resolveVideoJobMode, toGatewayError } from './gatewayMediaIO';
 import { type VideoGenerationJobRecord } from './gatewayVideoJob';
 import { generateImageForUser } from './gatewayImage';
+import { assertPlanAllowsOmniVideo, resolvePlanVideoLimits } from '../billing/planMediaLimits';
 import { type OmniInteractionResponse, assertOwnedPreviousOmniInteraction, fetchInteractionVideo, getPreviousOmniInputTokens, pollInteraction, prepareOwnedVideoForVertex } from './gatewayOmni';
 import { buildAudioJobId, estimateTtsCost, extractAudioPcm, isAlreadyExistsError, pcmToWav, replayCompletedAudioJob } from './gatewayAudio';
 export { getMediaProvider, getMediaVertexLocation, getOmniVertexLocation, recordUsage, safeDbSet, safeDbUpdate } from './gatewayShared';
@@ -77,8 +78,8 @@ const creativeGatewayCallableOptions = {
  * generateImageV3 - Routes to Gemini 3 image models via Interactions API.
  */
 export const generateImageV3 = onCall({ ...creativeGatewayCallableOptions, timeoutSeconds: 300, memory: '1GiB' }, async (request) => {
-  const { userId } = await requireCreativeGatewayAdmission(request, 'generate-image');
-  return generateImageForUser(userId, request.data);
+  const { userId, entitlement } = await requireCreativeGatewayAdmission(request, 'generate-image');
+  return generateImageForUser(userId, request.data, budgetTierForEntitlement(entitlement));
 });
 
 /**
@@ -91,7 +92,7 @@ export function describeVideoPayloadValidationFailure(error: z.ZodError): string
 }
 
 export const generateVideoV3 = onCall({ ...creativeGatewayCallableOptions, timeoutSeconds: 540 }, async (request) => {
-  const { userId } = await requireCreativeGatewayAdmission(request, 'generate-video');
+  const { userId, entitlement } = await requireCreativeGatewayAdmission(request, 'generate-video');
   
   const parsed = GenerateVideoSchema.safeParse(request.data);
   if (!parsed.success) {
@@ -110,8 +111,8 @@ export const generateVideoV3 = onCall({ ...creativeGatewayCallableOptions, timeo
     referenceUris,
     aspectRatio,
     mode,
-    model,
-    resolution,
+    model: requestedModel,
+    resolution: requestedResolution,
     durationSeconds,
     personGeneration,
     negativePrompt,
@@ -135,12 +136,33 @@ export const generateVideoV3 = onCall({ ...creativeGatewayCallableOptions, timeo
     );
   }
 
+  // Each plan runs the Veo models and resolutions it sells (Start: Lite 720p,
+  // Build: Lite 1080p, Scale and Founding Owner: everything); a request above
+  // the plan runs at the plan's best and the response says what changed. A
+  // request paid with credits runs as asked on any plan, so the reservation
+  // is read here only when the plan would change or refuse the request.
+  let reservationLoad: ReturnType<typeof loadCostReservation> | undefined;
+  const loadReservation = () => {
+    reservationLoad ??= loadCostReservation(userId, costReservationId, 'video');
+    return reservationLoad;
+  };
+  const planVideo = await resolvePlanVideoLimits(
+    budgetTierForEntitlement(entitlement),
+    requestedModel,
+    requestedResolution,
+    async () => (await loadReservation()).fundedBy,
+  );
+  const model = planVideo.model;
+  const resolution = planVideo.resolution;
+
   const isLiteModel = resolveVideoModel(model) === VIDEO_MODEL_IDS.lite;
   const hasReferenceImages = (referenceUris && referenceUris.length > 0) || !!referenceUri;
   if (isLiteModel && hasReferenceImages) {
     throw new HttpsError(
       'failed-precondition',
-      'Reference images are not supported with the Veo Lite model tier. Use Fast or Pro tier for reference image support.'
+      planVideo.adjustment
+        ? `Reference images need Veo Fast or Pro, and the ${planVideo.adjustment.plan} plan includes Veo Lite only. Pay with credits, remove the reference images or upgrade to Scale.`
+        : 'Reference images are not supported with the Veo Lite model tier. Use Fast or Pro tier for reference image support.'
     );
   }
 
@@ -173,7 +195,20 @@ export const generateVideoV3 = onCall({ ...creativeGatewayCallableOptions, timeo
   }
 
   const serverEstimatedCost = estimateVideoCost(normalizedDuration, modelId, effectiveMode, normalizedResolution);
-  const reservation = await loadCostReservation(userId, costReservationId, 'video');
+  const loadedReservation = await loadReservation();
+  // A request cut to the plan's model or resolution is charged at the price of
+  // what runs, so the plan's AI allowance only pays for the video it gets.
+  const reservation = planVideo.adjustment && loadedReservation.estimatedCost > serverEstimatedCost + 0.0001
+    ? {
+        ...loadedReservation,
+        estimatedCost: await reduceOperationReservation({
+          userId,
+          operationId: costReservationId,
+          expectedType: 'video',
+          newCost: serverEstimatedCost,
+        }),
+      }
+    : loadedReservation;
   // The plan's monthly AI limit is only as good as the price it is charged.
   // A reservation smaller than the server's price would let a browser spend
   // more than it reserved, so it is refused rather than logged.
@@ -334,7 +369,7 @@ export const generateVideoV3 = onCall({ ...creativeGatewayCallableOptions, timeo
   }
   await safeDbSet(jobId, jobRecord, 'creative_jobs');
 
-  return { jobId };
+  return planVideo.adjustment ? { jobId, planAdjustment: planVideo.adjustment } : { jobId };
 });
 
 export const cancelVideoJob = onCall({ ...creativeGatewayCallableOptions, timeoutSeconds: 30 }, async (request) => {
@@ -358,7 +393,7 @@ export const cancelVideoJob = onCall({ ...creativeGatewayCallableOptions, timeou
  * generateOmniRemixV3 - Gemini Omni Flash generation and conversational editing.
  */
 export const generateOmniRemixV3 = onCall({ ...creativeGatewayCallableOptions, timeoutSeconds: 540, memory: '2GiB' }, async (request) => {
-  const { userId } = await requireCreativeGatewayAdmission(request, 'generate-omni-remix');
+  const { userId, entitlement } = await requireCreativeGatewayAdmission(request, 'generate-omni-remix');
 
   const parsed = GenerateOmniRemixSchema.safeParse(request.data);
   if (!parsed.success) {
@@ -379,6 +414,8 @@ export const generateOmniRemixV3 = onCall({ ...creativeGatewayCallableOptions, t
     throw new HttpsError('failed-precondition', 'Missing cost reservation. Reserve cost before submitting the job.');
   }
   const reservation = await loadCostReservation(userId, data.costReservationId, 'video');
+  // Omni remix is part of Scale and Founding Owner, or paid with credits.
+  assertPlanAllowsOmniVideo(budgetTierForEntitlement(entitlement), reservation.fundedBy);
   if (Math.abs(reservation.estimatedCost - serverEstimatedCost) > 0.01) {
     throw new HttpsError('failed-precondition', 'Cost reservation estimate does not match the current Omni job estimate.');
   }
