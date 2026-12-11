@@ -172,10 +172,16 @@ export const generateVideoV3 = onCall({ ...creativeGatewayCallableOptions, timeo
     }
   }
 
-  const serverEstimatedCost = estimateVideoCost(normalizedDuration, modelId, effectiveMode);
+  const serverEstimatedCost = estimateVideoCost(normalizedDuration, modelId, effectiveMode, normalizedResolution);
   const reservation = await loadCostReservation(userId, costReservationId, 'video');
+  // The plan's monthly AI limit is only as good as the price it is charged.
+  // A reservation smaller than the server's price would let a browser spend
+  // more than it reserved, so it is refused rather than logged.
   if (reservation.estimatedCost + 0.0001 < serverEstimatedCost) {
-    console.warn(`[generateVideoV3] Job cost reservation (${reservation.estimatedCost}) is lower than the server estimated cost (${serverEstimatedCost}).`);
+    throw new HttpsError(
+      'failed-precondition',
+      `The cost reservation ($${reservation.estimatedCost.toFixed(2)}) does not cover this video ($${serverEstimatedCost.toFixed(2)}). Reserve again and retry.`,
+    );
   }
 
   const requestedInputs: VideoInputRequest[] = [

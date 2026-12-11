@@ -5,6 +5,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
 import { z } from 'zod';
+import { estimateImageGenerationCost, estimateVeoVideoCost } from '@indii/shared';
 import { FUNCTION_INTELLIGENCE_MODELS } from '../../config/models';
 import { getVertexAIClient } from '../../lib/vertexClient';
 import { parseStorageUri } from '../../lib/storageUri';
@@ -350,13 +351,17 @@ export function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-export function estimateVideoCost(durationSeconds: number, model?: string, mode?: string): number {
-  const normalizedDuration = Math.max(1, durationSeconds);
-  const isPro = !!model && (model.includes('pro') || model === VIDEO_MODEL_IDS.pro);
-  const isLite = !!model && (model.includes('lite') || model === VIDEO_MODEL_IDS.lite);
-  const baseRate = isPro ? 0.4 : isLite ? 0.05 : 0.1;
-  const modeMultiplier = mode === 'temporal_inpaint' ? 1.35 : mode === 'long_form' ? 1.2 : 1;
-  return Math.round(normalizedDuration * baseRate * modeMultiplier * 100) / 100;
+/**
+ * Server price of a Veo generation at January 1, 2027 rates, by model,
+ * resolution and mode. Veo 3 generates sound, so sound is always priced in.
+ */
+export function estimateVideoCost(durationSeconds: number, model?: string, mode?: string, resolution?: string): number {
+  return estimateVeoVideoCost({ model: model || 'fast', durationSeconds, resolution, mode, generateAudio: true });
+}
+
+/** Server price of an image request: model, output size and count. */
+export function estimateImageCost(model: string | undefined, imageSize: string | undefined, count: number): number {
+  return estimateImageGenerationCost({ model, imageSize, count });
 }
 
 export function estimateOmniVideoCost(durationSeconds: number, resolution: OmniVideoRequest['resolution']): number {
