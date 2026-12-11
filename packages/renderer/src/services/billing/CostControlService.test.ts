@@ -6,6 +6,11 @@ const mocks = vi.hoisted(() => ({
   isAnonymousOrDemoUser: vi.fn(),
   isDemoUserId: vi.fn(),
   getIdTokenResult: vi.fn(),
+  offerCreditTopUp: vi.fn(),
+}));
+
+vi.mock('@/services/billing/creditTopUpOffer', () => ({
+  offerCreditTopUp: mocks.offerCreditTopUp,
 }));
 
 vi.mock('@/services/firebase', () => ({
@@ -179,6 +184,58 @@ describe('CostControlService', () => {
     expect(result.allowed).toBe(false);
     expect(result.requiresConfirmation).toBe(true);
     expect(result.reason).toBe('This operation will cost $25.00.');
+  });
+
+  it('offers a credit pack when credits would let a refused operation through', async () => {
+    mocks.callable.mockResolvedValue({
+      data: {
+        allowed: false,
+        reason: "You've used your plan's AI for this month ($8.00 of $8).",
+        remainingBudget: 0,
+        dailyUsed: 0,
+        monthlyUsed: 8,
+        canBuyCredits: true,
+        creditsRequired: 200,
+        creditBalance: 10,
+      },
+    });
+
+    const result = await CostControlService.checkAndReserve({
+      operationType: 'video',
+      estimatedCost: 0.5,
+      userId: 'auth-user-1',
+    });
+
+    expect(result).toMatchObject({ allowed: false, canBuyCredits: true, creditsRequired: 200, creditBalance: 10 });
+    expect(mocks.offerCreditTopUp).toHaveBeenCalledWith({
+      reason: "You've used your plan's AI for this month ($8.00 of $8).",
+      creditsRequired: 200,
+      creditBalance: 10,
+    });
+  });
+
+  it('reports a credit-funded reservation without offering a pack', async () => {
+    mocks.callable.mockResolvedValue({
+      data: {
+        allowed: true,
+        remainingBudget: 0,
+        dailyUsed: 0,
+        monthlyUsed: 8,
+        operationId: 'op-credits',
+        fundedBy: 'credits',
+        creditsCharged: 200,
+        creditBalance: 800,
+      },
+    });
+
+    const result = await CostControlService.checkAndReserve({
+      operationType: 'video',
+      estimatedCost: 0.5,
+      userId: 'auth-user-1',
+    });
+
+    expect(result).toMatchObject({ allowed: true, fundedBy: 'credits', creditsCharged: 200, creditBalance: 800 });
+    expect(mocks.offerCreditTopUp).not.toHaveBeenCalled();
   });
 
   it('blocks guest sessions before calling the server', async () => {

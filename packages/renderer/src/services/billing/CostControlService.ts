@@ -17,6 +17,7 @@ import { logger } from '@/utils/logger';
 import { BOARDROOM_MAX_EXECUTED_AGENTS } from '@indii/shared';
 import { isTestHarnessRuntime } from '@/utils/e2eMode';
 import { isAnonymousOrDemoUser, isDemoUserId } from '@/utils/authGuards';
+import { offerCreditTopUp } from '@/services/billing/creditTopUpOffer';
 
 export type OperationType = 'video' | 'image' | 'audio' | 'agent_stream';
 export type UserTier = 'free' | 'pro' | 'enterprise';
@@ -36,6 +37,13 @@ export interface CostCheckResponse {
   dailyUsed: number;
   monthlyUsed: number;
   operationId?: string;
+  /** Who pays: the plan's own AI budget, or the user's credit wallet. */
+  fundedBy?: 'plan' | 'credits';
+  creditsCharged?: number;
+  /** Set on a refusal that a credit pack would let through. */
+  canBuyCredits?: boolean;
+  creditsRequired?: number;
+  creditBalance?: number;
 }
 
 export interface ServerBoardroomDispatchPlan {
@@ -186,6 +194,15 @@ export class CostControlService {
         operationId: data.operationId,
       });
 
+      if (!data.allowed && data.canBuyCredits === true) {
+        // The refusal still reaches the caller; the offer opens beside it.
+        void offerCreditTopUp({
+          reason: data.reason,
+          creditsRequired: data.creditsRequired,
+          creditBalance: data.creditBalance,
+        });
+      }
+
       return {
         allowed: data.allowed,
         requiresConfirmation: data.requiresConfirmation,
@@ -194,6 +211,11 @@ export class CostControlService {
         dailyUsed: data.dailyUsed ?? 0,
         monthlyUsed: data.monthlyUsed ?? 0,
         operationId: data.operationId,
+        ...(data.fundedBy ? { fundedBy: data.fundedBy } : {}),
+        ...(typeof data.creditsCharged === 'number' ? { creditsCharged: data.creditsCharged } : {}),
+        ...(data.canBuyCredits === true ? { canBuyCredits: true } : {}),
+        ...(typeof data.creditsRequired === 'number' ? { creditsRequired: data.creditsRequired } : {}),
+        ...(typeof data.creditBalance === 'number' ? { creditBalance: data.creditBalance } : {}),
       };
     } catch (err) {
       logger.error('[CostControl] Check failed', err);
