@@ -7,7 +7,7 @@ import { validateAppCheckV2 } from '../../middleware/appCheck';
 import { getVertexAIClient } from '../../lib/vertexClient';
 import { arcjetKey } from '../../config/secrets';
 import { protectAuthenticatedApiRequest } from '../security/arcjet';
-import { entitlementTierToBudgetTier, requireVerifiedServerEntitlement } from '../auth/entitlements';
+import { budgetTierForEntitlement, requireVerifiedServerEntitlement } from '../auth/entitlements';
 import { policyClassForServerEntitlement } from '../security/arcjet';
 import { checkOperationBudget, finalizeOperationReservation, requireVerifiedCreativeUser } from '../billing/enforceOperationCost';
 
@@ -84,7 +84,7 @@ async function analyzeCampaignAudioRequest(
 
   const reservation = await checkOperationBudget({
     userId,
-    entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+    entitlementTier: budgetTierForEntitlement(entitlement),
     operationType: 'audio',
     estimatedCost: CAMPAIGN_AUDIO_ANALYSIS_RESERVATION_USD,
     operationId: `campaign-audio-${userId}-${randomUUID()}`,

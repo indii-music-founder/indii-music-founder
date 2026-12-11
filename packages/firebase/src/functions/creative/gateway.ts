@@ -6,7 +6,7 @@ import { GenerateAudioSchema, GenerateVideoSchema, GenerateOmniRemixSchema } fro
 import { normalizeVideoAspectRatio, normalizeVideoDuration, normalizePersonGeneration, normalizeVideoResolution, normalizeVideoSeed } from '../../shared/creativeNormalizers';
 import { VideoJobDocumentSchema } from '../../shared/videoJob';
 import { checkOperationBudget, finalizeOperationReservation, requireVerifiedCreativeUser } from '../billing/enforceOperationCost';
-import { entitlementTierToBudgetTier, requireVerifiedServerEntitlement } from '../auth/entitlements';
+import { budgetTierForEntitlement, requireVerifiedServerEntitlement } from '../auth/entitlements';
 import { arcjetKey } from '../../config/secrets';
 import { policyClassForServerEntitlement, protectAuthenticatedApiRequest } from '../security/arcjet';
 import { buildOmniResponseFormat } from './omniResponseFormat';
@@ -627,7 +627,7 @@ export const generateAudioV3 = onCall({ ...creativeGatewayCallableOptions, timeo
     const estimatedCost = estimateTtsCost(prompt);
     const reservation = await checkOperationBudget({
       userId,
-      entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+      entitlementTier: budgetTierForEntitlement(entitlement),
       estimatedCost,
       operationType: 'audio',
       metadata: {

@@ -78,7 +78,7 @@ import { arcjetKey, clearbitApiKey, apolloApiKey, getClearbitApiKey, getApolloAp
 import { estimateTranscoderRenderCost, estimateVideoCost } from "./config/pricing";
 import { enforceRateLimit, RATE_LIMITS } from "./lib/rateLimit";
 import { requireVerifiedEmailV2, validateAppCheckHttp, validateAppCheckV2 } from "./middleware/appCheck";
-import { entitlementTierToBudgetTier, requireVerifiedServerEntitlement } from './functions/auth/entitlements';
+import { budgetTierForEntitlement, requireVerifiedServerEntitlement } from './functions/auth/entitlements';
 import {
     checkOperationBudget,
     claimOperationReservation,
@@ -582,7 +582,7 @@ export const triggerVideoJob = onCall(
         });
         const budget = await checkOperationBudget({
             userId,
-            entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+            entitlementTier: budgetTierForEntitlement(entitlement),
             estimatedCost,
             operationType: 'video',
             operationId: `legacy-vertex-video-${jobId}`,
@@ -802,7 +802,7 @@ export const triggerLongFormVideoJob = onCall(
             const totalEstimatedCost = parseFloat((estimatedCostPerSegment * prompts.length).toFixed(4));
             const budget = await checkOperationBudget({
                 userId,
-                entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+                entitlementTier: budgetTierForEntitlement(entitlement),
                 operationType: 'video',
                 estimatedCost: totalEstimatedCost,
                 operationId: `long-form-vertex-video-${jobId}`,
@@ -1074,7 +1074,7 @@ export const renderVideo = onCall(
                 : undefined;
             const reservation = await checkOperationBudget({
                 userId,
-                entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+                entitlementTier: budgetTierForEntitlement(entitlement),
                 operationType: 'video',
                 estimatedCost: estimateTranscoderRenderCost({
                     width: project.width,

@@ -7,7 +7,7 @@ import { arcjetKey } from '../../config/secrets';
 import { protectAuthenticatedApiRequest } from '../../functions/security/arcjet';
 import { requireVerifiedCreativeAdmission } from '../../functions/creative/legacyAdmission';
 import { checkOperationBudget, finalizeOperationReservation } from '../../functions/billing/enforceOperationCost';
-import { entitlementTierToBudgetTier } from '../../functions/auth/entitlements';
+import { budgetTierForEntitlement } from '../../functions/auth/entitlements';
 import { assertLegacyGenerateRequestSize, assertOwnedLegacyEditInputs, type EditResponse, estimateLegacyImageEditCost, estimateLegacyImageGenerationCost, type GenerateResponse, service } from './part1';
 
 /**
@@ -53,7 +53,7 @@ export const generateImageV3Fn = () => onCall(
         assertLegacyGenerateRequestSize(validation.data);
         const reservation = await checkOperationBudget({
             userId,
-            entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+            entitlementTier: budgetTierForEntitlement(entitlement),
             operationType: 'image',
             estimatedCost: estimateLegacyImageGenerationCost(validation.data),
             operationId: `legacy-image-generate-${crypto.randomUUID()}`,
@@ -122,7 +122,7 @@ export const editImageFn = () => onCall(
         assertOwnedLegacyEditInputs(userId, validation.data);
         const reservation = await checkOperationBudget({
             userId,
-            entitlementTier: entitlementTierToBudgetTier(entitlement.tier),
+            entitlementTier: budgetTierForEntitlement(entitlement),
             operationType: 'image',
             estimatedCost: estimateLegacyImageEditCost(validation.data),
             operationId: `legacy-image-edit-${crypto.randomUUID()}`,

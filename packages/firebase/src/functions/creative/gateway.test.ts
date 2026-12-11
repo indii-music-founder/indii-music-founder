@@ -181,7 +181,7 @@ vi.mock('../billing/enforceOperationCost', () => ({
 
 vi.mock('../auth/entitlements', () => ({
   requireVerifiedServerEntitlement: mockRequireVerifiedServerEntitlement,
-  entitlementTierToBudgetTier: mockEntitlementTierToBudgetTier,
+  budgetTierForEntitlement: mockEntitlementTierToBudgetTier,
 }));
 
 vi.mock('./getMediaDuration', () => ({

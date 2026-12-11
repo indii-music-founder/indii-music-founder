@@ -65,7 +65,7 @@ vi.mock('../../middleware/appCheck', () => ({
 
 vi.mock('../auth/entitlements', () => ({
   requireVerifiedServerEntitlement: vi.fn().mockResolvedValue({ tier: 'studio' }),
-  entitlementTierToBudgetTier: vi.fn().mockReturnValue('standard'),
+  budgetTierForEntitlement: vi.fn().mockReturnValue('standard'),
 }));
 
 import { alignSessionMaster } from './alignSessionMaster';

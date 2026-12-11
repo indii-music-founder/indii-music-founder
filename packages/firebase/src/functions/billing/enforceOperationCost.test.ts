@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   onSchedule: vi.fn((_options, handler) => handler),
   validateAppCheck: vi.fn(),
   requireEntitlement: vi.fn(),
-  entitlementTierToBudgetTier: vi.fn(),
+  budgetTierForEntitlement: vi.fn(),
   arcjetProtect: vi.fn(),
   arcjetPolicyForEntitlement: vi.fn(),
 }));
@@ -49,7 +49,7 @@ vi.mock('../../middleware/appCheck', () => ({
 
 vi.mock('../auth/entitlements', () => ({
   requireVerifiedServerEntitlement: mocks.requireEntitlement,
-  entitlementTierToBudgetTier: mocks.entitlementTierToBudgetTier,
+  budgetTierForEntitlement: mocks.budgetTierForEntitlement,
 }));
 
 vi.mock('../security/arcjet', () => ({
@@ -540,7 +540,7 @@ describe('ISSUE-1006 operation cost receipts and expiry', () => {
     mocks.firestore.mockReturnValue(db);
     const request = {
       userId: 'user-1',
-      entitlementTier: 'free' as const,
+      entitlementTier: 'start' as const,
       estimatedCost: 0.25,
       operationType: 'video' as const,
       operationId: 'video-session-session-1',
@@ -662,7 +662,7 @@ describe('ISSUE-1006 operation cost receipts and expiry', () => {
   it('voids an owner-scoped unclaimed agent stream', async () => {
     mocks.validateAppCheck.mockReturnValue(undefined);
     mocks.requireEntitlement.mockResolvedValue({ tier: 'free' });
-    mocks.entitlementTierToBudgetTier.mockReturnValue('free');
+    mocks.budgetTierForEntitlement.mockReturnValue('free');
     mocks.arcjetPolicyForEntitlement.mockReturnValue('verified-free');
     mocks.arcjetProtect.mockResolvedValue({ allowed: true });
     const state: Record<string, unknown> = {
@@ -902,8 +902,8 @@ describe('ISSUE-1006 operation cost receipts and expiry', () => {
 
   it.each([
     ['free', 0, 2, ['generalist', 'marketing'], ['legal', 'finance'], 5, 1],
-    ['pro', 0, 4, ['generalist', 'marketing', 'legal', 'finance'], [], 20, 2],
-    ['pro', 18, 0, [], ['generalist', 'marketing', 'legal', 'finance'], 20, 2],
+    ['start', 0, 4, ['generalist', 'marketing', 'legal', 'finance'], [], 20, 2],
+    ['start', 18, 0, [], ['generalist', 'marketing', 'legal', 'finance'], 20, 2],
     ['founder', 999, 4, ['generalist', 'marketing', 'legal', 'finance'], [], null, 0],
   ] as const)(
     'builds a reservation-aware %s Boardroom plan at %s hourly operations',
@@ -985,8 +985,8 @@ describe('ISSUE-1006 operation cost receipts and expiry', () => {
     mocks.firestore.mockReturnValue({ doc: vi.fn((path: string) => ({ path })), runTransaction });
 
     const [first, second] = await Promise.all([
-      buildBoardroomDispatchPlan({ userId: 'user-1', entitlementTier: 'pro', agentIds: ['generalist', 'legal'], now: new Date('2026-08-01T14:00:00Z'), leaseId: '33333333-3333-4333-8333-333333333333' }),
-      buildBoardroomDispatchPlan({ userId: 'user-1', entitlementTier: 'pro', agentIds: ['generalist', 'legal'], now: new Date('2026-08-01T14:00:01Z'), leaseId: '44444444-4444-4444-8444-444444444444' }),
+      buildBoardroomDispatchPlan({ userId: 'user-1', entitlementTier: 'start', agentIds: ['generalist', 'legal'], now: new Date('2026-08-01T14:00:00Z'), leaseId: '33333333-3333-4333-8333-333333333333' }),
+      buildBoardroomDispatchPlan({ userId: 'user-1', entitlementTier: 'start', agentIds: ['generalist', 'legal'], now: new Date('2026-08-01T14:00:01Z'), leaseId: '44444444-4444-4444-8444-444444444444' }),
     ]);
 
     expect(first).toMatchObject({ code: 'BOARDROOM_DISPATCH_READY', leaseId: '33333333-3333-4333-8333-333333333333' });
@@ -1022,7 +1022,7 @@ describe('ISSUE-1006 operation cost receipts and expiry', () => {
     });
 
     const result = await checkOperationBudget({
-      userId: 'user-1', operationType: 'agent_stream', estimatedCost: 0.001, entitlementTier: 'pro',
+      userId: 'user-1', operationType: 'agent_stream', estimatedCost: 0.001, entitlementTier: 'start',
       operationId: 'op-boardroom-1',
       metadata: {
         boardroomDispatchLeaseId: '77777777-7777-4777-8777-777777777777',
@@ -1075,7 +1075,7 @@ describe('ISSUE-1006 operation cost receipts and expiry', () => {
     });
 
     const reservation = (operationId: string) => checkOperationBudget({
-      userId: 'user-1', operationType: 'agent_stream', estimatedCost: 0.001, entitlementTier: 'pro',
+      userId: 'user-1', operationType: 'agent_stream', estimatedCost: 0.001, entitlementTier: 'start',
       operationId,
       metadata: {
         boardroomDispatchLeaseId: '88888888-8888-4888-8888-888888888888',
@@ -1176,7 +1176,7 @@ describe('ISSUE-1006 operation cost receipts and expiry', () => {
     });
 
     const reserveImage = (operationId: string, boardroomAgentId: string) => checkOperationBudget({
-      userId: 'user-1', operationType: 'image', estimatedCost: 0.04, entitlementTier: 'pro', operationId,
+      userId: 'user-1', operationType: 'image', estimatedCost: 0.04, entitlementTier: 'start', operationId,
       metadata: {
         boardroomDispatchLeaseId: '99999999-9999-4999-8999-999999999999',
         boardroomAgentId,
@@ -1206,7 +1206,7 @@ describe('ISSUE-1006 operation cost receipts and expiry', () => {
   it('voids only the authenticated owner\'s unclaimed video reservation', async () => {
     mocks.validateAppCheck.mockReturnValue(undefined);
     mocks.requireEntitlement.mockResolvedValue({ tier: 'free' });
-    mocks.entitlementTierToBudgetTier.mockReturnValue('free');
+    mocks.budgetTierForEntitlement.mockReturnValue('free');
     mocks.arcjetPolicyForEntitlement.mockReturnValue('verified-free');
     mocks.arcjetProtect.mockResolvedValue({ allowed: true });
     const state: Record<string, unknown> = {
@@ -1229,7 +1229,7 @@ describe('creative cost admission', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.requireEntitlement.mockResolvedValue({ tier: 'free' });
-    mocks.entitlementTierToBudgetTier.mockReturnValue('free');
+    mocks.budgetTierForEntitlement.mockReturnValue('free');
     mocks.arcjetPolicyForEntitlement.mockReturnValue('verified-free');
     mocks.arcjetProtect.mockResolvedValue({ allowed: true });
   });
@@ -1351,14 +1351,14 @@ describe('tier-aware confirmation and runaway guards', () => {
     expect(result.requiresConfirmation).toBeUndefined();
   });
 
-  it('auto-approves a $25 enterprise reservation (no $20 confirmation gate)', async () => {
+  it('auto-approves a $25 Scale reservation (no $20 confirmation gate)', async () => {
     const documents = new Map<string, Record<string, unknown>>();
     const { db } = budgetHarness(documents);
     mocks.firestore.mockReturnValue(db);
 
     const result = await checkOperationBudget({
       userId: 'user-1',
-      entitlementTier: 'enterprise',
+      entitlementTier: 'scale',
       estimatedCost: 25,
       operationType: 'video',
     });
@@ -1367,14 +1367,14 @@ describe('tier-aware confirmation and runaway guards', () => {
     expect(result.requiresConfirmation).toBeUndefined();
   });
 
-  it('still requests confirmation for a $20 pro operation', async () => {
+  it('still requests confirmation for a $20 Build operation', async () => {
     const documents = new Map<string, Record<string, unknown>>();
     const { db } = budgetHarness(documents);
     mocks.firestore.mockReturnValue(db);
 
     const result = await checkOperationBudget({
       userId: 'user-1',
-      entitlementTier: 'pro',
+      entitlementTier: 'build',
       estimatedCost: 20,
       operationType: 'video',
     });
@@ -1384,27 +1384,80 @@ describe('tier-aware confirmation and runaway guards', () => {
     expect(result.reason).toContain('automatic approval threshold');
   });
 
-  it('does not kill a founder reservation under the flat $500 cap when within founder monthly budget', async () => {
+  it('holds a Founding Owner to Scale\'s $44 monthly AI limit', async () => {
     const documents = new Map<string, Record<string, unknown>>([
-      [`users/user-1/costLedger/monthly-${month}`, { totalCost: 600 }],
+      [`users/user-1/costLedger/monthly-${month}`, { totalCost: 40 }],
       [hourlyPath, { operationCount: 0 }],
     ]);
     const { db } = budgetHarness(documents);
     mocks.firestore.mockReturnValue(db);
 
-    // $600 used + $400 requested = $1000 ≫ the old flat $500 runaway cap,
-    // but within the founder tier's own $10k monthly ceiling.
     const result = await checkOperationBudget({
       userId: 'user-1',
       entitlementTier: 'founder',
-      estimatedCost: 400,
+      estimatedCost: 5,
       operationType: 'video',
     });
 
-    expect(result.allowed).toBe(true);
+    expect(result.allowed).toBe(false);
+    expect(result.reason).toContain('budget exceeded');
   });
 
-  it('keeps the flat $500 runaway cap for pro tier spend beyond its own ceiling', async () => {
+  it.each([
+    ['free', 0.5],
+    ['start', 8],
+    ['build', 22],
+    ['scale', 44],
+    ['founder', 44],
+  ] as const)('gives the %s plan a hard $%s monthly AI limit', async (entitlementTier, cap) => {
+    const underCap = new Map<string, Record<string, unknown>>([
+      [`users/user-1/costLedger/monthly-${month}`, { totalCost: cap - 0.02 }],
+      [hourlyPath, { operationCount: 0 }],
+    ]);
+    mocks.firestore.mockReturnValue(budgetHarness(underCap).db);
+    const fits = await checkOperationBudget({
+      userId: 'user-1', entitlementTier, estimatedCost: 0.01, operationType: 'image',
+    });
+    expect(fits.allowed).toBe(true);
+
+    const atCap = new Map<string, Record<string, unknown>>([
+      [`users/user-1/costLedger/monthly-${month}`, { totalCost: cap - 0.02 }],
+      [hourlyPath, { operationCount: 0 }],
+    ]);
+    mocks.firestore.mockReturnValue(budgetHarness(atCap).db);
+    const over = await checkOperationBudget({
+      userId: 'user-1', entitlementTier, estimatedCost: 0.05, operationType: 'image',
+    });
+    expect(over.allowed).toBe(false);
+  });
+
+  it('refuses video on the Free plan before reserving any spend', async () => {
+    const documents = new Map<string, Record<string, unknown>>();
+    mocks.firestore.mockReturnValue(budgetHarness(documents).db);
+
+    const result = await checkOperationBudget({
+      userId: 'user-1', entitlementTier: 'free', estimatedCost: 0.05, operationType: 'video',
+    });
+
+    expect(result.allowed).toBe(false);
+    expect(result.reason).toContain('not included in the Free plan');
+    expect(documents.size).toBe(0);
+  });
+
+  it('refuses indii-paid AI once a Founding Owner\'s included year has ended', async () => {
+    const documents = new Map<string, Record<string, unknown>>();
+    mocks.firestore.mockReturnValue(budgetHarness(documents).db);
+
+    const result = await checkOperationBudget({
+      userId: 'user-1', entitlementTier: 'founder_own_key', estimatedCost: 0.01, operationType: 'image',
+    });
+
+    expect(result.allowed).toBe(false);
+    expect(result.reason).toContain('Founding Owner');
+    expect(documents.size).toBe(0);
+  });
+
+  it('keeps the flat $500 runaway cap for Start tier spend beyond its own ceiling', async () => {
     const documents = new Map<string, Record<string, unknown>>([
       [`users/user-1/costLedger/monthly-${month}`, { totalCost: 480 }],
       [hourlyPath, { operationCount: 0 }],
@@ -1414,7 +1467,7 @@ describe('tier-aware confirmation and runaway guards', () => {
 
     const result = await checkOperationBudget({
       userId: 'user-1',
-      entitlementTier: 'pro',
+      entitlementTier: 'start',
       estimatedCost: 30,
       operationType: 'video',
     });

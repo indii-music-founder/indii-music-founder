@@ -12,7 +12,12 @@ import { policyClassForServerEntitlement, protectAuthenticatedApiRequest } from 
 
 export const ACCOUNT_ENTITLEMENT_SCHEMA_VERSION = 'account-entitlement.v1' as const;
 
-export type BudgetTier = 'free' | 'pro' | 'founder' | 'enterprise';
+/**
+ * Spend tiers for the AI cost ledger. Each paid plan has its own monthly AI
+ * limit (see BUDGET_LIMITS). `founder_own_key` is a Founding Owner whose 12
+ * months of included AI usage have ended: indii no longer pays for their AI.
+ */
+export type BudgetTier = 'free' | 'start' | 'build' | 'scale' | 'founder' | 'founder_own_key';
 export type EntitlementSource =
     | 'verified_email'
     | 'founder_registry_migration'
@@ -322,17 +327,36 @@ export function entitlementTierToBudgetTier(tier: SubscriptionTier): BudgetTier 
         case SubscriptionTier.FOUNDER:
             return 'founder';
         case SubscriptionTier.START:
-        case SubscriptionTier.BUILD:
         case SubscriptionTier.PRO_MONTHLY:
         case SubscriptionTier.PRO_YEARLY:
-            return 'pro';
-        case SubscriptionTier.SCALE:
+            return 'start';
+        case SubscriptionTier.BUILD:
         case SubscriptionTier.STUDIO:
-            return 'enterprise';
+            return 'build';
+        case SubscriptionTier.SCALE:
+            return 'scale';
         case SubscriptionTier.FREE:
         default:
             return 'free';
     }
+}
+
+/**
+ * Spend tier for a server-resolved entitlement at `now`. A Founding Owner's
+ * included AI usage ends at `providerCapacityBoundary.firstYearIncludedUntil`;
+ * after that indii stops paying for their AI. A founder record without a
+ * readable boundary is treated as still inside its first year, because older
+ * grants were written before the boundary existed.
+ */
+export function budgetTierForEntitlement(
+    entitlement: Pick<AccountEntitlement, 'tier' | 'providerCapacityBoundary'>,
+    now: Date = new Date(),
+): BudgetTier {
+    const tier = entitlementTierToBudgetTier(entitlement.tier);
+    if (tier !== 'founder') return tier;
+    const until = Date.parse(entitlement.providerCapacityBoundary?.firstYearIncludedUntil ?? '');
+    if (Number.isFinite(until) && now.getTime() >= until) return 'founder_own_key';
+    return 'founder';
 }
 
 export interface FounderEntitlementGrantOptions {

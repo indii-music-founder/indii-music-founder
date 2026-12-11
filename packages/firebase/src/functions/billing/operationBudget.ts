@@ -3,7 +3,7 @@
  */
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
-import { type AgentStreamLifecycleState, BOARDROOM_DISPATCH_LEASE_TTL_MS, BUDGET_LIMITS, type CheckOperationBudgetParams, type CostEnforcementResponse, type OperationType, RUNAWAY_LIMIT, TEST_CONFIRMATION_THRESHOLD, TEST_MODE_DAILY_LIMIT, USER_CONFIRMATION_THRESHOLD, hourlyOperationLimitForTier, userLedgerDocument } from './operationCostShared';
+import { type AgentStreamLifecycleState, BOARDROOM_DISPATCH_LEASE_TTL_MS, BUDGET_LIMITS, type CheckOperationBudgetParams, type CostEnforcementResponse, type OperationType, RUNAWAY_LIMIT, TEST_CONFIRMATION_THRESHOLD, TEST_MODE_DAILY_LIMIT, USER_CONFIRMATION_THRESHOLD, hourlyOperationLimitForTier, tierAllowsVideo, userLedgerDocument } from './operationCostShared';
 
 /**
  * Core budget-check logic (transport-agnostic).
@@ -169,6 +169,26 @@ export async function checkOperationBudget(
         };
       }
 
+      if (userTier === 'founder_own_key' && estimatedCost > 0) {
+        return {
+          allowed: false,
+          reason: 'Your 12 months of included AI usage as a Founding Owner have ended. Add your own Google AI key or buy credits to keep generating.',
+          remainingBudget: 0,
+          dailyUsed,
+          monthlyUsed,
+        };
+      }
+
+      if (operationType === 'video' && !tierAllowsVideo(userTier)) {
+        return {
+          allowed: false,
+          reason: 'Video generation is not included in the Free plan. Upgrade to Start or above to make videos.',
+          remainingBudget: 0,
+          dailyUsed,
+          monthlyUsed,
+        };
+      }
+
       if (isTestMode && testDailyUsed + estimatedCost > TEST_MODE_DAILY_LIMIT) {
         console.warn('[CostControl] TEST_MODE budget exceeded', {
           userId,
@@ -273,11 +293,11 @@ export async function checkOperationBudget(
       }
 
       const threshold = isTestMode ? TEST_CONFIRMATION_THRESHOLD : USER_CONFIRMATION_THRESHOLD;
-      // Founder (and enterprise) accounts are auto-approved below their own
+      // Founder (and Scale) accounts are auto-approved below their own
       // budget ceilings: their tier limits ARE the confirmation gate. The
       // per-op $20 prompt otherwise hard-blocks long video renders on the
       // client, which has no confirmation prompt for video.
-      const confirmationExempt = userTier === 'founder' || userTier === 'enterprise';
+      const confirmationExempt = userTier === 'founder' || userTier === 'scale';
       if (!confirmationExempt && estimatedCost >= threshold) {
         console.warn(`[CostControl] High cost operation detected ($${estimatedCost}), requesting confirmation`);
         return {

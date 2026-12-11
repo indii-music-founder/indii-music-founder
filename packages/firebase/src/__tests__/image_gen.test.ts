@@ -129,7 +129,7 @@ vi.mock('../stripe/config', () => ({
 
 vi.mock('../functions/auth/entitlements', () => ({
     requireVerifiedServerEntitlement: vi.fn().mockResolvedValue({ tier: 'free' }),
-    entitlementTierToBudgetTier: vi.fn(() => 'free'),
+    budgetTierForEntitlement: vi.fn(() => 'free'),
 }));
 vi.mock('../functions/security/arcjet', () => ({
     protectAuthenticatedApiRequest: vi.fn().mockResolvedValue({ allowed: true }),

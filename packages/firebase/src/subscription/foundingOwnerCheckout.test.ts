@@ -110,9 +110,9 @@ describe('Founding Owner eligibility, fulfillment, and tier ranking (ISSUE-1424)
     expect(tierRank(SubscriptionTier.SCALE)).toBeGreaterThan(tierRank(SubscriptionTier.BUILD));
     expect(tierRank(SubscriptionTier.FOUNDER)).toBeGreaterThan(tierRank(SubscriptionTier.SCALE));
 
-    expect(entitlementTierToBudgetTier(SubscriptionTier.START)).toBe('pro');
-    expect(entitlementTierToBudgetTier(SubscriptionTier.BUILD)).toBe('pro');
-    expect(entitlementTierToBudgetTier(SubscriptionTier.SCALE)).toBe('enterprise');
+    expect(entitlementTierToBudgetTier(SubscriptionTier.START)).toBe('start');
+    expect(entitlementTierToBudgetTier(SubscriptionTier.BUILD)).toBe('build');
+    expect(entitlementTierToBudgetTier(SubscriptionTier.SCALE)).toBe('scale');
     expect(entitlementTierToBudgetTier(SubscriptionTier.FOUNDER)).toBe('founder');
   });
 
