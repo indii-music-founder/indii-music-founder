@@ -32,10 +32,12 @@ describe('estimateAgentStreamCost', () => {
         expect(long).toBeGreaterThan(0.001);
     });
 
-    it('uses the conservative rate for an endpoint without a pricing entry', () => {
+    it('prices an endpoint without a pricing entry above Flash and below 3.1 Pro', () => {
         const endpoint = estimateAgentStreamCost('prompt', undefined, [], 'projects/p/locations/l/endpoints/e', 8_192);
+        const flash = estimateAgentStreamCost('prompt', undefined, [], 'gemini-3.8-flash', 8_192);
         const pro = estimateAgentStreamCost('prompt', undefined, [], 'gemini-3.1-pro-preview', 8_192);
-        expect(endpoint).toBe(pro);
+        expect(endpoint).toBeGreaterThan(flash);
+        expect(endpoint).toBeLessThan(pro);
     });
 
     it('includes system instructions and tool schemas', () => {

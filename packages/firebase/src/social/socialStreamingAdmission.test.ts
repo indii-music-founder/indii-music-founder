@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   claimOperationReservation: vi.fn(),
   finalizeOperationReservation: vi.fn(),
   enforceRateLimit: vi.fn(),
+  checkOperationBudget: vi.fn(),
+  requireVerifiedServerEntitlement: vi.fn(),
 }));
 
 vi.mock('firebase-admin', () => {
@@ -155,8 +157,14 @@ vi.mock('../lib/rateLimit', () => ({
 }));
 
 vi.mock('../functions/billing/enforceOperationCost', () => ({
+  checkOperationBudget: mocks.checkOperationBudget,
   claimOperationReservation: mocks.claimOperationReservation,
   finalizeOperationReservation: mocks.finalizeOperationReservation,
+}));
+
+vi.mock('../functions/auth/entitlements', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../functions/auth/entitlements')>()),
+  requireVerifiedServerEntitlement: mocks.requireVerifiedServerEntitlement,
 }));
 
 vi.mock('../functions/creative/gateway', () => ({
@@ -227,6 +235,8 @@ describe('Social Connections, Messaging, Webhook & Streaming Admission Gates (IS
     mocks.protectAuthenticated.mockResolvedValue({ allowed: true });
     mocks.protectAnonymous.mockResolvedValue({ allowed: true });
     mocks.authVerifyIdToken.mockResolvedValue({ uid: 'user-123', email_verified: true });
+    mocks.requireVerifiedServerEntitlement.mockResolvedValue({ tier: 'free', uid: 'user-123' });
+    mocks.checkOperationBudget.mockResolvedValue({ allowed: true, operationId: 'server-res-1' });
     mocks.enforceRateLimit.mockResolvedValue(undefined);
     mocks.claimOperationReservation.mockResolvedValue(undefined);
     mocks.finalizeOperationReservation.mockResolvedValue(undefined);
@@ -478,6 +488,10 @@ describe('Social Connections, Messaging, Webhook & Streaming Admission Gates (IS
             costReservationId: 'res-999',
           },
         };
+        mocks.firestoreDocGet.mockResolvedValueOnce({
+          exists: true,
+          data: () => ({ userId: 'user-123', estimatedCost: 1 }),
+        });
         const writtenData: string[] = [];
         let ended = false;
         const res = {
@@ -515,6 +529,74 @@ describe('Social Connections, Messaging, Webhook & Streaming Admission Gates (IS
         expect(mocks.recordUsage).toHaveBeenCalledWith('user-123', 'chat_tokens', 2);
       });
 
+      it('reserves the server price itself when the browser sends no reservation, on the plan\'s chat model', async () => {
+        async function* oneChunk() {
+          yield { candidates: [{ content: { parts: [{ text: 'Hi' }] } }] };
+        }
+        mocks.generateContentStream.mockResolvedValueOnce(oneChunk());
+        const res = { setHeader: vi.fn(), write: vi.fn(() => true), end: vi.fn(), headersSent: true };
+
+        const stream = agentStreamResponse as unknown as (req: unknown, res: unknown) => Promise<void>;
+        await stream({
+          method: 'POST',
+          headers: { authorization: 'Bearer valid-id-token' },
+          body: { userId: 'user-123', agentId: 'agent-1', input: 'Hello' },
+        }, res);
+
+        expect(mocks.checkOperationBudget).toHaveBeenCalledWith(expect.objectContaining({
+          userId: 'user-123',
+          entitlementTier: 'free',
+          operationType: 'agent_stream',
+          estimatedCost: expect.any(Number),
+        }));
+        expect(mocks.generateContentStream).toHaveBeenCalledWith(expect.objectContaining({
+          model: 'gemini-3.1-flash-lite',
+          config: expect.objectContaining({ maxOutputTokens: 1_024 }),
+        }));
+        expect(mocks.finalizeOperationReservation).toHaveBeenCalledWith(expect.objectContaining({
+          operationId: 'server-res-1',
+          outcome: 'SETTLED',
+        }));
+      });
+
+      it('does not answer once the plan\'s monthly AI limit is used up', async () => {
+        mocks.checkOperationBudget.mockResolvedValueOnce({ allowed: false, reason: 'Monthly budget exceeded.' });
+        const statusFn = vi.fn().mockReturnThis();
+        const jsonFn = vi.fn();
+        const res = { status: statusFn, json: jsonFn, setHeader: vi.fn(), headersSent: false };
+
+        const stream = agentStreamResponse as unknown as (req: unknown, res: unknown) => Promise<void>;
+        await stream({
+          method: 'POST',
+          headers: { authorization: 'Bearer valid-id-token' },
+          body: { userId: 'user-123', agentId: 'agent-1', input: 'Hello' },
+        }, res);
+
+        expect(mocks.generateContentStream).not.toHaveBeenCalled();
+        expect(jsonFn).toHaveBeenCalledWith(expect.objectContaining({ code: 'resource-exhausted' }));
+      });
+
+      it('refuses a browser reservation smaller than the server price', async () => {
+        mocks.firestoreDocGet.mockResolvedValueOnce({
+          exists: true,
+          data: () => ({ userId: 'user-123', estimatedCost: 0.000001 }),
+        });
+        const statusFn = vi.fn().mockReturnThis();
+        const jsonFn = vi.fn();
+        const res = { status: statusFn, json: jsonFn, setHeader: vi.fn(), headersSent: false };
+
+        const stream = agentStreamResponse as unknown as (req: unknown, res: unknown) => Promise<void>;
+        await stream({
+          method: 'POST',
+          headers: { authorization: 'Bearer valid-id-token' },
+          body: { userId: 'user-123', agentId: 'agent-1', input: 'Hello', costReservationId: 'tiny-res' },
+        }, res);
+
+        expect(mocks.claimOperationReservation).not.toHaveBeenCalled();
+        expect(mocks.generateContentStream).not.toHaveBeenCalled();
+        expect(jsonFn).toHaveBeenCalledWith(expect.objectContaining({ code: 'failed-precondition' }));
+      });
+
       it('handles mid-stream errors by emitting SSE error frame without crashing headersSent and voiding reservation', async () => {
         async function* faultyStream() {
           yield {
@@ -542,6 +624,10 @@ describe('Social Connections, Messaging, Webhook & Streaming Admission Gates (IS
             costReservationId: 'res-quota',
           },
         };
+        mocks.firestoreDocGet.mockResolvedValueOnce({
+          exists: true,
+          data: () => ({ userId: 'user-123', estimatedCost: 1 }),
+        });
         const writtenData: string[] = [];
         let ended = false;
         const res = {

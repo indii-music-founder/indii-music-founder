@@ -110,3 +110,36 @@ export function estimateImageGenerationCost(options: { model?: string; imageSize
     const count = Math.max(1, Math.floor(options.count ?? 1));
     return roundUpToCent(count * IMAGE_PRICE_PER_IMAGE[tier][normalizeImageSizeForPricing(options.imageSize)]);
 }
+
+/**
+ * Text models: non-global Standard list price per million tokens
+ * [input, output] from January 1, 2027, without promotional credits.
+ * Non-global is the global price plus 10%. Gemini 2.5 Pro and 3.1 Pro are
+ * priced at their over-200K-token rate. Server admission and the studio's
+ * reservation estimate both read this table.
+ */
+export const VERTEX_TEXT_RATES_PER_MILLION: Readonly<Record<string, readonly [number, number]>> = {
+    'gemini-4-neon': [3.30, 16.50],
+    'gemini-4-argon': [4.40, 22.00],
+    'gemini-4-carbon': [4.40, 22.00],
+    'gemini-4-hydrogen': [1.65, 8.25],
+    'gemini-3.8-flash': [1.65, 8.25],
+    'gemini-3.1-flash-lite': [0.275, 1.65],
+    'gemini-3-flash-preview': [0.55, 3.30],
+    'gemini-2.5-flash': [0.33, 2.75],
+    'gemini-2.5-pro': [2.75, 16.50],
+    'gemini-2.5-pro-preview': [2.75, 16.50],
+    'gemini-3.1-pro-preview': [4.40, 19.80],
+};
+
+/**
+ * Rate for a model the table does not list: the approved fine-tuned specialist
+ * endpoints, which are tuned Flash models billed well under this rate.
+ */
+export const UNLISTED_TEXT_RATES_PER_MILLION: readonly [number, number] = [1.25, 10.00];
+
+export function vertexTextRatesPerMillion(model: string): readonly [number, number] {
+    return Object.prototype.hasOwnProperty.call(VERTEX_TEXT_RATES_PER_MILLION, model)
+        ? VERTEX_TEXT_RATES_PER_MILLION[model]!
+        : UNLISTED_TEXT_RATES_PER_MILLION;
+}

@@ -144,27 +144,26 @@ export const INTELLIGENCE_CONFIG = {
 /**
  * Model Pricing (USD per 1M tokens for text; per second for video)
  *
- * gemini-2.5-pro:   $1.25 input / $10.00 output per 1M tokens
- * Gemini 3.8 Flash uses the conservative non-global standard rate below.
+ * Text rates come from @indii/shared's January 1, 2027 Vertex AI table.
  */
-import { GEMINI_38_FLASH_STANDARD_NON_GLOBAL_PRICING } from '@indii/shared';
+import { VERTEX_TEXT_RATES_PER_MILLION } from '@indii/shared';
+
+const textRate = (model: string) => {
+    const [input, output] = VERTEX_TEXT_RATES_PER_MILLION[model]!;
+    return { input, output };
+};
 
 export const MODEL_PRICING = {
-    // Gemini 4 Neon: conservative non-global regional Standard list price ($3.00/$15.00 global; $3.30/$16.50 regional).
-    // https://cloud.google.com/vertex-ai/generative-ai/pricing (verified 2026-11-26).
-    'gemini-4-neon': { input: 3.30, output: 16.50 },
-    // Argon: non-global Standard list price, excluding promotional credits.
-    // Conservative admission estimate; https://cloud.google.com/model-garden/pricing (2026-11-05).
-    'gemini-4-argon': { input: 4.40, output: 22.00 },
-    'gemini-2.5-pro': { input: 1.25, output: 10.00 },
-    'gemini-2.5-flash': { input: 0.15, output: 0.60 },
-    'gemini-3.1-pro-preview': { input: 1.25, output: 10.00 },
-    'gemini-3.8-flash': {
-        input: GEMINI_38_FLASH_STANDARD_NON_GLOBAL_PRICING.inputPerMillion,
-        output: GEMINI_38_FLASH_STANDARD_NON_GLOBAL_PRICING.outputPerMillion,
-    },
-    'gemini-3-flash-preview': { input: 0.15, output: 0.60 },
-    'gemini-3.1-flash-lite': { input: 0.04, output: 0.20 },
+    // Text models: January 1, 2027 non-global Standard rates, shared with the
+    // server's admission check so a reservation always covers its price.
+    'gemini-4-neon': textRate('gemini-4-neon'),
+    'gemini-4-argon': textRate('gemini-4-argon'),
+    'gemini-2.5-pro': textRate('gemini-2.5-pro'),
+    'gemini-2.5-flash': textRate('gemini-2.5-flash'),
+    'gemini-3.1-pro-preview': textRate('gemini-3.1-pro-preview'),
+    'gemini-3.8-flash': textRate('gemini-3.8-flash'),
+    'gemini-3-flash-preview': textRate('gemini-3-flash-preview'),
+    'gemini-3.1-flash-lite': textRate('gemini-3.1-flash-lite'),
     'veo-3.1-generate-001': {
         perSecond: 0.20,     // 720p/1080p Video Only
         perSecond4K: 0.40,   // 4K Video Only
