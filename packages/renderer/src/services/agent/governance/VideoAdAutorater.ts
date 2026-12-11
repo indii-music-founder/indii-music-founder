@@ -105,6 +105,9 @@ const SCORE_SCHEMA: JSONSchemaObject = {
                 extraSafeMarginPct: { type: 'number', description: 'Optional 0.0-0.10 additional safe margin.' },
                 headlineOverride: { type: 'string', description: 'Optional shorter/punchier headline if current copy overflows.' },
                 ctaOverride: { type: 'string', description: 'Optional tighter CTA if current CTA clips.' },
+                reframeMode: { type: 'string', enum: ['cover', 'contain-card'], description: 'Optional framing switch when full-bleed crops key subject.' },
+                focalPointX: { type: 'number', description: 'Optional 0.0-1.0 horizontal crop pan focal point.' },
+                focalPointY: { type: 'number', description: 'Optional 0.0-1.0 vertical crop pan focal point.' },
             },
         },
     },
@@ -143,6 +146,15 @@ function sanitizeRefinementPatch(rawPatch: AdRefinementPatch | undefined): AdRef
     }
     if (typeof rawPatch.ctaOverride === 'string' && rawPatch.ctaOverride.trim()) {
         patch.ctaOverride = rawPatch.ctaOverride.trim().slice(0, 80);
+    }
+    if (rawPatch.reframeMode === 'cover' || rawPatch.reframeMode === 'contain-card') {
+        patch.reframeMode = rawPatch.reframeMode;
+    }
+    if (typeof rawPatch.focalPointX === 'number' && Number.isFinite(rawPatch.focalPointX)) {
+        patch.focalPointX = Math.round(Math.max(0, Math.min(1, rawPatch.focalPointX)) * 100) / 100;
+    }
+    if (typeof rawPatch.focalPointY === 'number' && Number.isFinite(rawPatch.focalPointY)) {
+        patch.focalPointY = Math.round(Math.max(0, Math.min(1, rawPatch.focalPointY)) * 100) / 100;
     }
     return Object.keys(patch).length > 0 ? patch : undefined;
 }

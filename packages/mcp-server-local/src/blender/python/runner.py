@@ -7,6 +7,8 @@ import bpy
 import sys
 import os
 import json
+import shutil
+import subprocess
 
 def validate_render_config(config):
     """Reject executable configuration before any scene or filesystem mutation."""
@@ -19,6 +21,16 @@ def validate_render_config(config):
         "spectrum_bars", "concert_stage",
     ):
         raise ValueError("Unknown procedural template.")
+    resolution = config.get("resolution")
+    if resolution is not None and resolution not in ("720p", "1080p", "4k", "8k"):
+        raise ValueError("Unsupported resolution tier.")
+    downscale_tiers = config.get("downscaleTiers")
+    if downscale_tiers is not None:
+        if not isinstance(downscale_tiers, list) or any(t not in ("720p", "1080p", "4k") for t in downscale_tiers):
+            raise ValueError("downscaleTiers must be a list of '4k', '1080p', or '720p'.")
+    ffmpeg_path = config.get("ffmpegExecutablePath")
+    if ffmpeg_path is not None and (not isinstance(ffmpeg_path, str) or not ffmpeg_path.strip()):
+        raise ValueError("ffmpegExecutablePath must be a non-empty string when provided.")
 
 
 def clear_default_scene():
@@ -67,7 +79,8 @@ def setup_resolution_and_framerate(aspect_ratio="16:9", resolution="1080p", fps=
     dim_map = {
         "720p": (1280, 720),
         "1080p": (1920, 1080),
-        "4k": (3840, 2160)
+        "4k": (3840, 2160),
+        "8k": (7680, 4320)
     }
     w, h = dim_map.get(resolution, (1920, 1080))
 
@@ -113,7 +126,7 @@ def setup_audio_in_vse(audio_filepath):
         print(f"[BlenderRunner] Added master audio track to VSE: {sound_strip.name}")
 
 def setup_output_format(output_filepath):
-    """Sets output format to FFmpeg H.264 MP4 with AAC 320kbps audio."""
+    """Sets output format to FFmpeg MP4 (HEVC/H.265 above 4096px for 8K, H.264 for <=4K) with AAC 320kbps audio."""
     scene = bpy.context.scene
     scene.render.filepath = output_filepath
 
@@ -126,7 +139,15 @@ def setup_output_format(output_filepath):
 
     scene.render.image_settings.file_format = 'FFMPEG'
     scene.render.ffmpeg.format = 'MPEG4'
-    scene.render.ffmpeg.codec = 'H264'
+    max_dim = max(scene.render.resolution_x, scene.render.resolution_y)
+    if max_dim > 4096:
+        try:
+            scene.render.ffmpeg.codec = 'H265'
+            print(f"[BlenderRunner] Resolution {scene.render.resolution_x}x{scene.render.resolution_y} > 4096px; switched video codec to H265 (HEVC).")
+        except Exception:
+            scene.render.ffmpeg.codec = 'H264'
+    else:
+        scene.render.ffmpeg.codec = 'H264'
     scene.render.ffmpeg.constant_rate_factor = 'HIGH'
     scene.render.ffmpeg.ffmpeg_preset = 'GOOD'
 
@@ -207,10 +228,55 @@ def main():
         from templates import audio_tunnel
         audio_tunnel.build_scene(config)
 
+    # Pre-validate downscale FFmpeg binary & non-existing derivative targets before expensive render
+    raw_tiers = config.get("downscaleTiers") or []
+    downscale_tiers = []
+    for tier in raw_tiers:
+        if tier != resolution and tier not in downscale_tiers:
+            downscale_tiers.append(tier)
+    ffmpeg_bin = None
+    if downscale_tiers:
+        configured_ffmpeg = config.get("ffmpegExecutablePath")
+        ffmpeg_bin = configured_ffmpeg if (configured_ffmpeg and os.path.isfile(configured_ffmpeg)) else shutil.which("ffmpeg")
+        if not ffmpeg_bin:
+            raise RuntimeError("FFmpeg executable not found; cannot generate downscaleTiers.")
+        stem_check, ext_check = os.path.splitext(output_path)
+        for tier in downscale_tiers:
+            derived_check = f"{stem_check}_{tier}{ext_check or '.mp4'}"
+            if os.path.exists(derived_check):
+                raise FileExistsError(f"Refusing to overwrite existing derivative video: {derived_check}")
+
     # 7. Render Animation
     print(f"[BlenderRunner] Starting animation render (1 to {total_frames} frames)...")
     bpy.ops.render.render(animation=True)
     print(f"[BlenderRunner] Render complete. Artifact saved to: {output_path}")
+
+    # 8. Optional Supersampled Lanczos Downscale Ladder (e.g. 8K -> 4K -> 1080p)
+    if downscale_tiers and ffmpeg_bin:
+        if not os.path.exists(output_path):
+            raise RuntimeError(f"Master render missing before downscale step: {output_path}")
+        tier_base = {"4k": (3840, 2160), "1080p": (1920, 1080), "720p": (1280, 720)}
+        stem, ext = os.path.splitext(output_path)
+        for tier in downscale_tiers:
+            bw, bh = tier_base[tier]
+            if aspect_ratio == "9:16":
+                tw, th = bh, bw
+            elif aspect_ratio == "1:1":
+                sq = min(bw, bh)
+                tw, th = sq, sq
+            else:
+                tw, th = bw, bh
+            derived_path = f"{stem}_{tier}{ext or '.mp4'}"
+            if os.path.exists(derived_path):
+                raise FileExistsError(f"Refusing to overwrite existing derivative video: {derived_path}")
+            cmd = [
+                ffmpeg_bin, "-n", "-i", output_path,
+                "-vf", f"scale={tw}:{th}:flags=lanczos",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "medium", "-crf", "18",
+                "-movflags", "+faststart", "-c:a", "copy", derived_path,
+            ]
+            subprocess.run(cmd, check=True)
+            print(f"[BlenderRunner] Lanczos downscale ({tier} {tw}x{th}) saved to: {derived_path}")
 
 if __name__ == "__main__":
     main()

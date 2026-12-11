@@ -674,7 +674,8 @@ export const CreativeAgent: AgentConfig = {
                         bpm: { type: 'NUMBER', description: 'Optional tempo in BPM to sync visual pulsations and camera motion.' },
                         durationSeconds: { type: 'NUMBER', description: 'Duration of the output render in seconds (default 30).' },
                         fps: { type: 'NUMBER', description: 'Frames per second (default 30).' },
-                        resolution: { type: 'STRING', enum: ['720p', '1080p', '4k'], description: 'Render resolution (default 1080p).' },
+                        resolution: { type: 'STRING', enum: ['720p', '1080p', '4k', '8k'], description: 'Render resolution (720p, 1080p, 4k, or 8k HEVC; default 1080p).' },
+                        downscaleTiers: { type: 'ARRAY', items: { type: 'STRING', enum: ['4k', '1080p', '720p'] }, description: 'Optional post-render Lanczos downscale derivative tiers (e.g. ["4k", "1080p"]).' },
                         aspectRatio: { type: 'STRING', enum: ['16:9', '9:16', '1:1'], description: 'Aspect ratio (default 16:9).' },
                         engine: { type: 'STRING', enum: ['BLENDER_EEVEE_NEXT', 'CYCLES'], description: 'Blender render engine (default BLENDER_EEVEE_NEXT).' }
                     },

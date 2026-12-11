@@ -26,6 +26,7 @@ export interface BlenderRenderRequest {
     durationSeconds?: number;
     fps?: number;
     resolution?: string;
+    downscaleTiers?: Array<'4k' | '1080p' | '720p'>;
     aspectRatio?: string;
     engine?: string;
     visualTokens?: Record<string, unknown>;
@@ -98,6 +99,15 @@ export class BlenderService {
         if (!accessControlService.verifyAccess(audioPath)) throw new Error('Select an authorized audio file before rendering.');
         if (!accessControlService.verifyWriteTargetDirectory(outputPath)) throw new Error('Choose an authorized output folder.');
         if (fs.existsSync(outputPath)) throw new Error('Choose a new output filename; existing files will not be overwritten.');
+        if (request.downscaleTiers?.length) {
+            const ext = path.extname(outputPath);
+            const stem = ext ? outputPath.slice(0, -ext.length) : outputPath;
+            for (const tier of request.downscaleTiers) {
+                if (tier !== (request.resolution ?? '1080p') && fs.existsSync(`${stem}_${tier}${ext || '.mp4'}`)) {
+                    throw new Error('Choose a new output filename; existing derivative files will not be overwritten.');
+                }
+            }
+        }
         const coverArt = request.visualTokens?.coverArtPath;
         if (typeof coverArt === 'string' && coverArt && !accessControlService.verifyAccess(coverArt)) {
             throw new Error('Select an authorized cover image before rendering.');

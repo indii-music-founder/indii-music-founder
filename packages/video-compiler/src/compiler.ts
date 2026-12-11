@@ -247,8 +247,14 @@ const mediaElementsFor = (
     switch (clip.type) {
         case 'video': {
             const audioTiming = timingAttributes(clip, fps, track.audioIndex);
+            const objectFit = (clip as IndiiVideoClip & { objectFit?: 'cover' | 'contain' }).objectFit === 'contain'
+                ? 'contain'
+                : 'cover';
+            const objectPos = (clip.anchorX !== undefined || clip.anchorY !== undefined)
+                ? `object-position:${((clip.anchorX ?? 0.5) * 100).toFixed(1)}% ${((clip.anchorY ?? 0.5) * 100).toFixed(1)}%;`
+                : '';
             const elements = [
-                `<div id="${id}-box" data-hf-id="hf-${id}-box" data-name="${escapeHtml(clip.name)}" style="${boxStyleFor(clip)}"><div id="${id}" data-hf-id="hf-${id}" style="width:100%;height:100%;${motionStyleFor(clip)}"><video id="${id}-media" data-hf-id="hf-${id}-media" src="${src}" muted playsinline preload="auto" ${timing}${hidden} style="display:block;width:100%;height:100%;object-fit:cover;"></video></div></div>`,
+                `<div id="${id}-box" data-hf-id="hf-${id}-box" data-name="${escapeHtml(clip.name)}" style="${boxStyleFor(clip)}"><div id="${id}" data-hf-id="hf-${id}" style="width:100%;height:100%;${motionStyleFor(clip)}"><video id="${id}-media" data-hf-id="hf-${id}-media" src="${src}" muted playsinline preload="auto" ${timing}${hidden} style="display:block;width:100%;height:100%;object-fit:${objectFit};${objectPos}"></video></div></div>`,
             ];
             if (clip.hasAudio === true && !suppressVideoAudio) {
                 elements.push(`<audio id="${id}-audio" data-hf-id="hf-${id}-audio" data-name="${escapeHtml(clip.name)} audio" src="${src}" preload="auto" ${audioTiming} data-volume="${track.audible ? (clip.audioFade ? '1' : volume) : '0'}"${hidden}></audio>`);

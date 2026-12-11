@@ -129,6 +129,7 @@ export interface IndiiVideoClip {
     rotation?: number;
     anchorX?: number; // 0 to 1 (percentage)
     anchorY?: number; // 0 to 1 (percentage)
+    objectFit?: 'cover' | 'contain';
     borderRadius?: number;
     volume?: number; // 0 to 1
     /** Verified by media probing; controls whether a video gets a separate audio element. */

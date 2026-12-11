@@ -6,7 +6,8 @@ export type BlenderTemplateId =
     | 'concert_stage';
 
 export type BlenderAspectRatio = '16:9' | '9:16' | '1:1';
-export type BlenderResolution = '720p' | '1080p' | '4k';
+export type BlenderResolution = '720p' | '1080p' | '4k' | '8k';
+export type BlenderDownscaleTier = '4k' | '1080p' | '720p';
 export type BlenderRenderEngine = 'BLENDER_EEVEE_NEXT' | 'CYCLES' | 'WORKBENCH';
 
 export interface BlenderStatus {
@@ -39,6 +40,7 @@ export interface BlenderRenderRequest {
     durationSeconds?: number;
     fps?: number;
     resolution?: BlenderResolution;
+    downscaleTiers?: BlenderDownscaleTier[];
     aspectRatio?: BlenderAspectRatio;
     engine?: BlenderRenderEngine;
     visualTokens?: BlenderVisualTokens;

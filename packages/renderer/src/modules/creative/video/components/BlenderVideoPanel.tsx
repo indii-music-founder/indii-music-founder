@@ -19,7 +19,9 @@ import type {
     BlenderStatus,
     BlenderTemplateInfo,
     BlenderTemplateId,
-    BlenderAspectRatio
+    BlenderAspectRatio,
+    BlenderResolution,
+    BlenderDownscaleTier
 } from '@/services/blender/types';
 
 interface BlenderVideoPanelProps {
@@ -66,6 +68,8 @@ export const BlenderVideoPanel: React.FC<BlenderVideoPanelProps> = ({
     const [templates, setTemplates] = useState<BlenderTemplateInfo[]>(FALLBACK_TEMPLATES);
     const [selectedTemplate, setSelectedTemplate] = useState<BlenderTemplateId>('vinyl_turntable');
     const [aspectRatio, setAspectRatio] = useState<BlenderAspectRatio>('16:9');
+    const [resolution, setResolution] = useState<BlenderResolution>('1080p');
+    const [exportDownscaleLadder, setExportDownscaleLadder] = useState<boolean>(false);
     const [durationSeconds, setDurationSeconds] = useState<number>(30);
     const [isRendering, setIsRendering] = useState(false);
     const [renderProgress, setRenderProgress] = useState<number>(0);
@@ -187,6 +191,10 @@ export const BlenderVideoPanel: React.FC<BlenderVideoPanelProps> = ({
         setPreviewUrl(null);
         setRenderError(null);
 
+        const downscaleTiers: BlenderDownscaleTier[] | undefined = exportDownscaleLadder
+            ? (resolution === '8k' ? ['4k', '1080p'] : resolution === '4k' ? ['1080p'] : undefined)
+            : undefined;
+
         try {
             const res = await blenderService.renderMusicVideo({
                 audioFilePath: audioPath,
@@ -195,6 +203,8 @@ export const BlenderVideoPanel: React.FC<BlenderVideoPanelProps> = ({
                 bpm,
                 durationSeconds,
                 aspectRatio,
+                resolution,
+                ...(downscaleTiers ? { downscaleTiers } : {}),
                 visualTokens: {
                     artistName,
                     trackTitle,
@@ -345,18 +355,18 @@ export const BlenderVideoPanel: React.FC<BlenderVideoPanelProps> = ({
                 </div>
             </div>
 
-            {/* Settings (Aspect Ratio & Duration) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            {/* Settings (Aspect Ratio, Resolution & Duration) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                 <div className="space-y-2">
                     <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">
                         Aspect Ratio
                     </label>
-                    <div className="flex space-x-2">
+                    <div className="flex flex-wrap gap-2">
                         {(['16:9', '9:16', '1:1'] as BlenderAspectRatio[]).map(ratio => (
                             <button
                                 key={ratio}
                                 onClick={() => setAspectRatio(ratio)}
-                                className={`px-4 py-2 rounded text-xs font-mono font-medium border transition ${
+                                className={`px-3 py-2 rounded text-xs font-mono font-medium border transition ${
                                     aspectRatio === ratio
                                         ? 'bg-cyan-500/20 border-cyan-500 text-cyan-300'
                                         : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:text-neutral-200'
@@ -366,6 +376,47 @@ export const BlenderVideoPanel: React.FC<BlenderVideoPanelProps> = ({
                             </button>
                         ))}
                     </div>
+                </div>
+
+                <div className="space-y-2" data-testid="blender-resolution-selector">
+                    <label className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">
+                        Master Resolution
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                        {(['720p', '1080p', '4k', '8k'] as BlenderResolution[]).map(resTier => (
+                            <button
+                                key={resTier}
+                                type="button"
+                                aria-pressed={resolution === resTier}
+                                onClick={() => setResolution(resTier)}
+                                className={`px-3 py-2 rounded text-xs font-mono font-medium border transition ${
+                                    resolution === resTier
+                                        ? 'bg-cyan-500/20 border-cyan-500 text-cyan-300'
+                                        : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:text-neutral-200'
+                                }`}
+                            >
+                                {resTier === '8k' ? '8K (HEVC)' : resTier === '4k' ? '4K' : resTier}
+                            </button>
+                        ))}
+                    </div>
+                    {(resolution === '8k' || resolution === '4k') && (
+                        <label
+                            data-testid="blender-downscale-ladder-toggle"
+                            className="flex items-center gap-2 pt-1 text-xs text-neutral-300 cursor-pointer"
+                        >
+                            <input
+                                type="checkbox"
+                                checked={exportDownscaleLadder}
+                                onChange={e => setExportDownscaleLadder(e.target.checked)}
+                                className="accent-cyan-400"
+                            />
+                            <span>
+                                {resolution === '8k'
+                                    ? 'Also export Lanczos 4K + 1080p H.264 derivatives'
+                                    : 'Also export Lanczos 1080p H.264 derivative'}
+                            </span>
+                        </label>
+                    )}
                 </div>
 
                 <div className="space-y-2">

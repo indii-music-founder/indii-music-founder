@@ -21,6 +21,7 @@ import type {
     BlenderRenderOptions,
     BlenderTemplateId,
     BlenderResolution,
+    BlenderDownscaleTier,
     BlenderAspectRatio,
     BlenderRenderEngine,
     BlenderVisualTokens,
@@ -134,7 +135,12 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
                         bpm: { type: 'number', description: 'Track tempo in BPM for beat synchronization' },
                         durationSeconds: { type: 'number', description: 'Duration of video in seconds (default 30)' },
                         fps: { type: 'number', description: 'Framerate (default 30)' },
-                        resolution: { type: 'string', enum: ['720p', '1080p', '4k'], description: 'Resolution (default 1080p)' },
+                        resolution: { type: 'string', enum: ['720p', '1080p', '4k', '8k'], description: 'Resolution (720p, 1080p, 4k, or 8k HEVC; default 1080p)' },
+                        downscaleTiers: {
+                            type: 'array',
+                            items: { type: 'string', enum: ['4k', '1080p', '720p'] },
+                            description: 'Optional post-render Lanczos downscale ladder tiers (e.g. ["4k", "1080p"] from an 8k master)'
+                        },
                         aspectRatio: { type: 'string', enum: ['16:9', '9:16', '1:1'], description: 'Aspect ratio (16:9 widescreen, 9:16 vertical, 1:1 square)' },
                         engine: { type: 'string', enum: ['BLENDER_EEVEE_NEXT', 'CYCLES'], description: 'Render engine' },
                         visualTokens: {
@@ -396,6 +402,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
                 durationSeconds: args?.durationSeconds ? Number(args.durationSeconds) : 30,
                 fps: args?.fps ? Number(args.fps) : 30,
                 resolution: (args?.resolution as BlenderResolution) ?? '1080p',
+                downscaleTiers: Array.isArray(args?.downscaleTiers)
+                    ? (args.downscaleTiers as BlenderDownscaleTier[])
+                    : undefined,
                 aspectRatio: (args?.aspectRatio as BlenderAspectRatio) ?? '16:9',
                 engine: (args?.engine as BlenderRenderEngine) ?? 'BLENDER_EEVEE_NEXT',
                 visualTokens: args?.visualTokens as BlenderVisualTokens | undefined
