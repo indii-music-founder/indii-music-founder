@@ -181,13 +181,9 @@ test.describe('The Gauntlet: Live Production Stress Test', () => {
         await expect(page.getByTestId('canvas-mode-picker')).toBeVisible({ timeout: 5000 });
         console.log('[Gauntlet] Creative Director workspace controls verified (navbar, canvas mode picker).');
 
-        // F. Verify Chat Input is Ready
-        // The chat input can be in the right panel (Messages tab) OR the bottom bar (textbox)
-        const creativeChatInput = page.getByPlaceholder(/describe your creative task|message creative|ask anything/i).first(); // bypass-strict: form input may coexist with background modal or duplicate field
-        const bottomBarInput = page.getByRole('textbox', { name: /message creative/i }).first(); // bypass-strict: form input may coexist with background modal or duplicate field
-        // One of the two layouts must show a chat input; a missing input used to pass with a warning (ISSUE-1844).
-        await expect(creativeChatInput.or(bottomBarInput).first()).toBeVisible({ timeout: 8000 });
-        console.log('[Gauntlet] Chat input ready. Creative Director integration verified.');
+        // F. No chat-input check here: the composer (`main-prompt-input`) lives in Boardroom mode,
+        // not in Creative Director, so this step never found one and used to pass with a warning
+        // (ISSUE-1844). The composer is covered by e2e/chat-interaction.spec.ts.
 
         console.log('[Gauntlet] Scenario 1 complete — Onboarding → Dashboard → Creative Director flow verified.');
     });
@@ -388,10 +384,14 @@ test.describe('The Gauntlet: Live Production Stress Test', () => {
 
         console.log('[Gauntlet] Tier Transition Stress Test completed. No crashes detected.');
     });
+});
 
-    // New test: Authenticated flow using env credentials
-    // Signs in through the real form, so it starts signed out (`page`, not `authedPage`); with
-    // `authedPage` the form never showed and the test passed without signing in (ISSUE-1844).
+// Real sign-in through the form. It sits outside the Gauntlet block, whose beforeEach requests
+// `authedPage` and so injects mocked auth into the same page; with that mock the form never
+// showed and the test passed without signing in (ISSUE-1844). Here `page` is not mocked.
+test.describe('The Gauntlet: real sign-in', () => {
+    test.setTimeout(60000);
+
     test('Scenario 5: Real Auth Flow (requires credentials)', async ({ page }) => {
         // Skip if no credentials configured
         test.skip(!TEST_EMAIL || !TEST_PASSWORD, 'E2E credentials not configured in environment');
