@@ -305,6 +305,24 @@ describe('credit-funded AI operations', () => {
     expect(result.planAdjustment).toBeUndefined();
   });
 
+  it('does not charge credits the user declined when the plan runs out meanwhile', async () => {
+    const documents = new Map<string, Doc>([
+      [monthlyPath, { totalCost: 22 }],
+      [walletPath, { balanceCredits: 900 }],
+    ]);
+    mocks.firestore.mockReturnValue(harness(documents));
+
+    const result = await checkOperationBudget({
+      userId: 'user-1', entitlementTier: 'build', estimatedCost: 0.24, operationType: 'image', operationId: 'op-declined',
+      metadata: { offerPlanMediaChoice: true, planMediaChoice: 'plan', model: 'pro', imageSize: '4k' },
+    });
+
+    expect(result).toMatchObject({ allowed: false, creditBalance: 900 });
+    expect(result.reason).toContain('no credits were used');
+    expect(documents.get(walletPath)?.balanceCredits).toBe(900);
+    expect(documents.has('costLedger/op-declined')).toBe(false);
+  });
+
   it('runs as asked with credits and makes no offer', async () => {
     const documents = new Map<string, Doc>([[walletPath, { balanceCredits: 900 }]]);
     mocks.firestore.mockReturnValue(harness(documents));

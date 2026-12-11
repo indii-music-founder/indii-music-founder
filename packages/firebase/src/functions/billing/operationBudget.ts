@@ -304,6 +304,21 @@ export async function checkOperationBudget(
         };
       }
 
+      // The user chose the plan's version over paying with credits. If the
+      // plan can no longer pay (another request used it up meanwhile), refuse
+      // rather than fall back to the wallet they declined.
+      if (planBlockReason && !payWithCredits && metadata?.planMediaChoice === 'plan') {
+        return {
+          allowed: false,
+          reason: `${planBlockReason} You chose your plan, so no credits were used. Try again to pay with credits.`,
+          remainingBudget: 0,
+          dailyUsed,
+          monthlyUsed,
+          creditsRequired,
+          creditBalance,
+        };
+      }
+
       // A request the plan would cut down to its own model or size is not
       // reserved yet when the caller can ask: the Studio offers to run it as
       // asked with credits, then reserves again with the answer.
