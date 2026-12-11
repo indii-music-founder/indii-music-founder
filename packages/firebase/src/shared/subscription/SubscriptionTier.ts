@@ -25,49 +25,51 @@ export enum SubscriptionTier {
 }
 
 /**
- * Supported billing periods with first-prepaid-term discounts
+ * Supported billing periods. Yearly costs ten months' price every year, so a
+ * yearly customer pays the same price at every renewal.
+ * Quarterly and six-month billing were removed on 2026-12-11.
  */
-export type BillingPeriod = 'monthly' | 'quarterly' | 'six_month' | 'annual';
+export type BillingPeriod = 'monthly' | 'annual';
 
 export interface BillingPeriodConfig {
     period: BillingPeriod;
     label: string;
     months: number;
-    discountRate: number;
+    /** Months of the monthly price charged for the whole term. */
+    billedMonths: number;
 }
 
 export const BILLING_PERIODS: Record<BillingPeriod, BillingPeriodConfig> = {
-    monthly: { period: 'monthly', label: 'Monthly', months: 1, discountRate: 0 },
-    quarterly: { period: 'quarterly', label: 'Quarterly', months: 3, discountRate: 0.15 },
-    six_month: { period: 'six_month', label: 'Six-month', months: 6, discountRate: 0.30 },
-    annual: { period: 'annual', label: 'Annual', months: 12, discountRate: 0.50 },
+    monthly: { period: 'monthly', label: 'Monthly', months: 1, billedMonths: 1 },
+    annual: { period: 'annual', label: 'Yearly', months: 12, billedMonths: 10 },
 };
 
+export function isBillingPeriod(value: unknown): value is BillingPeriod {
+    return value === 'monthly' || value === 'annual';
+}
+
 /**
- * Settle whole-number totals for subscription cadences.
- * Enforces NO .99 charm pricing and first-term discounts (approximately 15%/30%/50% after whole-dollar rounding).
- * Renewal is the undiscounted monthly price multiplied by the prepaid term.
+ * Whole-dollar totals for a billing period. The total is charged every term,
+ * so renewalTotal always equals total.
  */
-export function calculateBillingTotal(monthlyPrice: number, period: BillingPeriod | 'six-month' = 'monthly'): {
+export function calculateBillingTotal(monthlyPrice: number, period: BillingPeriod = 'monthly'): {
     total: number;
     monthlyEquivalent: number;
     months: number;
     discountPercent: number;
     renewalTotal: number;
 } {
-    const normalizedPeriod = period === 'six-month' ? 'six_month' : period;
-    const config = BILLING_PERIODS[normalizedPeriod] ?? BILLING_PERIODS.monthly;
+    const config = BILLING_PERIODS[period] ?? BILLING_PERIODS.monthly;
     if (monthlyPrice <= 0) {
         return { total: 0, monthlyEquivalent: 0, months: config.months, discountPercent: 0, renewalTotal: 0 };
     }
-    const total = Math.round(monthlyPrice * config.months * (1 - config.discountRate));
-    const monthlyEquivalent = Math.round(total / config.months);
+    const total = Math.round(monthlyPrice * config.billedMonths);
     return {
         total,
-        monthlyEquivalent,
+        monthlyEquivalent: Math.round(total / config.months),
         months: config.months,
-        discountPercent: Math.round(config.discountRate * 100),
-        renewalTotal: Math.round(monthlyPrice * config.months),
+        discountPercent: Math.round((1 - config.billedMonths / config.months) * 100),
+        renewalTotal: total,
     };
 }
 

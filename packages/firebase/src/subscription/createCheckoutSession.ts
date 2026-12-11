@@ -9,7 +9,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { randomUUID } from 'node:crypto';
 import { stripe, getPriceId } from '../stripe/config';
-import { prepaidOffer, assertPrepaidCatalog } from '../stripe/prepaidPricing';
+import { yearlyOffer, assertYearlyPrice } from '../stripe/yearlyPricing';
 import { assertAllowedStripeRedirectUrl } from '../stripe/redirectAllowlist';
 import Stripe from 'stripe';
 import { CheckoutSessionParams, CheckoutSessionResponse } from '../shared/subscription/types';
@@ -63,26 +63,19 @@ export const createCheckoutSession = onCall({
   const validatedCancelUrl = assertAllowedStripeRedirectUrl(cancelUrl, 'cancelUrl');
 
   try {
-    // Determine price ID and cadence
+    // Only monthly and yearly billing are offered; validate before any lookup.
     const cadence = billingPeriod ?? (tier === SubscriptionTier.PRO_YEARLY ? 'annual' : 'monthly');
-    const priceId = getPriceId(tier, cadence);
+    const offer = yearlyOffer(tier, cadence);
+    const priceId = getPriceId(tier, cadence === 'yearly' ? 'annual' : cadence);
 
     if (!priceId) {
       throw new HttpsError('failed-precondition', `No Stripe price configured for tier: ${tier} (${cadence})`);
     }
 
-    const offer = prepaidOffer(tier, cadence);
-    let introductoryCoupon: string | undefined;
     if (offer) {
-      introductoryCoupon = process.env[offer.couponEnv];
-      if (!introductoryCoupon) {
-        throw new HttpsError('failed-precondition', 'Introductory prepaid billing is not configured yet.');
-      }
-      const [price, coupon] = await Promise.all([
-        stripe.prices.retrieve(priceId),
-        stripe.coupons.retrieve(introductoryCoupon, { expand: ['applies_to'] }),
-      ]);
-      assertPrepaidCatalog(price, coupon, offer);
+      // Yearly is ten months' price every year; refuse a stale Stripe price
+      // rather than charge a different amount.
+      assertYearlyPrice(await stripe.prices.retrieve(priceId), offer);
     }
 
     const db = getFirestore();
@@ -132,12 +125,10 @@ export const createCheckoutSession = onCall({
       success_url: validatedSuccessUrl,
       cancel_url: validatedCancelUrl,
       metadata: { ...attribution, userId, tier, billingPeriod: cadence },
-      // A once-only fixed discount preserves whole-dollar first-term prices.
-      // Do not stack customer promotion codes onto the introductory offer.
-      ...(introductoryCoupon ? {
-        discounts: [{ coupon: introductoryCoupon }],
-        subscription_data: { metadata: { ...attribution, userId, tier, billingPeriod: cadence, introductoryOffer: 'first_prepaid_term_v1' } },
-      } : { allow_promotion_codes: true }),
+      subscription_data: { metadata: { ...attribution, userId, tier, billingPeriod: cadence } },
+      // Yearly already costs ten months' price, so promotion codes apply to
+      // monthly billing only.
+      ...(offer ? {} : { allow_promotion_codes: true }),
       // Stripe Tax needs the buyer's address. The customer above is created
       // without one, so Checkout must collect it and save it to the customer;
       // otherwise Stripe refuses the session in live mode.

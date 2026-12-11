@@ -17,8 +17,8 @@ const PURCHASABLE_TIERS: ReadonlySet<SubscriptionTier> = new Set([
 
 export const SubscriptionTab = () => {
     const { subscription, usage, loading, error, createCheckoutSession, getPortalUrl, refresh } = useSubscription();
-    // Annual prepay is the default: the first year costs half, paid up front.
-    const [billingPeriod, setBillingPeriod] = useState<PurchasablePeriod>('annual');
+    // Monthly is the default; yearly (ten months' price) needs its Stripe price set up first.
+    const [billingPeriod, setBillingPeriod] = useState<PurchasablePeriod>('monthly');
 
     if (loading) {
         return (
@@ -169,7 +169,7 @@ export const SubscriptionTab = () => {
             <div className="flex flex-wrap items-center justify-between gap-4 mt-6 mb-6 ml-1">
                 <h3 className="text-base font-black text-white tracking-tight">Available Systems</h3>
                 <div role="radiogroup" aria-label="Billing" className="flex rounded-xl border border-white/10 bg-black/40 p-1">
-                    {(['annual', 'monthly'] as const).map((period) => (
+                    {(['monthly', 'annual'] as const).map((period) => (
                         <button
                             key={period}
                             type="button"
@@ -179,7 +179,7 @@ export const SubscriptionTab = () => {
                             onClick={() => setBillingPeriod(period)}
                             className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${billingPeriod === period ? 'bg-dept-royalties text-black' : 'text-gray-400 hover:text-white'}`}
                         >
-                            {period === 'annual' ? 'Yearly, half off the first year' : 'Monthly'}
+                            {period === 'annual' ? 'Yearly, 2 months free' : 'Monthly'}
                         </button>
                     ))}
                 </div>
@@ -218,10 +218,10 @@ export const SubscriptionTab = () => {
                                     <div data-testid={`tier-price-${tierId}`}>
                                         <div className="flex items-baseline gap-1">
                                             <span className="text-xl font-black text-white">${annualQuote.total}</span>
-                                            <span className="text-gray-500 text-sm font-medium">first year</span>
+                                            <span className="text-gray-500 text-sm font-medium">/year</span>
                                         </div>
                                         <p className="text-xs text-gray-400 mt-1">
-                                            Paid today. Renews at ${annualQuote.renewalTotal} a year until you cancel.
+                                            Ten months' price. Renews at ${annualQuote.renewalTotal} a year until you cancel.
                                         </p>
                                     </div>
                                 ) : (

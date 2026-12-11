@@ -9,18 +9,17 @@ interface PricingSectionProps {
   onPlanSelect: (plan: string) => void;
 }
 
-type BillingCycle = 'monthly' | 'quarterly' | 'six-month' | 'annual';
+type BillingCycle = 'monthly' | 'annual';
 
+// Yearly costs ten months' price, every year (decided 2026-12-11).
 const billingCycles: Array<{
   id: BillingCycle;
   label: string;
   months: number;
-  discount: number;
+  billedMonths: number;
 }> = [
-  { id: 'monthly', label: 'Monthly', months: 1, discount: 0 },
-  { id: 'quarterly', label: 'Quarterly', months: 3, discount: 0.15 },
-  { id: 'six-month', label: 'Six-month', months: 6, discount: 0.3 },
-  { id: 'annual', label: 'Annual', months: 12, discount: 0.5 },
+  { id: 'monthly', label: 'Monthly', months: 1, billedMonths: 1 },
+  { id: 'annual', label: 'Yearly', months: 12, billedMonths: 10 },
 ];
 
 const plans = [
@@ -69,15 +68,15 @@ export default function PricingSection({ onPlanSelect }: PricingSectionProps) {
 
   const getDisplayedPrice = (monthlyPrice: number) => {
     if (monthlyPrice === 0) return { total: '$0', cadence: 'to begin', equivalent: null, renewal: null };
-    const total = Math.round(monthlyPrice * selectedCycle.months * (1 - selectedCycle.discount));
+    const total = Math.round(monthlyPrice * selectedCycle.billedMonths);
     const monthlyEquivalent = Math.round(total / selectedCycle.months);
     if (selectedCycle.id === 'monthly') {
       return { total: `$${total}`, cadence: 'charged monthly', equivalent: null, renewal: null };
     }
     return {
       total: `$${total}`,
-      cadence: `for the first ${selectedCycle.months} months`,
-      renewal: `Then $${monthlyPrice * selectedCycle.months} every ${selectedCycle.months} months.`,
+      cadence: 'charged yearly',
+      renewal: `Renews at $${total} a year.`,
       equivalent: `about $${monthlyEquivalent}/month`,
     };
   };
@@ -114,9 +113,9 @@ export default function PricingSection({ onPlanSelect }: PricingSectionProps) {
         </motion.div>
         <div className="mx-auto mt-10 max-w-3xl">
           <div className="mb-3 text-center font-mono text-[9px] uppercase tracking-[0.22em] text-amber-300/80">
-            Choose your billing rhythm · Save up to 50% upfront
+            Choose your billing rhythm · Yearly gets 2 months free
           </div>
-          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-amber-400/20 bg-black/80 p-2 shadow-[0_10px_30px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:grid-cols-4" role="group" aria-label="Billing schedule">
+          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-amber-400/20 bg-black/80 p-2 shadow-[0_10px_30px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:grid-cols-2" role="group" aria-label="Billing schedule">
             {billingCycles.map((cycle) => {
               const isSelected = billingCycle === cycle.id;
               const isBestValue = cycle.id === 'annual';
@@ -145,7 +144,7 @@ export default function PricingSection({ onPlanSelect }: PricingSectionProps) {
                   )}
                   <span className="block">{cycle.label}</span>
                   <span className={`mt-1 block font-mono text-[9px] uppercase tracking-[0.12em] ${isSelected ? 'text-black/80 font-bold' : 'text-amber-400'}`}>
-                    {cycle.discount ? `${Math.round(cycle.discount * 100)}% off first term` : 'Standard price'}
+                    {cycle.billedMonths < cycle.months ? `${cycle.months - cycle.billedMonths} months free` : 'Standard price'}
                   </span>
                 </button>
               );
@@ -217,7 +216,7 @@ export default function PricingSection({ onPlanSelect }: PricingSectionProps) {
         <div className="mt-6 flex flex-col gap-3 text-xs leading-relaxed text-white/40 md:flex-row md:items-start md:justify-between">
           <p className="max-w-2xl">
             These are introductory beta prices and may change after real operating costs are measured. Select a billing schedule above to see the total charge
-            and approximate monthly equivalent now. Prepaid discounts apply only to the first term; subsequent terms renew at the regular price shown. Totals are rounded to whole dollars, before applicable tax.
+            and approximate monthly equivalent now. Yearly plans cost ten months' price and renew at that same price each year. Totals are rounded to whole dollars, before applicable tax.
           </p>
           <p className="max-w-lg md:text-right">
             Need to finish more work? One-off units, project packs, and reusable capacity packs are planned. Purchased extra capacity will not expire, and an

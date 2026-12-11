@@ -167,7 +167,7 @@ export interface SubscriptionChangeRequest {
 export interface CheckoutSessionParams {
     userId: string;
     tier: SubscriptionTier;
-    billingPeriod?: BillingPeriod | 'six-month' | 'yearly';
+    billingPeriod?: BillingPeriod | 'yearly';
     successUrl: string;
     cancelUrl: string;
     customerEmail?: string;
