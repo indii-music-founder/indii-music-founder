@@ -393,8 +393,12 @@ test.describe('The Gauntlet: real sign-in', () => {
     test.setTimeout(60000);
 
     test('Scenario 5: Real Auth Flow (requires credentials)', async ({ page }) => {
-        // Skip if no credentials configured
+        // Real sign-in needs real credentials and a real deployment. The local test server is built
+        // with VITE_FIREBASE_E2E_MOCK=true (playwright.config.ts), so it starts signed in and has no
+        // form to sign in through.
         test.skip(!TEST_EMAIL || !TEST_PASSWORD, 'E2E credentials not configured in environment');
+        test.skip(/^http:\/\/(localhost|127\.0\.0\.1)/.test(BASE_URL),
+            'Set E2E_STUDIO_URL to a real deployment: the local test server mocks Firebase auth and starts signed in');
 
         console.log('[Gauntlet] Starting Scenario 5: Real Auth Flow');
 
