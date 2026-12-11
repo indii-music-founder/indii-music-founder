@@ -7,6 +7,9 @@
  * the Free allowance claims the inbox; any other account on the same inbox
  * has to upgrade or pay with credits. Paid plans and credits are unaffected.
  *
+ * "+tag" aliases are folded only at providers known to deliver them to the
+ * same inbox; on other domains "name+x" can be a separate mailbox.
+ *
  * Only a SHA-256 of the canonical inbox is stored (freePlanInboxes/{hash}),
  * which clients can't read (default-deny Firestore rule).
  */
@@ -16,16 +19,27 @@ import * as admin from 'firebase-admin';
 export const FREE_PLAN_INBOX_COLLECTION = 'freePlanInboxes';
 
 const GMAIL_DOMAINS = new Set(['gmail.com', 'googlemail.com']);
+/** Providers where "name+anything" always lands in "name"'s inbox. */
+const PLUS_ALIAS_DOMAINS = new Set([
+  ...GMAIL_DOMAINS,
+  'outlook.com', 'hotmail.com', 'live.com', 'msn.com',
+  'icloud.com', 'me.com', 'mac.com',
+  'proton.me', 'protonmail.com', 'pm.me',
+  'fastmail.com', 'fastmail.fm',
+  'zoho.com', 'yandex.com', 'yandex.ru',
+]);
 
-/** The inbox an address delivers to: case, "+tag" and Gmail's dots removed. */
+/** The inbox an address delivers to: case, known "+tag" aliases and Gmail's dots removed. */
 export function canonicalInbox(email: string): string | null {
   const trimmed = email.trim().toLowerCase();
   const at = trimmed.lastIndexOf('@');
   if (at <= 0 || at === trimmed.length - 1) return null;
   let local = trimmed.slice(0, at);
   let domain = trimmed.slice(at + 1);
-  const plus = local.indexOf('+');
-  if (plus >= 0) local = local.slice(0, plus);
+  if (PLUS_ALIAS_DOMAINS.has(domain)) {
+    const plus = local.indexOf('+');
+    if (plus >= 0) local = local.slice(0, plus);
+  }
   if (GMAIL_DOMAINS.has(domain)) {
     local = local.replace(/\./g, '');
     domain = 'gmail.com';

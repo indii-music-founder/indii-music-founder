@@ -84,7 +84,7 @@ export async function checkOperationBudget(
     const creditRefs = creditWalletRefs(db, userId);
     // The Free allowance is one per email inbox; look the inbox up only when
     // the Free plan would pay.
-    const freePlanInbox = entitlementTier === 'free' && estimatedCost > 0 && !payWithCredits && !isTestMode
+    const freePlanInbox = entitlementTier === 'free' && estimatedCost > 0 && !payWithCredits
       ? await resolveFreePlanInbox(userId)
       : undefined;
     const freePlanInboxRef = freePlanInbox?.ok

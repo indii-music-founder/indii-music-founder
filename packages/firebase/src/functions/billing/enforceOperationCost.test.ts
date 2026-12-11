@@ -1422,6 +1422,22 @@ describe('tier-aware confirmation and runaway guards', () => {
       expect(documents.get(`freePlanInboxes/${freePlanInboxKey('artist@gmail.com')}`)).toEqual({ uid: 'first-account' });
     });
 
+    it('does not let a test-marked request skip the inbox check', async () => {
+      const documents = new Map<string, Record<string, unknown>>([
+        [hourlyPath, { operationCount: 0 }],
+        [`freePlanInboxes/${freePlanInboxKey('artist@gmail.com')}`, { uid: 'first-account' }],
+      ]);
+      mocks.firestore.mockReturnValue(budgetHarness(documents).db);
+      mocks.getUser.mockResolvedValueOnce({ uid: 'user-1', email: 'artist@gmail.com', emailVerified: true });
+
+      const result = await checkOperationBudget({
+        userId: 'user-1', entitlementTier: 'free', estimatedCost: 0.01, operationType: 'image', metadata: { isTest: true },
+      });
+
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain('Another account on this email inbox already uses the Free plan');
+    });
+
     it('does not pay from the Free allowance for an unverified or unreadable account', async () => {
       for (const lookup of [
         () => mocks.getUser.mockResolvedValueOnce({ uid: 'user-1', email: 'new@example.com', emailVerified: false }),
