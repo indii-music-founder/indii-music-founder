@@ -1,3 +1,20 @@
+# Claude handoff: ledger sync — branch `claude/ledger-sync-2026-12-11` (2026-12-11)
+
+Docs only, one commit on `.agent/test_ledger/OPEN_ISSUES_V4.md`. No product code changed.
+
+- **Done:** 39 PARTIAL entries still said "on branch …, not merged/deployed" although their PRs are on `main`. Each status line now names the PR and commit that merged it, the production deploy that shipped it (run 48173869664, `9d5f55f72`, 2026-12-08: hosting, rules, indexes, storage and functions all passed), and what is still to do. Entries: 1760, 1762, 1763, 1767–1769, 1771, 1773, 1774, 1776–1778, 1780–1783, 1785–1795, 1822, 1824, 1825, 1837–1841, 1848–1851. Every merge was checked against the GitHub PR record (head branch → merged PR) or the merge commit on `main`.
+- **ISSUE-1764:** the PR #1130 merge (2026-12-07) brought back the old PARTIAL line above the FIXED one, so the validator read it as PARTIAL. The stale line is removed and a new closure-evidence line points at the latest deploy.
+- **Not changed:** 1761 (no merge found for its "local repair"), 1828 and 1796 (already current).
+- **Closure candidates (acceptance is a test or CI result, not a real account):** 1773, 1774, 1787, 1789, 1794, 1839. Review each against its Acceptance before marking FIXED.
+- **Validation:** `node scripts/validate-issue-ledger.mjs origin/main` → preserved; `git diff --check` clean.
+
+## Split with the owner's Claude Duet (owner instruction, 2026-12-11)
+
+- **Duet owns:** getting the Mac-only branch `claude/video-parity` (worktree `.claude/worktrees/video-parity`, the Borumi parity work) onto GitHub. Its ledger entries were written as ISSUE-1837–1847, and `main` has since used those numbers for different findings. Renumber them from the next free ID on `origin/main` at commit time (1852 as of this note) before publishing.
+- **This session owns:** this ledger sync PR. It does not touch the video entries or `packages/renderer/src/modules/creative/video/`.
+
+---
+
 # Claude handoff: distributor delivery (ISSUE-1772) — all merged (2026-12-08)
 
 Everything from this session is on `main`; no open branches or PRs. Main CI for the last merge (`4435ddf26f`) is green, deploy included (run 47980663375).

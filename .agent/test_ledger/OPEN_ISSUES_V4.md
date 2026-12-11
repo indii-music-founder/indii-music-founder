@@ -4864,7 +4864,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1760: Firestore rules refuse every new conversation, so new chats, Boardroom sessions and Meeting Rooms are never saved
 
-- **Status:** 🟡 PARTIAL (2026-11-30 — repaired on `codex/meeting-room-persistence`; rules not deployed, production not rechecked.)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1090 (`5557339759`, 2026-12-03); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the genuine-account check under Acceptance.)
 - **Severity:** 🔴 CRITICAL (artist work lost on reload)
 - **Module:** `packages/firebase/firestore.rules` (`sessions`), `agentSessionSlice.ts`, `SessionService.createSession`
 - **Evidence:** 2026-11-30, production `547ad5c0d`, genuine signed-in account, through the visible UI: creating "Sync Licensing QA Room" logged `Session sync failed: Missing or insufficient permissions` and `Message subscription failed`, and the room was gone after reload. `createSession` has read the new id in a transaction since #871 (2026-11-15); `allow read` dereferences `resource.data`, which is null for a missing document, so the read is an evaluation error. The emulator denies the same transaction for direct, Boardroom and Meeting Room sessions. Only the room was observed failing in production; direct and Boardroom are inferred from the same code and rules. After official Firebase reauthorization, the deployed ruleset `04ae8b65-0314-49b1-8cca-ad0616f29357` was read and matched the failing baseline; the session read block is the only difference in the repair. The mock harness skips this transaction (`isFirebaseE2EMockEnabled`), so no earlier check could see it.
@@ -4886,7 +4886,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1762: Payout staging looked for a Stripe account field that nothing writes
 
-- **Status:** 🟡 PARTIAL (2026-12-03, repaired on `claude/nice-planck-zucn3x`; not deployed)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1100 (`376c68900d`, 2026-12-03); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: a genuine test-mode Stripe Connect account shown as `verified` in a staged batch.)
 - **Severity:** 🟠 HIGH (every real person would be reported as having no Stripe account and blocked from payouts, even after finishing Stripe onboarding)
 - **Module:** `packages/firebase/src/mcp/tools/stageStripePayouts.ts`
 - **Evidence:** Found by reading the code on 2026-12-03. Stripe Connect onboarding (`stripe/connect.ts` `createStripeConnectAccount`) saves the account on `users/{uid}.stripeConnectAccountId`. Staging read `users/{uid}.stripeAccountId`, and no code in `packages/` writes that field. Not observed in production (no production access from this session).
@@ -4896,7 +4896,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1763: MCP payout staging could never verify a payee, because its function has no Stripe key
 
-- **Status:** 🟡 PARTIAL (2026-12-03, repaired on `claude/nice-planck-zucn3x`; not deployed)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1102 (`72e86672bb`, 2026-12-03); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: an MCP staging request for a genuine test-mode account ending `staged`.)
 - **Severity:** 🟠 HIGH (fails closed: no money could move, but every batch staged through MCP came out blocked)
 - **Module:** `packages/firebase/src/mcp/tools/stageStripePayouts.ts`, `packages/firebase/src/mcp/index.ts`
 - **Evidence:** Found by reading the code on 2026-12-03. `mcpEndpoint` binds only `ARCJET_KEY`. Staging asks Stripe about every payee (`stripe.accounts.retrieve`), and `getStripeSecretKey()` throws "Stripe Secret Key not found." without the secret. The account check catches that, so every payee was reported as blocked and every batch was `blocked_no_verified_recipients`. Not observed in production (no production access from this session).
@@ -4905,13 +4905,13 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1764: Opening any page by link or reload sends a signed-in artist to Onboarding
 
-- **Status:** 🟡 PARTIAL (2026-12-03, repaired on `claude/onboarding-redirect-race`; not merged or deployed)
 - **Status:** ✅ FIXED (2026-12-04, merged in #1107; CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47242138423)
 - **Severity:** 🟠 HIGH (every bookmark, shared link and page reload outside Dashboard lands on Onboarding instead of the page)
 - **Module:** `core/hooks/useOnboardingRouting.ts` (moved from `core/AppShell.tsx`), `core/store/slices/profileSlice.ts`
 - **Evidence:** Found 2026-12-03 in production (https://app.indii.music, founder account, 1400x900), view-only. Opening /files and /marketing directly both ended on /onboarding with neither `onboarding_dismissed` nor `indii_founder_preview_pending` set. The redirect treated `userProfile.id === 'pending'` as a new account, but that value is the placeholder shown while Firestore is still answering; `loadUserProfile` gives a created profile the account's uid. So the redirect fired for returning artists during every cold load, and a new account only reached onboarding by the same race. Introduced 2026-03-11 (`7beeb1929`), whose stated intent was "never trap returning users".
 - **Fix:** `loadUserProfile` records `isNewProfile` (true only when it had to create the profile). The redirect waits until the profile has loaded, decides once per account, and sends only a new account to Onboarding; an explicit skip, a standalone page (checkout) and a `?module=` link still win, and the founder preview still starts at once. The Sentry user effect that shared the old hook is now its own hook. Tests: `useOnboardingRouting.test.ts` (6), `profileSlice.test.ts` (flag on load and on create).
 - **Acceptance:** On production, signed in, reload /files and /marketing: each stays on its page. A brand-new email account still opens on Onboarding once.
+- **Closure evidence:** commit e42b09127 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664 (2026-12-11 ledger sync: the latest production deploy, of `9d5f55f72`, contains e42b09127 and `isNewProfile` is still in `profileSlice.ts`. The PR #1130 merge on 2026-12-07 brought back the old PARTIAL status line above the FIXED one; that stale line is removed.)
 - **Closure evidence:** commit e42b09127 CI https://github.com/indii-music-founder/indii-music-founder/actions/runs/47242138423 (main deploy of e81407986, which contains e42b09127, completed success 2026-12-04 01:37Z)
 - **Acceptance evidence (2026-12-04):** Production (https://app.indii.music, founder account, 1400x900, pane visible) served the new build (`isNewProfile` present in `index-Woce5cgH.js` and `AppShell-B_Ps_szw.js`). With `onboarding_dismissed` and `indii_founder_preview_pending` both absent, cold loads of /files, /marketing, /dashboard and /settings?section=privacy each stayed on their own page after 8 s. Before the fix, /files and /marketing ended on /onboarding every time. Not checked: a brand-new email account still opening on Onboarding once (no new account was created).
 
@@ -4937,7 +4937,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1767: P3 work card — pre-release budget and break-even calculator
 
-- **Status:** 🟡 PARTIAL (2026-12-04, all 4 units on `claude/nice-planck-zucn3x`; not deployed, not checked with a real account)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1106 (`7d2e00ffd6`, 2026-12-04) and PR #1121 (`57ee203f`); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: a check with a real account.)
 - **Severity:** 🟢 FEATURE (BOS plan §5, phase P3; no money moves)
 - **Module:** `packages/shared/src/finance/releaseBudget.ts`, `packages/renderer/src/modules/finance/components/LabelDealRecoupment.tsx`
 - **Evidence:** Plan §1 audit: no unified pre-release budget model, recoupment math lived in components with float dollars, no break-even solver. Re-checked against the code on 2026-12-03: `ad_spend.committed` events carry `releaseId`; credit consumption records carry no release, so generation cost per release stays an artist estimate; `earnings` records carry `streams` and net revenue per release.
@@ -4965,7 +4965,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1768: P5 work card — collaborator funnel and opt-in benchmarks
 
-- **Status:** 🟡 PARTIAL (2026-12-04, not deployed). Collaborator funnel (units 1–3) merged to `main` as #1114 (squash `c9f71a84`); benchmarks (guard, units 4–5) code-complete on `claude/p5-benchmarks`, PR #1115.
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1114 (`c9f71a84`, collaborator funnel) and PR #1115 (`3d0d3a0532`, benchmarks, 2026-12-05); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: a check with real accounts.)
 - **Severity:** 🟢 FEATURE (BOS plan §6, phase P5; no money moves)
 - **Module:** `packages/firebase/src/legal/collaborations.ts`, `packages/firebase/src/legal/agreements.ts`, `packages/shared/src/benchmarks/benchmarkGuard.ts`, `packages/firebase/src/benchmarks/{benchmarks,benchmarkCallables}.ts`, `packages/admin-dashboard/src/components/modules/BenchmarksPanel.tsx`
 - **Evidence:** Checked against the code on 2026-12-04:
@@ -5023,7 +5023,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1780: The first visit after a release downloads 5.7 MB of scripts before Files shows anything
 
-- **Status:** 🟡 PARTIAL — change on `claude/serene-archimedes-8nurzw` (2026-12-06); measured on local emulators with a made-up account only, the production check under Acceptance is still to do
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1126 (`1323938925`, 2026-12-06); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the production check under Acceptance.)
 - **Severity:** 🟡 MEDIUM
 - **Module:** renderer bundle (`electron.vite.config.ts` chunking, `core/App.tsx` / `AppShell` eager imports)
 - **Evidence:** Production, 2026-12-04, founder account, pane visible, first load of /files after the f649fc3c7 deploy: 74 scripts (5.7 MB decoded) load before the list; 47 were new (934 KB transferred). `index` alone is 2.3 MB, `vendor-firebase` 855 KB, `AppShell` 681 KB. First file name at 7.3 s; earlier first visits measured 4.2 s and 10.4 s. With scripts cached the same page shows files in 1.8–2.4 s (ISSUE-1753, fixed). No service worker is registered, so every release re-downloads everything.
@@ -5039,7 +5039,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1781: New email accounts load the sign-up stub as their profile and then lose the profile id
 
-- **Status:** 🟡 PARTIAL — change on branch `claude/p5-collaborator-gaps` (PR #1119), not merged or deployed (2026-12-04)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1119 (`552b994875`, 2026-12-05); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the checks under Acceptance.)
 - **Severity:** 🔴 HIGH
 - **Module:** renderer account hydration (`core/store/slices/profileSlice.ts`, `core/store/slices/financeSlice.ts`)
 - **Evidence:** Local test-user pass, 2026-12-04, Firebase emulators + the real UI, accounts created through Create Account and verified through the emulator's link.
@@ -5052,7 +5052,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1782: Sign-up sends no verification email, and a verified address still gets 401 until sign-out
 
-- **Status:** 🟡 PARTIAL — change on branch `claude/p5-collaborator-gaps` (PR #1119), not merged or deployed (2026-12-04)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1119 (`552b994875`, 2026-12-05); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the emulator and production checks under Acceptance.)
 - **Severity:** 🔴 HIGH
 - **Module:** renderer auth (`core/store/slices/authSlice.ts`, `utils/verifiedEmailToken.ts`)
 - **Evidence:** Local test-user pass, 2026-12-04, emulators + real UI.
@@ -5064,7 +5064,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1783: Approved payouts drew on indii's own Stripe balance, which nothing funded
 
-- **Status:** 🟡 PARTIAL — change on branch `claude/p1-batch-funding`, not merged or deployed (2026-12-05)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1122 (`5744787093`, 2026-12-06); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the Stripe test-mode run under Acceptance.)
 - **Severity:** 🟠 HIGH (fails closed: with an empty platform balance every transfer is refused, so no collaborator could be paid; with a funded balance indii would pay collaborators out of its own money)
 - **Module:** `packages/firebase/src/functions/finance/payouts/` (`stagePayoutBatch.ts`, `approvePayoutBatch.ts`, `executePayoutBatch.ts`, new `payoutFunding.ts`), `functions/finance/fundPayoutBatch.ts`, `stripe/webhookHandler.ts`, renderer `PayoutBatchesPanel.tsx` / `PayoutBatchService.ts`
 - **Evidence:** Found by reading the code (BOS plan gap 5). `executePayoutBatch` called `stripe.transfers.create` with no `source_transaction`, so every transfer came from indii's platform balance. Royalties reach the artist through their distributor, not through indii, and nothing put money into that balance. The owner's own share was also sent as a transfer, which required the artist to have a Stripe Connect account to pay themselves.
@@ -5092,7 +5092,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1785: Signing in downloads every memory, and opening a conversation downloads every file ever attached to it
 
-- **Status:** 🟡 PARTIAL — change in PR #1125 (2026-12-06). Measured on local emulators with a made-up account only; the production check under Acceptance is still to do.
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1125 (`cc5b3540`, 2026-12-05); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the production check under Acceptance.)
 - **Severity:** 🟡 MEDIUM
 - **Module:** renderer memory status (`services/agent/memory/AlwaysOnMemoryEngine.ts`), conversation stream (`services/agent/SessionService.ts`, `core/store/slices/agent/agentSessionSlice.ts`), chat views (`core/components/chat/ChatMessage.tsx`, `modules/boardroom/components/BoardroomMessageRow.tsx`)
 - **Evidence:** Firebase emulators + the real UI, 2026-12-05, cold load (empty browser profile), dashboard landing. The account is synthetic: 500 memories with 768-number embeddings, 120 conversations, an active thread of 200 messages with 16 attached images of 120 KB, a second thread of 400 messages with 30. Bytes are what the browser received from the Firestore and Storage emulators.
@@ -5108,7 +5108,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1786: The live conversation button and every spoken reply throw "global is not defined" in the browser
 
-- **Status:** 🟡 PARTIAL — fixed on `claude/serene-archimedes-8nurzw` (2026-12-06), not deployed
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1126 (`1323938925`, 2026-12-06); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the production check under Acceptance.)
 - **Severity:** 🟠 HIGH (Two-Way Conversation never starts on the web; `stopSpeaking`/`speak` throw)
 - **Module:** `packages/renderer/src/services/intelligence/VoiceService.ts`
 - **Evidence:** 2026-12-06, production build on local emulators, dashboard, clicking "Two-Way Conversation": `ReferenceError: global is not defined` at `get synthesis` ← `stopSpeaking` ← `LiveConversationService.startSession`. Same error on the build from `origin/main` (9ae052c), so it predates this branch. The getter read Node's `global`, which browsers do not define; unit tests run on Node, where it exists.
@@ -5117,7 +5117,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1787: `npm run typecheck` took about 95 s because tsc checked 11 projects one after another
 
-- **Status:** 🟡 PARTIAL — change on `claude/serene-archimedes-8nurzw` (2026-12-06), not merged
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1126 (`1323938925`, 2026-12-06); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: closure review against Acceptance.)
 - **Severity:** 🟢 LOW (developer and CI time)
 - **Module:** `scripts/typecheck.mjs`, `package.json` (`typecheck`, `typecheck:tsc`), package `tsconfig.json` files
 - **Change:** `npm run typecheck` checks all 12 projects in one parallel `--build` with the native TypeScript 7 compiler (`@effect/tsgo`, already a dependency), through generated configs under `node_modules/.tmp/typecheck` that extend the real ones and write nothing to `dist`. Options whose defaults changed in TypeScript 7 (`strict`, `types`, `noUncheckedSideEffectImports`) are pinned to the 5.9 defaults where a project leaves them unset; `scripts/typecheck.test.mjs` (run in lint) fails if the project list, references or pinned options drift from the real configs. `packages/firebase` is checked with `bundler` resolution (TypeScript 7 removed `node10`). Missing `@indii/shared`/`@indii/video-compiler` declarations are built first. The old run stays as `npm run typecheck:tsc`. Configs dropped `baseUrl`; ten stale `@ts-expect-error` lines were removed.
@@ -5126,7 +5126,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1788: Reopening the app while signed in waited 500 ms on purpose, then loaded its code one step after another
 
-- **Status:** 🟡 PARTIAL — change on `claude/serene-archimedes-8nurzw` (2026-12-06), not merged; measured on local emulators with a made-up account only
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1126 (`1323938925`, 2026-12-06); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the signed-in production timing under Acceptance.)
 - **Severity:** 🟡 MEDIUM (every reopen of the web app by a signed-in artist)
 - **Module:** `core/store/slices/authSlice.ts` (`initializeAuthListener`), `core/App.tsx`, `core/AppShell.tsx`, `core/moduleScreens.ts`, `core/startup/resumeWarmup.ts`, `services/auth/lastAccountKey.ts`, `hooks/useURLSync.ts` (`moduleForPath`), `packages/renderer/index.html`
 - **Evidence (before):** With every script already in the browser cache, a reload of /dashboard reached the module's content 778–849 ms after navigation (no added latency) while Firebase had reported the restored session at 113–201 ms. The gap: the auth listener held the first signed-in event for a fixed 500 ms debounce (meant for token-refresh flicker, but at start-up there is no earlier state to flicker from), then the account-boundary check, `ExecApprovalService`, `AppShell` and the module screen were each imported only after the previous step finished.
@@ -5137,7 +5137,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1789: The full unit-test run took 4.5–6 minutes because every test file started its own process
 
-- **Status:** 🟡 PARTIAL — change on `claude/serene-archimedes-8nurzw` (2026-12-06), not merged
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1127 (`c25b199e4f`, 2026-12-07); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: closure review against Acceptance.)
 - **Severity:** 🟢 LOW (developer and CI time)
 - **Module:** `vitest.config.ts`, `vitest.recycling-runner.ts` (new), `scripts/vitest-run.mjs` (new; `npm test`, `npm run test:ci`), `packages/renderer/src/test/setup.ts`, `packages/renderer/src/test/installFakeIndexedDb.ts` (new)
 - **Evidence (before, this container, 4 cores):** `npm test -- --run` 269 s on an earlier run and 347 s today. Each of the ~920 files got a new process (`isolate: true`) that started jsdom and loaded React, Firebase and the test libraries again; that start-up was most of the time.
@@ -5148,7 +5148,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1790: After onboarding, every save of the artist's profile to the cloud failed: `artistEntityId: undefined`
 
-- **Status:** 🟡 PARTIAL — fixed on `claude/serene-archimedes-8nurzw` (2026-12-06), not merged or deployed; not checked against production data
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1127 (`c25b199e4f`, 2026-12-07); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the production check under Acceptance.)
 - **Severity:** 🟠 HIGH (the profile an artist builds in onboarding stays on that device; other devices and the server never see it)
 - **Module:** `packages/shared/src/schemas/artistContext.ts` (`projectLegacyArtistContext`, `applyDeclaredArtistContextPatch`, `mergeArtistContext`); read by `services/storage/repository.ts` (`saveProfileToStorage`)
 - **Evidence:** 2026-12-06, every Detroit techno e2e journey (CI run for PR #1126 and locally): `[Repository] Profile cloud sync failed (attempt 1/3) … FirebaseError: Function setDoc() called with invalid data. Unsupported field value: undefined (found in field artistContext.artistEntityId in document users/…)`, then attempt 2, then "failed permanently". The context builders always set `artistEntityId`, copying `undefined` when the profile has none, and Zod keeps a key whose value is undefined. Nothing in the app assigns an `artistEntityId` to a user profile, and the Firestore client is created without `ignoreUndefinedProperties`, so once onboarding writes an artist context every later `setDoc` of the profile is rejected (the local IndexedDB copy is kept).
@@ -5157,7 +5157,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1791: Pull-request CI took ~12 minutes, mostly one long e2e shard and repeated dependency installs
 
-- **Status:** 🟡 PARTIAL — changed on `claude/serene-archimedes-8nurzw` (2026-12-06), not merged; target was 3 minutes, measured 4.1 minutes
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1127 (`c25b199e4f`, 2026-12-07); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: three consecutive pull-request runs within the Acceptance time.)
 - **Severity:** 🟡 MEDIUM (every pull request waited ~12 minutes for `ci-gate`)
 - **Module:** `.github/workflows/build.yml`, `.github/actions/node-deps/action.yml`, `scripts/e2e-shard.mjs`, `e2e/shard-durations.json`, `playwright.config.ts`, `e2e/fixtures/detroitTechnoJourney.ts` (was `e2e/detroit-techno-onboarding.spec.ts`), `e2e/fixtures/boardroomScenario.ts`, `e2e/marketing-capture.spec.ts`, `e2e/mobile-remote.spec.ts`
 - **Evidence:** check-run timestamps for PR #1126 (head 1323938): `ci-gate` finished 12.3 min after the first job was queued. Four Playwright shards (split by test count) ran 6–12 minutes because one drew the five-persona techno journey (~4 min) and the Boardroom scenario; `npm ci` took 64–92 s in every job; `build` waited for `lint-and-format`.
@@ -5176,7 +5176,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1792: The sign-in screen downloaded the whole Studio's startup (2,042 KB of scripts) before showing the form
 
-- **Status:** 🟡 PARTIAL — fixed on `claude/serene-archimedes-8nurzw` (2026-12-06), not merged or deployed; measured on a local production build, not on the live site
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1127 (`c25b199e4f`, 2026-12-07); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the live-site check under Acceptance.)
 - **Severity:** 🟡 MEDIUM (a first-time or signed-out visitor waited for 2 MB of scripts, 499 KB compressed, to see an email field)
 - **Module:** `packages/renderer/src/main.tsx`, `core/startup/{signInFastPath.ts,bootSignIn.tsx,bootStudio.tsx,observability.ts}`, `core/components/auth/{LoginForm.tsx,loginAuthBridge.ts}`, `core/App.tsx`, `index.css`
 - **Evidence:** 2026-12-06, production renderer build served locally, fresh Chromium profile, scripts requested before `input[type=email]` appeared: 23 scripts, 2,042 KB decoded / 499 KB brotli. Firebase alone was 855 KB (Firestore 388 KB, Auth 187 KB, Storage, Remote Config, Performance), then the entry with the store (368 KB), the UI vendor chunk (318 KB), `motion` (216 KB), React (186 KB) and i18n (55 KB). `main.tsx` imported `App` statically, `App` imports the store, the store imports `services/firebase.ts`, which initialises every Firebase service at import; `LoginForm` imported the store and `motion`.
@@ -5187,7 +5187,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1793: Reopening the Dashboard after a browser restart forced a full-page layout before the first paint
 
-- **Status:** 🟡 PARTIAL — fixed on `claude/serene-archimedes-8nurzw` (2026-12-06), not merged or deployed; measured on a local production build against the Firebase emulators, not on the live site. The goal of a 2× faster reopen is not met (−17%).
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1127 (`c25b199e4f`, 2026-12-07); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the live-site check under Acceptance; the 2x goal was not met (-17%).)
 - **Severity:** 🟢 LOW (every reopen of the Dashboard spent ~80–140 ms on a layout that had no effect)
 - **Module:** `packages/renderer/src/modules/dashboard/components/AgentWorkspace.tsx`
 - **Evidence:** 2026-12-06, production renderer build served with production cache headers, browser restarted before each run, 100 ms RTT, `/dashboard`, signed-in account with an expired ID token (`EXPIRE=1 reopen.js`). CPU profile of a reopen: after Firebase's account check returned, one function in the Dashboard chunk ran ~60–80 ms without a break. Source map: `AgentWorkspace`'s mount effect, `scrollContainerRef.current.scrollTop = 0`. Writing `scrollTop` while the freshly mounted Dashboard had no layout yet forced the browser to lay out the whole page inside React's commit, before the first paint. The element was new, so it was already at 0, and `Dashboard` already returns every `[data-workspace-scroller]` to the top after its first paint (`scrollModuleScrollerToTopAfterPaint`).
@@ -5206,7 +5206,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1794: 237 renderer files (29,929 lines) were never reached by the app
 
-- **Status:** 🟡 PARTIAL — 142 files (17,705 lines) deleted on `claude/serene-archimedes-8nurzw` (2026-12-06), not merged. The rest are kept on purpose (below). Second half done: `scripts/file-size-budget.allowlist.json` is empty (31 → 0 entries), so every source file is within 1,000 lines (see **File-size allowlist**).
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1127 (`c25b199e4f`, 2026-12-07); 142 files (17,705 lines) deleted, the rest kept on purpose (below); the file-size allowlist is empty; live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: closure review against Acceptance.)
 - **Severity:** 🟢 LOW (no runtime effect; cost is review, search and typecheck time, and stale code that reads as live)
 - **Module:** `packages/renderer/src`
 - **Evidence:** 2026-12-06. Every source file listed in the production renderer build's sourcemaps (`dist/renderer/assets/*.map`) compared with every non-test `.ts`/`.tsx` file under `packages/renderer/src`: 295 files are not in the build. Each import in the repository was then resolved with its own package's `tsconfig` (paths included, `vi.mock` targets counted) to find who imports each of them. 58 are imported by live code outside the renderer build (type-only modules, Electron main, Cloud Functions) and stay. The other 237 (29,929 lines): 166 imported by nothing, 28 imported only by tests, 43 imported only by other files in this set. Every name was then searched as text across the repository for references an import graph cannot see (workers started from `new URL(...)`, CI workflows, scripts, configs).
@@ -5222,7 +5222,7 @@ User changed active objective to fix/finish ALL media tools, superseding discove
 
 ### ISSUE-1795: Making the repository private would break the public founder record and the Settings desktop download link
 
-- **Status:** 🟡 PARTIAL — code change on `claude/private-repo-readiness` (2026-12-06); not deployed; the republish script has not been run; the repository is still public
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1129 (`50da9372b3`, 2026-12-07); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: run the republish script; the repository is still public.)
 - **Severity:** 🟠 HIGH (the Founders Agreement promises a publicly verifiable record; the owner decided on 2026-12-06 to make the GitHub repository private, with Entire as home)
 - **Module:** `packages/firebase/src/subscription/activateFounderPass.ts`, `packages/firebase/firestore.rules` (`founders/{uid}`), `packages/shared/src/founders/publicFounderRecord.ts`, `packages/landing/src/pages/FoundersRecord.tsx`, `packages/renderer/src/modules/founders/FoundersRecognition.tsx`, `packages/renderer/src/modules/settings/components/{FounderBadge,DownloadHub}.tsx`, `packages/renderer/src/config/founders.ts`
 - **Evidence:** Found by reading the code on 2026-12-06.
@@ -5345,7 +5345,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1769: Marketplace cart checkout calls the subscription checkout function
 
-- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/marketplace-cart-checkout-1769`: cart checkout built end to end with a server function; not deployed, not run with a real payment)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1150 (`f5c24506da`, 2026-12-08); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: one real cart payment.)
 - **Severity:** 🟠 HIGH (latent: `MARKETPLACE` is off by default in `config/featureFlags.ts`)
 - **Module:** `packages/renderer/src/modules/marketplace/index.tsx`, `packages/renderer/src/services/marketplace/MarketplaceCheckoutService.ts`
 - **Evidence:** `index.tsx:26` calls `createMarketplaceCheckoutSession`, which invokes the callable `createCheckoutSession` with `{ items, successUrl, cancelUrl }` (`MarketplaceCheckoutService.ts:18`). That callable is the subscription checkout and expects a tier and billing period. The marketplace callable is `createMarketplaceCheckout`, used correctly by `MarketplaceService.ts:233`.
@@ -5376,7 +5376,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1771: Three finance and marketing views show invented numbers
 
-- **Status:** 🟡 PARTIAL (2026-12-04, branch `claude/finance-real-numbers-1771`: the three views no longer show invented figures; not deployed, not seen with a signed-in account)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in merge `6e88785b` (commit `0028c228`, 2026-12-06); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: a look at the three views with a signed-in account.)
 - **Severity:** 🟠 HIGH (breaks the no-placeholder-data rule on screens an artist reads as their own figures)
 - **Module:** `packages/renderer/src/modules/finance/components/RoyaltiesPrediction.tsx`, `MultiCurrencyLedger.tsx`, `packages/renderer/src/modules/marketing/components/MomentumTracker.tsx`
 - **Evidence:** `RoyaltiesPrediction.tsx:21,46-54` builds its chart from 280 streams a day per release, a 1.1% daily decay, a preset platform split and $0.004 a stream. `MultiCurrencyLedger.tsx:19` hardcodes exchange rates while `services/finance/MultiCurrencyService.ts` (rates supplied, refuses when unset) is unreachable. `MomentumTracker.tsx:77` sets ad spend to 0 with the comment "Mocked for now" although committed spend is recorded in `financeRecoupmentReservations`.
@@ -5424,7 +5424,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1773: Agent cards advertise 21 capabilities that have no code
 
-- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/agent-cards-real-capabilities-1773`: every card now lists only tools its agent can call, enforced by a test; not merged or deployed)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1155 (`5324451f7b`, 2026-12-08); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: closure review against Acceptance.)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `packages/renderer/src/services/agent/a2a/cards/`
 - **Evidence:** Of 25 capabilities on the `finance.royalty`, `finance.tax`, `finance.accounting`, `legal.contracts` and `legal.compliance` cards, 21 names appear nowhere else in the renderer (for example `generate_royalty_statement`, `prepare_1099`, `review_contract`); their schema references are `#/components/schemas/Empty`. All 211 tools granted to agents through `withAuthorizedTools` do have implementations.
@@ -5442,7 +5442,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1774: A release's delivery status can be written from the client
 
-- **Status:** 🟡 PARTIAL (2026-12-04, branch `claude/release-delivery-server-only-1774`: rule written and proven in the emulator; rules not deployed)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in merge `6e88785b` (commit `20eb70d5`, 2026-12-06); the rules went out with that deploy; live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: closure review against Acceptance.)
 - **Severity:** 🔴 HIGH (security: delivery state is not server-authoritative)
 - **Module:** `packages/firebase/firestore.rules`
 - **Evidence:** `authorityFieldsUnchanged()` (`firestore.rules:45-59`) does not list `deliveryStatus`, and the rules file does not name the field anywhere.
@@ -5468,7 +5468,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1776: Ad account connection and campaign pause are built on the server and unreachable from the app
 
-- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/meta-ad-connect-1776`: connection half built; not deployed; the pause half is open)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1154 (`8be5aff47c`, 2026-12-08), connection half; live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the pause half, and a real ad-account connection.)
 - **Severity:** 🟠 HIGH
 - **Module:** `packages/renderer/src/modules/marketing/components/AdBuyingPanel.tsx`, `packages/renderer/src/services/marketing/AdAutomationService.ts`, `packages/firebase/src/marketing/marketingCallables.ts`, `packages/firebase/src/execution/ad-adapters/meta.adapter.ts`
 - **Change (2026-12-07):** Ad Buying's Connect button starts the existing Meta connection with `ads_management` and `ads_read` (`services/marketing/MetaAdConnectionService.ts`). The server already reads the first ad account Meta shares and stores it as `adAccountId` on `users/{uid}/analyticsTokens/instagram`, the record `createAdCampaign` reads; the panel shows that record (connected with its id, no ad account, expired, not connected, or could not check). `services/analytics/metaOAuthReturn.ts` sends the callback back to Marketing, where `CampaignDashboard` opens Ad Buying once; every other Meta connection still returns to Analytics. The inert genre/age/location form, the local-only pause toggle and the TikTok toggle (the server supports no TikTok campaigns) are removed; the panel points to the real launch path, Creative Studio's campaign review. `createAdCampaign` now marks a missing ad account with `details.code = META_AD_ACCOUNT_NOT_CONNECTED`; `AdAutomationService` turns that into `MetaAdAccountRequiredError`, and Creative Studio says to connect first and that no campaign was created, leaving the launch retryable. Any other refusal keeps the cautious "could not be confirmed" message.
@@ -5481,7 +5481,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1777: Seven queries have no declared composite index
 
-- **Status:** 🟡 PARTIAL (2026-12-04, branch `claude/firestore-indexes-1777`: the seven indexes are declared; not deployed, deployed index set not compared)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in merge `6e88785b` (commit `f1ca5957`, 2026-12-06); the indexes went out with that deploy; live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: compare the deployed index set.)
 - **Severity:** 🟠 HIGH (each is refused live with "requires an index" unless one was created by hand; the live project was not checked)
 - **Module:** `packages/firebase/firestore.indexes.json`
 - **Evidence:** Filter on one field, sort on another, no matching entry among the 108 declared: `campaigns` userId + startDate (`MarketingService.ts:140`); `creative_sessions` userId + updatedAt (`CreativeSessionService.ts:92`); `scheduledPosts` userId + status + scheduledAt (`modules/social/hooks/useSocial.ts:97`); `label_deals` userId + createdAt (`FinanceFirestoreService.ts:77`); `audit_logs` userId + timestamp (`SecurityTools.ts:223`); `career_memory_archive` userId + eventDate (`ReleaseHarnessAdapters.ts:256`); `conversionEventOutbox` status + updatedAt (`devops/databaseMaintenance.ts:565`).
@@ -5494,7 +5494,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1778: Links the product sends lead to pages that do not handle them
 
-- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/dead-ends-t13-t14`: both links now end on a page that states the result; not yet deployed or run with a real account)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1142 (`513cad3877`, 2026-12-07); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: a run with a real account.)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `packages/firebase/src/stripe/connect.ts`, `packages/renderer/src/modules/legal/LegalDashboard.tsx`, `packages/landing/src/App.tsx`
 - **Evidence:** Stripe Connect returns payees to `app.indii.music/finance/stripe/success` and `/finance/stripe/refresh` (`connect.ts:98-99`); nothing in the renderer handles either path. "Find Counsel" links to `indii.music/legal/counsel-booking` (`LegalDashboard.tsx:652`); the landing routes have no such page.
@@ -5592,7 +5592,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1822: Statements lose their monthly detail on upload
 
-- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/monthly-statements-1822`: new uploads keep a monthly series and integer totals; older records are not upgraded; not run with a real statement)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1141 (`549f156f8d`, 2026-12-07); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: upgrade older records; a run with a real statement.)
 - **Severity:** 🟠 HIGH (prerequisite for ISSUE-1779, ISSUE-1820 and ISSUE-1821)
 - **Module:** `packages/firebase/src/functions/finance/normalizedStatementMapper.ts`, `ingestEarningsReport.ts`
 - **Evidence:** `normalizedStatementMapper.ts:82-83` takes the first and last sale month of a statement, so one earnings document covers one song across the whole span. Net revenue is stored as a float, and service and territory are dropped during aggregation.
@@ -5620,7 +5620,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1824: Results that are fetched by nothing
 
-- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/latest-invoice-1824`: the invoice is shown; email, text and post results are not; not yet seen with a real paid account)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1143 (`5a14b92ced`, 2026-12-07), invoice only; live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: email, text and post results; a check with a real paid account.)
 - **Severity:** 🟡 MEDIUM
 - **Module:** `packages/renderer/src/services/marketing/`, `packages/renderer/src/services/payment/PaymentService.ts`
 - **Evidence:** No caller for `EmailMarketingService.getCampaignStats`, `SMSMarketingService.getSMSStatus`, `SocialAutoPosterService.getPostInsights` or `PaymentService.getLatestInvoice`.
@@ -5632,7 +5632,7 @@ Static audit of what is built but not connected, plus four growth tracks. Plan, 
 
 ### ISSUE-1825: Landing calculator is unmounted and the team size is stated three ways
 
-- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/landing-calculator-1825`: mounted and corrected; not yet on the deployed site)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1144 (`e1f8f5c31e`, 2026-12-07); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: a look at the live landing page.)
 - **Severity:** 🟢 LOW
 - **Module:** `packages/landing/src/components/FounderRoyaltyCalculator.tsx`, `LegacyComparison.tsx`, `.agent-os/product/mission.md`, `packages/renderer/src/services/agent/agentConfig.ts`
 - **Evidence:** `FounderRoyaltyCalculator.tsx` (402 lines, updated 2026-11-26) is imported by nothing. Mission says 21 specialists, the landing page says "23-piece team" (`LegacyComparison.tsx:200`), `agentConfig.ts` registers 25.
@@ -5928,7 +5928,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1837: The Studio CSP blocks Firebase Auth's Google sign-in helper, so Google popups (re-sign-in, YouTube Analytics connect) cannot open
 
-- **Status:** 🟡 PARTIAL — fix on `claude/finish-lean-items-1796657056` (2026-12-07), not merged or deployed; popups not yet tried on production with a real sign-in
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1137 (`5df40cee33`) and PR #1145 (`bda00ed5a5`), 2026-12-07; live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: try the Google popups on production with a real sign-in.)
 - **Severity:** 🟠 HIGH (a Google-account artist cannot re-confirm their identity before a sensitive change, and no one can connect YouTube Analytics)
 - **Module:** `firebase.json` (Studio CSP), `packages/renderer/src/services/firebase.ts`, `services/auth/ReauthenticationService.ts`, `services/analytics/YouTubeAnalyticsService.ts`, `core/store/slices/authSlice.ts`
 - **Evidence:** 2026-12-07, app.indii.music in WebKit (Playwright on the owner's Mac), signed out: the CSP refuses `https://apis.google.com/js/api.js` (`script-src` does not list it) and the Firebase auth iframe on `indii-music-founder.firebaseapp.com` (`frame-src` does not list it). `reauthenticateWithPopup`, `linkWithPopup` and `signInWithPopup` all need that helper. Chromium and Firefox only load it when a popup is opened, so the same refusal happens there at the first popup.
@@ -5939,7 +5939,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1838: Wallet top-up granted credits from the browser when checkout could not start
 
-- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/wallet-no-client-credits`: the path is removed; not yet run with a real account)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1138 (`67cd94e858`, 2026-12-07); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: a run with a real account.)
 - **Severity:** 🟠 HIGH (a fake-success path held back only by security rules)
 - **Module:** `packages/renderer/src/modules/settings/settings-panel/WalletSection.tsx`, `packages/renderer/src/services/MembershipService.ts`
 - **Evidence:** When `createCreditCheckoutSession` threw, `handlePurchasePack` fell through to `MembershipService.addCredits` with a made-up `pi_…` reference, labelled "Fallback for offline/test environments", and on success showed "Successfully added N credits to your wallet!". `addCredits` writes `users/{uid}/wallet/current` and `users/{uid}/credit_transactions` from the client. Both are `allow write: if false` in `firestore.rules`, so in production the write is refused and the buyer saw "Failed to complete credit purchase". The unit test "purchases a credit pack and updates balance" asserted the grant with the service mocked.
@@ -5951,7 +5951,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1839: The agent's Stripe Connect tool says it onboards a collaborator, and it cannot
 
-- **Status:** 🟡 PARTIAL (2026-12-07, branch `claude/stripe-connect-tool-truth-1839`: the tool matches the server; not merged or deployed)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1166 (`1e461ce0d7`, 2026-12-08); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: closure review against Acceptance.)
 - **Severity:** 🟢 LOW (the tool is in the registry and the risk catalog but is declared to no agent, so nothing can call it today)
 - **Module:** `packages/renderer/src/services/agent/tools/FinanceTools.ts` (`onboard_stripe_connect`), `packages/firebase/src/stripe/connect.ts`
 - **Evidence:** Found 2026-12-07 while fixing ISSUE-1778. The tool sends `{ email, role, splitPercentage }` for a collaborator to `createStripeConnectAccount`. That function only ever creates or reuses a payout account for the signed-in caller, ignores `role` and `splitPercentage`, and refuses an email that differs from the caller's own. So with the collaborator's email the call is refused; with the artist's own email it sets up the artist's account, and the tool reports "Stripe Connect custom account onboarding initiated for <email>" with a `status` field the server never returns.
@@ -5964,7 +5964,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1840: Since ISSUE-1797, every Studio reopen waits one extra round trip to revalidate `bootstrap.js`
 
-- **Status:** 🟡 PARTIAL — fix on `claude/ci-speed-1796661030` (2026-12-07), not merged or deployed
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1146 (`b65a1bd64a`, 2026-12-08); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the live `curl` check under Acceptance.)
 - **Numbering:** this branch's commit a8ff1c6 and its message call this ISSUE-1838; renumbered on 2026-12-07 when `main` took 1838 for the wallet top-up fix.
 - **Severity:** 🟠 HIGH (every returning visit is slower by one network round trip, ~180 ms at 100 ms latency, more on a phone network)
 - **Module:** `packages/renderer/index.html`, `electron.vite.config.ts`, `scripts/hashed-bootstrap.mjs`, `scripts/normalize-hosted-entry-assets.mjs`
@@ -5975,7 +5975,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1841: The image annotator can drop a circle when the mouse-up arrives before React re-renders
 
-- **Status:** 🟡 PARTIAL — fix on `claude/ci-speed-1796661030` (2026-12-07), not merged or deployed
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1146 (`b65a1bd64a`, 2026-12-08); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: ten CI runs without retries, and the Studio check under Acceptance.)
 - **Numbering:** this branch's commit 31c4a95 and its message call this ISSUE-1839; renumbered on 2026-12-07 when `main` took 1839 for the Stripe Connect tool entry.
 - **Severity:** 🟡 MEDIUM (an artist circling a region to edit on a busy machine can see the stroke vanish and the region's prompt box stay disabled; CI's structural test failed on it and spent a retry)
 - **Module:** `packages/renderer/src/core/components/chat/annotator/ImageAnnotator.tsx`
@@ -6058,7 +6058,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1848: Live checkout refused by Stripe Tax: address-less customer with automatic tax on
 
-- **Status:** 🟡 PARTIAL (2026-12-08, fixed in code on `claude/busy-brown-k3j59j`; not merged, never run against Stripe)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1166 (`1e461ce0d7`, 2026-12-08); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: a run against Stripe.)
 - **Severity:** 🔴 CRITICAL (blocks every subscription and Founding Owner card purchase once live)
 - **Module:** `packages/firebase/src/subscription/createCheckoutSession.ts`, `packages/firebase/src/subscription/foundingOwnerCheckout.ts`
 - **Found:** 2026-12-08, read-only payments audit for the 90-day revenue plan (`docs/plans/revenue-90-day-plan-2026-12-08.md` §3c slice 1)
@@ -6068,7 +6068,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1849: No sale can be traced to the creator or ad that brought the buyer
 
-- **Status:** 🟡 PARTIAL (2026-12-08, server half on `claude/busy-brown-k3j59j`; not merged)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1166 (`1e461ce0d7`, 2026-12-08), server half; live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: slice 2 (seat number for card buyers) waits on the owner's seat-cap answer.)
 - **Severity:** 🟠 HIGH (creator commissions and the ad stop rules in `docs/plans/revenue-90-day-plan-2026-12-08.md` §5 cannot work without it)
 - **Module:** `packages/firebase/src/subscription/` (`checkoutAttribution.ts`, `createCheckoutSession.ts`, `foundingOwnerCheckout.ts`)
 - **Found:** 2026-12-08, revenue plan §3c slice 6
@@ -6079,7 +6079,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1850: Plans can only be bought monthly in the app; Free and Founder cards call a checkout the server refuses
 
-- **Status:** 🟡 PARTIAL (2026-12-08, fixed in code on `claude/busy-brown-k3j59j`; not merged, not seen on production)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1166 (`1e461ce0d7`, 2026-12-08); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: live yearly coupons and prices in Stripe; a look on production.)
 - **Severity:** 🟠 HIGH (annual prepay is the cash-forward plan in `docs/plans/revenue-90-day-plan-2026-12-08.md` §2; the server supports it but no screen asked for it)
 - **Module:** `packages/renderer/src/modules/finance/components/SubscriptionTab.tsx`, `modules/finance/hooks/useSubscription.ts`
 - **Found:** 2026-12-08, revenue plan §3c slice 5
@@ -6089,7 +6089,7 @@ Coverage, the feature map and the fix order are in `docs/audits/full-ui-audit-20
 
 ### ISSUE-1851: Founding seat: invitation required, card buyers got no seat or receipt, fixed 11-seat cap, no final-sale notice
 
-- **Status:** 🟡 PARTIAL (2026-12-08, fixed in code on `claude/busy-brown-k3j59j` on the owner's decisions; not merged, never run against Stripe)
+- **Status:** 🟡 PARTIAL (2026-12-11 ledger sync: merged to `main` in PR #1166 (`1e461ce0d7`, 2026-12-08); live in production deploy run [48173869664](https://github.com/indii-music-founder/indii-music-founder/actions/runs/48173869664) of `9d5f55f72` (2026-12-08). Still to do: the Terms URL in Stripe public details (owner); a run against Stripe.)
 - **Severity:** 🔴 CRITICAL (a $2,500 card buyer paid and saw a regular account; a creator's audience could not buy at all)
 - **Module:** `packages/firebase/src/subscription/` (`founderSeat.ts` new, `foundingOwnerCheckout.ts`, `activateFounderPass.ts`), `packages/renderer/src/modules/founders/`, `packages/renderer/src/config/founders.ts`
 - **Found:** 2026-12-08, revenue plan §3c slices 2, 4 and 7; owner decisions the same day: as many seats as the owner wants, remove the invitation gate, all sales final, "tax-deductible" stays.
