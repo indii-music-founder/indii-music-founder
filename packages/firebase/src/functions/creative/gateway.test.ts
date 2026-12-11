@@ -1990,7 +1990,7 @@ describe('creative gateway generateOmniRemixV3', () => {
 
 describe('creative gateway plan model limits and credit funding', () => {
   // The price the server charges for a video, as the gateway computes it.
-  const priceVideo = (model: string, resolution: string, durationSeconds: number): number => {
+  const priceVideo = (model: string, resolution: '720p' | '1080p' | '4k', durationSeconds: number): number => {
     const normalizedResolution = normalizeVideoResolution(resolution, model);
     const normalizedDuration = normalizeVideoDuration(durationSeconds, normalizedResolution, false);
     return estimateVideoCost(normalizedDuration, resolveVideoModel(model), resolveVideoJobMode(undefined), normalizedResolution);
