@@ -39,7 +39,7 @@ runs:
           packages/shared/tsconfig.tsbuildinfo
           packages/video-compiler/dist
           packages/video-compiler/tsconfig.tsbuildinfo
-        key: node-modules-no-native-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', '!**/node_modules/**', 'packages/renderer/vite.config.ts') }}
+        key: node-modules-no-native-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', '!**/node_modules/**') }}
 
     - name: Restore node_modules cache
       id: cache

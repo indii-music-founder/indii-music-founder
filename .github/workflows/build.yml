@@ -22,6 +22,7 @@ env:
   # CI runners (no GPU). The CPU runtime is all CI needs; skip the CUDA fetch so `npm ci` is deterministic.
   ONNXRUNTIME_NODE_INSTALL_CUDA: skip
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  NODE_OPTIONS: '--max-old-space-size=4096'
   HYPERFRAMES_NO_TELEMETRY: '1'
 
 jobs:
@@ -32,30 +33,34 @@ jobs:
     timeout-minutes: 5
     permissions:
       pull-requests: read
+      contents: read
     outputs:
       code: ${{ steps.detect.outputs.code }}
+      desktop: ${{ steps.detect.outputs.desktop }}
+      browser: ${{ steps.detect.outputs.browser }}
+      shared: ${{ steps.detect.outputs.shared }}
+      workspaces: ${{ steps.detect.outputs.workspaces }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            scripts/ci-scope.mjs
+            package-lock.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - id: detect
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          FILE_COUNT: ${{ github.event.pull_request.changed_files }}
         run: |
           set -euo pipefail
-          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # A rename counts as a deletion plus an addition: include the old path,
-          # so moving a source file into docs/ is still treated as a code change.
-          files="$(gh api --paginate "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)')"
-          code_files="$(printf '%s\n' "$files" | grep -Ev '(\.md$|^\.gitignore$|^docs/|^artifacts/|^\.agent/|^deep-test-[^/]*\.png$)' || true)"
-          if [[ -n "$code_files" ]]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            # sed reads all input; `head` would exit early and SIGPIPE printf under pipefail.
-            echo "Code changes found:"; printf '%s\n' "$code_files" | sed -n '1,20p'
+          if [[ -z "$PR_NUMBER" || "$FILE_COUNT" -ge 3000 ]]; then
+            echo null | node scripts/ci-scope.mjs >> "$GITHUB_OUTPUT"
           else
-            echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "Docs-only pull request: heavy jobs are skipped."
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" |
+              jq --argjson count "$FILE_COUNT" 'flatten | if length != $count then null else [.[] | .filename, (.previous_filename // empty)] end' |
+              node scripts/ci-scope.mjs >> "$GITHUB_OUTPUT"
           fi
 
   setup-matrix:
@@ -99,8 +104,6 @@ jobs:
     - name: Frontend API boundary guard
       run: npm run security:frontend-api-boundary
 
-  # Typecheck, then the canonical music unit tests (seconds; a job of their own
-  # spent a minute restoring dependencies and held one of the runners).
   typecheck:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -122,19 +125,54 @@ jobs:
         # On a manual run, save that cache when it is missing (main's deploy saves it too).
         save-lean: 'true'
 
+    - name: Restore incremental typecheck state
+      uses: actions/cache@v4
+      id: ts-state
+      with:
+        path: packages/*/node_modules/.tmp/typecheck
+        key: ts-state-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/package-lock.json', '!**/node_modules/**') }}
+
     - name: Typecheck
       run: npm run typecheck
       env:
-        NODE_OPTIONS: "--max-old-space-size=4096"
+        CI_WORKSPACES: ${{ needs.changes.outputs.workspaces }}
+        CI_TYPECHECK_CACHE: ${{ steps.ts-state.outputs.cache-hit }}
 
+  unit-tests:
+    needs: changes
+    if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.workspaces != '[]'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.shared == 'true' && needs.changes.outputs.workspaces != '[]' && '[1,2,3,4]' || '[1]') }}
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v5
+    - uses: actions/setup-node@v5
+      with:
+        node-version: '24.x'
+    - uses: ./.github/actions/node-deps
+    - name: Test affected workspaces
+      env:
+        WORKSPACES: ${{ needs.changes.outputs.workspaces }}
+      run: |
+        mapfile -t paths < <(jq -r '.[]' <<< "$WORKSPACES")
+        if (( ${#paths[@]} )); then
+          npx vitest run --maxWorkers=1 --passWithNoTests --exclude '**/*.integration.test.*' \
+            --shard=${{ matrix.shard }}/${{ strategy.job-total }} "${paths[@]}"
+        fi
     - name: Canonical music unit tests
+      if: needs.changes.outputs.shared == 'true' && needs.changes.outputs.workspaces == '[]'
       run: npx vitest run packages/shared/src/schemas/musicEntity.test.ts packages/shared/src/schemas/musicEntityCompatibility.test.ts packages/shared/src/schemas/musicRelationship.test.ts packages/shared/src/distribution/ddexStandardsRegistry.test.ts packages/shared/src/distribution/ecmContracts.test.ts
 
   e2e-and-integration:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.browser == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    timeout-minutes: 45
     permissions:
       contents: read
     env:
@@ -145,16 +183,10 @@ jobs:
       # playwright.config.ts adds a JSON reporter writing here; uploaded below so
       # e2e/shard-durations.json can be refreshed from CI's own timings.
       E2E_TIMINGS_JSON: e2e-timings/shard-${{ matrix.shard }}.json
-    # Sixteen shards, two Playwright workers each. Each shard spends about a minute
-    # restoring dependencies: free on GitHub-hosted runners while the repository is
-    # public, billed per minute on a private repository or a paid CI_RUNNER.
-    # scripts/e2e-shard.mjs gives each shard spec files by recorded run time
-    # (e2e/shard-durations.json), simulating Playwright's in-order hand-out to the
-    # two workers so no long scenario starts late.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -162,8 +194,8 @@ jobs:
           node-version: '24.x'
       - uses: ./.github/actions/node-deps
         with:
-          # The dev server reads @indii/shared and @indii/video-compiler from source.
-          build-shared: 'false'
+          # Integration tests consume built declarations alongside the browser suite.
+          build-shared: 'true'
           # Also brings the dev server's dependency bundle, so no shard re-bundles it.
           native-binaries: 'false'
       # main's pipeline (deploy.yml, e2e-staging) saves this cache. Its key hashes only the root
@@ -186,15 +218,25 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
-      - name: Run local Playwright structural tests
+      - name: Sample runner CPU, memory and disk I/O during tests
+        if: runner.environment == 'self-hosted'
         run: |
-          mapfile -t files < <(node scripts/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }} 2)
-          if [[ ${#files[@]} -eq 0 ]]; then
-            echo "No spec files assigned to this shard."
-            exit 0
-          fi
-          printf 'Spec files in this shard:\n'; printf '  %s\n' "${files[@]}"
-          npm run test:e2e -- --workers=2 "${files[@]}"
+          command -v vmstat
+          vmstat -w -t 5 > "$RUNNER_TEMP/runner-stats.txt" 2>&1 &
+          echo "SAMPLER_PID=$!" >> "$GITHUB_ENV"
+      - name: Run integration tests
+        run: npm run test:integration:ci -- --maxWorkers=1 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: Run local Playwright structural tests
+        run: npm run test:e2e -- --workers=2 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: Stop runner sampling
+        if: always() && env.SAMPLER_PID != ''
+        run: kill "$SAMPLER_PID" || true
+      - uses: actions/upload-artifact@v4
+        if: always() && env.SAMPLER_PID != ''
+        with:
+          name: runner-stats-${{ matrix.shard }}
+          path: ${{ runner.temp }}/runner-stats.txt
+          retention-days: 7
       - name: Upload e2e timings
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -214,7 +256,7 @@ jobs:
   # still requires every job, so nothing merges unless all of them pass.
   build:
     needs: [changes, setup-matrix]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.desktop == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -354,7 +396,7 @@ jobs:
   # docs-only pull request, red when any job failed or was cancelled.
   ci-gate:
     if: always()
-    needs: [changes, setup-matrix, lint-and-format, typecheck, e2e-and-integration, build]
+    needs: [changes, setup-matrix, lint-and-format, typecheck, unit-tests, e2e-and-integration, build]
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:

@@ -30,8 +30,7 @@
  * command `npm install` uses.
  *
  * Usage: node scripts/typecheck.mjs [--force] [--verbose] [--list]
- * In CI (`CI` set) every project is rebuilt; locally, unchanged projects are
- * skipped from their saved build state.
+ * CI forces recompilation unless the dedicated typecheck cache was restored.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -183,11 +182,15 @@ function main(argv) {
         return 0;
     }
     buildMissingDependencies();
-    const configs = writeConfigs();
+    const workspaces = JSON.parse(process.env.CI_WORKSPACES || '[]');
+    const allConfigs = writeConfigs();
+    const selected = allConfigs.filter((_, index) =>
+        workspaces.some(path => PROJECTS[index].config.startsWith(path + '/')));
+    const configs = selected.length ? selected : allConfigs;
     const [command, prefix] = nativeCompilerCommand();
     const args = [...prefix, '--build', ...configs];
     // A CI runner may restore node_modules from a cache; never trust build state it did not produce.
-    if (argv.includes('--force') || process.env.CI) args.push('--force');
+    if (argv.includes('--force') || (process.env.CI && process.env.CI_TYPECHECK_CACHE !== 'true')) args.push('--force');
     if (argv.includes('--verbose')) args.push('--verbose');
     const started = Date.now();
     const result = spawnSync(command, args, { cwd: REPO_ROOT, stdio: 'inherit' });
@@ -195,7 +198,7 @@ function main(argv) {
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     const status = result.status ?? 1;
     console.log(status === 0
-        ? `typecheck: ${PROJECTS.length} projects, no errors (${seconds}s)`
+        ? `typecheck: ${configs.length} projects, no errors (${seconds}s)`
         : `typecheck: failed (${seconds}s)`);
     return status;
 }
