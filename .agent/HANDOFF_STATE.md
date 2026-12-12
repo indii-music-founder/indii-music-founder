@@ -1,3 +1,10 @@
+# Claude handoff: ISSUE-1818 state and the B2 design (2026-12-11, late)
+
+- **B3 is mostly built** by a different route than the plan: `getCollaboratorView` + `CollaborationsPage` + `homeModule: 'collaborations'` for profiles created from `/sign`. Only pre-batch owed amounts are missing. See the ISSUE-1818 correction.
+- **Next unit, B2 (public signing preview):** (a) `previewAgreementForSigning` callable: token only (`TokenSchema`), App Check, `protectAnonymousSignupRequest` fail-closed, reuse `assertLinkUsable`, return what `getAgreementForSigning` returns, record `firstViewedAt` on the link once; regenerate the Arcjet inventory. (b) `core/App.tsx`: a `/sign` branch beside `/tax-form-upload` that renders a public preview for signed-out visitors and hands signed-in ones to the existing `AgreementSigningPage`; add `/sign` to `startup/signInFastPath.ts` public paths so the fast path does not take it. (c) "Create account to sign" / "Sign in to sign" must keep `/sign#t=…` so `homeModule` is set and the token survives. Tests: callable (expired, replaced, signed, voided, unknown token; no auth needed; Arcjet refusal), App surface routing, fast-path eligibility.
+
+---
+
 # Claude handoff: 2026-12-11 evening — PRs #1181 and #1191 merged
 
 Both merged with CI green and production deploys passed; this session has no open PRs. No TypeSafe judgments were used.
