@@ -131,7 +131,12 @@ export function SplitSheetSigningPanel({ releaseId }: { releaseId: string }) {
             confirmText: 'Issue new link',
         });
         if (!ok) return;
-        await run(async () => { setLinks(await issueSigningLinks(agreement.agreementId, [signer.signerId])); });
+        await run(async () => {
+            const [fresh] = await issueSigningLinks(agreement.agreementId, [signer.signerId]);
+            if (!fresh) return;
+            // Keep the other links on screen: they still work, and only their hashes are stored.
+            setLinks(previous => [...(previous ?? []).filter(link => link.signerId !== fresh.signerId), fresh]);
+        });
     };
 
     const cancel = async (agreement: AgreementSummary) => {

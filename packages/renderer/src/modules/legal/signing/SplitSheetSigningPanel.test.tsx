@@ -114,6 +114,24 @@ describe('SplitSheetSigningPanel', () => {
         expect(screen.queryByLabelText('Signing link for Ada Writer')).toBeNull();
     });
 
+    it('keeps the other links on screen when one person gets a new link (Codex review on #1191)', async () => {
+        mocks.listReleaseAgreements.mockResolvedValue([sheet('signature_requested')]);
+        const freshBen = { ...links[1]!, token: tokenFor('C') };
+        mocks.issueSigningLinks.mockResolvedValueOnce(links).mockResolvedValueOnce([freshBen]);
+        mocks.confirm.mockResolvedValue(true);
+        const user = userEvent.setup();
+        render(<SplitSheetSigningPanel releaseId="rel-1" />);
+
+        await user.click(await screen.findByRole('button', { name: 'Issue new links' }));
+        expect(await screen.findByLabelText('Signing link for Ada Writer')).toHaveValue(`${window.location.origin}/sign#t=${tokenFor('A')}`);
+
+        await user.click(screen.getByRole('button', { name: 'New link for Ben Producer' }));
+        expect(await screen.findByLabelText('Signing link for Ben Producer')).toHaveValue(`${window.location.origin}/sign#t=${tokenFor('C')}`);
+        // Ada's link is still shown, unchanged
+        expect(screen.getByLabelText('Signing link for Ada Writer')).toHaveValue(`${window.location.origin}/sign#t=${tokenFor('A')}`);
+        expect(screen.getAllByLabelText(/^Signing link for/)).toHaveLength(2);
+    });
+
     it('offers a per-person link only to people who have not signed, and not on a draft or executed sheet', async () => {
         mocks.listReleaseAgreements.mockResolvedValue([sheet('partially_signed', ['Ada Writer'])]);
         const { unmount } = render(<SplitSheetSigningPanel releaseId="rel-1" />);
