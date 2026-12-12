@@ -30,7 +30,11 @@ const TokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 const schemas = {
     create: z.object({ releaseId: z.string().trim().min(1).max(200).regex(/^[^/]+$/), effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(),
-    request: z.object({ agreementId: AgreementIdSchema }).strict(),
+    request: z.object({
+        agreementId: AgreementIdSchema,
+        // Reissue only these people's links; the others keep working (ISSUE-1818).
+        signerIds: z.array(z.string().regex(/^sgn_[0-9a-f]{16}$/)).min(1).max(50).optional(),
+    }).strict(),
     view: z.object({ token: TokenSchema }).strict(),
     sign: z.object({
         token: TokenSchema,

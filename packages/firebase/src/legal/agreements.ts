@@ -232,11 +232,14 @@ export async function createSplitSheetAgreement(
     });
 }
 
-/** Owner issues fresh single-use links for every person who has not signed. */
+/**
+ * Owner issues fresh single-use links for every person who has not signed, or, with
+ * `signerIds`, only for those people: everyone else's link keeps working (ISSUE-1818, plan B1).
+ */
 export async function requestAgreementSignatures(
     deps: AgreementDeps,
     ownerUid: string,
-    input: { agreementId: string },
+    input: { agreementId: string; signerIds?: string[] },
 ): Promise<{ links: { signerId: string; holderName: string; token: string; expiresAt: string }[] }> {
     return deps.firestore.runTransaction(async tx => {
         const { reference, agreement } = await readAgreement(tx, deps, ownerUid, input.agreementId);
@@ -247,8 +250,17 @@ export async function requestAgreementSignatures(
         const nowIso = now.toISOString();
         const expiresAt = new Date(now.getTime() + SIGNING_LINK_TTL_MS).toISOString();
         const links: { signerId: string; holderName: string; token: string; expiresAt: string }[] = [];
+        const only = input.signerIds ? new Set(input.signerIds) : undefined;
+        if (only) {
+            for (const signerId of only) {
+                const signer = agreement.signers[signerId];
+                if (!signer) throw new HttpsError('invalid-argument', 'That person is not on this agreement.');
+                if (signer.status === 'signed') throw new HttpsError('failed-precondition', `${signer.holderName} has already signed.`);
+            }
+        }
         for (const signer of Object.values(agreement.signers).sort((a, b) => a.signerId.localeCompare(b.signerId))) {
             if (signer.status === 'signed') continue;
+            if (only && !only.has(signer.signerId)) continue;
             const token = deps.newToken();
             const tokenHash = sha256(token);
             const link: SigningLink = { ownerUid, agreementId: agreement.agreementId, signerId: signer.signerId, expiresAt, createdAt: nowIso };
