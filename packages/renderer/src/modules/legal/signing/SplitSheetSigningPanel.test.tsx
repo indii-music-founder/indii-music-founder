@@ -93,6 +93,43 @@ describe('SplitSheetSigningPanel', () => {
         expect(await screen.findByLabelText('Signing link for Ben Producer')).toBeInTheDocument();
     });
 
+    it('reissues one waiting person\'s link without touching anyone else\'s (ISSUE-1818)', async () => {
+        mocks.listReleaseAgreements.mockResolvedValue([sheet('signature_requested')]);
+        mocks.issueSigningLinks.mockResolvedValue([links[1]]);
+        const user = userEvent.setup();
+        render(<SplitSheetSigningPanel releaseId="rel-1" />);
+
+        const resendBen = await screen.findByRole('button', { name: 'New link for Ben Producer' });
+        mocks.confirm.mockResolvedValueOnce(false);
+        await user.click(resendBen);
+        expect(mocks.issueSigningLinks).not.toHaveBeenCalled();
+
+        mocks.confirm.mockResolvedValueOnce(true);
+        await user.click(screen.getByRole('button', { name: 'New link for Ben Producer' }));
+        expect(mocks.confirm).toHaveBeenLastCalledWith(expect.objectContaining({
+            message: expect.stringContaining("Everyone else's link keeps working"),
+        }));
+        expect(mocks.issueSigningLinks).toHaveBeenCalledWith(agreementId, ['s-Ben Producer']);
+        expect(await screen.findByLabelText('Signing link for Ben Producer')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Signing link for Ada Writer')).toBeNull();
+    });
+
+    it('offers a per-person link only to people who have not signed, and not on a draft or executed sheet', async () => {
+        mocks.listReleaseAgreements.mockResolvedValue([sheet('partially_signed', ['Ada Writer'])]);
+        const { unmount } = render(<SplitSheetSigningPanel releaseId="rel-1" />);
+        expect(await screen.findByRole('button', { name: 'New link for Ben Producer' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'New link for Ada Writer' })).toBeNull();
+        unmount();
+
+        for (const status of ['draft', 'executed']) {
+            mocks.listReleaseAgreements.mockResolvedValue([sheet(status, status === 'executed' ? ['Ada Writer', 'Ben Producer'] : [])]);
+            const view = render(<SplitSheetSigningPanel releaseId="rel-1" />);
+            await screen.findByText(status === 'draft' ? '0 of 2 signed.' : /Signed by everyone/);
+            expect(screen.queryByRole('button', { name: /^New link for/ })).toBeNull();
+            view.unmount();
+        }
+    });
+
     it('cancels an unfinished sheet only after a destructive confirmation', async () => {
         mocks.listReleaseAgreements.mockResolvedValueOnce([sheet('signature_requested')]).mockResolvedValue([{ ...sheet('voided') }]);
         mocks.confirm.mockResolvedValue(true);

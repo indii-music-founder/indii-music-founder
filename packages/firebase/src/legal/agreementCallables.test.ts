@@ -84,6 +84,16 @@ describe('agreement callables admission', () => {
         });
     }
 
+    describe('requestAgreementSignatures', () => {
+        it('accepts only well-formed signer ids when reissuing for some people (ISSUE-1818)', async () => {
+            const call = requestAgreementSignaturesCallable as unknown as (req: unknown) => Promise<unknown>;
+            const agreementId = `agr_${'a'.repeat(40)}`;
+            await expect(call(request({}, { agreementId, signerIds: [] }))).rejects.toMatchObject({ code: 'invalid-argument' });
+            await expect(call(request({}, { agreementId, signerIds: ['../users/x'] }))).rejects.toMatchObject({ code: 'invalid-argument' });
+            await expect(call(request({}, { agreementId, signerIds: 'sgn_0123456789abcdef' }))).rejects.toMatchObject({ code: 'invalid-argument' });
+        });
+    });
+
     describe('getCollaboratorView', () => {
         it('always builds the caller\'s own view and refuses any other field', async () => {
             const view = getCollaboratorViewCallable as unknown as (req: unknown) => Promise<unknown>;

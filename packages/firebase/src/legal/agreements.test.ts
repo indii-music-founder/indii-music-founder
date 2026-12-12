@@ -198,6 +198,33 @@ describe('signing flow', () => {
         await expect(getAgreementForSigning(deps, { token: freshAda.token })).resolves.toMatchObject({ holderName: 'Ada Writer' });
     });
 
+    it('reissues only the named signer\'s link: everyone else\'s link keeps working (ISSUE-1818, plan B1)', async () => {
+        const { deps, ada, ben, agreementId, agreement, events } = await requested();
+        const before = events().length;
+        const { links } = await requestAgreementSignatures(deps, 'owner-1', { agreementId, signerIds: [ben.signerId] });
+
+        expect(links.map(link => link.holderName)).toEqual(['Ben Producer']);
+        await expectHttps(getAgreementForSigning(deps, { token: ben.token }), 'failed-precondition', /replaced/);
+        await expect(getAgreementForSigning(deps, { token: links[0]!.token })).resolves.toMatchObject({ holderName: 'Ben Producer' });
+        // Ada's original link is untouched
+        await expect(getAgreementForSigning(deps, { token: ada.token })).resolves.toMatchObject({ holderName: 'Ada Writer' });
+        expect(agreement(agreementId).status).toBe('signature_requested');
+        expect(events().length).toBe(before + 1);
+    });
+
+    it('refuses to reissue for an unknown signer or one who already signed, without writing anything', async () => {
+        const { deps, ada, agreementId, agreement, store } = await requested();
+        const view = await getAgreementForSigning(deps, { token: ada.token });
+        await signAgreement(deps, 'ada-uid', { token: ada.token, textHash: view.textHash, typedName: 'Ada Writer', consent: true });
+        const version = agreement(agreementId).version;
+        const size = store.size;
+
+        await expectHttps(requestAgreementSignatures(deps, 'owner-1', { agreementId, signerIds: ['sgn_0000000000000000'] }), 'invalid-argument', /not on this agreement/);
+        await expectHttps(requestAgreementSignatures(deps, 'owner-1', { agreementId, signerIds: [ada.signerId] }), 'failed-precondition', /already signed/);
+        expect(agreement(agreementId).version).toBe(version);
+        expect(store.size).toBe(size);
+    });
+
     it('refuses expired and unknown links', async () => {
         const { deps, ada, advance } = await requested();
         await expectHttps(getAgreementForSigning(deps, { token: 'x'.repeat(43) }), 'not-found');

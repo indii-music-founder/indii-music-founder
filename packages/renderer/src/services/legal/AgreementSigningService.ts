@@ -103,10 +103,13 @@ export async function createReleaseSplitSheet(releaseId: string, effectiveDate: 
     return (await call({ releaseId, effectiveDate })).data;
 }
 
-/** Issues a fresh link for everyone who has not signed; earlier unused links stop working. */
-export async function issueSigningLinks(agreementId: string): Promise<IssuedSigningLink[]> {
-    const call = httpsCallable<{ agreementId: string }, { links: IssuedSigningLink[] }>(functions, 'requestAgreementSignatures');
-    return (await call({ agreementId })).data.links;
+/**
+ * Issues a fresh link for everyone who has not signed, or only for `signerIds`.
+ * Each reissued person's earlier link stops working; nobody else's does (ISSUE-1818).
+ */
+export async function issueSigningLinks(agreementId: string, signerIds?: string[]): Promise<IssuedSigningLink[]> {
+    const call = httpsCallable<{ agreementId: string; signerIds?: string[] }, { links: IssuedSigningLink[] }>(functions, 'requestAgreementSignatures');
+    return (await call(signerIds ? { agreementId, signerIds } : { agreementId })).data.links;
 }
 
 export async function cancelAgreement(agreementId: string): Promise<void> {

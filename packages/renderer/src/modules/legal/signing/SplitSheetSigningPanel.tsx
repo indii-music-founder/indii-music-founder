@@ -123,6 +123,17 @@ export function SplitSheetSigningPanel({ releaseId }: { releaseId: string }) {
         await run(async () => { setLinks(await issueSigningLinks(agreement.agreementId)); });
     };
 
+    // ISSUE-1818: a new link for one person; everyone else's link keeps working.
+    const resendTo = async (agreement: AgreementSummary, signer: AgreementSummary['signers'][number]) => {
+        const ok = await ConfirmDialog.call({
+            title: `New link for ${signer.holderName}?`,
+            message: `The link you sent ${signer.holderName} earlier stops working. Everyone else's link keeps working.`,
+            confirmText: 'Issue new link',
+        });
+        if (!ok) return;
+        await run(async () => { setLinks(await issueSigningLinks(agreement.agreementId, [signer.signerId])); });
+    };
+
     const cancel = async (agreement: AgreementSummary) => {
         const ok = await ConfirmDialog.call({
             title: 'Cancel this split sheet?',
@@ -195,8 +206,21 @@ export function SplitSheetSigningPanel({ releaseId }: { releaseId: string }) {
                                 {current.signers.map(signer => (
                                     <li key={signer.signerId} className="flex items-center justify-between text-sm">
                                         <span className="text-gray-200">{signer.holderName}</span>
-                                        <span className={signer.status === 'signed' ? 'text-green-400 text-xs' : 'text-gray-500 text-xs'}>
-                                            {signer.status === 'signed' ? `Signed${signer.signedAt ? ` ${formatDate(signer.signedAt)}` : ''}` : 'Waiting'}
+                                        <span className="flex items-center gap-2">
+                                            <span className={signer.status === 'signed' ? 'text-green-400 text-xs' : 'text-gray-500 text-xs'}>
+                                                {signer.status === 'signed' ? `Signed${signer.signedAt ? ` ${formatDate(signer.signedAt)}` : ''}` : 'Waiting'}
+                                            </span>
+                                            {(current.status === 'signature_requested' || current.status === 'partially_signed') && signer.status !== 'signed' && (
+                                                <button
+                                                    type="button"
+                                                    disabled={busy}
+                                                    onClick={() => void resendTo(current, signer)}
+                                                    aria-label={`New link for ${signer.holderName}`}
+                                                    className="text-xs underline text-gray-400 hover:text-white disabled:opacity-40"
+                                                >
+                                                    New link
+                                                </button>
+                                            )}
                                         </span>
                                     </li>
                                 ))}
