@@ -1,3 +1,18 @@
+# Claude handoff: 2026-12-11 evening — PRs #1181 and #1191 merged
+
+Both merged with CI green and production deploys passed; this session has no open PRs. No TypeSafe judgments were used.
+
+- **#1181 ISSUE-1815:** the release wizard's review step runs the DSP pre-flight (`MetadataValidationService.validateRelease`, non-strict) and blocks a malformed ISRC or UPC; `submitRelease` refuses them too. Fixed in the same PR: the "feat."/"ft." rule never matched before a space, and hyphenated ISRCs failed (`IdentifierService.normalizeISRC`; the packaging record stores the compact form). Deploy run 48871664930. Still to do: signed-in check; owner's connect-or-retire call on `BatchDeliveryService`, `SubmissionTriageService`, the three package builders and `judgeDDEXPreFlight`.
+- **#1191 ISSUE-1818 (plan B1, first half):** `requestAgreementSignatures` takes `signerIds`, so a new link for one person no longer revokes everyone else's; the split-sheet panel has "New link" per waiting person. Deploy run 48911558955. Still to do: B1's signing email (needs a mail provider), B2–B5, genuine two-person run.
+- **ISSUE-1824 finding:** email, text and post results cannot be shown until sending exists (ISSUE-1474, ISSUE-1476); nothing writes the stats the result callables read.
+- **Next unit if work continues:** plan B3, a collaborator's own "what I'm owed" view (server-written `payees/{uid}/…` projection, rules, finance panel). It edits `firestore.rules`, one slice at a time.
+
+**Owner only:** `main-branch-protection` is still disabled and "Automatically delete head branches" is off (this session's GitHub access returns 403 for both). Merged branches from this session to delete: `claude/ledger-sync-2026-12-11`, `claude/ledger-close-1773-1774-1787-1839`, `claude/ledger-fix-1849-todo`, `claude/notification-tool-truth-1738`, `claude/a11y-wait-for-fade-1842`, `claude/a11y-wait-skip-decor-1842`, `claude/e2e-no-silent-guards-1844`, `claude/ledger-sync-1738-1842-1844`, `claude/release-preflight-1815`, `claude/resend-one-signer-1818`, `claude/end-handoff-2026-12-11`, and the owner's `fix/blender5-and-vertex-ad-scorer`. Decisions waiting: ISSUE-1746 (Meta app secrets), 1765, 1766, 1770, 1815 and 1823 (connect or retire), 1820 (live ad spend), and the items in 1827.
+
+**Duet:** still owns publishing `claude/video-parity`; it is not on GitHub yet. Renumber its entries from the next free ID on `origin/main` (ISSUE-1852 at this note).
+
+---
+
 # Claude handoff: 2026-12-11 afternoon — PRs #1168–#1176 merged
 
 All merged to `main` with CI green; no PRs open.
