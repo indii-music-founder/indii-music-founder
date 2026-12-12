@@ -5,7 +5,7 @@ description: >-
   Vite dev server's dependency bundle for the browser tests. The lint, typecheck
   and browser-test jobs restore it through node-deps with
   `native-binaries: 'false'`. Nothing happens when a cache for this
-  package-lock.json and Vite config already exists. Restore node_modules first.
+  package-lock.json already exists. Restore node_modules first.
   The binaries are moved out of node_modules while the cache is saved and put
   back afterwards: actions/cache ignores a `!` exclusion below a folder it
   saves, so the first version of this cache (1,027 MB) left nothing out. Keep
@@ -26,7 +26,7 @@ runs:
           packages/shared/tsconfig.tsbuildinfo
           packages/video-compiler/dist
           packages/video-compiler/tsconfig.tsbuildinfo
-        key: node-modules-no-native-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', '!**/node_modules/**', 'packages/renderer/vite.config.ts') }}
+        key: node-modules-no-native-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', '!**/node_modules/**') }}
 
     # The browser tests' dev server bundles its dependencies on first use (about
     # 7 s locally, more on a CI runner, in every shard). Bundled here, with the
@@ -63,7 +63,7 @@ runs:
           packages/shared/tsconfig.tsbuildinfo
           packages/video-compiler/dist
           packages/video-compiler/tsconfig.tsbuildinfo
-        key: node-modules-no-native-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', '!**/node_modules/**', 'packages/renderer/vite.config.ts') }}
+        key: node-modules-no-native-node24-${{ runner.os }}-${{ hashFiles('**/package-lock.json', '!**/node_modules/**') }}
 
     # Later steps of the calling job (and its own cache save) need them again.
     - name: Put the native binaries back
